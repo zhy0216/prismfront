@@ -19,7 +19,7 @@
 // 「单向出手时攻击方毫发无伤」—— 那件事只有绕开战斗才测得到。
 //
 // 这条链同时经过：
-//   建局 / 掷先手 / 洗牌（rng/）→ 起手调度与相位推进（rules/phase）
+//   建局 / 掷先手 / 洗牌（rng/）→ 相位推进（rules/phase）
 //   → intent 校验与 clone（rules/apply）→ 结算栈（resolve/push）
 //   → 六步流水线（resolve/resolve）→ 临时 handler（handlers/）
 //   → 死亡结算与 base 判负（resolve/deaths）→ 事件流排空（events/log）
@@ -42,7 +42,6 @@ import {
   playCard,
   setDeckFaces,
   setFace,
-  startMatch,
   strikeNow,
 } from "../testkit/index.ts";
 
@@ -114,37 +113,25 @@ function namesOf(events: readonly GameEvent[]): string[] {
 // 走查本体
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("走查：起手 → 回合开始（水晶 + 抽牌）→ 打牌上场 → 出手 → 死亡", () => {
-  const start = walkthroughGame();
+test("走查：建局 → 第 1 回合（水晶 + 抽牌）→ 打牌上场 → 出手 → 死亡", () => {
+  const r1 = walkthroughGame();
 
-  // ── ⓪ 建局：起手牌已经发好，停在 mulligan 相位 ─────────────────────────────
-  expect(start.phase).toBe("mulligan");
-  expect(start.round).toBe(0);
-  expect(handOf(start, 0)).toEqual([3, 4, 5, 6]);
-  expect(getZone(start, 0, "deck")).toEqual([7, 8, 9, 10]);
-  expect(start.eventLog).toEqual([]); // 建局不发事件
-
-  // ── ① 起手调度（双方都不换）→ 相位机一口气跑完第 1 回合的开始 ─────────────
-  const opened = startMatch(start);
-  expect(opened.events).toEqual([
-    { name: "round_began", round: 1 },
-    // 水晶回满：cap = min(5 + (1-1)*1, 10) = 5，两边都从 0 涨到 5。
-    { name: "crystal_gained", player: P0_BASE, amount: 5 },
-    { name: "crystal_gained", player: P1_BASE, amount: 5 },
-    // 回合抽牌：drawPerRound = 1，牌库顶那张（p0 的 7 号 = PF_A5）。
-    { name: "card_drawn", player: P0_BASE, target: 7, cardId: "PF_A5" },
-    { name: "card_drawn", player: P1_BASE, target: 15, cardId: "PF_B5" },
-  ]);
-  const r1 = opened.state;
+  // ── ⓪ 建局：起手牌发好 + 第 1 回合已经推起来 ─────────────────────────────
+  // 起手调度取消之后，`createGame` 自己跑完第 1 个 `round_start`（create-game.ts 的第 4 条），
+  // 于是拿到手的状态**立刻可以提交意图**。这一段的
+  // `round_began` / `crystal_gained` / `card_drawn` 不下发：此刻还没有观众，
+  // 结果全在下面这几条状态断言里读得到。
   expect(r1.phase).toBe("actions");
   expect(r1.round).toBe(1);
+  expect(r1.eventLog).toEqual([]); // 建局不发事件
+  // 起手 4 张（3~6 号）+ 第 1 回合抽的牌库顶那张（7 号 = PF_A5，drawPerRound = 1）。
+  expect(handOf(r1, 0)).toEqual([3, 4, 5, 6, 7]);
+  expect(getZone(r1, 0, "deck")).toEqual([8, 9, 10]);
   expect(r1.initiative).toBe(0);
   expect(r1.priority).toBe(0); // 行动交替从先手方开始
+  // 水晶回满：cap = min(5 + (1-1)*1, 10) = 5。
   expect(r1.players[0].crystals).toBe(5);
   expect(r1.players[0].crystalCap).toBe(5);
-  expect(handOf(r1, 0)).toHaveLength(5);
-  // 起手调度**不发事件**（隐藏信息交换，见 rules/phase.ts）：上面 5 条里没有它的份。
-  expect(start.phase).toBe("mulligan"); // apply 是纯函数，入参状态一字未动
 
   // ── ② 打牌上场：扣水晶 + card_played + unit_summoned ──────────────────────
   const played0 = playCard(r1, P0_CARD, 4);
@@ -218,18 +205,12 @@ test("走查（一击致死版）：整条链的事件顺序即因果", () => {
   // 把对面调成 2 血，让 3 点伤害当场致死。
   setFace(start, P1_CARD, { atk: 2, health: 2, cost: 3 });
 
-  const opened = startMatch(start);
-  const a = playCard(opened.state, P0_CARD, 0);
+  const a = playCard(start, P0_CARD, 0);
   const b = playCard(a.state, P1_CARD, 0);
   const strike = strikeNow(b.state, P0_CARD, P1_CARD);
 
-  const events: GameEvent[] = [...opened.events, ...a.events, ...b.events, ...strike.events];
+  const events: GameEvent[] = [...a.events, ...b.events, ...strike.events];
   expect(namesOf(events)).toEqual([
-    "round_began",
-    "crystal_gained",
-    "crystal_gained",
-    "card_drawn",
-    "card_drawn",
     "action_taken",
     "card_played",
     "unit_summoned",
@@ -241,7 +222,7 @@ test("走查（一击致死版）：整条链的事件顺序即因果", () => {
     "unit_died",
   ]);
   const state = strike.state;
-  expect(events[13]).toEqual({ name: "unit_died", target: P1_CARD, slot: 0 });
+  expect(events[8]).toEqual({ name: "unit_died", target: P1_CARD, slot: 0 });
   expect(state.slots[1][0]).toBeNull();
   expect(getZone(state, 1, "graveyard")).toEqual([P1_CARD]);
   expect(getEntity(state, P0_CARD)?.damage).toBe(0); // 单向出手，攻击方不挨打
@@ -253,8 +234,7 @@ test("走查（一击致死版）：整条链的事件顺序即因果", () => {
 
 test("出手打基地：伤害落在 base 实体上，归零即判负（v2 §4.3 + v2.1 §11.2）", () => {
   const start = walkthroughGame();
-  const opened = startMatch(start);
-  const played = playCard(opened.state, P0_CARD, 8);
+  const played = playCard(start, P0_CARD, 8);
 
   // 3 点一击，把 base 削到只剩 3 血。
   const state = played.state;
@@ -285,26 +265,20 @@ test("非法意图一律 ok:false + 原因码，且入参状态一字未改", ()
   const start = walkthroughGame();
   const before = JSON.stringify(start);
 
-  // mulligan 相位只收 mulligan；别的意图一律 wrong_phase。
-  expect(apply(start, { t: "pass", player: 0 })).toEqual({ ok: false, code: "wrong_phase" });
-  expect(apply(start, { t: "play_card", player: 0, card: P0_CARD, slot: 0 })).toEqual({
+  // r1 的 actions 相位：行动权在 p0 手里，p1 一动都不能动。
+  expect(apply(start, { t: "pass", player: 1 })).toEqual({ ok: false, code: "wrong_player" });
+  expect(apply(start, { t: "play_card", player: 1, card: P1_CARD, slot: 0 })).toEqual({
+    ok: false,
+    code: "wrong_player",
+  });
+  // 这一局没有英雄排期，deploy 相位根本没出现过。
+  expect(apply(start, { t: "deploy", player: 0, picks: [[], []] })).toEqual({
     ok: false,
     code: "wrong_phase",
   });
-  // 换一张不在手里的牌。
-  expect(apply(start, { t: "mulligan", player: 0, toss: [[7], []] })).toEqual({
-    ok: false,
-    code: "wrong_zone",
-  });
-  // 同一张牌换两次 —— 放过去会让那一方凭空多一张牌。
-  expect(apply(start, { t: "mulligan", player: 0, toss: [[3, 3], []] })).toEqual({
-    ok: false,
-    code: "invalid_choice",
-  });
   expect(JSON.stringify(start)).toBe(before);
 
-  const r1 = startMatch(start).state;
-  const onBoard = playCard(r1, P0_CARD, 2).state;
+  const onBoard = playCard(start, P0_CARD, 2).state;
   const snapshot = JSON.stringify(onBoard);
 
   const cases: readonly [Intent, string][] = [
@@ -315,8 +289,7 @@ test("非法意图一律 ok:false + 原因码，且入参状态一字未改", ()
     // 不是他的行动权（p0 刚打完，priority 已经在 p1 手里）
     [{ t: "play_card", player: 0, card: 4, slot: 3 }, "wrong_player"],
     [{ t: "pass", player: 0 }, "wrong_player"],
-    // 相位不对：actions 相位不收起手调度 / 部署
-    [{ t: "mulligan", player: 1, toss: [[], []] }, "wrong_phase"],
+    // 相位不对：actions 相位不收部署
     [{ t: "deploy", player: 1, picks: [[], []] }, "wrong_phase"],
     // 玩家位非法（不可信输入的兜底）
     [{ t: "pass", player: 7 as PlayerId }, "wrong_player"],
@@ -358,21 +331,19 @@ test("非法意图一律 ok:false + 原因码，且入参状态一字未改", ()
 
 test("apply 成功即 seq +1（框架 §7.3：每条消息带 seq）", () => {
   const start = walkthroughGame();
-  expect(start.seq).toBe(0);
-
-  const opened = startMatch(start);
-  expect(opened.state.seq).toBe(1);
+  // 建局把对局推到 r1 但**不涨 seq**：`seq` 数的是要广播的消息，而建局交出去的是
+  // 整份初始状态（第一条 snapshot），不是一条 `events` 消息。
   expect(start.seq).toBe(0);
 
   // 被拒的意图不推进 seq —— 它不会产生一条要广播的消息。
-  const rejected = apply(opened.state, { t: "play_card", player: 0, card: 9999, slot: 0 });
+  const rejected = apply(start, { t: "play_card", player: 0, card: 9999, slot: 0 });
   expect(rejected.ok).toBe(false);
-  expect(opened.state.seq).toBe(1);
+  expect(start.seq).toBe(0);
 
   // 一次 pass 可能带出一整段事件，但仍然只是**一条消息**。
-  const p0Pass = passOnce(opened.state);
+  const p0Pass = passOnce(start);
   const p1Pass = passOnce(p0Pass.state);
-  expect(p1Pass.state.seq).toBe(3);
+  expect(p1Pass.state.seq).toBe(2);
   expect(namesOf(p1Pass.events)).toEqual([
     "player_passed",
     "combat_began",
@@ -387,32 +358,42 @@ test("apply 成功即 seq +1（框架 §7.3：每条消息带 seq）", () => {
 });
 
 test("牌库抽空 → 疲劳：不发 card_drawn，按累计值伤害自己的 base（v2 §6 deck.fatigue）", () => {
-  // 牌库只有 1 张：起手就被发光，第 1 回合的抽牌立刻空抽。
-  const start = createGame(RULES, [["X"], ["Y"]], 1, { shuffle: false, firstPlayer: 0 });
-  const opened = startMatch(start);
+  // 牌库 5 张：起手发掉 4 张、第 1 回合抽掉最后 1 张，于是**第 2 回合**开始空抽。
+  // 断言放在 r2 而不是 r1：r1 的 `round_start` 跑在 `createGame` 内部，
+  // 那一段事件不下发（create-game.ts 的 ★），只有 r2 起的事件流才交得出来。
+  const deck: readonly CardId[] = ["X1", "X2", "X3", "X4", "X5"];
+  const start = createGame(RULES, [deck, deck], 1, { shuffle: false, firstPlayer: 0 });
+  expect(getZone(start, 0, "deck")).toEqual([]);
+  expect(start.players[0].fatigue).toBe(0);
 
   // 抽不到牌 ⇒ 没有 card_drawn（v2 §5 明确规定疲劳不发它），只有伤害。
-  expect(namesOf(opened.events)).toEqual([
+  const r2 = passOnce(passOnce(start).state);
+  expect(namesOf(r2.events)).toEqual([
+    "player_passed",
+    "combat_began",
+    "combat_ended",
+    "round_ended",
     "round_began",
     "crystal_gained",
     "crystal_gained",
     "damaged",
     "damaged",
   ]);
-  expect(opened.events[3]).toEqual({
-    name: "damaged",
-    source: null, // 规则伤害没有施动实体
-    target: P0_BASE,
-    amount: 1,
-  });
-  expect(opened.state.players[0].fatigue).toBe(1);
-  expect(getEntity(opened.state, P0_BASE)?.damage).toBe(1);
+  // 两条疲劳伤害按**先手方在前**排（r2 的先手是 p1，alternate 策略），
+  // 与水晶/抽牌用的是同一个遍历基准（rules/phase.ts 的 beginRound）。
+  expect(r2.events.slice(7)).toEqual([
+    { name: "damaged", source: null, target: P1_BASE, amount: 1 }, // 规则伤害没有施动实体
+    { name: "damaged", source: null, target: P0_BASE, amount: 1 },
+  ]);
+  expect(r2.state.round).toBe(2);
+  expect(r2.state.players[0].fatigue).toBe(1);
+  expect(getEntity(r2.state, P0_BASE)?.damage).toBe(1);
 
-  // 第 2 回合疲劳累计到 2。
-  const r2 = passOnce(passOnce(opened.state).state).state;
-  expect(r2.round).toBe(2);
-  expect(r2.players[0].fatigue).toBe(2);
-  expect(getEntity(r2, P0_BASE)?.damage).toBe(3); // 1 + 2
+  // 第 3 回合疲劳累计到 2。
+  const r3 = passOnce(passOnce(r2.state).state).state;
+  expect(r3.round).toBe(3);
+  expect(r3.players[0].fatigue).toBe(2);
+  expect(getEntity(r3, P0_BASE)?.damage).toBe(3); // 1 + 2
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -435,18 +416,19 @@ test("createGame：seed 入状态、洗牌只动牌序不动实体身份、起�
   expect([...getZone(a, 0, "deck"), ...handOf(a, 0)].sort()).toEqual(
     [...getZone(c, 0, "deck"), ...handOf(c, 0)].sort(),
   );
-  // 建局不发事件，起手牌已经发好，停在 mulligan。
+  // 建局不发事件；起手牌发好、第 1 回合也已经推起来（起手调度取消，见 create-game.ts）。
   expect(a.eventLog).toEqual([]);
-  expect(a.phase).toBe("mulligan");
-  expect(a.round).toBe(0);
-  expect(handOf(a, 0)).toHaveLength(RULES.deck.startingHand);
-  expect(getZone(a, 0, "deck")).toHaveLength(DECK_SIZE - RULES.deck.startingHand);
+  expect(a.phase).toBe("actions");
+  expect(a.round).toBe(1);
+  expect(handOf(a, 0)).toHaveLength(RULES.deck.startingHand + RULES.deck.drawPerRound);
+  expect(getZone(a, 0, "deck")).toHaveLength(
+    DECK_SIZE - RULES.deck.startingHand - RULES.deck.drawPerRound,
+  );
 });
 
 test("runMatch：{seed, decks, intents} 三元组跑完一局，非法意图记进 rejected 不中断", () => {
   const decks: [readonly CardId[], readonly CardId[]] = [P0_DECK, P1_DECK];
   const intents: readonly Intent[] = [
-    { t: "mulligan", player: 0, toss: [[], []] },
     { t: "play_card", player: 0, card: P0_CARD, slot: 0 },
     { t: "play_card", player: 0, card: 9999, slot: 1 }, // 非法：夹在中间（也不是他的行动权）
     { t: "pass", player: 1 },
@@ -465,13 +447,8 @@ test("runMatch：{seed, decks, intents} 三元组跑完一局，非法意图记�
 
   const run = runMatch(options);
 
-  expect(run.rejected).toEqual([{ index: 2, code: "wrong_player" }]);
+  expect(run.rejected).toEqual([{ index: 1, code: "wrong_player" }]);
   expect(namesOf(run.events)).toEqual([
-    "round_began",
-    "crystal_gained",
-    "crystal_gained",
-    "card_drawn",
-    "card_drawn",
     "action_taken",
     "card_played",
     "unit_summoned",
@@ -492,7 +469,7 @@ test("runMatch：{seed, decks, intents} 三元组跑完一局，非法意图记�
   ]);
   expect(getEntity(run.state, P1_BASE)?.damage).toBe(3);
   expect(run.state.round).toBe(2);
-  expect(run.state.seq).toBe(4); // 被拒的那条不计数
+  expect(run.state.seq).toBe(3); // 被拒的那条不计数
   expect(run.state.eventLog).toEqual([]);
   // 同输入两次 ⇒ 终局逐字相同（架构 §6.1 第一条的形状）。
   expect(JSON.stringify(runMatch(options).state)).toBe(JSON.stringify(run.state));
@@ -506,5 +483,5 @@ test("runMatch 的 rules 缺省用引擎自带的 DEFAULT_RULES", () => {
 
 test("expectOk 的失败路径带上原因码（夹具自检）", () => {
   const start = walkthroughGame();
-  expect(() => expectOk(apply(start, { t: "pass", player: 0 }))).toThrow("wrong_phase");
+  expect(() => expectOk(apply(start, { t: "pass", player: 1 }))).toThrow("wrong_player");
 });

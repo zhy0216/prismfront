@@ -37,5 +37,5 @@ function noMoves(player: PlayerId): SnapshotMsg["legal"] {
     missingColors: [],
     slots: [],
   } as const;
-  return { player, actions: [pass], playCard: [], pass };
+  return { player, actions: [pass], playCard: [], pass, deploy: { required: 0, heroes: [] } };
 }

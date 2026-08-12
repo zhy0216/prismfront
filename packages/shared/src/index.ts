@@ -40,11 +40,6 @@ type ClientEnvelope<T> = WithSeq<T> & { readonly version: typeof PROTOCOL_VERSIO
 /** 客户端动作必须携带它基于的权威 seq；旧快照上的动作不会被重新解释。 */
 export type ClientIntent =
   | ClientEnvelope<{
-      readonly t: "mulligan";
-      readonly toss?: readonly EntityId[];
-      readonly keep?: readonly EntityId[];
-    }>
-  | ClientEnvelope<{
       readonly t: "deploy";
       readonly picks?: readonly DeployPick[];
       readonly placements?: readonly DeployPick[];
@@ -109,14 +104,7 @@ export interface PlayerView {
   readonly rules: RulesConfig;
   readonly seq: number;
   readonly round: number;
-  readonly phase:
-    | "mulligan"
-    | "round_start"
-    | "deploy"
-    | "actions"
-    | "combat"
-    | "round_end"
-    | "over";
+  readonly phase: "round_start" | "deploy" | "actions" | "combat" | "round_end" | "over";
   readonly priority: PlayerId;
   readonly initiative: PlayerId;
   readonly firstPasser: PlayerId | null;
@@ -178,11 +166,22 @@ export interface LegalAction {
   readonly slots: readonly number[];
 }
 
+/**
+ * deploy 相位的合法提交要求，由服务端权威公式（deployCountFor / deployableHeroes）
+ * 下发。客户端（含 PvE 自动座位）必须恰好提交 `required` 条 picks、英雄只能取自
+ * `heroes`；非 deploy 相位恒为 `{ required: 0, heroes: [] }`。
+ */
+export interface LegalDeploy {
+  readonly required: number;
+  readonly heroes: readonly EntityId[];
+}
+
 export interface LegalMoves {
   readonly player: PlayerId;
   readonly actions: readonly LegalAction[];
   readonly playCard: readonly LegalAction[];
   readonly pass: LegalAction;
+  readonly deploy: LegalDeploy;
 }
 
 export type SnapshotMsg = {

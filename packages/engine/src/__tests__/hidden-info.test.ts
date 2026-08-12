@@ -223,7 +223,7 @@ test("合法动作快照覆盖公共门、资源与落点原因", () => {
   expect(legalActions(state, 0).pass.reason).toBe("game_over");
 
   state.winner = null;
-  state.phase = "mulligan";
+  state.phase = "round_start";
   state.zones["p0:hand"].push(999_999);
   expect(legalActions(state, 0).actions).toHaveLength(getZone(state, 0, "hand").length);
 });

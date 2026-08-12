@@ -2,7 +2,7 @@
 //
 // 走查测试（`src/__tests__/walkthrough.test.ts`）跑的是"一局对战长什么样"，
 // 本文件逐条钉住相位机自己的**规则**：
-//   1. 相位序列 mulligan → round_start → deploy(若有) → actions → combat → round_end
+//   1. 相位序列 建局 → round_start → deploy(若有) → actions → combat → round_end
 //   2. 水晶：`cap = min(initial + (round-1)*growth, capMax)`，每回合回满
 //   3. 行动交替：`priority` 换手、`consecutivePasses`、★ pass 不锁定、双 pass → combat
 //   4. initiative 四种策略全部实现 + 首回合先手随机且与策略正交
@@ -23,7 +23,6 @@ import {
   playCard,
   putUnit,
   setFace,
-  startMatch,
 } from "../../testkit/index.ts";
 import type { Intent } from "../index.ts";
 import {
@@ -71,7 +70,7 @@ function rulesWith(patch: Partial<RulesConfig>): RulesConfig {
 }
 
 /**
- * 建局 + 起手调度，停在第 1 回合的 `actions` 相位。
+ * 建局，停在第 1 回合的 `actions` 相位（r1 由 `createGame` 自己推起）。
  *
  * 所有牌都写成 1/1、0 费：本文件断言的是**相位与计数**，不希望被"水晶不够"
  * 或"0 血单位一上场就死"这类盘面细节干扰。
@@ -83,7 +82,7 @@ function openedGame(rules: RulesConfig = BASE_RULES, firstPlayer: PlayerId = 0):
       setFace(start, id, { atk: 1, health: 1, cost: 0 });
     }
   }
-  return startMatch(start).state;
+  return start;
 }
 
 function namesOf(events: readonly GameEvent[]): string[] {
@@ -124,13 +123,10 @@ function spendOn(state: GameState, cost: number, slot: number): GameState {
 // 1. 相位序列
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("相位序列：mulligan → round_start → actions → combat → round_end → round_start", () => {
-  const start = createGame(BASE_RULES, DECKS, 1, { shuffle: false, firstPlayer: 0 });
-  expect(start.phase).toBe("mulligan");
-  expect(start.round).toBe(0);
-
-  // 起手调度之后相位机一路跑到 actions —— round_start 是**自动相位**，不等意图。
-  const r1 = startMatch(start).state;
+test("相位序列：建局 → round_start → actions → combat → round_end → round_start", () => {
+  // 建局末尾的那一次 `advancePhases` 一路跑到 actions —— round_start 是**自动相位**，
+  // 不等意图；起手调度已取消，所以第一个等待相位就是 r1 的 actions。
+  const r1 = createGame(BASE_RULES, DECKS, 1, { shuffle: false, firstPlayer: 0 });
   expect(r1.phase).toBe("actions");
   expect(r1.round).toBe(1);
 
@@ -165,58 +161,6 @@ test("没有英雄的对局不经过 deploy 相位（『若有』的判据是真
     ok: false,
     code: "wrong_phase",
   });
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 1b. 起手调度真的换牌（`applyMulligan` 的非空 toss 那一支）
-// ═══════════════════════════════════════════════════════════════════════════
-
-/** 某方手上 + 牌库里的全部牌张（升序）—— 换牌只在这两个区之间搬运，集合必须守恒。 */
-function cardsOf(state: GameState, player: PlayerId): number[] {
-  return [...handOf(state, player), ...getZone(state, player, "deck")].sort((a, b) => a - b);
-}
-
-test("★ 起手调度真的换牌：塞回牌库 → 洗牌（消耗 RNG）→ 补抽同样张数", () => {
-  // 全仓此前**没有一条非空 toss 跑通过** —— 走查里那两条非空用例都是被拒的负例，
-  // 于是 `applyMulligan` 里真正换牌的那一支零运行时覆盖。它会 `shuffleZone` 消耗 RNG，
-  // 直接决定「同 seed 同意图流 ⇒ 同终局」与 M8 的 golden replay：
-  // 这条路径静默坏掉，历史回放会失真而没有任何测试变红。
-  const start = createGame(BASE_RULES, DECKS, 0x51ee, { shuffle: false, firstPlayer: 0 });
-  const [first, , third] = handOf(start, 0);
-  if (first === undefined || third === undefined) {
-    throw new Error("夹具错误：起手牌不足 3 张");
-  }
-  const before = cardsOf(start, 0);
-
-  // 对照组：双方都不换。两份状态的差别**只有** p0 那一次 toss。
-  const kept = startMatch(start).state;
-  const swapped = expectOk(
-    apply(start, { t: "mulligan", player: 0, toss: [[first, third], []] }),
-  ).state;
-
-  // (1) 换掉的两张确实不在手里了。
-  //     ⚠ 塞回去的牌**有可能被洗回牌库顶再摸回来**（换个种子就会撞上），所以这里
-  //       钉住 `0x51ee`；真正与种子无关的守恒性质是下面的 (3)。
-  expect(handOf(swapped, 0)).not.toContain(first);
-  expect(handOf(swapped, 0)).not.toContain(third);
-
-  // (2) 手牌张数不变：换 2 张就补抽 2 张（末尾的 +1 是 round_start 的每回合抽牌）。
-  expect(handOf(swapped, 0)).toHaveLength(
-    BASE_RULES.deck.startingHand + BASE_RULES.deck.drawPerRound,
-  );
-  expect(handOf(swapped, 0)).toHaveLength(handOf(kept, 0).length);
-
-  // (3) 这一方的牌张集合不重不漏 —— 塞回 / 洗 / 补抽这三步不许凭空造牌，也不许吞牌。
-  expect(cardsOf(swapped, 0)).toEqual(before);
-
-  // (4) 随机流真的被推进了（洗牌走 `nextInt`）：不换牌的对照组一次 RNG 都不消耗。
-  expect(swapped.rng).not.toEqual(kept.rng);
-  //     只洗**换过牌的那一方**：p1 交的是空 toss，它的牌库顺序两边逐字相同。
-  expect(getZone(swapped, 1, "deck")).toEqual(getZone(kept, 1, "deck"));
-  expect(getZone(swapped, 0, "deck")).not.toEqual(getZone(kept, 0, "deck"));
-
-  // (5) 相位照常落到第 1 回合的 actions（换牌那一支不该改变相位推进）。
-  expect([swapped.phase, swapped.round]).toEqual(["actions", 1]);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -393,7 +337,7 @@ test("双 pass 的阈值读配置，不写死 2", () => {
 function initiativeSeries(rules: RulesConfig, rounds: number, firstPlayer?: PlayerId): PlayerId[] {
   const options = firstPlayer === undefined ? { shuffle: false } : { shuffle: false, firstPlayer };
   const start = createGame(rules, DECKS, 0x51ee, options);
-  let state = startMatch(start).state;
+  let state = start;
   const series: PlayerId[] = [state.initiative];
   for (let i = 1; i < rounds; i += 1) {
     state = passThroughCombat(state).state;
@@ -526,7 +470,7 @@ function deployGame(): GameState {
   for (const id of Object.keys(start.entities)) {
     setFace(start, Number(id), { health: 9 });
   }
-  return startMatch(start).state;
+  return start;
 }
 
 test("deploy：排期说要部署就进 deploy 相位，部署完进 actions", () => {
@@ -709,16 +653,16 @@ test("★ 终局之后结算栈必须是空的（残留条目会跟着状态进�
     baseHp: 1,
     deck: { size: 0, maxCopies: 2, startingHand: 0, drawPerRound: 1, fatigue: true },
   });
-  const start = createGame(rules, [[], []], 0x51ee, { shuffle: false, firstPlayer: 0 });
+  // 这一局在**建局**里就打完了：r1 的 round_start 跑在 `createGame` 内部
+  //（起手调度已取消），疲劳当场把 1 血的 base 打穿。收口同样要生效。
+  const over = createGame(rules, [[], []], 0x51ee, { shuffle: false, firstPlayer: 0 });
 
-  const opened = startMatch(start);
-
-  expect(opened.state.winner).toBe(1); // 先手方 p0 先抽、先疲劳、先归零
-  expect(opened.state.phase).toBe("over");
+  expect(over.winner).toBe(1); // 先手方 p0 先抽、先疲劳、先归零
+  expect(over.phase).toBe("over");
   // ★ 这里修复前是 1：一条属于**已经结束**的对局的 `act.hit` 跟着状态进快照 / 投影 /
   //   回放，之后任何一次 `resolve()` / `resume()` 都会把它弹出来执行一次。
-  expect(opened.state.stack).toEqual([]);
-  expect(opened.state.eventLog).toEqual([]);
+  expect(over.stack).toEqual([]);
+  expect(over.eventLog).toEqual([]);
 });
 
 test("认输同样收口到清栈（两个写 winner 的站点共用 advancePhases 这一处）", () => {

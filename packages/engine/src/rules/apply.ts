@@ -204,9 +204,6 @@ function checkIntent(
       // 也不要求持有 `priority` —— 认输本来就是"我不想等到轮到我了"。
       return null;
 
-    case "mulligan":
-      return state.phase === "mulligan" ? checkMulligan(state, intent.toss) : "wrong_phase";
-
     case "deploy":
       return state.phase === "deploy" ? checkDeploy(state, intent.picks) : "wrong_phase";
 
@@ -361,39 +358,6 @@ function openColorsOf(state: GameState, player: PlayerId, cards: CardLookup | un
     }
   }
   return open;
-}
-
-/**
- * `mulligan` 的负载校验：每一张要换掉的牌都得**在那一方自己的手里**，且不重复。
- *
- * 重复（同一张牌换两次）判 `invalid_choice`：它不是"实体不存在"也不是"区域不对"，
- * 而是这次**选择本身**不合法 —— 放过去会让那一方多补一张牌，凭空多牌。
- */
-function checkMulligan(
-  state: GameState,
-  toss: readonly [readonly number[], readonly number[]],
-): IllegalReason | null {
-  for (const player of PLAYER_IDS) {
-    const cards = toss[player];
-    const hand = zoneKey(player, "hand");
-    for (let i = 0; i < cards.length; i += 1) {
-      const id = cards[i];
-      if (id === undefined) {
-        continue;
-      }
-      const card = getEntity(state, id);
-      if (card === undefined) {
-        return "unknown_entity";
-      }
-      if (card.zone !== hand) {
-        return "wrong_zone";
-      }
-      if (cards.indexOf(id) !== i) {
-        return "invalid_choice";
-      }
-    }
-  }
-  return null;
 }
 
 /**

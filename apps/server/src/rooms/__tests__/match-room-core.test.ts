@@ -40,11 +40,6 @@ function send(core: MatchRoomCore, playerId: string, intent: Record<string, unkn
   core.receive(playerId, { ...intent, version: 1, seq: core.state.seq });
 }
 
-function open(core: MatchRoomCore): void {
-  send(core, "p0", { t: "mulligan", toss: [] });
-  send(core, "p1", { t: "mulligan", toss: [] });
-}
-
 describe("MatchRoomCore service outlet", () => {
   test("rejects an invalid constructed deck before creating the game", () => {
     const hero = defineCard({
@@ -257,13 +252,15 @@ describe("MatchRoomCore service outlet", () => {
     const core = new MatchRoomCore(smallOptions());
     core.join("p0", p0);
     core.join("p1", client("s1"));
-    core.receive("p0", { t: "mulligan", seq: 0, toss: [] });
+    core.receive("p0", { t: "pass", seq: 0 });
     expect(p0.messages.at(-1)).toMatchObject({ t: "rejected", code: "protocol_mismatch" });
-    core.receive("p0", { t: "mulligan", version: 1, seq: 99, toss: [] });
+    core.receive("p0", { t: "pass", version: 1, seq: 99 });
     expect(p0.messages.at(-1)).toMatchObject({ t: "rejected", code: "stale_seq" });
-    core.receive("p0", { t: "mulligan", version: 1, seq: 0, toss: ["bad-id"] });
+    core.receive("p0", { t: "play_card", version: 1, seq: 0, card: "bad-id" });
     expect(p0.messages.at(-1)).toMatchObject({ t: "rejected", code: "unknown_intent" });
-    expect(core.state.phase).toBe("mulligan");
+    // 三条全被挡在 apply() 之前：状态一步都没走。
+    expect(core.state.phase).toBe("actions");
+    expect(core.state.seq).toBe(0);
   });
 
   test("revalidates priority and keeps state unchanged", () => {
@@ -272,7 +269,6 @@ describe("MatchRoomCore service outlet", () => {
     const core = new MatchRoomCore(smallOptions());
     core.join("p0", p0);
     core.join("p1", p1);
-    open(core);
     const before = JSON.stringify(core.state);
     send(core, "p1", { t: "pass" });
     expect(JSON.stringify(core.state)).toBe(before);
@@ -295,33 +291,10 @@ describe("MatchRoomCore service outlet", () => {
     core.join("p0", original);
     core.join("p1", opponent);
     core.markDisconnected("p0");
-    send(core, "p1", { t: "mulligan", toss: [] });
+    send(core, "p1", { t: "pass" });
     expect(opponent.messages.at(-1)).toMatchObject({ t: "rejected", code: "match_paused" });
     core.markReconnected("p0", replacement);
     expect(replacement.messages.at(-1)).toMatchObject({ t: "snapshot", playerId: "p0" });
-  });
-
-  test("invalid secret submission does not erase honest pending mulligan", () => {
-    const p0 = client("p0c");
-    const p1 = client("p1c");
-    const core = new MatchRoomCore(smallOptions());
-    core.join("p0", p0);
-    core.join("p1", p1);
-    send(core, "p0", { t: "mulligan", toss: [] });
-    send(core, "p1", { t: "mulligan", toss: [999] });
-    expect(p1.messages.at(-1)).toMatchObject({ t: "rejected", code: "unknown_entity" });
-    send(core, "p1", { t: "mulligan", toss: [] });
-    expect(core.state.phase).toBe("actions");
-    expect(core.state.seq).toBe(1);
-  });
-
-  test("secret mulligan timeout supplies missing empty choices", () => {
-    const core = new MatchRoomCore(smallOptions());
-    core.join("p0", client("s0"));
-    core.join("p1", client("s1"));
-    send(core, "p0", { t: "mulligan", toss: [] });
-    core.timeoutAction();
-    expect(core.state.phase).toBe("actions");
   });
 
   test("deploy choices aggregate without leaking and invalid retry preserves honest choice", () => {
@@ -352,7 +325,6 @@ describe("MatchRoomCore service outlet", () => {
     });
     core.join("p0", p0);
     core.join("p1", p1);
-    open(core);
     expect(core.state.phase).toBe("deploy");
     const p0Hero = core.state.zones["p0:fountain"][0];
     const p1Hero = core.state.zones["p1:fountain"][0];
@@ -393,7 +365,6 @@ describe("MatchRoomCore service outlet", () => {
     });
     core.join("p0", client("a"));
     core.join("p1", client("b"));
-    open(core);
     core.timeoutAction();
     expect(core.state.phase).toBe("actions");
     expect(core.state.slots[0][0]).not.toBeNull();
@@ -476,15 +447,15 @@ describe("MatchRoomCore service outlet", () => {
     );
     core.join("p0", client("s0"));
     core.join("p1", client("s1"));
-    open(core);
     expect(core.state.priority).toBe(0);
-    expect(scheduled).toHaveLength(2);
-    const active = scheduled[1];
+    // 双方入座即武装第一个行动计时器：建局已经把对局带到 r1 的 actions。
+    expect(scheduled).toHaveLength(1);
+    const active = scheduled[0];
     expect(active?.cleared).toBe(false);
 
     send(core, "p1", { t: "pass" });
 
-    expect(scheduled).toHaveLength(2);
+    expect(scheduled).toHaveLength(1);
     expect(active?.cleared).toBe(false);
     expect(core.state.priority).toBe(0);
   });

@@ -13,7 +13,8 @@
 //   initiative.ts       先手的四种策略 + 首回合随机掷（v2 §6 / §36）
 //   phase.ts            ★ 相位机本体：round_start / deploy / actions / combat / round_end
 //   combat.ts           ★ 战斗第 ②③④ 步：快照 / 逐条应用（旁路管线）/ 统一死亡（v2 §4.2）
-//   create-game.ts      createGame + shuffleZone + 发起手牌（"建局期消耗 RNG"的唯一收口）
+//   create-game.ts      createGame + shuffleZone + 发起手牌 + 推起第 1 回合
+//                       （"建局期消耗 RNG"的唯一收口）
 //   apply.ts            apply —— 校验 → clone → 记账入栈 → resolve → 推进相位 → 回执
 //   run-match.ts        runMatch —— {seed, decks, intents} 三元组的求值器（架构 §6.1 用它）
 //
@@ -21,7 +22,7 @@
 // M3 的边界
 // ═══════════════════════════════════════════════════════════════════════════
 // **相位机是完整的 v2.1 形态**（里程碑 M3 第 1 项要求一次做到，不分两步）：
-// `mulligan → round_start → deploy(若有) → actions ⇄ → combat → round_end → …`，
+// `round_start → deploy(若有) → actions ⇄ → combat → round_end → …`（起手调度已取消），
 // 水晶回满与上限递增、行动交替与双 pass、先手四策略、`playerActions` 恒关校验，全部落地。
 //
 // **战斗五步也完整**（v2 §4.2）：`combat.ts` 的快照 → 逐条应用 → 统一死亡，

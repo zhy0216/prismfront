@@ -60,9 +60,9 @@ import {
   setFace,
   setFlag,
   slotOf,
-  startMatch,
   tagOf,
 } from "../../testkit/index.ts";
+import { legalActions } from "../../view/index.ts";
 import type { ApplyResult, DeployPick } from "../index.ts";
 import {
   apply,
@@ -123,12 +123,14 @@ const HERO_NAMES: readonly [readonly CardId[], readonly CardId[]] = [
 
 /** 建一局带英雄的对战，停在第 1 回合的 `deploy` 相位。 */
 function heroGame(deps: ResolveDeps = HERO_DEPS): GameState {
-  const start = createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x11e0, {
+  // `deps` 也给建局：r1 的 round_start 跑在 `createGame` 内部（起手调度已取消），
+  // 不传的话这一局的第 1 回合会由缺省 handler 表跑。
+  return createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x11e0, {
     shuffle: false,
     firstPlayer: 0,
     heroes: HERO_NAMES,
+    deps,
   });
-  return startMatch(start, deps).state;
 }
 
 /**
@@ -505,12 +507,12 @@ const TRIO_NAMES: readonly [readonly CardId[], readonly CardId[]] = [
 
 /** 建一局每方三名英雄的对战，停在第 1 回合的 `deploy` 相位。 */
 function trioGame(): GameState {
-  const start = createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x71e5, {
+  return createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x71e5, {
     shuffle: false,
     firstPlayer: 0,
     heroes: TRIO_NAMES,
+    deps: TRIO_DEPS,
   });
-  return startMatch(start, TRIO_DEPS).state;
 }
 
 /** 推进到下一个回合的第一个等待相位（`deploy` 或 `actions`）。 */
@@ -650,6 +652,38 @@ test("★ 复活：r3 阵亡的英雄在 r5 的 deploy 相位回归 —— 恰�
   expect([slotOf(back, idAt(heroes, 1)), slotOf(back, idAt(heroes, 2))]).toEqual([1, 2]);
 });
 
+test("legalActions.deploy：与 deployCountFor / deployableHeroes 权威口径一致", () => {
+  // 零规则客户端唯一的部署输入就是这个字段：数量或名单一旦与 apply 的校验漂移，
+  // 客户端会拿着"看似合法"的 picks 反复被拒（PvE 自动座位曾因此死循环）。
+  // r1 的 deploy 相位：排期 2 名、泉里 3 名到期 —— required 报 2、heroes 报全部 3 名。
+  const r1 = trioGame();
+  const legalR1 = legalActions(r1, 0, TRIO_DEPS);
+  expect(legalR1.deploy.required).toBe(2);
+  expect(legalR1.deploy.heroes).toEqual(getZone(r1, 0, "fountain"));
+
+  // 非 deploy 相位一律 {0, []}：actions 里报出名额只会诱导客户端在错误相位提交。
+  const afterR1 = deployHeroes(
+    r1,
+    [
+      [0, 1],
+      [0, 1],
+    ],
+    TRIO_DEPS,
+  ).state;
+  expect(afterR1.phase).toBe("actions");
+  expect(legalActions(afterR1, 0, TRIO_DEPS).deploy).toEqual({ required: 0, heroes: [] });
+
+  // 复活回合（r3 阵亡 → r5 回归）：排期表恒 0，required 只来自复活那一支。
+  const { state, heroes, foe } = deployedTrio();
+  const fallen = idAt(heroes, 0);
+  const dead = runActs(state, [hit(fallen, 9)], foe, TRIO_DEPS).state;
+  const r5 = toNextRound(toNextRound(dead));
+  expect([r5.round, r5.phase]).toEqual([5, "deploy"]);
+  expect(legalActions(r5, 0, TRIO_DEPS).deploy).toEqual({ required: 1, heroes: [fallen] });
+  // 对面没人要上：required 0、heroes 空 —— 但仍要提交一条空 picks 才能聚合。
+  expect(legalActions(r5, 1, TRIO_DEPS).deploy).toEqual({ required: 0, heroes: [] });
+});
+
 test("复活重部署：伤害 / 附魔 / 标志位都不跟过来（`firedOnce` 是唯一例外）", () => {
   const { state, heroes, foe } = deployedTrio();
   const fallen = idAt(heroes, 0);
@@ -735,12 +769,12 @@ test("★ respawnDelay: 0 —— 复活公式读配置，且 r2 的排期名额�
     ...DEFAULT_RULES,
     heroes: { ...DEFAULT_RULES.heroes, respawnDelay: 0 },
   };
-  const start = createGame(rules, [makeTestDeck("A"), makeTestDeck("B")], 0x9d00, {
+  const r1 = createGame(rules, [makeTestDeck("A"), makeTestDeck("B")], 0x9d00, {
     shuffle: false,
     firstPlayer: 0,
     heroes: TRIO_NAMES,
+    deps: TRIO_DEPS,
   });
-  const r1 = startMatch(start, TRIO_DEPS).state;
   const fallen = heroInFountain(r1, 0, 0);
   const foe = heroInFountain(r1, 1, 0);
   const afterR1 = deployHeroes(
@@ -1026,12 +1060,12 @@ const TWIN_NAMES: readonly [readonly CardId[], readonly CardId[]] = [
 ];
 
 test("★ 色门只看颜色不看归属：同色两名英雄，死一名照样打得出那个颜色的牌", () => {
-  const start = createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x5c01, {
+  const r1 = createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x5c01, {
     shuffle: false,
     firstPlayer: 0,
     heroes: TWIN_NAMES,
+    deps: TWIN_DEPS,
   });
-  const r1 = startMatch(start, TWIN_DEPS).state;
   const first = heroInFountain(r1, 0, 0);
   const second = heroInFountain(r1, 0, 1);
   const foe = heroInFountain(r1, 1, 0);
@@ -1106,12 +1140,12 @@ const RG_FUSION: Card = scriptCard(
 const SCHEDULE_DEPS: ResolveDeps = cardDeps([...TRIO_HEROES, RED_CARD, GREEN_CARD, RG_FUSION]);
 
 test("★ 第三色要等 r2：r1 只部署两色 ⇒ 绿牌与红绿融合卡当回合打不出", () => {
-  const start = createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x3c01, {
+  const r1 = createGame(DEFAULT_RULES, [makeTestDeck("A"), makeTestDeck("B")], 0x3c01, {
     shuffle: false,
     firstPlayer: 0,
     heroes: TRIO_NAMES,
+    deps: SCHEDULE_DEPS,
   });
-  const r1 = startMatch(start, SCHEDULE_DEPS).state;
   const green = heroInFountain(r1, 0, 2);
   // 红蓝上场（排期第一项 = 2 名），绿留在泉里。p1 的两名摆到 7/8 号格，不搅进读数。
   const state = deployHeroes(

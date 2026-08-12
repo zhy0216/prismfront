@@ -42,22 +42,19 @@ import type { ZoneKey } from "./zone.ts";
  * v2.1 §11.3 再插入 `deploy`，最终序列是：
  *
  * ```
- * mulligan → round_start → deploy(若有) → actions → combat → round_end → round_start → …
- *                                                                       ↘ over
+ * round_start → deploy(若有) → actions → combat → round_end → round_start → …
+ *                                                            ↘ over
  * ```
  *
  * 这里取**并集**，因为 M2 的任务是「状态模型要能容纳」；相位机本身是 M3
  * （里程碑 M3 明确要求一次做到 v2.1 形态，不分两步）。
+ *
+ * ★ **本作没有起手调度**：v2 §2.1 的 `mulligan` 被整条去掉了，建局发完起手牌就直接
+ *   进第 1 回合（`rules/create-game.ts`）。它不是"暂时没做"而是**规则上不存在**，
+ *   所以相位表里也不留这个名字 —— 留着就会让投影、协议、客户端各自再判一次
+ *   "要不要显示调度界面"，而那是一个永远为假的分支。
  */
-export const PHASES = [
-  "mulligan",
-  "round_start",
-  "deploy",
-  "actions",
-  "combat",
-  "round_end",
-  "over",
-] as const;
+export const PHASES = ["round_start", "deploy", "actions", "combat", "round_end", "over"] as const;
 
 export type Phase = (typeof PHASES)[number];
 

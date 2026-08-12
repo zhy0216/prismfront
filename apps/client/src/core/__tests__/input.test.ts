@@ -25,7 +25,13 @@ test("input emits only server-legal moves with authoritative seq", () => {
     card: null,
     slot: null,
   } as const;
-  const legal: LegalMoves = { player: 0, actions: [action, pass], playCard: [action], pass };
+  const legal: LegalMoves = {
+    player: 0,
+    actions: [action, pass],
+    playCard: [action],
+    pass,
+    deploy: { required: 0, heroes: [] },
+  };
   const input = new IntentController({ send: (intent) => sent.push(intent) }, 0);
   input.sync(17, legal);
   input.beginCard(9);

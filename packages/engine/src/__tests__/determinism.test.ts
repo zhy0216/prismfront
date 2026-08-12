@@ -56,7 +56,7 @@ import type { Intent, RunMatchOptions } from "../rules/index.ts";
 import { apply, createGame, DEFAULT_RULES, runMatch } from "../rules/index.ts";
 import type { EntityData, GameState } from "../state/index.ts";
 import { getEntity, getZone } from "../state/index.ts";
-import { handOf, passOnce, putInHand, setFace, startMatch, strikeNow } from "../testkit/index.ts";
+import { handOf, passOnce, putInHand, setFace, strikeNow } from "../testkit/index.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 一、hash(state) —— 稳定的结构化哈希
@@ -349,22 +349,21 @@ function setup(state: GameState): void {
 }
 
 /**
- * 一局完整的意图流：起手调度 → 三轮打牌 → 双 pass 进战斗 → 跨两个回合，
+ * 一局完整的意图流：三轮打牌 → 双 pass 进战斗 → 跨两个回合，
  * 中间夹一条**非法意图**。
  *
  * 逐条对应相位机的一条性质，改动它之前先看这份账：
- *   索引 0        起手调度（双方都不换）→ 相位机跑完 r1 的 round_start
- *   索引 1..4     行动交替：p0 / p1 轮流打牌，每次 `priority` 换手
- *   索引 5        **非法**（这张牌已经在场上）→ `wrong_zone`。被拒的路径也必须确定
+ *   索引 0..3     行动交替：p0 / p1 轮流打牌，每次 `priority` 换手
+ *                 （r1 的 round_start 已经由 `createGame` 跑掉，见 rules/create-game.ts）
+ *   索引 4        **非法**（这张牌已经在场上）→ `wrong_zone`。被拒的路径也必须确定
  *                 （rules/run-match.ts：非法意图记进 rejected，不中断）
- *   索引 6..8     ★ **pass 不锁定**：p0 pass 之后 p1 照样能打牌，计数清零，p0 又能再打
- *   索引 9..10    双 pass → combat → round_end → r2
- *   索引 11..12   r2 再一次双 pass → r3（此时 initiative 已经轮换过一次）
+ *   索引 5..7     ★ **pass 不锁定**：p0 pass 之后 p1 照样能打牌，计数清零，p0 又能再打
+ *   索引 8..9     双 pass → combat → round_end → r2
+ *   索引 10..11   r2 再一次双 pass → r3（此时 initiative 已经轮换过一次）
  *
  * 六个参战单位由 `setup` 强行塞进手牌，所以每一条 `play_card` 在**任何种子下**都合法。
  */
 const INTENTS: readonly Intent[] = [
-  { t: "mulligan", player: 0, toss: [[], []] },
   { t: "play_card", player: 0, card: P0_UNIT_A, slot: 0 },
   { t: "play_card", player: 1, card: P1_UNIT_A, slot: 0 },
   { t: "play_card", player: 0, card: P0_UNIT_B, slot: 1 },
@@ -443,13 +442,14 @@ test("同 seed 同意图序列 → 终局状态哈希一致", () => {
 
   // ── 这一局真的在做功 ─────────────────────────────────────────────────────
   // 不加这一段，两个"什么都没发生"的空状态也能让上面的断言全绿。
-  // 三个回合 × 双方：3 次 round_start（各发一次水晶、抽一张）、2 次战斗、6 次上场、5 次 pass。
-  expect(countOf(a.events, "round_began")).toBe(3);
+  // 三个回合 × 双方，但 r1 的 round_start 跑在 `createGame` 内部、事件不下发
+  //（起手调度已取消，见 rules/create-game.ts）⇒ 事件流里只看得到 r2/r3 那两次。
+  expect(countOf(a.events, "round_began")).toBe(2);
   expect(countOf(a.events, "round_ended")).toBe(2);
   expect(countOf(a.events, "combat_began")).toBe(2);
   expect(countOf(a.events, "combat_ended")).toBe(2);
-  expect(countOf(a.events, "crystal_gained")).toBe(6);
-  expect(countOf(a.events, "card_drawn")).toBe(6);
+  expect(countOf(a.events, "crystal_gained")).toBe(4);
+  expect(countOf(a.events, "card_drawn")).toBe(4);
   expect(countOf(a.events, "action_taken")).toBe(6);
   expect(countOf(a.events, "card_played")).toBe(6);
   expect(countOf(a.events, "unit_summoned")).toBe(6);
@@ -459,7 +459,7 @@ test("同 seed 同意图序列 → 终局状态哈希一致", () => {
   expect(countOf(a.events, "struck")).toBe(9);
   expect(countOf(a.events, "damaged")).toBe(9);
   expect(countOf(a.events, "unit_died")).toBe(3);
-  expect(a.rejected).toEqual([{ index: 5, code: "wrong_zone" }]);
+  expect(a.rejected).toEqual([{ index: 4, code: "wrong_zone" }]);
   expect(a.state.seq).toBe(INTENTS.length - 1); // 被拒的那条不推进 seq
   expect(a.state.eventLog).toEqual([]); // 事件不在状态里积压
   // 六个单位都真的站上了战线（双方同索引对齐，v2 §0 规则 1），随后被战斗清掉三个：
@@ -517,7 +517,7 @@ test("反例自检：意图流多一条，第一条测试立刻会红", () => {
  * 一个**局中**状态：双方各有单位在场、有人挂了彩、墓地非空、手牌非空、
  * 随机流已推进、`seq` 非零，且轮到 p0 行动。
  *
- * 取完整意图流的前 6 条（r1 的四次上场 + 那条被拒的），再手工打两次出手 ——
+ * 取完整意图流的前 5 条（r1 的四次上场 + 那条被拒的），再手工打两次出手 ——
  * 出手用 `testkit` 的 `strikeNow` 驱动，走的是与战斗快照**同一条**
  * `act.strike → act.hit` 管线，只是绕开了"哪个相位允许出手"这层外壳。
  * 这里刻意**不**靠战斗阶段来制造伤害：战斗是双向同时结算的，
@@ -526,7 +526,7 @@ test("反例自检：意图流多一条，第一条测试立刻会红", () => {
  * （`damage` 写在实体上、墓地是 `zones` 的重排、`playOrder` 要保留）。
  */
 function woundedMidState(): GameState {
-  const opened = runMatch(matchOptions(SEED, INTENTS.slice(0, 6))).state;
+  const opened = runMatch(matchOptions(SEED, INTENTS.slice(0, 5))).state;
   const killed = strikeNow(opened, P0_UNIT_A, P1_UNIT_A); // 4 打 3/4 → 死
   return strikeNow(killed.state, P1_UNIT_B, P0_UNIT_B).state; // 1 打 2/3 → 剩 2
 }
@@ -693,7 +693,7 @@ test("状态在对局的每个阶段都是纯数据（★ 只查 apply 之后的
   const stages: readonly (readonly [string, GameState])[] = [
     ["建局：createGame 的直接产物", createGame(DEFAULT_RULES, DECKS, SEED)],
     ["建局 + 摆盘：setup 钩子改过的那一份", freshState()],
-    ["一次 apply 之后：起手调度与 round_start 刚写过的状态", startMatch(freshState()).state],
+    ["一次 apply 之后：打牌上场刚写过的状态", passOnce(freshState()).state],
     ["局中：单位在场、有伤害、墓地非空", midGameState()],
     ["挂起：stack 非空、pendingInput 非空", suspendedMidState()],
     ["终局：跑完整条意图流", runMatch(matchOptions(SEED)).state],

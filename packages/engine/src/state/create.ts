@@ -71,7 +71,11 @@ interface EntityInit {
  * - 每方的牌库实体，按传入顺序排在 `p{n}:deck`；
  * - 每方的英雄实体，在 `p{n}:fountain`，`respawnAt = 1`；
  * - 两行空战线，长度 `rules.board.slots`；
- * - `phase = "mulligan"`、`round = 0`、空栈、无挂起点、空事件日志。
+ * - `phase = "round_start"`、`round = 0`、空栈、无挂起点、空事件日志。
+ *
+ * `round = 0` + `phase = "round_start"` 是一个**还没开打**的状态：第 1 回合由
+ * `rules/create-game.ts` 在建局末尾推起来（`beginRound` 把 `round` 加成 1）。
+ * 本函数不消耗 RNG、不发事件，也就不该自己去开回合。
  *
  * 实体 id 的分配顺序是**写死的**（p0 base → p1 base → p0 牌库 → p1 牌库 →
  * p0 英雄 → p1 英雄），因为 id 会进回放；换了顺序，历史回放就对不上。
@@ -148,7 +152,7 @@ export function createInitialState(options: CreateInitialStateOptions): GameStat
     seq: 0,
     rng,
     round: 0,
-    phase: "mulligan",
+    phase: "round_start",
     priority: firstPlayer,
     initiative: firstPlayer,
     firstPasser: null,

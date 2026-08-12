@@ -23,9 +23,6 @@ function waitFor<T>(register: (resolve: (value: T) => void) => void, label: stri
 
 function botIntent(message: ServerMsg, seat: 0 | 1): ClientIntent | null {
   if (message.t !== "snapshot") return null;
-  if (message.view.phase === "mulligan") {
-    return { t: "mulligan", version: 1, seq: message.seq, toss: [] };
-  }
   if (message.view.phase === "deploy") {
     return { t: "deploy", version: 1, seq: message.seq, picks: [] };
   }

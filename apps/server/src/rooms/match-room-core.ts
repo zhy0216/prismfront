@@ -182,12 +182,6 @@ function validPickArray(value: unknown): boolean {
 /** 严格校验 wire shape；不能把坏字段过滤成空选择后当成合法动作。 */
 function isClientIntentShape(wire: Record<string, unknown>): boolean {
   switch (wire.t) {
-    case "mulligan":
-      return (
-        !(wire.toss !== undefined && wire.keep !== undefined) &&
-        (wire.toss === undefined || validIdArray(wire.toss)) &&
-        (wire.keep === undefined || validIdArray(wire.keep))
-      );
     case "deploy":
       return (
         !(wire.picks !== undefined && wire.placements !== undefined) &&
@@ -216,27 +210,6 @@ export function bindClientIntent(wire: unknown, player: PlayerId, state: GameSta
     return null;
   }
   switch (wire.t) {
-    case "mulligan": {
-      const toss = wire.toss !== undefined ? ids(wire.toss) : [];
-      // 早期协议写作 keep；服务端统一转换成引擎的 toss。
-      if (wire.toss === undefined && wire.keep !== undefined) {
-        const kept = new Set(ids(wire.keep));
-        const hand = state.zones[`p${player}:hand`];
-        return {
-          t: "mulligan",
-          player,
-          toss: [
-            player === 0 ? hand.filter((id) => !kept.has(id)) : [],
-            player === 1 ? hand.filter((id) => !kept.has(id)) : [],
-          ],
-        };
-      }
-      return {
-        t: "mulligan",
-        player,
-        toss: [player === 0 ? toss : [], player === 1 ? toss : []],
-      };
-    }
     case "deploy": {
       const value = wire.picks ?? wire.placements;
       const chosenPicks = picks(value);
@@ -274,7 +247,7 @@ function illegalMessage(seq: number, code: WireIllegalReason): RejectedMsg {
  * Colyseus 无关的权威房间状态机。
  *
  * 所有来自客户端的动作最终都经过 `apply()`，即使客户端先前拿到的 legalActions 说它
- * 合法。聚合的 mulligan/deploy 只在双方的秘密选择齐全后产生一条引擎 intent。
+ * 合法。聚合的 deploy 只在双方的秘密选择齐全后产生一条引擎 intent。
  */
 export class MatchRoomCore {
   readonly roomId: string | undefined;
@@ -283,7 +256,6 @@ export class MatchRoomCore {
   readonly deps: ResolveDeps;
   private readonly seats = new Map<string, Seat>();
   private readonly bySeat: [Seat | null, Seat | null] = [null, null];
-  private readonly pendingMulligans = new Map<PlayerId, readonly EntityId[]>();
   private readonly pendingDeploys = new Map<
     PlayerId,
     readonly { readonly hero: EntityId; readonly slot: number }[]
@@ -467,10 +439,6 @@ export class MatchRoomCore {
       this.send(seat, illegalMessage(this.currentState.seq, "unknown_intent"));
       return;
     }
-    if (bound.t === "mulligan") {
-      this.aggregateMulligan(seat, bound.toss[seat.seat] ?? []);
-      return;
-    }
     if (bound.t === "deploy") {
       this.aggregateDeploy(seat, bound.picks[seat.seat] ?? []);
       return;
@@ -491,13 +459,6 @@ export class MatchRoomCore {
       );
       return;
     }
-    if (this.currentState.phase === "mulligan") {
-      for (const player of [0, 1] as const) {
-        if (!this.pendingMulligans.has(player)) this.pendingMulligans.set(player, []);
-      }
-      this.flushMulligans(0);
-      return;
-    }
     if (this.currentState.phase === "deploy") {
       for (const player of [0, 1] as const) {
         if (!this.pendingDeploys.has(player)) {
@@ -514,31 +475,6 @@ export class MatchRoomCore {
         "timeout",
       );
     }
-  }
-
-  private aggregateMulligan(seat: Seat, toss: readonly EntityId[]): void {
-    if (this.currentState.phase !== "mulligan") {
-      this.send(seat, illegalMessage(this.currentState.seq, "wrong_phase"));
-      return;
-    }
-    const invalid = this.validateMulliganForSeat(seat.seat, toss);
-    if (invalid !== null) {
-      this.send(seat, illegalMessage(this.currentState.seq, invalid));
-      return;
-    }
-    this.pendingMulligans.set(seat.seat, [...toss]);
-    this.flushMulligans(seat.seat);
-  }
-
-  private flushMulligans(submittingSeat: PlayerId): void {
-    if (!this.pendingMulligans.has(0) || !this.pendingMulligans.has(1)) return;
-    const intent: Intent = {
-      t: "mulligan",
-      player: submittingSeat,
-      toss: [this.pendingMulligans.get(0) ?? [], this.pendingMulligans.get(1) ?? []],
-    };
-    this.pendingMulligans.clear();
-    this.applyIntent(intent, submittingSeat);
   }
 
   private aggregateDeploy(
@@ -715,22 +651,6 @@ export class MatchRoomCore {
     return this.bySeat.every((seat) => seat?.connected === true);
   }
 
-  private validateMulliganForSeat(
-    player: PlayerId,
-    toss: readonly EntityId[],
-  ): IllegalReason | null {
-    const hand = zoneKey(player, "hand");
-    for (let index = 0; index < toss.length; index += 1) {
-      const id = toss[index];
-      if (id === undefined) continue;
-      const card = getEntity(this.currentState, id);
-      if (card === undefined) return "unknown_entity";
-      if (card.zone !== hand) return "wrong_zone";
-      if (toss.indexOf(id) !== index) return "invalid_choice";
-    }
-    return null;
-  }
-
   private validateDeployForSeat(
     player: PlayerId,
     choices: readonly { readonly hero: EntityId; readonly slot: number }[],
@@ -799,7 +719,6 @@ export class MatchRoomCore {
     if (
       this.currentState.pendingInput === null &&
       this.currentState.phase !== "actions" &&
-      this.currentState.phase !== "mulligan" &&
       this.currentState.phase !== "deploy"
     ) {
       return;

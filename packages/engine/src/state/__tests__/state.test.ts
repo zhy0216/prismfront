@@ -289,9 +289,11 @@ test("建局：两行空战线，长度 = rules.board.slots", () => {
   expect(boardEntities(state, 0)).toHaveLength(0);
 });
 
-test("建局：起点是 mulligan / round 0 / 空栈 / 无挂起点 / 空事件日志", () => {
+test("建局：起点是 round_start / round 0 / 空栈 / 无挂起点 / 空事件日志", () => {
   const state = freshState();
-  expect(state.phase).toBe("mulligan");
+  // `createInitialState` 只摊平，不开回合：第 1 回合由 `createGame` 末尾推起
+  // （起手调度已取消，见 rules/create-game.ts）。
+  expect(state.phase).toBe("round_start");
   expect(state.round).toBe(0);
   expect(state.stack).toHaveLength(0);
   expect(state.pendingInput).toBeNull();

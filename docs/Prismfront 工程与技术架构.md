@@ -482,7 +482,7 @@ engine 启动时用 `opsUsed` 与自己支持的 op 集做一次全集比对，
 ```ts
 // client → server
 export type Intent =
-  | { t: "mulligan";  keep: EntityId[] }
+  // 起手调度已取消：没有 `mulligan` 相位，也就没有对应的 intent。
   | { t: "deploy";    placements: { hero: EntityId; slot: number }[] }  // v2.1 §11.3
   | { t: "play_card"; card: EntityId; target?: EntityId; at?: number; option?: string }
   | { t: "pass" }                                                       // v2 §4.1

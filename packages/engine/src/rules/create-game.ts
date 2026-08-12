@@ -10,26 +10,44 @@
 // 于是"这一局的随机流从哪里开始被推进"只有一个答案。
 //
 // ═══════════════════════════════════════════════════════════════════════════
-// M3：建局期多做了三件事
+// M3：建局期多做了四件事
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. **规则校验**（`validate-config.ts`）—— 放在第一行。`rules` 会被写进状态、
 //    跟着存档与回放一起流传，坏配置必须在这一刻撞墙。
 // 2. **掷首回合先手**（v2 §36：首回合先手随机）。放在建局而不是第一个 `round_start`，
 //    理由见 {@link CreateGameOptions.firstPlayer}。
-// 3. **发起手牌** `rules.deck.startingHand` 张。发完 `phase` 停在 `mulligan`，
-//    等一条 `mulligan` 意图把对局推进到 r1（`rules/phase.ts`）。
+// 3. **发起手牌** `rules.deck.startingHand` 张。
+// 4. **推起第 1 回合**：`advancePhases` 跑完 `round_start`，`phase` 停在第一个等待相位
+//    （有英雄排期就是 `deploy`，否则 `actions`）。
+//
+// ═══════════════════════════════════════════════════════════════════════════
+// ★ 第 4 条为什么落在建局里（起手调度取消之后）★
+// ═══════════════════════════════════════════════════════════════════════════
+// 本作取消了起手调度：从前是「建局停在 `mulligan` → 一条 `mulligan` 意图把对局推进到
+// r1」，那条意图顺带承担了"谁来跑第一个 `round_start`"。它没了之后只剩两个选择：
+//   (a) 建局自己推 —— 返回的状态**永远停在一个等待相位**，谁拿到都能立刻提交意图；
+//   (b) 交出一份停在 `round_start` 的状态，让调用方各自记得再推一次。
+// 取 (a)。(b) 会让"没人能对这份状态做任何事"成为一种合法的中间态，而它要靠
+// 服务端 / CLI / 测试三处各自记得补一行来避免 —— 那种约定迟早会漏。
 //
 // **仍然不发事件**：返回值只有状态，`state.eventLog` 为空。建局期的洗牌与掷先手
 // 因此也不下发 `engine.random_picked` —— 那时还没有观众，客户端拿到的是**整份初始状态**
 // （投影后的，M7），先手是谁、手里是什么牌都从状态里读，不需要事件流复述一遍。
 // 同理起手牌不发 `card_drawn`：那会让 M5 的「每当你抽到一张牌」在开局白白触发一轮。
+//
+// 第 4 条产出的 `round_began` / `crystal_gained` / `card_drawn` 同样**丢掉**，理由一致：
+// 这一段跑完才有第一份快照，客户端从 `round` / `crystals` / 手牌里读得到全部结果。
+// 规则上也丢得干净：此刻场上只有两个 base，没有任何卡面能提供触发器，
+// 第 1 回合的 `round_start` 不可能匹配到「每当回合开始」（`resolve/triggers.ts`）。
 
 import type { BundleId, CardId, EntityId, RulesConfig, ZoneName } from "@prismfront/ir";
-import { moveToZone } from "../handlers/index.ts";
+import { DEFAULT_DEPS, moveToZone } from "../handlers/index.ts";
+import type { ResolveDeps } from "../resolve/index.ts";
 import { createRngState, nextInt } from "../rng/index.ts";
 import type { CreateInitialStateOptions, GameState, PlayerId } from "../state/index.ts";
 import { createInitialState, getEntity, getZone, PLAYER_IDS, zoneKey } from "../state/index.ts";
 import { PLAYER_COUNT } from "./initiative.ts";
+import { advancePhases } from "./phase.ts";
 import { validateRulesConfig } from "./validate-config.ts";
 
 /** {@link createGame} 的可选项。 */
@@ -66,10 +84,19 @@ export interface CreateGameOptions {
    * **一次 RNG 都不消耗**，两个选项都要给。
    */
   readonly shuffle?: boolean;
+  /**
+   * 跑第 1 回合的 `round_start` 用的 handler 表与脚本展开器，缺省 {@link DEFAULT_DEPS}。
+   *
+   * 建局末尾要推一次相位（见 {@link createGame} 的第 4 条），而相位推进会 `resolve()`，
+   * 于是这里也需要 deps。传它的只有一种场合：**这一局本来就用一张自定义的 handler 表**
+   * （回放要按当时的表复现、测试要隔离流水线），此时建局与后续 `apply()` 必须用同一张，
+   * 否则第 1 回合与第 2 回合会由两套 handler 跑出来。
+   */
+  readonly deps?: ResolveDeps;
 }
 
 /**
- * 建一局并返回初始状态。
+ * 建一局并返回**第 1 回合已经开始**的状态（`phase` 停在 `deploy` 或 `actions`）。
  *
  * 参数顺序与架构 §2.3 的 `createGame(rules, decks, seed)` 一致。
  *
@@ -117,6 +144,8 @@ export function createGame(
     }
   }
   dealStartingHands(state);
+  // 第 1 回合就在这里开起来（见文件头第 4 条）。返回的事件**丢掉**，不是漏了。
+  advancePhases(state, options.deps ?? DEFAULT_DEPS);
   return state;
 }
 
@@ -153,9 +182,9 @@ export function shuffleZone(state: GameState, player: PlayerId, zone: ZoneName):
 /**
  * 把牌库顶的一张牌**静默**移进手牌，返回它的 id；牌库空则返回 `null`。
  *
- * 「静默」= **不发事件**。它只服务两个隐藏信息交换的场合：建局发起手牌、
- * 起手调度的补抽（`rules/phase.ts` 的 `applyMulligan`）。对局中的抽牌请走
- * `handlers/draw.ts` 的 `drawOne` —— 那一条会发 `card_drawn`，两者不要混用。
+ * 「静默」= **不发事件**。它只服务一个隐藏信息交换的场合：建局发起手牌。
+ * 对局中的抽牌请走 `handlers/draw.ts` 的 `drawOne` —— 那一条会发 `card_drawn`，
+ * 两者不要混用。
  *
  * **牌库顶 = `zones["p{n}:deck"]` 的下标 0**（`state/create.ts` 的 `decks` 注释：
  * 「下标 0 = 牌堆顶」）。

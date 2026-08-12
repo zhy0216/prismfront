@@ -396,9 +396,6 @@ function automaticIntent(state: GameState): Intent {
       chosen: state.pendingInput.options[0] ?? null,
     };
   }
-  if (state.phase === "mulligan") {
-    return { t: "mulligan", player: 0, toss: [[], []] };
-  }
   if (state.phase === "deploy") {
     const picks = ([0, 1] as const).map((player) => {
       // 名额走 deployCountFor（含复活回场），与 checkDeploy 同一口径——

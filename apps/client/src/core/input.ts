@@ -9,7 +9,6 @@ import type {
 export type InputMode =
   | { readonly kind: "idle" }
   | { readonly kind: "targeting"; readonly card: number }
-  | { readonly kind: "mulligan"; readonly selected: readonly number[] }
   | { readonly kind: "deploy"; readonly picks: readonly DeployPick[] }
   | { readonly kind: "prompt"; readonly request: ProjectedInputRequest }
   | { readonly kind: "committed" };
@@ -40,23 +39,6 @@ export class IntentController {
     this.seq = seq;
     this.legal = legal;
     if (this.state.kind === "committed") this.state = { kind: "idle" };
-  }
-
-  beginMulligan(): void {
-    this.state = { kind: "mulligan", selected: [] };
-  }
-
-  toggleMulligan(card: number): void {
-    if (this.state.kind !== "mulligan") return;
-    const selected = this.state.selected.includes(card)
-      ? this.state.selected.filter((id) => id !== card)
-      : [...this.state.selected, card];
-    this.state = { kind: "mulligan", selected };
-  }
-
-  commitMulligan(): void {
-    if (this.state.kind !== "mulligan") return;
-    this.commit({ t: "mulligan", version: 1, seq: this.seq, toss: this.state.selected });
   }
 
   beginDeploy(): void {

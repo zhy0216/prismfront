@@ -4,12 +4,15 @@
 // 相位序列（一次做到 v2.1 形态，不分两步）
 // ═══════════════════════════════════════════════════════════════════════════
 //
-//   mulligan ─┐
-//             ↓
+//   建局 ─┐
+//         ↓
 //   round_start → deploy(若有) → actions ⇄(行动交替) → combat → round_end ─┐
 //        ↑                                                                 │
 //        └─────────────────────────────────────────────────────────────────┘
 //                                    ↘ over（base 归零 / 认输，任意时刻）
+//
+// 起手调度（v2 §4.1 的 `mulligan`）**本作取消**：建局发完起手牌就由 `create-game.ts`
+// 直接推起第 1 回合，所以相位链的入口是 `round_start` 而不是一个等待相位。
 //
 // 里程碑 M3 第 1 项明确要求**一次做到 v2.1 形态**，理由是 deploy 相位只是多一个 intent
 // 分支（v2.1 §11.3 说服务端聚合双方秘密选择后喂**单个** intent，引擎保持单输入模型），
@@ -32,7 +35,7 @@
 // 自动相位与等待相位
 // ═══════════════════════════════════════════════════════════════════════════
 // `combat` / `round_end` / `round_start` 是**自动相位**：没有对应的玩家意图，
-// 引擎进去就一路跑到下一个等待相位。`mulligan` / `deploy` / `actions` / `over`
+// 引擎进去就一路跑到下一个等待相位。`deploy` / `actions` / `over`
 // 是**等待相位**：停在那里等 `apply()` 的下一条意图。
 // {@link advancePhases} 就是这条"跑到下一个等待相位"的循环，它是本文件的入口。
 //
@@ -62,7 +65,7 @@ import type { CardLookup } from "../eval/index.ts";
 import { playerEntityId } from "../eval/index.ts";
 import type { GameEvent } from "../events/index.ts";
 import { emitEvent } from "../events/index.ts";
-import { drawOne, moveToZone, placeOnSlot } from "../handlers/index.ts";
+import { drawOne, placeOnSlot } from "../handlers/index.ts";
 import type { ResolveDeps, TriggerDeps } from "../resolve/index.ts";
 import { pushActs, queueTriggers, refreshAuras, resolve } from "../resolve/index.ts";
 import type { CtxBindings, EntityData, GameState, PlayerId } from "../state/index.ts";
@@ -79,7 +82,6 @@ import {
   playerData,
 } from "../state/index.ts";
 import { resolveStrikes } from "./combat.ts";
-import { dealTop, shuffleZone } from "./create-game.ts";
 import { nextInitiative } from "./initiative.ts";
 import type { DeployPick, Intent } from "./intent.ts";
 
@@ -144,7 +146,7 @@ export function advancePhases(state: GameState, deps: ResolveDeps): GameEvent[] 
         runStep(state, deps, () => beginRound(state));
         break;
       default:
-        // mulligan / deploy / actions / over —— 等待相位，停在这里。
+        // deploy / actions / over —— 等待相位，停在这里。
         return events;
     }
     for (const event of resolve(state, deps)) {
@@ -905,53 +907,6 @@ export function stripEnchantments(state: GameState, duration: Duration, deps: Tr
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// mulligan（起手调度）
-// ═══════════════════════════════════════════════════════════════════════════
-
-/**
- * 起手调度：把选中的牌塞回牌库 → 洗牌 → 补抽同样张数（v2 §4.1 的 `mulligan` 相位）。
- *
- * 与 deploy 一样是**双方聚合后的单条 intent**（`toss[0]` / `toss[1]` 各是一方要换掉的牌）：
- * 两边都是**同时的秘密选择**，服务端收齐再喂进来，引擎保持单输入模型。
- * 这样也免掉了"先收谁的"这个只会泄露信息、又要额外状态字段记录的问题。
- *
- * 顺序写死 p0 → p1：洗牌**消耗 RNG**，随机流的推进顺序要进回放
- * （与 `create-game.ts` 的建局洗牌同一条理由）。
- *
- * ── ★ 全程不发任何事件 ★ ─────────────────────────────────────────────────
- * 起手牌与调度都属于**建局期的隐藏信息交换**，不是对局中的"抽牌"：
- * - 补抽若发 `card_drawn`，M5 的「每当你抽到一张牌」会在开局白白触发一轮 ——
- *   那是规则错误，不是表现层取舍；
- * - 客户端要看自己的新手牌，从投影后的**状态**里读就够了（M7），
- *   不需要事件流复述一遍。
- * 这与 `createGame` 发起手牌同样不发事件是同一条口径（见 `create-game.ts`）。
- */
-function applyMulligan(
-  state: GameState,
-  toss: readonly [readonly number[], readonly number[]],
-): null {
-  for (const player of PLAYER_IDS) {
-    const cards = toss[player];
-    if (cards.length === 0) {
-      continue;
-    }
-    for (const id of cards) {
-      const card = getEntity(state, id);
-      if (card === undefined) {
-        continue;
-      }
-      moveToZone(state, card, player, "deck");
-    }
-    shuffleZone(state, player, "deck");
-    for (let i = 0; i < cards.length; i += 1) {
-      dealTop(state, player);
-    }
-  }
-  state.phase = "round_start";
-  return null;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 // 意图分发（`apply()` 的记账段）
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -986,8 +941,6 @@ function bookkeepIntent(
   deps: TriggerDeps,
 ): StepActs | null {
   switch (intent.t) {
-    case "mulligan":
-      return applyMulligan(state, intent.toss);
     case "deploy":
       return applyDeploy(state, intent.picks, deps.cards);
     case "play_card": {

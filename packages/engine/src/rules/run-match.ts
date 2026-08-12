@@ -75,12 +75,12 @@ export interface RunMatchResult {
  * 否则回放能复现的东西和线上跑的东西会慢慢分叉。
  */
 export function runMatch(options: RunMatchOptions): RunMatchResult {
-  const state = createGame(
-    options.rules ?? DEFAULT_RULES,
-    options.decks,
-    options.seed,
-    options.game,
-  );
+  // `deps` 也要给建局：`createGame` 末尾自己跑第 1 回合的 `round_start`
+  // （起手调度已取消，见 `create-game.ts`），不传的话这一局的第 1 回合会由缺省
+  // handler 表跑、之后的回合由注入的表跑 —— 一局两套表是最难查的那种漂移。
+  const game: CreateGameOptions =
+    options.deps === undefined ? (options.game ?? {}) : { ...options.game, deps: options.deps };
+  const state = createGame(options.rules ?? DEFAULT_RULES, options.decks, options.seed, game);
   options.setup?.(state);
 
   const deps = options.deps;

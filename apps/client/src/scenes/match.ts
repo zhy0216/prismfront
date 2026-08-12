@@ -30,6 +30,7 @@ import {
   SLOT_W,
   worldPointToSlot,
 } from "../core/layout.ts";
+import { illegalReasonText } from "../core/messages.ts";
 import { configureDesignCamera, RENDER_DENSITY, TEXT_SAFE_PADDING } from "../core/rendering.ts";
 import { BUS_EVENTS, MATCH_BUS } from "./match-bus.ts";
 
@@ -130,6 +131,8 @@ export class MatchScene extends Scene {
     !new URLSearchParams(location.search).has("hotseat");
   private lastLegal: SnapshotMsg["legal"] | null = null;
   private endLabel!: GameObjects.Text;
+  private notice!: GameObjects.Text;
+  private noticeTimer: { remove(dispatchCallback?: boolean): void } | null = null;
 
   constructor(transport?: Transport) {
     super("MatchScene");
@@ -154,6 +157,18 @@ export class MatchScene extends Scene {
       // the centre title bleed through the end-of-match message.
       .setDepth(1_000)
       .setVisible(false);
+    // 出牌被拒/被锁的原因浮层：位于己方战线与手牌之间，短暂显示后自动消失。
+    this.notice = this.add
+      .text(DESIGN_WIDTH / 2, 796, "", {
+        color: "#ffd9a0",
+        backgroundColor: "#101522ee",
+        fontSize: "24px",
+        padding: { x: 18, y: 10 },
+        resolution: RENDER_DENSITY,
+      })
+      .setOrigin(0.5)
+      .setDepth(950)
+      .setVisible(false);
     this.drawBoard();
     this.director = new Director(new PhaserRenderContext(this));
     document.body.dataset.directorReady = "true";
@@ -173,11 +188,7 @@ export class MatchScene extends Scene {
       BUS_EVENTS.input,
       (action: { kind: string; hero?: number; value?: number | string | null }) => {
         if (action.kind === "pass") this.intent?.pass();
-        else if (action.kind === "mulligan") {
-          this.intent?.commitMulligan();
-        } else if (action.kind === "toggle-mulligan" && typeof action.value === "number") {
-          this.intent?.toggleMulligan(action.value);
-        } else if (
+        else if (
           action.kind === "deploy-place" &&
           typeof action.hero === "number" &&
           typeof action.value === "number"
@@ -259,8 +270,6 @@ export class MatchScene extends Scene {
       this.view = message.view;
       this.lastLegal = message.legal;
       this.intent?.sync(message.seq, message.legal);
-      if (message.view.phase === "mulligan" && this.intent?.mode.kind === "idle")
-        this.intent.beginMulligan();
       if (message.view.phase === "deploy" && this.intent?.mode.kind === "idle") {
         this.intent.beginDeploy();
       }
@@ -298,28 +307,18 @@ export class MatchScene extends Scene {
   private autoAct(message: Extract<ServerMsg, { t: "snapshot" }>): void {
     const key = `${message.seq}:${message.view.phase}:${message.view.priority}:${this.viewer}`;
     if (key === this.autoActed || this.intent === null) return;
-    if (message.view.phase === "mulligan") {
-      this.autoActed = key;
-      if (this.intent.mode.kind !== "mulligan") this.intent.beginMulligan();
-      this.intent.commitMulligan();
-      return;
-    }
     if (message.view.phase === "deploy") {
       this.autoActed = key;
       if (this.intent.mode.kind !== "deploy") this.intent.beginDeploy();
-      const available = message.view.zones[`p${this.viewer}:fountain`] ?? [];
-      const count = message.view.rules.heroes.deploySchedule[message.view.round - 1] ?? 0;
-      const eligible = available.filter((id) => {
-        const entity = message.view.entities[id];
-        return (
-          entity !== undefined &&
-          "respawnAt" in entity &&
-          (entity.respawnAt ?? 0) <= message.view.round
-        );
-      });
-      for (let index = 0; index < Math.min(count, eligible.length); index += 1) {
-        const id = eligible[index];
-        if (id !== undefined) this.intent.placeHero(id, index);
+      // 数量与名单以 legal.deploy 为准（复活名额不在排期表里）；放到最靠左的空格。
+      const empty: number[] = [];
+      for (const [slot, occupant] of (message.view.slots[this.viewer] ?? []).entries()) {
+        if (occupant === null) empty.push(slot);
+      }
+      const picked = message.legal.deploy.heroes.slice(0, message.legal.deploy.required);
+      for (const [index, hero] of picked.entries()) {
+        const slot = empty[index];
+        if (slot !== undefined) this.intent.placeHero(hero, slot);
       }
       this.intent.commitDeploy();
       return;
@@ -491,6 +490,16 @@ export class MatchScene extends Scene {
         card.setData("dragging", false);
         const slot = worldPointToSlot("friendly", pointer.worldX, pointer.worldY);
         const played = slot !== null && (this.intent?.playAt(slot) ?? false);
+        // 玩家明确把牌放到了某个格子却没打出去：把引擎的拒绝理由翻译出来，
+        // 否则色门/水晶不足只表现为"牌自己弹回去了"。
+        if (!played && slot !== null) {
+          const move = this.lastLegal?.playCard.find((entry) => entry.card === id);
+          if (move !== undefined && move.legal === false) {
+            this.showNotice(illegalReasonText(move));
+          } else if (move?.legal === true && !move.slots.includes(slot)) {
+            this.showNotice("这张牌不能放到该格");
+          }
+        }
         this.resetDropTargets();
         this.tweens.killTweensOf(card);
         if (played && slot !== null) {
@@ -522,12 +531,9 @@ export class MatchScene extends Scene {
       });
       const legal = this.lastLegal?.playCard.find((move) => move.card === id);
       if (legal?.legal === false) {
-        card
-          .setAlpha(0.45)
-          .setData(
-            "tooltip",
-            legal.reason === "color_locked" ? "缺少对应色光源" : String(legal.reason ?? "不可用"),
-          );
+        const reason = illegalReasonText(legal);
+        card.setAlpha(0.45).setData("tooltip", reason);
+        card.on("pointerover", () => this.showNotice(reason));
       }
       this.handObjects.push(card);
     }
@@ -586,5 +592,14 @@ export class MatchScene extends Scene {
     for (const slot of this.friendlySlots.values()) {
       slot.setFillStyle(SLOT_FILL, 0.65).setStrokeStyle(2, SLOT_STROKE);
     }
+  }
+
+  private showNotice(text: string): void {
+    if (text === "") return;
+    this.noticeTimer?.remove(false);
+    this.notice.setText(text).setVisible(true);
+    // 浏览器冒烟测试与本仓其它可观测状态一样走 body dataset。
+    document.body.dataset.lastNotice = text;
+    this.noticeTimer = this.time.delayedCall(2_400, () => this.notice.setVisible(false));
   }
 }

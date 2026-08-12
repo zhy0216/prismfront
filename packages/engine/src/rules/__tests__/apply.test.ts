@@ -18,7 +18,7 @@ import type { HandlerTable, ResolveDeps } from "../../resolve/index.ts";
 import { pushAct, ResolutionLoopError, suspend } from "../../resolve/index.ts";
 import type { GameState } from "../../state/index.ts";
 import { getEntity } from "../../state/index.ts";
-import { expectOk, handOf, playCard, setFace, startMatch } from "../../testkit/index.ts";
+import { expectOk, handOf, playCard, setFace } from "../../testkit/index.ts";
 import type { Intent } from "../index.ts";
 import { apply, createGame } from "../index.ts";
 
@@ -57,8 +57,7 @@ function boardState(): GameState {
   setFace(start, P0_CARD, { atk: 3, health: 9, cost: 0 });
   setFace(start, P1_CARD, { atk: 1, health: 9, cost: 0 });
 
-  const opened = startMatch(start).state;
-  const a = playCard(opened, P0_CARD, 0).state;
+  const a = playCard(start, P0_CARD, 0).state;
   return playCard(a, P1_CARD, 0).state;
 }
 
@@ -239,7 +238,7 @@ test("play_card：被偷来的牌（owner 是对手）落在**控制者**的战�
 
 test("concede：任意相位任意一方都能认输，对手直接获胜且不发事件", () => {
   const fresh = createGame(RULES, [DECK, DECK], 1, { shuffle: false, firstPlayer: 0 });
-  // mulligan 相位（还没进第 1 回合）就能认输。
+  // 第 1 回合的第一个等待相位就能认输（认输在任何相位都合法）。
   const early = expectOk(apply(fresh, { t: "concede", player: 1 }));
   expect(early.events).toEqual([]); // v2 §5 没有"对局结束"事件，胜负由 state.winner 承载
   expect(early.state.winner).toBe(0);

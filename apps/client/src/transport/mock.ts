@@ -33,7 +33,7 @@ function emptyLegal(player: PlayerId): LegalMoves {
     missingColors: [],
     slots: [],
   };
-  return { player, actions: [pass], playCard: [], pass };
+  return { player, actions: [pass], playCard: [], pass, deploy: { required: 0, heroes: [] } };
 }
 
 function syntheticView(replay: GoldenReplay, _seat: PlayerId, seq: number): PlayerView {

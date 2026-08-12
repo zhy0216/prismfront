@@ -83,7 +83,7 @@ test("★ 校验点在 createGame 的第一行：坏配置连状态都造不出�
     expect([kind, caught instanceof RulesConfigError]).toEqual([kind, true]);
   }
   // 对照组：默认白名单照常建局。
-  expect(createGame(VALID, [[], []], 1).phase).toBe("mulligan");
+  expect(createGame(VALID, [[], []], 1).phase).toBe("actions");
 });
 
 test("playerActions 的另外两种非法形态：空白名单、域外取值", () => {

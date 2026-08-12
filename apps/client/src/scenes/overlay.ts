@@ -17,6 +17,7 @@ import {
   DESIGN_WIDTH,
   worldPointToSlot,
 } from "../core/layout.ts";
+import { handColorHint } from "../core/messages.ts";
 import { configureDesignCamera, RENDER_DENSITY, TEXT_SAFE_PADDING } from "../core/rendering.ts";
 import cardsBundle from "../generated/cards.client.json";
 import { BUS_EVENTS, MATCH_BUS } from "./match-bus.ts";
@@ -160,18 +161,14 @@ export class OverlayScene extends Scene {
         fontSize: "20px",
         padding: TEXT_SAFE_PADDING,
         resolution: RENDER_DENSITY,
+        // 卡架从 ~512 设计像素起铺开，提示文案只能用左侧这一条窄区，长句折行。
+        wordWrap: { width: 450, useAdvancedWrap: true },
       })
       .setVisible(false);
 
     MATCH_BUS.on(BUS_EVENTS.snapshot, (message: SnapshotMsg) => {
       const phase = message.view.phase;
-      if (phase === "mulligan") {
-        const hand = message.view.zones[`p${message.legal.player}:hand`] ?? [];
-        this.show("选择起手调度", [
-          ...hand.map((id) => ({ label: `换 ${id}`, kind: "toggle-mulligan", value: id })),
-          { label: "确认", kind: "mulligan", value: null },
-        ]);
-      } else if (phase === "deploy") {
+      if (phase === "deploy") {
         this.showDeploy(message);
       } else {
         this.hide();
@@ -196,7 +193,25 @@ export class OverlayScene extends Scene {
     this.label.setVisible(false);
     this.deploySurface.setVisible(true);
     this.deployTitle.setVisible(true);
-    this.deployHint.setVisible(true);
+    // 手牌颜色摘要放在部署提示里：色门规则下，选哪两名英雄决定哪一色手牌打得出，
+    // 不提示的话玩家部署完才发现整手牌被锁。
+    const hand = message.view.zones[`p${message.legal.player}:hand`] ?? [];
+    const counts = new Map<string, number>();
+    for (const id of hand) {
+      const entity = message.view.entities[id];
+      if (entity === undefined || entity.cardId === null) continue;
+      for (const color of cardDataFor(entity.cardId, entity.tags).colors ?? []) {
+        counts.set(color, (counts.get(color) ?? 0) + 1);
+      }
+    }
+    const hint = handColorHint(counts);
+    this.deployHint
+      .setText(
+        hint === ""
+          ? "把英雄拖到己方格子，完成后点击确认"
+          : `把英雄拖到己方格子，完成后点击确认\n${hint}`,
+      )
+      .setVisible(true);
 
     if (this.deploySeq !== message.view.seq) {
       this.clearDeployObjects();
@@ -211,17 +226,10 @@ export class OverlayScene extends Scene {
   }
 
   private createDeployCards(message: SnapshotMsg): void {
-    const fountain = message.view.zones[`p${message.legal.player}:fountain`] ?? [];
-    const eligible = fountain.filter((id) => {
-      const entity = message.view.entities[id];
-      return (
-        entity !== undefined &&
-        entity.cardId !== null &&
-        (entity.respawnAt ?? 0) <= message.view.round
-      );
-    });
-    const quota = message.view.rules.heroes.deploySchedule[message.view.round - 1] ?? 0;
-    this.deployRequired = Math.min(quota, eligible.length);
+    // 资格与数量都以服务端 legal.deploy 为准：排期只覆盖首次入场，复活名额另算，
+    // 客户端照 view 自算会在复活回合把 required 算成 0，提交后被 apply 拒绝。
+    const eligible = message.legal.deploy.heroes;
+    this.deployRequired = message.legal.deploy.required;
 
     const contentWidth =
       eligible.length * DEPLOY_CARD_WIDTH + Math.max(0, eligible.length - 1) * DEPLOY_CARD_GAP;
@@ -305,10 +313,17 @@ export class OverlayScene extends Scene {
     card.setData("dragging", false).setRotation(0);
     const slot = worldPointToSlot("friendly", pointer.worldX, pointer.worldY);
     const previousSlot = card.getData("previousSlot") as number | null;
-    if (slot !== null && this.isDeploySlotAvailable(slot)) {
-      const displaced = [...this.deployPicks.entries()].find(
-        ([, pickedSlot]) => pickedSlot === slot,
-      )?.[0];
+    const displacedPick = [...this.deployPicks.entries()].find(
+      ([, pickedSlot]) => pickedSlot === slot,
+    )?.[0];
+    // 服务端要求 picks 数**恰好**等于 required（多一个也是 invalid_choice）。
+    // 名额满后新英雄只能顶替已放置的（落在它的格子上），不能再占新格。
+    const overCapacity =
+      !this.deployPicks.has(hero) &&
+      this.deployPicks.size >= this.deployRequired &&
+      displacedPick === undefined;
+    if (slot !== null && this.isDeploySlotAvailable(slot) && !overCapacity) {
+      const displaced = displacedPick;
       if (displaced !== undefined && displaced !== hero) {
         this.deployPicks.delete(displaced);
         this.returnDeployCard(displaced);
@@ -379,7 +394,7 @@ export class OverlayScene extends Scene {
       .setVisible(true);
     this.deployObjects.push(this.deployConfirm);
     button.on("pointerdown", () => {
-      if (this.deployPicks.size < this.deployRequired) return;
+      if (this.deployPicks.size !== this.deployRequired) return;
       MATCH_BUS.emit(BUS_EVENTS.input, { kind: "deploy", value: null });
       this.hide();
     });
@@ -389,7 +404,7 @@ export class OverlayScene extends Scene {
     if (this.deployConfirm === undefined) return;
     const button = this.deployConfirm.list[0] as GameObjects.Rectangle | undefined;
     const text = this.deployConfirm.list[1] as GameObjects.Text | undefined;
-    const ready = this.deployPicks.size >= this.deployRequired;
+    const ready = this.deployPicks.size === this.deployRequired;
     if (button !== undefined) {
       button.setFillStyle(ready ? 0x365272 : 0x27364f, ready ? 1 : 0.65);
     }
@@ -483,7 +498,7 @@ export class OverlayScene extends Scene {
       );
       button.on("pointerdown", () => {
         MATCH_BUS.emit(BUS_EVENTS.input, item);
-        if (item.kind === "mulligan" || item.kind === "deploy" || item.kind === "respond") {
+        if (item.kind === "deploy" || item.kind === "respond") {
           this.hide();
         }
       });

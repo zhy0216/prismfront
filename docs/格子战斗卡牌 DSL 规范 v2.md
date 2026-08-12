@@ -72,7 +72,9 @@ Artifact 核心关键词（Cleave/Siege/Retaliate/改箭头）的 DSL 映射见 
 interface GameState {
   // ...v1 字段（seq/rng/entities/stack/pendingInput 等）不变
   round: number;
-  phase: "mulligan" | "actions" | "combat" | "over";
+  // ⚠ 实现偏离：本作**取消起手调度**，`mulligan` 相位不存在。建局发完起手牌就直接
+  //   进第 1 回合（见 packages/engine/src/rules/create-game.ts）。
+  phase: "actions" | "combat" | "over";
   priority: PlayerId;            // 当前该谁 action
   initiative: PlayerId;          // 本回合先手（战斗快照顺序用）
   firstPasser: PlayerId | null;  // 本回合先 pass 的一方（initiative:"first_passer" 用）

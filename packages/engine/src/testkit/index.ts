@@ -4,7 +4,7 @@
 // 这里放什么、为什么要有它
 // ═══════════════════════════════════════════════════════════════════════════
 // 一局对战从建局到"某个单位站在某一格上、轮到某人行动"要走一串固定动作：
-// 建局 → 摆卡面 → 起手调度 → 打牌 → pass。每个测试都手写一遍，会出现两个问题：
+// 建局 → 摆卡面 → 打牌 → pass。每个测试都手写一遍，会出现两个问题：
 //   1. 相位机改一次（比如多一个 deploy 相位），所有测试的推进代码一起碎掉；
 //   2. 各测试的"推进到 actions 相位"写法微妙不同，红了要先分辨是夹具错还是引擎错。
 // 所以推进逻辑收在本文件一处，测试只描述**盘面与断言**。
@@ -128,14 +128,16 @@ export interface OpenGameOptions {
 }
 
 /**
- * 建局 + 起手调度，一步停在**第 1 回合的 `actions` 相位**（战线全空）。
+ * 建局，停在**第 1 回合的 `actions` 相位**（战线全空）。
  *
  * 这是本文件三类夹具里的"建局"那一类，也是绝大多数测试的第一行。
- * 它把四件本来要在每个测试文件里各抄一遍的事收在一处：
+ * 它把三件本来要在每个测试文件里各抄一遍的事收在一处：
  *   1. 一份 `RulesConfig` 字面量（12 个字段，抄错一个字段全文件的断言都会漂）；
  *   2. 两副牌的 `CardId` 列表；
- *   3. `createGame(..., { shuffle: false, firstPlayer })`；
- *   4. 给每张牌写卡面 + `startMatch` 推到 r1。
+ *   3. `createGame(..., { shuffle: false, firstPlayer })` + 给每张牌写卡面。
+ *
+ * 第 1 回合由 `createGame` 自己推起（起手调度已取消，见 `rules/create-game.ts`），
+ * 所以这里没有"把对局推到 r1"这一步。
  *
  * ── 为什么恒 `shuffle: false` ────────────────────────────────────────────
  * 摆盘夹具（{@link putUnit}）按**牌库顶**取牌，洗过的牌库顶是随种子变的 ——
@@ -148,9 +150,10 @@ export interface OpenGameOptions {
  * 而 0 血单位一上场就会在流水线第 ⑤ 步被判死（见文件头 `setFace` 那一段），
  * 0 费则是为了不让"水晶不够"混进与费用无关的断言里。
  *
- * ── 丢掉的那一段事件流 ───────────────────────────────────────────────────
- * 起手调度那一条 `apply` 会带出 `round_began` / `crystal_gained` / `card_drawn`。
- * 本函数只返回状态：要断言开局事件流的测试应当自己 `createGame` + {@link startMatch}。
+ * ── 看不到的那一段事件流 ─────────────────────────────────────────────────
+ * 第 1 回合的 `round_began` / `crystal_gained` / `card_drawn` 发生在 `createGame`
+ * 内部，**不会**交给任何调用方（`rules/create-game.ts` 的 ★）。要断言开局事件流的
+ * 测试只能从第 2 回合起算 —— 那一段照常由 `apply()` 交出来。
  */
 export function openGame(options: OpenGameOptions = {}): GameState {
   const rules = options.rules ?? DEFAULT_RULES;
@@ -160,12 +163,14 @@ export function openGame(options: OpenGameOptions = {}): GameState {
     shuffle: false,
     firstPlayer: options.firstPlayer ?? 0,
   });
+  // 卡面写给**所有**牌：`createGame` 已经把 r1 该抽的那张抽进手牌，所以
+  // 牌库 + 手牌两个区合起来仍然是"这一局的每一张牌"。
   for (const player of [0, 1] as const) {
     for (const id of [...getZone(start, player, "deck"), ...handOf(start, player)]) {
       setFace(start, id, face);
     }
   }
-  return startMatch(start).state;
+  return start;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -398,16 +403,6 @@ export function slotOf(state: GameState, id: EntityId): number | null {
 // ═══════════════════════════════════════════════════════════════════════════
 // 相位推进
 // ═══════════════════════════════════════════════════════════════════════════
-
-/**
- * 起手调度：**双方都不换牌**，把对局从 `mulligan` 推进到第 1 回合。
- *
- * 起手调度是双方聚合的单条 intent（`rules/intent.ts` 的文件头），
- * 所以"不换牌"就是两个空数组。要测调度本身请直接构造 intent，别用这个夹具。
- */
-export function startMatch(state: GameState, deps: ResolveDeps = DEFAULT_DEPS): Step {
-  return expectOk(apply(state, { t: "mulligan", player: 0, toss: [[], []] }, deps));
-}
 
 /** 让**当前持有 `priority` 的那一方** pass 一次。 */
 export function passOnce(state: GameState, deps: ResolveDeps = DEFAULT_DEPS): Step {

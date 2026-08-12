@@ -4,11 +4,12 @@
 // 因为快照可能已经过期。颜色门直接复用 rules/apply.ts 的 lockedColorsOf，
 // 保证「没有红色光源」这类动态细节与服务端拒绝逻辑只有一个实现。
 
-import type { Color } from "@prismfront/ir";
+import type { Color, EntityId } from "@prismfront/ir";
 import type { CardLookup } from "../eval/index.ts";
 import type { ResolveDeps } from "../resolve/index.ts";
 import { lockedColorsOf } from "../rules/apply.ts";
 import type { IllegalReason, Intent } from "../rules/intent.ts";
+import { deployableHeroes, deployCountFor } from "../rules/phase.ts";
 import type { GameState, PlayerId } from "../state/index.ts";
 import { emptySlotIndices, getEntity, getZone, playerData } from "../state/index.ts";
 
@@ -29,11 +30,24 @@ export interface LegalAction {
   readonly slots: readonly number[];
 }
 
+/**
+ * deploy 相位的合法提交要求。数量与资格都由服务端权威公式给出
+ * （rules/phase.ts 的 deployCountFor / deployableHeroes），零规则客户端
+ * 不得自行推导——排期只管首次入场、复活名额另算，客户端算必然漂移。
+ */
+export interface LegalDeploy {
+  /** 本座位这回合必须恰好提交的 picks 数（apply 按 === 校验）。 */
+  readonly required: number;
+  /** 到期可上场的英雄 id，按复燃泉顺序。 */
+  readonly heroes: readonly EntityId[];
+}
+
 export interface LegalMoves {
   readonly player: PlayerId;
   readonly actions: readonly LegalAction[];
   readonly playCard: readonly LegalAction[];
   readonly pass: LegalAction;
+  readonly deploy: LegalDeploy;
 }
 
 /** 接受卡表查询或完整 ResolveDeps，保持引擎无全局卡表。 */
@@ -127,10 +141,20 @@ export function legalActions(
 
   const pass = action({ t: "pass", player }, gate === null, gate);
   actions.push(pass);
+  // 只在 deploy 相位报数：其它相位 deployCountFor 也可能非零（如战线满时名额顺延），
+  // 但那不是「现在能提交」的意思，报出去只会诱导客户端在错误相位发 deploy。
+  const deploying = state.winner === null && state.phase === "deploy";
+  const deploy: LegalDeploy = deploying
+    ? {
+        required: deployCountFor(state, player),
+        heroes: deployableHeroes(state, player).map((hero) => hero.id),
+      }
+    : { required: 0, heroes: [] };
   return {
     player,
     actions,
     playCard: actions.filter((move) => move.t === "play_card"),
     pass,
+    deploy,
   };
 }

@@ -43,14 +43,6 @@
   ],
   "intents": [
     {
-      "t": "mulligan",
-      "player": 0,
-      "toss": [
-        [],
-        []
-      ]
-    },
-    {
       "t": "pass",
       "player": 0
     },
@@ -147,24 +139,24 @@
             }
           },
           "seq": 0,
-          "round": 0,
-          "phase": "mulligan",
+          "round": 1,
+          "phase": "actions",
           "priority": 0,
           "initiative": 0,
           "firstPasser": null,
           "consecutivePasses": 0,
           "players": [
             {
-              "crystals": 0,
-              "crystalCap": 0,
+              "crystals": 5,
+              "crystalCap": 5,
               "baseId": 1,
-              "fatigue": 0
+              "fatigue": 1
             },
             {
-              "crystals": 0,
-              "crystalCap": 0,
+              "crystals": 5,
+              "crystalCap": 5,
               "baseId": 2,
-              "fatigue": 0
+              "fatigue": 1
             }
           ],
           "entities": {
@@ -192,7 +184,7 @@
               "baseFlags": 0,
               "flags": 0,
               "enchantments": [],
-              "damage": 0,
+              "damage": 1,
               "firedOnce": [],
               "respawnAt": null
             },
@@ -220,7 +212,7 @@
               "baseFlags": 0,
               "flags": 0,
               "enchantments": [],
-              "damage": 0,
+              "damage": 1,
               "firedOnce": [],
               "respawnAt": null
             }
@@ -303,9 +295,9 @@
               "t": "pass",
               "card": null,
               "slot": null,
-              "legal": false,
-              "reason": "wrong_phase",
-              "illegalReason": "wrong_phase",
+              "legal": true,
+              "reason": null,
+              "illegalReason": null,
               "missingColors": [],
               "slots": []
             }
@@ -319,11 +311,15 @@
             "t": "pass",
             "card": null,
             "slot": null,
-            "legal": false,
-            "reason": "wrong_phase",
-            "illegalReason": "wrong_phase",
+            "legal": true,
+            "reason": null,
+            "illegalReason": null,
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
@@ -333,30 +329,8 @@
         "seq": 1,
         "events": [
           {
-            "name": "round_began",
-            "round": 1
-          },
-          {
-            "name": "crystal_gained",
-            "player": 1,
-            "amount": 5
-          },
-          {
-            "name": "crystal_gained",
-            "player": 2,
-            "amount": 5
-          },
-          {
-            "name": "damaged",
-            "source": null,
-            "target": 1,
-            "amount": 1
-          },
-          {
-            "name": "damaged",
-            "source": null,
-            "target": 2,
-            "amount": 1
+            "name": "player_passed",
+            "player": 1
           }
         ]
       },
@@ -405,240 +379,6 @@
           "seq": 1,
           "round": 1,
           "phase": "actions",
-          "priority": 0,
-          "initiative": 0,
-          "firstPasser": null,
-          "consecutivePasses": 0,
-          "players": [
-            {
-              "crystals": 5,
-              "crystalCap": 5,
-              "baseId": 1,
-              "fatigue": 1
-            },
-            {
-              "crystals": 5,
-              "crystalCap": 5,
-              "baseId": 2,
-              "fatigue": 1
-            }
-          ],
-          "entities": {
-            "1": {
-              "id": 1,
-              "cardId": "__base",
-              "owner": 0,
-              "zone": "p0:base",
-              "slot": null,
-              "playOrder": 1,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 1,
-              "firedOnce": [],
-              "respawnAt": null
-            },
-            "2": {
-              "id": 2,
-              "cardId": "__base",
-              "owner": 1,
-              "zone": "p1:base",
-              "slot": null,
-              "playOrder": 2,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 1,
-              "firedOnce": [],
-              "respawnAt": null
-            }
-          },
-          "zones": {
-            "p0:board": [],
-            "p0:hand": [],
-            "p0:deck": [],
-            "p0:graveyard": [],
-            "p0:secret": [],
-            "p0:weapon": [],
-            "p0:base": [
-              1
-            ],
-            "p0:fountain": [],
-            "p1:board": [],
-            "p1:hand": [],
-            "p1:deck": [],
-            "p1:graveyard": [],
-            "p1:secret": [],
-            "p1:weapon": [],
-            "p1:base": [
-              2
-            ],
-            "p1:fountain": []
-          },
-          "zoneCounts": {
-            "p0:board": 0,
-            "p0:hand": 0,
-            "p0:deck": 0,
-            "p0:graveyard": 0,
-            "p0:secret": 0,
-            "p0:weapon": 0,
-            "p0:base": 1,
-            "p0:fountain": 0,
-            "p1:board": 0,
-            "p1:hand": 0,
-            "p1:deck": 0,
-            "p1:graveyard": 0,
-            "p1:secret": 0,
-            "p1:weapon": 0,
-            "p1:base": 1,
-            "p1:fountain": 0
-          },
-          "slots": [
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ],
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ]
-          ],
-          "pendingInput": null,
-          "winner": null
-        },
-        "legal": {
-          "player": 0,
-          "actions": [
-            {
-              "intent": {
-                "t": "pass",
-                "player": 0
-              },
-              "t": "pass",
-              "card": null,
-              "slot": null,
-              "legal": true,
-              "reason": null,
-              "illegalReason": null,
-              "missingColors": [],
-              "slots": []
-            }
-          ],
-          "playCard": [],
-          "pass": {
-            "intent": {
-              "t": "pass",
-              "player": 0
-            },
-            "t": "pass",
-            "card": null,
-            "slot": null,
-            "legal": true,
-            "reason": null,
-            "illegalReason": null,
-            "missingColors": [],
-            "slots": []
-          }
-        }
-      },
-      {
-        "t": "events",
-        "version": 1,
-        "seq": 2,
-        "events": [
-          {
-            "name": "player_passed",
-            "player": 1
-          }
-        ]
-      },
-      {
-        "t": "snapshot",
-        "version": 1,
-        "seq": 2,
-        "playerId": "replay-0",
-        "view": {
-          "bundleId": "",
-          "rules": {
-            "board": {
-              "slots": 9
-            },
-            "crystals": {
-              "initial": 5,
-              "growth": 1,
-              "capMax": 10
-            },
-            "pass": {
-              "combatAfterConsecutivePasses": 2
-            },
-            "initiative": "first_passer",
-            "baseHp": 30,
-            "deck": {
-              "size": 30,
-              "maxCopies": 2,
-              "startingHand": 4,
-              "drawPerRound": 1,
-              "fatigue": true
-            },
-            "playerActions": [
-              "play_card"
-            ],
-            "actionSeconds": 30,
-            "reconnectSeconds": 90,
-            "heroes": {
-              "perDeck": 3,
-              "deploySchedule": [
-                2,
-                1
-              ],
-              "respawnDelay": 1
-            }
-          },
-          "seq": 2,
-          "round": 1,
-          "phase": "actions",
           "priority": 1,
           "initiative": 0,
           "firstPasser": 0,
@@ -814,13 +554,17 @@
             "illegalReason": "wrong_player",
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
       {
         "t": "events",
         "version": 1,
-        "seq": 3,
+        "seq": 2,
         "events": [
           {
             "name": "player_passed",
@@ -863,6 +607,244 @@
             "source": null,
             "target": 2,
             "amount": 2
+          }
+        ]
+      },
+      {
+        "t": "snapshot",
+        "version": 1,
+        "seq": 2,
+        "playerId": "replay-0",
+        "view": {
+          "bundleId": "",
+          "rules": {
+            "board": {
+              "slots": 9
+            },
+            "crystals": {
+              "initial": 5,
+              "growth": 1,
+              "capMax": 10
+            },
+            "pass": {
+              "combatAfterConsecutivePasses": 2
+            },
+            "initiative": "first_passer",
+            "baseHp": 30,
+            "deck": {
+              "size": 30,
+              "maxCopies": 2,
+              "startingHand": 4,
+              "drawPerRound": 1,
+              "fatigue": true
+            },
+            "playerActions": [
+              "play_card"
+            ],
+            "actionSeconds": 30,
+            "reconnectSeconds": 90,
+            "heroes": {
+              "perDeck": 3,
+              "deploySchedule": [
+                2,
+                1
+              ],
+              "respawnDelay": 1
+            }
+          },
+          "seq": 2,
+          "round": 2,
+          "phase": "actions",
+          "priority": 0,
+          "initiative": 0,
+          "firstPasser": null,
+          "consecutivePasses": 0,
+          "players": [
+            {
+              "crystals": 6,
+              "crystalCap": 6,
+              "baseId": 1,
+              "fatigue": 2
+            },
+            {
+              "crystals": 6,
+              "crystalCap": 6,
+              "baseId": 2,
+              "fatigue": 2
+            }
+          ],
+          "entities": {
+            "1": {
+              "id": 1,
+              "cardId": "__base",
+              "owner": 0,
+              "zone": "p0:base",
+              "slot": null,
+              "playOrder": 1,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 3,
+              "firedOnce": [],
+              "respawnAt": null
+            },
+            "2": {
+              "id": 2,
+              "cardId": "__base",
+              "owner": 1,
+              "zone": "p1:base",
+              "slot": null,
+              "playOrder": 2,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 3,
+              "firedOnce": [],
+              "respawnAt": null
+            }
+          },
+          "zones": {
+            "p0:board": [],
+            "p0:hand": [],
+            "p0:deck": [],
+            "p0:graveyard": [],
+            "p0:secret": [],
+            "p0:weapon": [],
+            "p0:base": [
+              1
+            ],
+            "p0:fountain": [],
+            "p1:board": [],
+            "p1:hand": [],
+            "p1:deck": [],
+            "p1:graveyard": [],
+            "p1:secret": [],
+            "p1:weapon": [],
+            "p1:base": [
+              2
+            ],
+            "p1:fountain": []
+          },
+          "zoneCounts": {
+            "p0:board": 0,
+            "p0:hand": 0,
+            "p0:deck": 0,
+            "p0:graveyard": 0,
+            "p0:secret": 0,
+            "p0:weapon": 0,
+            "p0:base": 1,
+            "p0:fountain": 0,
+            "p1:board": 0,
+            "p1:hand": 0,
+            "p1:deck": 0,
+            "p1:graveyard": 0,
+            "p1:secret": 0,
+            "p1:weapon": 0,
+            "p1:base": 1,
+            "p1:fountain": 0
+          },
+          "slots": [
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "pendingInput": null,
+          "winner": null
+        },
+        "legal": {
+          "player": 0,
+          "actions": [
+            {
+              "intent": {
+                "t": "pass",
+                "player": 0
+              },
+              "t": "pass",
+              "card": null,
+              "slot": null,
+              "legal": true,
+              "reason": null,
+              "illegalReason": null,
+              "missingColors": [],
+              "slots": []
+            }
+          ],
+          "playCard": [],
+          "pass": {
+            "intent": {
+              "t": "pass",
+              "player": 0
+            },
+            "t": "pass",
+            "card": null,
+            "slot": null,
+            "legal": true,
+            "reason": null,
+            "illegalReason": null,
+            "missingColors": [],
+            "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
+          }
+        }
+      },
+      {
+        "t": "events",
+        "version": 1,
+        "seq": 3,
+        "events": [
+          {
+            "name": "player_passed",
+            "player": 1
           }
         ]
       },
@@ -911,240 +893,6 @@
           "seq": 3,
           "round": 2,
           "phase": "actions",
-          "priority": 0,
-          "initiative": 0,
-          "firstPasser": null,
-          "consecutivePasses": 0,
-          "players": [
-            {
-              "crystals": 6,
-              "crystalCap": 6,
-              "baseId": 1,
-              "fatigue": 2
-            },
-            {
-              "crystals": 6,
-              "crystalCap": 6,
-              "baseId": 2,
-              "fatigue": 2
-            }
-          ],
-          "entities": {
-            "1": {
-              "id": 1,
-              "cardId": "__base",
-              "owner": 0,
-              "zone": "p0:base",
-              "slot": null,
-              "playOrder": 1,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 3,
-              "firedOnce": [],
-              "respawnAt": null
-            },
-            "2": {
-              "id": 2,
-              "cardId": "__base",
-              "owner": 1,
-              "zone": "p1:base",
-              "slot": null,
-              "playOrder": 2,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 3,
-              "firedOnce": [],
-              "respawnAt": null
-            }
-          },
-          "zones": {
-            "p0:board": [],
-            "p0:hand": [],
-            "p0:deck": [],
-            "p0:graveyard": [],
-            "p0:secret": [],
-            "p0:weapon": [],
-            "p0:base": [
-              1
-            ],
-            "p0:fountain": [],
-            "p1:board": [],
-            "p1:hand": [],
-            "p1:deck": [],
-            "p1:graveyard": [],
-            "p1:secret": [],
-            "p1:weapon": [],
-            "p1:base": [
-              2
-            ],
-            "p1:fountain": []
-          },
-          "zoneCounts": {
-            "p0:board": 0,
-            "p0:hand": 0,
-            "p0:deck": 0,
-            "p0:graveyard": 0,
-            "p0:secret": 0,
-            "p0:weapon": 0,
-            "p0:base": 1,
-            "p0:fountain": 0,
-            "p1:board": 0,
-            "p1:hand": 0,
-            "p1:deck": 0,
-            "p1:graveyard": 0,
-            "p1:secret": 0,
-            "p1:weapon": 0,
-            "p1:base": 1,
-            "p1:fountain": 0
-          },
-          "slots": [
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ],
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ]
-          ],
-          "pendingInput": null,
-          "winner": null
-        },
-        "legal": {
-          "player": 0,
-          "actions": [
-            {
-              "intent": {
-                "t": "pass",
-                "player": 0
-              },
-              "t": "pass",
-              "card": null,
-              "slot": null,
-              "legal": true,
-              "reason": null,
-              "illegalReason": null,
-              "missingColors": [],
-              "slots": []
-            }
-          ],
-          "playCard": [],
-          "pass": {
-            "intent": {
-              "t": "pass",
-              "player": 0
-            },
-            "t": "pass",
-            "card": null,
-            "slot": null,
-            "legal": true,
-            "reason": null,
-            "illegalReason": null,
-            "missingColors": [],
-            "slots": []
-          }
-        }
-      },
-      {
-        "t": "events",
-        "version": 1,
-        "seq": 4,
-        "events": [
-          {
-            "name": "player_passed",
-            "player": 1
-          }
-        ]
-      },
-      {
-        "t": "snapshot",
-        "version": 1,
-        "seq": 4,
-        "playerId": "replay-0",
-        "view": {
-          "bundleId": "",
-          "rules": {
-            "board": {
-              "slots": 9
-            },
-            "crystals": {
-              "initial": 5,
-              "growth": 1,
-              "capMax": 10
-            },
-            "pass": {
-              "combatAfterConsecutivePasses": 2
-            },
-            "initiative": "first_passer",
-            "baseHp": 30,
-            "deck": {
-              "size": 30,
-              "maxCopies": 2,
-              "startingHand": 4,
-              "drawPerRound": 1,
-              "fatigue": true
-            },
-            "playerActions": [
-              "play_card"
-            ],
-            "actionSeconds": 30,
-            "reconnectSeconds": 90,
-            "heroes": {
-              "perDeck": 3,
-              "deploySchedule": [
-                2,
-                1
-              ],
-              "respawnDelay": 1
-            }
-          },
-          "seq": 4,
-          "round": 2,
-          "phase": "actions",
           "priority": 1,
           "initiative": 0,
           "firstPasser": 0,
@@ -1320,13 +1068,17 @@
             "illegalReason": "wrong_player",
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
       {
         "t": "events",
         "version": 1,
-        "seq": 5,
+        "seq": 4,
         "events": [
           {
             "name": "player_passed",
@@ -1369,6 +1121,244 @@
             "source": null,
             "target": 2,
             "amount": 3
+          }
+        ]
+      },
+      {
+        "t": "snapshot",
+        "version": 1,
+        "seq": 4,
+        "playerId": "replay-0",
+        "view": {
+          "bundleId": "",
+          "rules": {
+            "board": {
+              "slots": 9
+            },
+            "crystals": {
+              "initial": 5,
+              "growth": 1,
+              "capMax": 10
+            },
+            "pass": {
+              "combatAfterConsecutivePasses": 2
+            },
+            "initiative": "first_passer",
+            "baseHp": 30,
+            "deck": {
+              "size": 30,
+              "maxCopies": 2,
+              "startingHand": 4,
+              "drawPerRound": 1,
+              "fatigue": true
+            },
+            "playerActions": [
+              "play_card"
+            ],
+            "actionSeconds": 30,
+            "reconnectSeconds": 90,
+            "heroes": {
+              "perDeck": 3,
+              "deploySchedule": [
+                2,
+                1
+              ],
+              "respawnDelay": 1
+            }
+          },
+          "seq": 4,
+          "round": 3,
+          "phase": "actions",
+          "priority": 0,
+          "initiative": 0,
+          "firstPasser": null,
+          "consecutivePasses": 0,
+          "players": [
+            {
+              "crystals": 7,
+              "crystalCap": 7,
+              "baseId": 1,
+              "fatigue": 3
+            },
+            {
+              "crystals": 7,
+              "crystalCap": 7,
+              "baseId": 2,
+              "fatigue": 3
+            }
+          ],
+          "entities": {
+            "1": {
+              "id": 1,
+              "cardId": "__base",
+              "owner": 0,
+              "zone": "p0:base",
+              "slot": null,
+              "playOrder": 1,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 6,
+              "firedOnce": [],
+              "respawnAt": null
+            },
+            "2": {
+              "id": 2,
+              "cardId": "__base",
+              "owner": 1,
+              "zone": "p1:base",
+              "slot": null,
+              "playOrder": 2,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 6,
+              "firedOnce": [],
+              "respawnAt": null
+            }
+          },
+          "zones": {
+            "p0:board": [],
+            "p0:hand": [],
+            "p0:deck": [],
+            "p0:graveyard": [],
+            "p0:secret": [],
+            "p0:weapon": [],
+            "p0:base": [
+              1
+            ],
+            "p0:fountain": [],
+            "p1:board": [],
+            "p1:hand": [],
+            "p1:deck": [],
+            "p1:graveyard": [],
+            "p1:secret": [],
+            "p1:weapon": [],
+            "p1:base": [
+              2
+            ],
+            "p1:fountain": []
+          },
+          "zoneCounts": {
+            "p0:board": 0,
+            "p0:hand": 0,
+            "p0:deck": 0,
+            "p0:graveyard": 0,
+            "p0:secret": 0,
+            "p0:weapon": 0,
+            "p0:base": 1,
+            "p0:fountain": 0,
+            "p1:board": 0,
+            "p1:hand": 0,
+            "p1:deck": 0,
+            "p1:graveyard": 0,
+            "p1:secret": 0,
+            "p1:weapon": 0,
+            "p1:base": 1,
+            "p1:fountain": 0
+          },
+          "slots": [
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "pendingInput": null,
+          "winner": null
+        },
+        "legal": {
+          "player": 0,
+          "actions": [
+            {
+              "intent": {
+                "t": "pass",
+                "player": 0
+              },
+              "t": "pass",
+              "card": null,
+              "slot": null,
+              "legal": true,
+              "reason": null,
+              "illegalReason": null,
+              "missingColors": [],
+              "slots": []
+            }
+          ],
+          "playCard": [],
+          "pass": {
+            "intent": {
+              "t": "pass",
+              "player": 0
+            },
+            "t": "pass",
+            "card": null,
+            "slot": null,
+            "legal": true,
+            "reason": null,
+            "illegalReason": null,
+            "missingColors": [],
+            "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
+          }
+        }
+      },
+      {
+        "t": "events",
+        "version": 1,
+        "seq": 5,
+        "events": [
+          {
+            "name": "player_passed",
+            "player": 1
           }
         ]
       },
@@ -1417,240 +1407,6 @@
           "seq": 5,
           "round": 3,
           "phase": "actions",
-          "priority": 0,
-          "initiative": 0,
-          "firstPasser": null,
-          "consecutivePasses": 0,
-          "players": [
-            {
-              "crystals": 7,
-              "crystalCap": 7,
-              "baseId": 1,
-              "fatigue": 3
-            },
-            {
-              "crystals": 7,
-              "crystalCap": 7,
-              "baseId": 2,
-              "fatigue": 3
-            }
-          ],
-          "entities": {
-            "1": {
-              "id": 1,
-              "cardId": "__base",
-              "owner": 0,
-              "zone": "p0:base",
-              "slot": null,
-              "playOrder": 1,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 6,
-              "firedOnce": [],
-              "respawnAt": null
-            },
-            "2": {
-              "id": 2,
-              "cardId": "__base",
-              "owner": 1,
-              "zone": "p1:base",
-              "slot": null,
-              "playOrder": 2,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 6,
-              "firedOnce": [],
-              "respawnAt": null
-            }
-          },
-          "zones": {
-            "p0:board": [],
-            "p0:hand": [],
-            "p0:deck": [],
-            "p0:graveyard": [],
-            "p0:secret": [],
-            "p0:weapon": [],
-            "p0:base": [
-              1
-            ],
-            "p0:fountain": [],
-            "p1:board": [],
-            "p1:hand": [],
-            "p1:deck": [],
-            "p1:graveyard": [],
-            "p1:secret": [],
-            "p1:weapon": [],
-            "p1:base": [
-              2
-            ],
-            "p1:fountain": []
-          },
-          "zoneCounts": {
-            "p0:board": 0,
-            "p0:hand": 0,
-            "p0:deck": 0,
-            "p0:graveyard": 0,
-            "p0:secret": 0,
-            "p0:weapon": 0,
-            "p0:base": 1,
-            "p0:fountain": 0,
-            "p1:board": 0,
-            "p1:hand": 0,
-            "p1:deck": 0,
-            "p1:graveyard": 0,
-            "p1:secret": 0,
-            "p1:weapon": 0,
-            "p1:base": 1,
-            "p1:fountain": 0
-          },
-          "slots": [
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ],
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ]
-          ],
-          "pendingInput": null,
-          "winner": null
-        },
-        "legal": {
-          "player": 0,
-          "actions": [
-            {
-              "intent": {
-                "t": "pass",
-                "player": 0
-              },
-              "t": "pass",
-              "card": null,
-              "slot": null,
-              "legal": true,
-              "reason": null,
-              "illegalReason": null,
-              "missingColors": [],
-              "slots": []
-            }
-          ],
-          "playCard": [],
-          "pass": {
-            "intent": {
-              "t": "pass",
-              "player": 0
-            },
-            "t": "pass",
-            "card": null,
-            "slot": null,
-            "legal": true,
-            "reason": null,
-            "illegalReason": null,
-            "missingColors": [],
-            "slots": []
-          }
-        }
-      },
-      {
-        "t": "events",
-        "version": 1,
-        "seq": 6,
-        "events": [
-          {
-            "name": "player_passed",
-            "player": 1
-          }
-        ]
-      },
-      {
-        "t": "snapshot",
-        "version": 1,
-        "seq": 6,
-        "playerId": "replay-0",
-        "view": {
-          "bundleId": "",
-          "rules": {
-            "board": {
-              "slots": 9
-            },
-            "crystals": {
-              "initial": 5,
-              "growth": 1,
-              "capMax": 10
-            },
-            "pass": {
-              "combatAfterConsecutivePasses": 2
-            },
-            "initiative": "first_passer",
-            "baseHp": 30,
-            "deck": {
-              "size": 30,
-              "maxCopies": 2,
-              "startingHand": 4,
-              "drawPerRound": 1,
-              "fatigue": true
-            },
-            "playerActions": [
-              "play_card"
-            ],
-            "actionSeconds": 30,
-            "reconnectSeconds": 90,
-            "heroes": {
-              "perDeck": 3,
-              "deploySchedule": [
-                2,
-                1
-              ],
-              "respawnDelay": 1
-            }
-          },
-          "seq": 6,
-          "round": 3,
-          "phase": "actions",
           "priority": 1,
           "initiative": 0,
           "firstPasser": 0,
@@ -1826,13 +1582,17 @@
             "illegalReason": "wrong_player",
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
       {
         "t": "events",
         "version": 1,
-        "seq": 7,
+        "seq": 6,
         "events": [
           {
             "name": "player_passed",
@@ -1881,7 +1641,7 @@
       {
         "t": "snapshot",
         "version": 1,
-        "seq": 7,
+        "seq": 6,
         "playerId": "replay-0",
         "view": {
           "bundleId": "",
@@ -1920,7 +1680,7 @@
               "respawnDelay": 1
             }
           },
-          "seq": 7,
+          "seq": 6,
           "round": 4,
           "phase": "actions",
           "priority": 0,
@@ -2098,6 +1858,10 @@
             "illegalReason": null,
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       }
@@ -2153,24 +1917,24 @@
             }
           },
           "seq": 0,
-          "round": 0,
-          "phase": "mulligan",
+          "round": 1,
+          "phase": "actions",
           "priority": 0,
           "initiative": 0,
           "firstPasser": null,
           "consecutivePasses": 0,
           "players": [
             {
-              "crystals": 0,
-              "crystalCap": 0,
+              "crystals": 5,
+              "crystalCap": 5,
               "baseId": 1,
-              "fatigue": 0
+              "fatigue": 1
             },
             {
-              "crystals": 0,
-              "crystalCap": 0,
+              "crystals": 5,
+              "crystalCap": 5,
               "baseId": 2,
-              "fatigue": 0
+              "fatigue": 1
             }
           ],
           "entities": {
@@ -2198,7 +1962,7 @@
               "baseFlags": 0,
               "flags": 0,
               "enchantments": [],
-              "damage": 0,
+              "damage": 1,
               "firedOnce": [],
               "respawnAt": null
             },
@@ -2226,7 +1990,7 @@
               "baseFlags": 0,
               "flags": 0,
               "enchantments": [],
-              "damage": 0,
+              "damage": 1,
               "firedOnce": [],
               "respawnAt": null
             }
@@ -2310,8 +2074,8 @@
               "card": null,
               "slot": null,
               "legal": false,
-              "reason": "wrong_phase",
-              "illegalReason": "wrong_phase",
+              "reason": "wrong_player",
+              "illegalReason": "wrong_player",
               "missingColors": [],
               "slots": []
             }
@@ -2326,10 +2090,14 @@
             "card": null,
             "slot": null,
             "legal": false,
-            "reason": "wrong_phase",
-            "illegalReason": "wrong_phase",
+            "reason": "wrong_player",
+            "illegalReason": "wrong_player",
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
@@ -2339,30 +2107,8 @@
         "seq": 1,
         "events": [
           {
-            "name": "round_began",
-            "round": 1
-          },
-          {
-            "name": "crystal_gained",
-            "player": 1,
-            "amount": 5
-          },
-          {
-            "name": "crystal_gained",
-            "player": 2,
-            "amount": 5
-          },
-          {
-            "name": "damaged",
-            "source": null,
-            "target": 1,
-            "amount": 1
-          },
-          {
-            "name": "damaged",
-            "source": null,
-            "target": 2,
-            "amount": 1
+            "name": "player_passed",
+            "player": 1
           }
         ]
       },
@@ -2411,240 +2157,6 @@
           "seq": 1,
           "round": 1,
           "phase": "actions",
-          "priority": 0,
-          "initiative": 0,
-          "firstPasser": null,
-          "consecutivePasses": 0,
-          "players": [
-            {
-              "crystals": 5,
-              "crystalCap": 5,
-              "baseId": 1,
-              "fatigue": 1
-            },
-            {
-              "crystals": 5,
-              "crystalCap": 5,
-              "baseId": 2,
-              "fatigue": 1
-            }
-          ],
-          "entities": {
-            "1": {
-              "id": 1,
-              "cardId": "__base",
-              "owner": 0,
-              "zone": "p0:base",
-              "slot": null,
-              "playOrder": 1,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 1,
-              "firedOnce": [],
-              "respawnAt": null
-            },
-            "2": {
-              "id": 2,
-              "cardId": "__base",
-              "owner": 1,
-              "zone": "p1:base",
-              "slot": null,
-              "playOrder": 2,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 1,
-              "firedOnce": [],
-              "respawnAt": null
-            }
-          },
-          "zones": {
-            "p0:board": [],
-            "p0:hand": [],
-            "p0:deck": [],
-            "p0:graveyard": [],
-            "p0:secret": [],
-            "p0:weapon": [],
-            "p0:base": [
-              1
-            ],
-            "p0:fountain": [],
-            "p1:board": [],
-            "p1:hand": [],
-            "p1:deck": [],
-            "p1:graveyard": [],
-            "p1:secret": [],
-            "p1:weapon": [],
-            "p1:base": [
-              2
-            ],
-            "p1:fountain": []
-          },
-          "zoneCounts": {
-            "p0:board": 0,
-            "p0:hand": 0,
-            "p0:deck": 0,
-            "p0:graveyard": 0,
-            "p0:secret": 0,
-            "p0:weapon": 0,
-            "p0:base": 1,
-            "p0:fountain": 0,
-            "p1:board": 0,
-            "p1:hand": 0,
-            "p1:deck": 0,
-            "p1:graveyard": 0,
-            "p1:secret": 0,
-            "p1:weapon": 0,
-            "p1:base": 1,
-            "p1:fountain": 0
-          },
-          "slots": [
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ],
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ]
-          ],
-          "pendingInput": null,
-          "winner": null
-        },
-        "legal": {
-          "player": 1,
-          "actions": [
-            {
-              "intent": {
-                "t": "pass",
-                "player": 1
-              },
-              "t": "pass",
-              "card": null,
-              "slot": null,
-              "legal": false,
-              "reason": "wrong_player",
-              "illegalReason": "wrong_player",
-              "missingColors": [],
-              "slots": []
-            }
-          ],
-          "playCard": [],
-          "pass": {
-            "intent": {
-              "t": "pass",
-              "player": 1
-            },
-            "t": "pass",
-            "card": null,
-            "slot": null,
-            "legal": false,
-            "reason": "wrong_player",
-            "illegalReason": "wrong_player",
-            "missingColors": [],
-            "slots": []
-          }
-        }
-      },
-      {
-        "t": "events",
-        "version": 1,
-        "seq": 2,
-        "events": [
-          {
-            "name": "player_passed",
-            "player": 1
-          }
-        ]
-      },
-      {
-        "t": "snapshot",
-        "version": 1,
-        "seq": 2,
-        "playerId": "replay-1",
-        "view": {
-          "bundleId": "",
-          "rules": {
-            "board": {
-              "slots": 9
-            },
-            "crystals": {
-              "initial": 5,
-              "growth": 1,
-              "capMax": 10
-            },
-            "pass": {
-              "combatAfterConsecutivePasses": 2
-            },
-            "initiative": "first_passer",
-            "baseHp": 30,
-            "deck": {
-              "size": 30,
-              "maxCopies": 2,
-              "startingHand": 4,
-              "drawPerRound": 1,
-              "fatigue": true
-            },
-            "playerActions": [
-              "play_card"
-            ],
-            "actionSeconds": 30,
-            "reconnectSeconds": 90,
-            "heroes": {
-              "perDeck": 3,
-              "deploySchedule": [
-                2,
-                1
-              ],
-              "respawnDelay": 1
-            }
-          },
-          "seq": 2,
-          "round": 1,
-          "phase": "actions",
           "priority": 1,
           "initiative": 0,
           "firstPasser": 0,
@@ -2820,13 +2332,17 @@
             "illegalReason": null,
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
       {
         "t": "events",
         "version": 1,
-        "seq": 3,
+        "seq": 2,
         "events": [
           {
             "name": "player_passed",
@@ -2869,6 +2385,244 @@
             "source": null,
             "target": 2,
             "amount": 2
+          }
+        ]
+      },
+      {
+        "t": "snapshot",
+        "version": 1,
+        "seq": 2,
+        "playerId": "replay-1",
+        "view": {
+          "bundleId": "",
+          "rules": {
+            "board": {
+              "slots": 9
+            },
+            "crystals": {
+              "initial": 5,
+              "growth": 1,
+              "capMax": 10
+            },
+            "pass": {
+              "combatAfterConsecutivePasses": 2
+            },
+            "initiative": "first_passer",
+            "baseHp": 30,
+            "deck": {
+              "size": 30,
+              "maxCopies": 2,
+              "startingHand": 4,
+              "drawPerRound": 1,
+              "fatigue": true
+            },
+            "playerActions": [
+              "play_card"
+            ],
+            "actionSeconds": 30,
+            "reconnectSeconds": 90,
+            "heroes": {
+              "perDeck": 3,
+              "deploySchedule": [
+                2,
+                1
+              ],
+              "respawnDelay": 1
+            }
+          },
+          "seq": 2,
+          "round": 2,
+          "phase": "actions",
+          "priority": 0,
+          "initiative": 0,
+          "firstPasser": null,
+          "consecutivePasses": 0,
+          "players": [
+            {
+              "crystals": 6,
+              "crystalCap": 6,
+              "baseId": 1,
+              "fatigue": 2
+            },
+            {
+              "crystals": 6,
+              "crystalCap": 6,
+              "baseId": 2,
+              "fatigue": 2
+            }
+          ],
+          "entities": {
+            "1": {
+              "id": 1,
+              "cardId": "__base",
+              "owner": 0,
+              "zone": "p0:base",
+              "slot": null,
+              "playOrder": 1,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 3,
+              "firedOnce": [],
+              "respawnAt": null
+            },
+            "2": {
+              "id": 2,
+              "cardId": "__base",
+              "owner": 1,
+              "zone": "p1:base",
+              "slot": null,
+              "playOrder": 2,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 3,
+              "firedOnce": [],
+              "respawnAt": null
+            }
+          },
+          "zones": {
+            "p0:board": [],
+            "p0:hand": [],
+            "p0:deck": [],
+            "p0:graveyard": [],
+            "p0:secret": [],
+            "p0:weapon": [],
+            "p0:base": [
+              1
+            ],
+            "p0:fountain": [],
+            "p1:board": [],
+            "p1:hand": [],
+            "p1:deck": [],
+            "p1:graveyard": [],
+            "p1:secret": [],
+            "p1:weapon": [],
+            "p1:base": [
+              2
+            ],
+            "p1:fountain": []
+          },
+          "zoneCounts": {
+            "p0:board": 0,
+            "p0:hand": 0,
+            "p0:deck": 0,
+            "p0:graveyard": 0,
+            "p0:secret": 0,
+            "p0:weapon": 0,
+            "p0:base": 1,
+            "p0:fountain": 0,
+            "p1:board": 0,
+            "p1:hand": 0,
+            "p1:deck": 0,
+            "p1:graveyard": 0,
+            "p1:secret": 0,
+            "p1:weapon": 0,
+            "p1:base": 1,
+            "p1:fountain": 0
+          },
+          "slots": [
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "pendingInput": null,
+          "winner": null
+        },
+        "legal": {
+          "player": 1,
+          "actions": [
+            {
+              "intent": {
+                "t": "pass",
+                "player": 1
+              },
+              "t": "pass",
+              "card": null,
+              "slot": null,
+              "legal": false,
+              "reason": "wrong_player",
+              "illegalReason": "wrong_player",
+              "missingColors": [],
+              "slots": []
+            }
+          ],
+          "playCard": [],
+          "pass": {
+            "intent": {
+              "t": "pass",
+              "player": 1
+            },
+            "t": "pass",
+            "card": null,
+            "slot": null,
+            "legal": false,
+            "reason": "wrong_player",
+            "illegalReason": "wrong_player",
+            "missingColors": [],
+            "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
+          }
+        }
+      },
+      {
+        "t": "events",
+        "version": 1,
+        "seq": 3,
+        "events": [
+          {
+            "name": "player_passed",
+            "player": 1
           }
         ]
       },
@@ -2917,240 +2671,6 @@
           "seq": 3,
           "round": 2,
           "phase": "actions",
-          "priority": 0,
-          "initiative": 0,
-          "firstPasser": null,
-          "consecutivePasses": 0,
-          "players": [
-            {
-              "crystals": 6,
-              "crystalCap": 6,
-              "baseId": 1,
-              "fatigue": 2
-            },
-            {
-              "crystals": 6,
-              "crystalCap": 6,
-              "baseId": 2,
-              "fatigue": 2
-            }
-          ],
-          "entities": {
-            "1": {
-              "id": 1,
-              "cardId": "__base",
-              "owner": 0,
-              "zone": "p0:base",
-              "slot": null,
-              "playOrder": 1,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 3,
-              "firedOnce": [],
-              "respawnAt": null
-            },
-            "2": {
-              "id": 2,
-              "cardId": "__base",
-              "owner": 1,
-              "zone": "p1:base",
-              "slot": null,
-              "playOrder": 2,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 3,
-              "firedOnce": [],
-              "respawnAt": null
-            }
-          },
-          "zones": {
-            "p0:board": [],
-            "p0:hand": [],
-            "p0:deck": [],
-            "p0:graveyard": [],
-            "p0:secret": [],
-            "p0:weapon": [],
-            "p0:base": [
-              1
-            ],
-            "p0:fountain": [],
-            "p1:board": [],
-            "p1:hand": [],
-            "p1:deck": [],
-            "p1:graveyard": [],
-            "p1:secret": [],
-            "p1:weapon": [],
-            "p1:base": [
-              2
-            ],
-            "p1:fountain": []
-          },
-          "zoneCounts": {
-            "p0:board": 0,
-            "p0:hand": 0,
-            "p0:deck": 0,
-            "p0:graveyard": 0,
-            "p0:secret": 0,
-            "p0:weapon": 0,
-            "p0:base": 1,
-            "p0:fountain": 0,
-            "p1:board": 0,
-            "p1:hand": 0,
-            "p1:deck": 0,
-            "p1:graveyard": 0,
-            "p1:secret": 0,
-            "p1:weapon": 0,
-            "p1:base": 1,
-            "p1:fountain": 0
-          },
-          "slots": [
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ],
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ]
-          ],
-          "pendingInput": null,
-          "winner": null
-        },
-        "legal": {
-          "player": 1,
-          "actions": [
-            {
-              "intent": {
-                "t": "pass",
-                "player": 1
-              },
-              "t": "pass",
-              "card": null,
-              "slot": null,
-              "legal": false,
-              "reason": "wrong_player",
-              "illegalReason": "wrong_player",
-              "missingColors": [],
-              "slots": []
-            }
-          ],
-          "playCard": [],
-          "pass": {
-            "intent": {
-              "t": "pass",
-              "player": 1
-            },
-            "t": "pass",
-            "card": null,
-            "slot": null,
-            "legal": false,
-            "reason": "wrong_player",
-            "illegalReason": "wrong_player",
-            "missingColors": [],
-            "slots": []
-          }
-        }
-      },
-      {
-        "t": "events",
-        "version": 1,
-        "seq": 4,
-        "events": [
-          {
-            "name": "player_passed",
-            "player": 1
-          }
-        ]
-      },
-      {
-        "t": "snapshot",
-        "version": 1,
-        "seq": 4,
-        "playerId": "replay-1",
-        "view": {
-          "bundleId": "",
-          "rules": {
-            "board": {
-              "slots": 9
-            },
-            "crystals": {
-              "initial": 5,
-              "growth": 1,
-              "capMax": 10
-            },
-            "pass": {
-              "combatAfterConsecutivePasses": 2
-            },
-            "initiative": "first_passer",
-            "baseHp": 30,
-            "deck": {
-              "size": 30,
-              "maxCopies": 2,
-              "startingHand": 4,
-              "drawPerRound": 1,
-              "fatigue": true
-            },
-            "playerActions": [
-              "play_card"
-            ],
-            "actionSeconds": 30,
-            "reconnectSeconds": 90,
-            "heroes": {
-              "perDeck": 3,
-              "deploySchedule": [
-                2,
-                1
-              ],
-              "respawnDelay": 1
-            }
-          },
-          "seq": 4,
-          "round": 2,
-          "phase": "actions",
           "priority": 1,
           "initiative": 0,
           "firstPasser": 0,
@@ -3326,13 +2846,17 @@
             "illegalReason": null,
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
       {
         "t": "events",
         "version": 1,
-        "seq": 5,
+        "seq": 4,
         "events": [
           {
             "name": "player_passed",
@@ -3375,6 +2899,244 @@
             "source": null,
             "target": 2,
             "amount": 3
+          }
+        ]
+      },
+      {
+        "t": "snapshot",
+        "version": 1,
+        "seq": 4,
+        "playerId": "replay-1",
+        "view": {
+          "bundleId": "",
+          "rules": {
+            "board": {
+              "slots": 9
+            },
+            "crystals": {
+              "initial": 5,
+              "growth": 1,
+              "capMax": 10
+            },
+            "pass": {
+              "combatAfterConsecutivePasses": 2
+            },
+            "initiative": "first_passer",
+            "baseHp": 30,
+            "deck": {
+              "size": 30,
+              "maxCopies": 2,
+              "startingHand": 4,
+              "drawPerRound": 1,
+              "fatigue": true
+            },
+            "playerActions": [
+              "play_card"
+            ],
+            "actionSeconds": 30,
+            "reconnectSeconds": 90,
+            "heroes": {
+              "perDeck": 3,
+              "deploySchedule": [
+                2,
+                1
+              ],
+              "respawnDelay": 1
+            }
+          },
+          "seq": 4,
+          "round": 3,
+          "phase": "actions",
+          "priority": 0,
+          "initiative": 0,
+          "firstPasser": null,
+          "consecutivePasses": 0,
+          "players": [
+            {
+              "crystals": 7,
+              "crystalCap": 7,
+              "baseId": 1,
+              "fatigue": 3
+            },
+            {
+              "crystals": 7,
+              "crystalCap": 7,
+              "baseId": 2,
+              "fatigue": 3
+            }
+          ],
+          "entities": {
+            "1": {
+              "id": 1,
+              "cardId": "__base",
+              "owner": 0,
+              "zone": "p0:base",
+              "slot": null,
+              "playOrder": 1,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 6,
+              "firedOnce": [],
+              "respawnAt": null
+            },
+            "2": {
+              "id": 2,
+              "cardId": "__base",
+              "owner": 1,
+              "zone": "p1:base",
+              "slot": null,
+              "playOrder": 2,
+              "base": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "tags": {
+                "atk": 0,
+                "health": 30,
+                "cost": 0,
+                "direction": 0,
+                "armor": 0
+              },
+              "baseFlags": 0,
+              "flags": 0,
+              "enchantments": [],
+              "damage": 6,
+              "firedOnce": [],
+              "respawnAt": null
+            }
+          },
+          "zones": {
+            "p0:board": [],
+            "p0:hand": [],
+            "p0:deck": [],
+            "p0:graveyard": [],
+            "p0:secret": [],
+            "p0:weapon": [],
+            "p0:base": [
+              1
+            ],
+            "p0:fountain": [],
+            "p1:board": [],
+            "p1:hand": [],
+            "p1:deck": [],
+            "p1:graveyard": [],
+            "p1:secret": [],
+            "p1:weapon": [],
+            "p1:base": [
+              2
+            ],
+            "p1:fountain": []
+          },
+          "zoneCounts": {
+            "p0:board": 0,
+            "p0:hand": 0,
+            "p0:deck": 0,
+            "p0:graveyard": 0,
+            "p0:secret": 0,
+            "p0:weapon": 0,
+            "p0:base": 1,
+            "p0:fountain": 0,
+            "p1:board": 0,
+            "p1:hand": 0,
+            "p1:deck": 0,
+            "p1:graveyard": 0,
+            "p1:secret": 0,
+            "p1:weapon": 0,
+            "p1:base": 1,
+            "p1:fountain": 0
+          },
+          "slots": [
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "pendingInput": null,
+          "winner": null
+        },
+        "legal": {
+          "player": 1,
+          "actions": [
+            {
+              "intent": {
+                "t": "pass",
+                "player": 1
+              },
+              "t": "pass",
+              "card": null,
+              "slot": null,
+              "legal": false,
+              "reason": "wrong_player",
+              "illegalReason": "wrong_player",
+              "missingColors": [],
+              "slots": []
+            }
+          ],
+          "playCard": [],
+          "pass": {
+            "intent": {
+              "t": "pass",
+              "player": 1
+            },
+            "t": "pass",
+            "card": null,
+            "slot": null,
+            "legal": false,
+            "reason": "wrong_player",
+            "illegalReason": "wrong_player",
+            "missingColors": [],
+            "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
+          }
+        }
+      },
+      {
+        "t": "events",
+        "version": 1,
+        "seq": 5,
+        "events": [
+          {
+            "name": "player_passed",
+            "player": 1
           }
         ]
       },
@@ -3423,240 +3185,6 @@
           "seq": 5,
           "round": 3,
           "phase": "actions",
-          "priority": 0,
-          "initiative": 0,
-          "firstPasser": null,
-          "consecutivePasses": 0,
-          "players": [
-            {
-              "crystals": 7,
-              "crystalCap": 7,
-              "baseId": 1,
-              "fatigue": 3
-            },
-            {
-              "crystals": 7,
-              "crystalCap": 7,
-              "baseId": 2,
-              "fatigue": 3
-            }
-          ],
-          "entities": {
-            "1": {
-              "id": 1,
-              "cardId": "__base",
-              "owner": 0,
-              "zone": "p0:base",
-              "slot": null,
-              "playOrder": 1,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 6,
-              "firedOnce": [],
-              "respawnAt": null
-            },
-            "2": {
-              "id": 2,
-              "cardId": "__base",
-              "owner": 1,
-              "zone": "p1:base",
-              "slot": null,
-              "playOrder": 2,
-              "base": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "tags": {
-                "atk": 0,
-                "health": 30,
-                "cost": 0,
-                "direction": 0,
-                "armor": 0
-              },
-              "baseFlags": 0,
-              "flags": 0,
-              "enchantments": [],
-              "damage": 6,
-              "firedOnce": [],
-              "respawnAt": null
-            }
-          },
-          "zones": {
-            "p0:board": [],
-            "p0:hand": [],
-            "p0:deck": [],
-            "p0:graveyard": [],
-            "p0:secret": [],
-            "p0:weapon": [],
-            "p0:base": [
-              1
-            ],
-            "p0:fountain": [],
-            "p1:board": [],
-            "p1:hand": [],
-            "p1:deck": [],
-            "p1:graveyard": [],
-            "p1:secret": [],
-            "p1:weapon": [],
-            "p1:base": [
-              2
-            ],
-            "p1:fountain": []
-          },
-          "zoneCounts": {
-            "p0:board": 0,
-            "p0:hand": 0,
-            "p0:deck": 0,
-            "p0:graveyard": 0,
-            "p0:secret": 0,
-            "p0:weapon": 0,
-            "p0:base": 1,
-            "p0:fountain": 0,
-            "p1:board": 0,
-            "p1:hand": 0,
-            "p1:deck": 0,
-            "p1:graveyard": 0,
-            "p1:secret": 0,
-            "p1:weapon": 0,
-            "p1:base": 1,
-            "p1:fountain": 0
-          },
-          "slots": [
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ],
-            [
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null
-            ]
-          ],
-          "pendingInput": null,
-          "winner": null
-        },
-        "legal": {
-          "player": 1,
-          "actions": [
-            {
-              "intent": {
-                "t": "pass",
-                "player": 1
-              },
-              "t": "pass",
-              "card": null,
-              "slot": null,
-              "legal": false,
-              "reason": "wrong_player",
-              "illegalReason": "wrong_player",
-              "missingColors": [],
-              "slots": []
-            }
-          ],
-          "playCard": [],
-          "pass": {
-            "intent": {
-              "t": "pass",
-              "player": 1
-            },
-            "t": "pass",
-            "card": null,
-            "slot": null,
-            "legal": false,
-            "reason": "wrong_player",
-            "illegalReason": "wrong_player",
-            "missingColors": [],
-            "slots": []
-          }
-        }
-      },
-      {
-        "t": "events",
-        "version": 1,
-        "seq": 6,
-        "events": [
-          {
-            "name": "player_passed",
-            "player": 1
-          }
-        ]
-      },
-      {
-        "t": "snapshot",
-        "version": 1,
-        "seq": 6,
-        "playerId": "replay-1",
-        "view": {
-          "bundleId": "",
-          "rules": {
-            "board": {
-              "slots": 9
-            },
-            "crystals": {
-              "initial": 5,
-              "growth": 1,
-              "capMax": 10
-            },
-            "pass": {
-              "combatAfterConsecutivePasses": 2
-            },
-            "initiative": "first_passer",
-            "baseHp": 30,
-            "deck": {
-              "size": 30,
-              "maxCopies": 2,
-              "startingHand": 4,
-              "drawPerRound": 1,
-              "fatigue": true
-            },
-            "playerActions": [
-              "play_card"
-            ],
-            "actionSeconds": 30,
-            "reconnectSeconds": 90,
-            "heroes": {
-              "perDeck": 3,
-              "deploySchedule": [
-                2,
-                1
-              ],
-              "respawnDelay": 1
-            }
-          },
-          "seq": 6,
-          "round": 3,
-          "phase": "actions",
           "priority": 1,
           "initiative": 0,
           "firstPasser": 0,
@@ -3832,13 +3360,17 @@
             "illegalReason": null,
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       },
       {
         "t": "events",
         "version": 1,
-        "seq": 7,
+        "seq": 6,
         "events": [
           {
             "name": "player_passed",
@@ -3887,7 +3419,7 @@
       {
         "t": "snapshot",
         "version": 1,
-        "seq": 7,
+        "seq": 6,
         "playerId": "replay-1",
         "view": {
           "bundleId": "",
@@ -3926,7 +3458,7 @@
               "respawnDelay": 1
             }
           },
-          "seq": 7,
+          "seq": 6,
           "round": 4,
           "phase": "actions",
           "priority": 0,
@@ -4104,6 +3636,10 @@
             "illegalReason": "wrong_player",
             "missingColors": [],
             "slots": []
+          },
+          "deploy": {
+            "required": 0,
+            "heroes": []
           }
         }
       }

@@ -125,7 +125,7 @@ export interface QueuedTrigger {
  *
  * - `actions` 相位：`priority` —— 正在提交行动的那一方，就是把这一切引发出来的人，
  *   与炉石「当前回合玩家」语义最接近；
- * - 其余相位（`round_start` / `deploy` / `combat` / `round_end` / `mulligan` / `over`）：
+ * - 其余相位（`round_start` / `deploy` / `combat` / `round_end` / `over`）：
  *   `initiative` —— 这些相位没有单个"正在行动"的玩家（deploy 由服务端聚合双方选择后
  *   喂**单个** intent，v2.1 §11.3；combat 是全场同时结算，v2 §4.2），
  *   本回合先手方是唯一稳定且已被规范用作遍历起点的排序基准（v2 §4.2 第 ② 步）。

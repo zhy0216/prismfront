@@ -18,7 +18,6 @@ export class HotseatTransport implements Transport {
   private readonly concedeAfterFirstCard: boolean;
   private readonly autoSubmitted = new Set<string>();
   private autoTimer: ReturnType<typeof setInterval> | null = null;
-  private autoSeq = -1;
   constructor(
     endpoint: string,
     options: Readonly<Record<string, unknown>> = {},
@@ -40,7 +39,7 @@ export class HotseatTransport implements Transport {
 
   async connect(): Promise<void> {
     // Join both seats concurrently.  Waiting for seat 0 before requesting seat 1
-    // leaves the first room in a half-open mulligan when a browser tab is the
+    // leaves the first room in a half-open deploy when a browser tab is the
     // only driver of both local controllers.
     await Promise.all(this.peers.map((peer) => peer.connect()));
     // joinOrCreate may complete after the room's first broadcast. Ask both
@@ -90,14 +89,13 @@ export class HotseatTransport implements Transport {
     if (seat === null || seat === undefined) return;
     if (message.t === "snapshot") {
       this.snapshots[seat] = message;
-      this.autoSeq = Math.max(this.autoSeq, message.seq);
       if (this.autoSeats.has(seat)) this.scheduleAuto(seat, message);
       if (this.fixedSeat !== null) {
         if (seat === this.fixedSeat) this.activate(seat, message);
         return;
       }
       if (
-        (message.view.phase === "mulligan" || message.view.phase === "deploy") &&
+        message.view.phase === "deploy" &&
         seat !== this.active &&
         this.snapshots[this.active] !== null
       ) {
@@ -108,19 +106,9 @@ export class HotseatTransport implements Transport {
       if (requested === seat) this.activate(seat, message);
       return;
     }
-    // Terminal is room-wide, not seat-private. It must not be lost when the
-    // active presentation seat changed on the final snapshot.
-    if (message.t === "rejected" && this.autoSeats.has(seat)) {
-      for (const key of this.autoSubmitted) {
-        if (key.includes(`:${message.seq}:`)) this.autoSubmitted.delete(key);
-      }
-      for (const [index, snapshot] of this.snapshots.entries()) {
-        const autoSeat = index as PlayerId;
-        if (snapshot !== null && this.autoSeats.has(autoSeat)) {
-          this.scheduleAuto(autoSeat, snapshot);
-        }
-      }
-    }
+    // 自动座位对 rejected 一律不重发：提交内容与 seq 都来自同一份快照，状态没前进
+    // 时重试只会得到相同的拒绝（曾经的"删 key 立即重发"在这里造过每秒数百条的
+    // 拒绝风暴）。过期快照导致的拒绝由随后到达的新快照用新 seq 的 key 自然补交。
     if (message.t === "events" && this.autoSeats.size > 0) {
       if (
         this.concedeAfterFirstCard &&
@@ -147,6 +135,8 @@ export class HotseatTransport implements Transport {
       if (seat === this.fixedSeat) this.emit(message);
       return;
     }
+    // Terminal is room-wide, not seat-private. It must not be lost when the
+    // active presentation seat changed on the final snapshot.
     if (message.t === "over" || message.t === "events" || seat === this.active) this.emit(message);
   }
 
@@ -157,25 +147,14 @@ export class HotseatTransport implements Transport {
   }
 
   private scheduleAuto(seat: PlayerId, message: SnapshotMsg): void {
-    if (
-      message.view.phase === "mulligan" &&
-      this.snapshots[0] !== null &&
-      this.snapshots[1] !== null
-    ) {
-      const seq = message.seq;
-      const key = `${seat}:${seq}:mulligan`;
-      if (!this.autoSubmitted.has(key)) {
-        this.autoSubmitted.add(key);
-        setTimeout(() => this.peerFor(seat)?.send({ t: "mulligan", version: 1, seq, toss: [] }), 0);
-      }
-      return;
-    }
     const phase = message.view.phase;
     const pending = message.view.pendingInput?.player === seat ? "respond" : null;
     const kind = pending ?? (phase === "actions" ? "action" : phase);
-    if (kind !== "respond" && kind !== "mulligan" && kind !== "deploy" && kind !== "action") return;
+    if (kind !== "respond" && kind !== "deploy" && kind !== "action") return;
     if (kind === "action" && message.view.priority !== seat) return;
-    const seq = Math.max(message.seq, this.autoSeq);
+    // seq 必须与提交内容同源（都出自这份快照）。混入别的座位见过的更高 seq 会把
+    // 过期内容标成新 seq 的 key，挡住新快照到达后的正确补交。
+    const seq = message.seq;
     const key = `${seat}:${seq}:${kind}`;
     if (this.autoSubmitted.has(key)) return;
     this.autoSubmitted.add(key);
@@ -191,13 +170,19 @@ export class HotseatTransport implements Transport {
           seq,
           chosen: message.view.pendingInput?.options[0] ?? null,
         });
-      } else if (kind === "mulligan") {
-        peer?.send({ t: "mulligan", version: 1, seq, toss: [] });
       } else if (kind === "deploy") {
-        const count = message.view.rules.heroes.deploySchedule[message.view.round - 1] ?? 0;
-        const picks = (message.view.zones[`p${seat}:fountain`] ?? [])
-          .slice(0, count)
-          .map((hero, slot) => ({ hero, slot }));
+        // 数量与英雄名单都来自服务端的 legal.deploy（复活名额不在排期表里，
+        // 客户端照排期自算必然漂移）；落格取战线上最靠左的空位。
+        const empty: number[] = [];
+        for (const [slot, occupant] of (message.view.slots[seat] ?? []).entries()) {
+          if (occupant === null) empty.push(slot);
+        }
+        const picks = message.legal.deploy.heroes
+          .slice(0, message.legal.deploy.required)
+          .flatMap((hero, index) => {
+            const slot = empty[index];
+            return slot === undefined ? [] : [{ hero, slot }];
+          });
         peer?.send({ t: "deploy", version: 1, seq, picks });
       } else {
         const action = message.legal.playCard.find(
