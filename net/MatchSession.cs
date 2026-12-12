@@ -29,7 +29,7 @@ public partial class MatchSession : Node
     private JsonObject _record = new();
     private static long Now => System.Environment.TickCount64;
 
-    public void Start(string mode, string preset, int seed, string address = "127.0.0.1")
+    public void Start(string mode, string preset, int seed, string address = "127.0.0.1", string[]? deck = null)
     {
         Close();
         _mode = mode;
@@ -38,14 +38,16 @@ public partial class MatchSession : Node
         _missing.Clear();
         if (mode != "join")
         {
-            _game = new GameMatch(preset, seed);
+            _game = new GameMatch(preset, seed, deck: deck);
             _record = new()
             {
                 ["bundleId"] = GameMatch.BundleId,
-                ["preset"] = preset,
                 ["seed"] = seed,
                 ["intents"] = new JsonArray()
             };
+            // Save the exact pre-shuffle order so replays survive edits and deleted saves.
+            if (deck == null) _record["preset"] = preset;
+            else _record["deck"] = JsonSerializer.SerializeToNode(deck);
         }
         if (mode is "pve" or "hotseat")
         {

@@ -12,16 +12,26 @@ public partial class Front
         Rule(center, 145 + rise, 318);
         Text("棱 镜 前 线", center, 223 + rise, 86, Ivory);
         Text("P R I S M F R O N T", center, 306 + rise, 29, Gold);
-        Button(new(139, 409, 426, 78), "人 机 对 战", () => Start("pve"), true, size: 28);
-        Button(new(139, 509, 205, 62), "同屏双人", () => Start("hotseat"));
-        Button(new(360, 509, 205, 62), "联机对战", () => Go(Page.Online));
-        Button(new(139, 607, 49, 43), "‹", () => _preset = (_preset + 2) % 3, size: 30);
-        Button(new(516, 607, 49, 43), "›", () => _preset = (_preset + 1) % 3, size: 30);
-        Text("牌组   " + DeckNames[_preset] + "   ·   " + DeckNotes[_preset], center, 628, 21, Ivory, false);
+        Button(new(139, 381, 426, 78), "人 机 对 战", () => Start("pve"), true, size: 28);
+        Button(new(139, 478, 205, 62), "同屏双人", () => Start("hotseat"));
+        Button(new(360, 478, 205, 62), "联机对战", () => Go(Page.Online));
+        Button(new(139, 573, 49, 43), "‹", () => CycleDeck(-1), size: 30);
+        Button(new(516, 573, 49, 43), "›", () => CycleDeck(1), size: 30);
+        string label = IsPreset ? $"牌组   {CurrentDeck.Name}   ·   {DeckNotes[_deckIndex]}" : CurrentDeck.Name;
+        Text(label, center, 594, 21, IsPreset ? Ivory : Aqua, false, 301);
+        Button(new(139, 637, 205, 55), "编辑牌组", () => EditDeck(CurrentDeck));
+        Button(new(360, 637, 205, 55), "载入牌组", OpenDeckList);
         Rule(center, 724, 425);
         MenuLink(187, "卡牌图鉴", Page.Gallery);
         MenuLink(center, "战例回放", Page.Replays);
         MenuLink(517, "玩法指引", Page.Guide);
+        if (_clock < _noticeUntil) Text(_notice, center, 837, 19, Aqua, false, 495);
+    }
+
+    private void CycleDeck(int delta)
+    {
+        _deckIndex = (_deckIndex + _decks.Count + delta) % _decks.Count;
+        _notice = "";
     }
 
     private void MenuLink(int x, string label, Page page)
@@ -48,7 +58,7 @@ public partial class Front
         bool waiting = _page == Page.Waiting;
         if (!waiting)
         {
-            Text("输入房主地址或在本机创建房间", 800, 382, 19, Mist, false);
+            Text($"双方使用房主的牌组   ·   本机已选「{CurrentDeck.Name}」", 800, 382, 19, Mist, false, 720);
             Text("默认端口 27355   ·   可填写 IP:端口", 800, 491, 18, Mist, false);
             Button(new(531, 529, 253, 58), "创建房间", () => Start("host"));
             Button(new(816, 529, 253, 58), "加入房间", () => Start("join"), true);
@@ -87,14 +97,12 @@ public partial class Front
     private void Gallery()
     {
         Header("卡牌图鉴");
-        string[] colors = ["red", "green", "blue"];
-        string[] labels = ["燎火汗庭", "翠冠议会", "折光学府"];
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < Factions.Length; i++)
         {
             int index = i;
-            Button(new(475 + i * 225, 137, 200, 50), labels[i], () => _faction = index, i == _faction);
+            Button(new(475 + i * 225, 137, 200, 50), FactionNames[i], () => _faction = index, i == _faction);
         }
-        var cards = _library.All.Values.Where(c => c.Faction == colors[_faction]).ToArray();
+        var cards = _library.All.Values.Where(c => c.Faction == Factions[_faction]).ToArray();
         int columns = (cards.Length + 1) / 2;
         for (int i = 0; i < cards.Length; i++)
         {

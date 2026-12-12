@@ -77,9 +77,33 @@ public static class RulesTests
         foreach (var preset in GameMatch.Presets.EnumerateObject())
         {
             var cards = preset.Value.EnumerateArray().Select(v => v.GetString()!).ToArray();
+            GameMatch.ValidateDeck(cards);
             Check(cards.Length == 30 && cards.GroupBy(key => key).All(g => g.Count() <= 3), preset.Name);
             var heroes = cards.GroupBy(key => GameMatch.Cards.GetProperty(key).GetProperty("data").GetProperty("hero").GetString());
             Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10), "per-hero quota");
+        }
+
+        var deck = GameMatch.Presets.GetProperty("concentrated").EnumerateArray().Select(v => v.GetString()!).ToArray();
+        deck[9] = "PF1_R11";
+        var game = new GameMatch(deck: deck);
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var ids = game.Zones[$"p{seat}:deck"].Concat(game.Zones[$"p{seat}:hand"]).Order();
+            Check(ids.Select(id => game.Entities[id].CardId).SequenceEqual(deck), "custom deck order for both seats");
+        }
+
+        static void InvalidDeck(string[] invalid)
+        {
+            try { _ = new GameMatch(deck: invalid); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidOperationException("accepted invalid deck");
+        }
+        InvalidDeck(deck[..^1]);
+        InvalidDeck([.. deck, "PF1_R11"]);
+        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R01", "PF1_B01" })
+        {
+            deck[9] = id!;
+            InvalidDeck(deck);
         }
     }
 

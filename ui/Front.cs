@@ -5,16 +5,18 @@ namespace Prismfront;
 
 public partial class Front : Control
 {
-    private enum Page { Home, Guide, Gallery, Replays, Online, Waiting, Match }
+    private enum Page { Home, Guide, Gallery, DeckEditor, Replays, Online, Waiting, Match }
     private Page _page;
     private CardLibrary _library = null!;
     private MatchSession _session = null!;
     private LineEdit _address = null!;
     private string _mode = "", _notice = "";
-    private int _preset, _seed, _faction;
+    private int _deckIndex, _seed, _faction;
     private static readonly string[] Presets = ["concentrated", "spread", "mixed"];
     private static readonly string[] DeckNames = ["疾袭", "万象", "均衡"];
     private static readonly string[] DeckNotes = ["低费快攻", "广域铺场", "攻守兼备"];
+    private static readonly string[] Factions = ["red", "green", "blue"];
+    private static readonly string[] FactionNames = ["燎火汗庭", "翠冠议会", "折光学府"];
     private float _clock, _entered, _noticeUntil;
     private float Age => _clock - _entered;
     private Card? _detail;
@@ -49,6 +51,7 @@ public partial class Front : Control
                 RulesTests.Run();
                 EffectsTests.Run();
                 CardToolsTests.Run();
+                DeckStoreTests.Run();
                 CardTools.Run(["ir-validate"]);
                 VerifyAssets();
                 GD.Print("PRISMFRONT_TESTS_OK");
@@ -76,7 +79,8 @@ public partial class Front : Control
             _address.AddThemeFontOverride("font", _sans);
             _address.AddThemeFontSizeOverride("font_size", 23);
             AddChild(_address);
-            _preset = Math.Max(0, Array.IndexOf(Presets, Arg("preset")));
+            _deckIndex = Math.Max(0, Array.IndexOf(Presets, Arg("preset")));
+            SetupDecks(command == "ui-test" ? TestDeckDirectory() : ProjectSettings.GlobalizePath("user://decks"));
             int.TryParse(Arg("seed"), out _seed);
             LoadReplays();
             switch (command)
@@ -89,6 +93,7 @@ public partial class Front : Control
                     Start(command);
                     break;
                 case "gallery": Go(Page.Gallery); break;
+                case "decks": EditDeck(CurrentDeck); break;
                 case "watch":
                     int seat = Arg("seat") == "1" ? 1 : 0;
                     if (Arg("file") is { Length: > 0 } path) WatchFile(path, seat);
@@ -134,7 +139,8 @@ public partial class Front : Control
         ClearBoard();
         _mode = mode;
         Go(Page.Waiting);
-        _session.Start(mode, Presets[_preset], _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed, _address.Text);
+        _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed,
+            _address.Text, IsPreset ? null : CurrentDeck.Cards);
     }
 
     private void Notify(string message, float seconds = 2.6f)
@@ -210,6 +216,8 @@ public partial class Front : Control
     private void Back()
     {
         if (_detail != null) _detail = null;
+        else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
+        else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
         else if (_selected != 0) { _selected = 0; _drag = false; _pressed = null; }
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = !_confirm;
         else Go(Page.Home);
@@ -226,6 +234,7 @@ public partial class Front : Control
             case Page.Online: case Page.Waiting: Online(); break;
             case Page.Guide: Guide(); break;
             case Page.Gallery: Gallery(); break;
+            case Page.DeckEditor: DeckEditor(); break;
             case Page.Replays: ReplayList(); break;
             case Page.Match: Battle(); break;
         }
@@ -235,6 +244,7 @@ public partial class Front : Control
             Text(_notice, 800, 126, 20, Ivory, false);
         }
         if (_detail != null) Detail(_detail);
+        if (_deckDialog != DeckDialog.None) DrawDeckDialog();
         if (Age < 0.35f) DrawRect(ScreenRect, Alpha(Ink, 1 - Age / .35f));
     }
 }

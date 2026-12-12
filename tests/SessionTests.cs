@@ -91,11 +91,17 @@ internal static class SessionTests
         using var host = new Peer();
         using var guest = new Peer();
         string address = $"127.0.0.1:{port}";
-        host.Session.Start("host", "spread", 123, address);
+        var deck = GameMatch.Presets.GetProperty("spread").Deserialize<string[]>()!.Reverse().ToArray();
+        var expected = new GameMatch(seedValue: 123, deck: deck);
+        host.Session.Start("host", "spread", 123, address, deck);
+        Array.Clear(deck); // Editing the source must not change the game or its recording.
         Check(host.Session.IsListening && host.Count == 0, "host must wait for guest");
-        guest.Session.Start("join", "mixed", 999, address);
+        guest.Session.Start("join", "mixed", 999, address, deck: []);
         PumpUntil(() => guest.Count > 0, host, guest);
         Check(host.Seat == 0 && guest.Seat == 1, "seat ownership");
+        foreach (var peer in new[] { host, guest })
+            Check(JsonNode.DeepEquals(peer.View["entities"], expected.View(peer.Seat)["entities"])
+                && !peer.View.ContainsKey("deck"), "host deck used for both seats without exposing deck list");
         guest.Session.Submit(MatchBot.Fallback(guest.View, guest.Legal));
         PumpUntil(() => guest.Count == 2, host, guest);
         Check(host.Count == 1, "secret deploy changed opponent draft");
@@ -106,7 +112,13 @@ internal static class SessionTests
         guest.Session.Submit(new() { ["t"] = "concede", ["player"] = 0 });
         PumpUntil(() => guest.View["winner"] != null, host, guest);
         Check(host.View["winner"]!.GetValue<int>() == 0, "forged seat accepted");
-        Simulation.Replay(host.Record!, false);
+        var record = JsonNode.Parse(host.Record!.ToJsonString())!.AsObject();
+        var replay = Recording.FromMatch(record, 1);
+        Check(JsonNode.DeepEquals(replay.Frames[0].View, expected.View(1)), "custom deck replay");
+        record["deck"]![0] = "UNKNOWN";
+        try { Recording.Replay(record); }
+        catch (InvalidDataException) { return; }
+        throw new InvalidOperationException("accepted invalid deck in recording");
     }
 
     private static void Reconnect(int port)

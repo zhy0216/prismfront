@@ -103,30 +103,42 @@ internal sealed class CardValidator(JsonObject enchantments)
 
     private static void Decks(JsonObject cards, JsonObject presets)
     {
-        var rules = GameMatch.DefaultRules();
-        int size = (int)rules["deck"]!["size"]!, copies = (int)rules["deck"]!["maxCopies"]!;
-        int quota = (int)rules["heroes"]!["cardsPerHero"]!;
         foreach (var hero in GameMatch.Heroes)
         {
             Require((string?)cards[hero]?["data"]?["kind"] == "hero", cards, $"缺少英雄 {hero}");
             int pool = cards.Count(p => (string?)p.Value?["data"]?["hero"] == hero);
-            Require(pool * copies >= quota, cards, $"{hero} 专属卡种类不足");
+            Require(pool * GameMatch.MaxCopies >= GameMatch.CardsPerHero, cards, $"{hero} 专属卡种类不足");
         }
         foreach (var name in new[] { "concentrated", "spread", "mixed" }) Items(presets, name);
         foreach (var (name, _) in presets)
         {
             var deck = Items(presets, name);
-            Require(deck.Count == size, deck, $"预构筑应为 {size} 张");
-            var counts = GameMatch.Heroes.ToDictionary(id => id, _ => 0);
-            foreach (var group in deck.GroupBy(item => item!.GetValue<string>()))
-            {
-                var hero = (string?)cards[group.Key]?["data"]?["hero"];
-                Require(hero != null && counts.ContainsKey(hero), deck, $"不是可构筑牌 {group.Key}");
-                Require(group.Count() <= copies, deck, $"{group.Key} 超出 {copies} 张上限");
-                counts[hero!] += group.Count();
-            }
-            foreach (var (hero, count) in counts) Require(count == quota, deck, $"{hero} 需要 {quota} 张专属卡");
+            ValidateDeck(ReadDeck(deck), id => (string?)cards[id]?["data"]?["hero"], $"{deck.GetPath()} · 预构筑");
         }
+    }
+
+    internal static string[] ReadDeck(JsonNode? deck) => deck is JsonArray ids
+        ? ids.Select(id => id is JsonValue v && v.TryGetValue<string>(out var key) ? key : "").ToArray()
+        : throw new InvalidDataException("牌组应为卡牌 ID 数组");
+
+    // Authoring commands may supply a different card bundle from the one in the running game.
+    internal static void ValidateDeck(IReadOnlyList<string> deck, Func<string, string?> heroFor, string label)
+    {
+        if (deck == null || deck.Count != GameMatch.DeckSize)
+            throw new InvalidDataException($"{label}应为 {GameMatch.DeckSize} 张");
+        var counts = GameMatch.Heroes.ToDictionary(id => id, _ => 0);
+        foreach (var group in deck.GroupBy(id => id))
+        {
+            var hero = string.IsNullOrWhiteSpace(group.Key) ? null : heroFor(group.Key);
+            if (hero == null || !counts.ContainsKey(hero))
+                throw new InvalidDataException($"{label} · 不是可构筑牌 {group.Key}");
+            if (group.Count() > GameMatch.MaxCopies)
+                throw new InvalidDataException($"{label} · {group.Key} 超出 {GameMatch.MaxCopies} 张上限");
+            counts[hero] += group.Count();
+        }
+        foreach (var (hero, count) in counts)
+            if (count != GameMatch.CardsPerHero)
+                throw new InvalidDataException($"{label} · {hero} 需要 {GameMatch.CardsPerHero} 张专属卡");
     }
 
     private static void Grants(JsonObject node)

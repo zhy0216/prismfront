@@ -1,0 +1,239 @@
+using Godot;
+using System.Text.Json;
+
+namespace Prismfront;
+
+public partial class Front
+{
+    private enum DeckDialog { None, List, Name, Confirm }
+    private DeckDialog _deckDialog, _previousDialog;
+    private (string Prompt, string Label, Action Accept) _deckConfirmation;
+    private LineEdit _deckName = null!;
+    private DeckStore _deckStore = null!;
+    private readonly List<SavedDeck> _decks = [];
+    private const int DecksPerPage = 5;
+    private int _deckPage;
+    private string _deckError = "";
+    private SavedDeck CurrentDeck => _decks[_deckIndex];
+    private bool IsPreset => _deckIndex < Presets.Length;
+
+    private void SetupDecks(string directory)
+    {
+        _deckName = new LineEdit
+        {
+            Position = new(550, 405), Size = new(500, 54), Visible = false,
+            PlaceholderText = "输入牌组名称", MaxLength = DeckStore.MaxNameLength,
+            Alignment = HorizontalAlignment.Center, SelectAllOnFocus = true
+        };
+        _deckName.AddThemeFontOverride("font", _sans);
+        _deckName.AddThemeFontSizeOverride("font_size", 23);
+        _deckName.AddThemeColorOverride("font_color", Ivory);
+        _deckName.AddThemeColorOverride("caret_color", Gold);
+        _deckName.AddThemeColorOverride("selection_color", new("146571"));
+        foreach (var state in new[] { "normal", "focus" })
+        {
+            var style = new StyleBoxFlat { BgColor = Shadow, BorderColor = state == "focus" ? Gold : Mist };
+            style.SetBorderWidthAll(state == "focus" ? 2 : 1);
+            style.SetCornerRadiusAll(6);
+            _deckName.AddThemeStyleboxOverride(state, style);
+        }
+        _deckName.TextSubmitted += _ => SaveDeck();
+        _deckName.TextChanged += _ => _deckError = "";
+        AddChild(_deckName);
+        for (int i = 0; i < Presets.Length; i++)
+            _decks.Add(new(DeckNames[i], GameMatch.Presets.GetProperty(Presets[i]).Deserialize<string[]>()!));
+        _deckStore = new(directory);
+        ReadDecks();
+    }
+
+    private void ReadDecks()
+    {
+        try
+        {
+            var saved = _deckStore.Load(out int skipped);
+            string? active = IsPreset ? null : CurrentDeck.Name;
+            _decks.RemoveRange(Presets.Length, _decks.Count - Presets.Length);
+            _decks.AddRange(saved);
+            if (active != null)
+                _deckIndex = Math.Max(0, _decks.FindIndex(Presets.Length, deck => deck.Name == active));
+            if (skipped > 0) _deckError = $"已跳过 {skipped} 份损坏或不兼容的牌组";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _deckError = "无法读取牌组目录，请检查文件权限";
+        }
+    }
+
+    private void ShowDeckDialog(DeckDialog dialog)
+    {
+        _hits.Clear();
+        _pressed = null;
+        _deckDialog = dialog;
+        _deckError = "";
+        _deckName.Visible = dialog == DeckDialog.Name;
+        if (_deckName.Visible)
+        {
+            _deckName.GrabFocus();
+            _deckName.SelectAll();
+        }
+    }
+
+    private void ConfirmDeckAction(string prompt, string label, Action accept)
+    {
+        _previousDialog = _deckDialog;
+        _deckConfirmation = (prompt, label, accept);
+        ShowDeckDialog(DeckDialog.Confirm);
+    }
+
+    private void CancelDeckDialog() =>
+        ShowDeckDialog(_deckDialog == DeckDialog.Confirm ? _previousDialog : DeckDialog.None);
+
+    private void OpenDeckList()
+    {
+        ShowDeckDialog(DeckDialog.List);
+        ReadDecks();
+        _deckPage = IsPreset ? 0 : (_deckIndex - Presets.Length) / DecksPerPage;
+    }
+
+    private void ChooseDeck(int index)
+    {
+        void Select()
+        {
+            ShowDeckDialog(DeckDialog.None);
+            _deckIndex = index;
+            if (_page == Page.DeckEditor) EditDeck(CurrentDeck);
+            else Notify($"已载入「{CurrentDeck.Name}」");
+        }
+        if (_page == Page.DeckEditor) LeaveEditor(Select);
+        else Select();
+    }
+
+    private void OpenDeckName()
+    {
+        _deckName.Text = _sourceDeck != null && !DeckNames.Contains(_sourceDeck.Name) ? _sourceDeck.Name : "";
+        ShowDeckDialog(DeckDialog.Name);
+    }
+
+    private void SaveDeck()
+    {
+        string name = _deckName.Text.Trim();
+        if (name.Length == 0 || DeckNames.Contains(name))
+        {
+            _deckError = name.Length == 0 ? "请输入牌组名称" : "此名称已用于预构筑，请换一个名称";
+            return;
+        }
+        var deck = new SavedDeck(name, _editCards.ToArray());
+        int existing = _decks.FindIndex(d => d.Name == name);
+        if (existing >= 0) ConfirmDeckAction($"覆盖牌组「{name}」？", "确认覆盖", Save);
+        else Save();
+
+        void Save()
+        {
+            try
+            {
+                _deckStore.Save(deck, existing >= 0);
+                if (existing >= 0) _decks.RemoveAt(existing);
+                _deckIndex = Presets.Length;
+                _decks.Insert(_deckIndex, deck);
+                ShowDeckDialog(DeckDialog.None);
+                Go(Page.Home);
+                Notify($"已保存并选用「{name}」");
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                _deckError = "保存失败，请更换名称或检查文件权限";
+            }
+        }
+    }
+
+    private void DeleteDeck(int index)
+    {
+        string name = _decks[index].Name;
+        ConfirmDeckAction($"删除牌组「{name}」？", "确认删除", () =>
+        {
+            try
+            {
+                _deckStore.Delete(name);
+                if (_deckIndex == index) _deckIndex = 0;
+                else if (_deckIndex > index) _deckIndex--;
+                _decks.RemoveAt(index);
+                if (_sourceDeck?.Name == name) _sourceDeck = null;
+                if (_deckPage > 0 && _deckPage * DecksPerPage >= _decks.Count - Presets.Length) _deckPage--;
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                _deckError = "删除失败，请检查存档和文件权限";
+            }
+        });
+    }
+
+    private void DrawDeckDialog()
+    {
+        _hits.Clear();
+        DrawRect(ScreenRect, Alpha(Shadow, .84f));
+        if (_deckDialog == DeckDialog.List)
+        {
+            DeckList();
+            return;
+        }
+        bool save = _deckDialog == DeckDialog.Name;
+        Panel(new(410, 257, 780, 386), Ink, Gold, 23, 2);
+        Text(save ? "保存牌组" : _deckConfirmation.Prompt, 800, save ? 316 : 391, 34, Ivory, width: 694);
+        Rule(800, save ? 370 : 455, 360);
+        if (save)
+        {
+            string hint = $"最多 {DeckStore.MaxNameLength} 个字符   ·   使用新名称可另存一份";
+            Text(_deckError == "" ? hint : _deckError, 800, 495, 19, _deckError == "" ? Mist : Coral, false);
+        }
+        Button(new(538, 540, 247, 58), "取消", CancelDeckDialog);
+        Button(new(815, 540, 247, 58), save ? "保存并使用" : _deckConfirmation.Label, () =>
+        {
+            if (save) SaveDeck();
+            else
+            {
+                CancelDeckDialog();
+                _deckConfirmation.Accept();
+            }
+        }, true);
+    }
+
+    private void DeckList()
+    {
+        Panel(new(348, 80, 904, 740), Ink, Gold, 24, 2);
+        Text("载入牌组", 800, 140, 36, Ivory);
+        Rule(800, 191, 389);
+        for (int i = 0; i < Presets.Length; i++)
+        {
+            int index = i;
+            Button(new(407 + i * 268, 223, 250, 54), $"{DeckNames[i]}   ·   {DeckNotes[i]}", () => ChooseDeck(index),
+                i == _deckIndex, size: 20);
+        }
+        int count = _decks.Count - Presets.Length;
+        Text($"我的牌组   ·   {count}", 800, 326, 23, Gold);
+        if (count == 0)
+        {
+            Text("还没有保存的牌组", 800, 475, 24, Ivory);
+            Text("选择一套预构筑，在编辑牌组中调整并保存", 800, 525, 19, Mist, false);
+        }
+        for (int row = 0; row < DecksPerPage; row++)
+        {
+            int index = Presets.Length + _deckPage * DecksPerPage + row;
+            if (index >= _decks.Count) break;
+            int y = 365 + row * 64;
+            var deck = _decks[index];
+            int spells = deck.Cards.Count(id => _library.Get(id).Spell);
+            var box = new Rect2(407, y, 649, 52);
+            Button(box, "", () => ChooseDeck(index), _deckIndex == index);
+            Text(deck.Name, 610, y + 25, 22, Ivory, width: 360);
+            Text($"随从 {deck.Cards.Length - spells}   ·   法术 {spells}", 924, y + 25, 18, Mist, false);
+            Button(new(1074, y, 119, 52), "删除", () => DeleteDeck(index), size: 19);
+        }
+        if (_deckError != "") Text(_deckError, 800, 703, 19, Coral, false);
+        if (count > DecksPerPage)
+        {
+            Button(new(407, 735, 132, 53), "上一页", () => _deckPage--, enabled: _deckPage > 0, size: 19);
+            Button(new(1061, 735, 132, 53), "下一页", () => _deckPage++, enabled: (_deckPage + 1) * DecksPerPage < count, size: 19);
+        }
+        Button(new(678, 735, 244, 53), "取消", CancelDeckDialog);
+    }
+}

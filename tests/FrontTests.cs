@@ -6,6 +6,13 @@ public partial class Front
 {
     private bool _testing;
     private IEnumerator<int>? _steps;
+    private DirectoryInfo? _testFolder;
+
+    private string TestDeckDirectory()
+    {
+        _testFolder = Directory.CreateTempSubdirectory("prismfront-ui-");
+        return _testFolder.FullName;
+    }
 
     private static void VerifyAssets()
     {
@@ -44,6 +51,10 @@ public partial class Front
             _testing = false;
             GetTree().Quit(1);
         }
+        finally
+        {
+            if (!_testing) _testFolder?.Delete(true);
+        }
     }
 
     private void Capture(string name)
@@ -63,15 +74,116 @@ public partial class Front
         _GuiInput(new InputEventMouseButton { Position = pos, Pressed = false, ButtonIndex = MouseButton.Left });
     }
 
+    private static void Check(bool valid, string label)
+    {
+        if (!valid) throw new InvalidOperationException("UI " + label);
+    }
+
+    private IEnumerable<int> ExerciseDeckEditor()
+    {
+        Click(230, 664);
+        while (Age < .6f) yield return 0;
+        Check(_page == Page.DeckEditor && _editCards.SequenceEqual(CurrentDeck.Cards), "edit selected deck");
+        Capture("deck-editor");
+        Click(305, 326);
+        Check(_editCards.Count == 30, "faction cap");
+        Click(84, 481);
+        yield return 0;
+        Click(1317, 814);
+        Check(_editCards.Count == 29 && _deckDialog == DeckDialog.None, "incomplete deck cannot be saved");
+        Click(184, 481);
+        yield return 0;
+        Check(!DeckChanged && _editCards.SequenceEqual(CurrentDeck.Cards), "undo preserves initial order");
+        Click(84, 481);
+        yield return 0;
+        Back();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Confirm, "discard confirmation");
+        Back();
+        yield return 0;
+        Click(355, 481);
+        yield return 0;
+        Check(_editCards.Contains("PF1_R07") && !CurrentDeck.Cards.Contains("PF1_R07"), "draft isolated");
+        Click(561, 176);
+        yield return 0;
+        Check(_editFaction == 1, "change faction");
+        Capture("deck-green");
+        Click(1317, 814);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Name && _deckName.Visible, "name deck");
+        Click(940, 570);
+        Check(_deckError != "", "name required");
+        foreach (char letter in "烈焰前线")
+            GetViewport().PushInput(new InputEventKey { Pressed = true, Unicode = letter });
+        yield return 0;
+        Check(_deckName.Text == "烈焰前线" && _deckError == "", "editing the name clears warning");
+        Capture("deck-save");
+        Click(940, 570);
+        while (Age < .6f) yield return 0;
+        yield return 0;
+        Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == "烈焰前线", "saved and selected");
+        var saved = CurrentDeck.Cards;
+        Click(540, 594);
+        yield return 0;
+        Check(IsPreset, "cycle back to presets");
+        Click(466, 664);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.List, "load dialog");
+        Capture("deck-load");
+        Click(812, 392);
+        yield return 0;
+        Check(!IsPreset && CurrentDeck.Cards != saved && CurrentDeck.Cards.SequenceEqual(saved), "reload from disk");
+        Capture("deck-home");
+        Click(320, 441);
+        yield return 0;
+        var expected = new GameMatch(seedValue: _seed, deck: saved);
+        Check(_page == Page.Match && System.Text.Json.Nodes.JsonNode.DeepEquals(View, expected.View(0)), "custom match");
+        Check(!System.Text.Json.Nodes.JsonNode.DeepEquals(View, new GameMatch(seedValue: _seed).View(0)), "hand differs from preset");
+        Go(Page.Home);
+        yield return 0;
+        Click(230, 664);
+        yield return 0;
+        Click(1317, 814);
+        yield return 0;
+        Click(940, 570);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Confirm && !_deckName.Visible, "overwrite confirmation");
+        Click(940, 570);
+        yield return 0;
+        Check(_page == Page.Home && _decks.Count == Presets.Length + 1, "overwrite without duplicate");
+        Click(466, 664);
+        yield return 0;
+        Click(1134, 392);
+        yield return 0;
+        Click(940, 570);
+        yield return 0;
+        Check(IsPreset && _deckStore.Load(out _).Count == 0, "delete returns to preset");
+        Back();
+        yield return 0;
+        Click(230, 664);
+        yield return 0;
+        Click(1287, 74);
+        yield return 0;
+        Check(_editCards.Count == 0, "new empty deck");
+        for (int i = 0; i < 4; i++)
+        {
+            Click(135, 330);
+            yield return 0;
+        }
+        Check(_editCards.Count == GameMatch.MaxCopies, "copy limit");
+        Back();
+        yield return 0;
+        Click(940, 570);
+        yield return 0;
+        Check(_page == Page.Home && _deckIndex == 0, "discard returns to menu");
+    }
+
     // Step on rendered frames so input is tested against the actual visible hit regions.
     private IEnumerable<int> ExerciseUi()
     {
-        static void Check(bool valid, string label)
-        {
-            if (!valid) throw new InvalidOperationException("UI " + label);
-        }
         while (Age < 1.1f) yield return 0;
         Capture("home");
+        foreach (int step in ExerciseDeckEditor()) yield return step;
         Click(187, 772);
         while (Age < .88f) yield return 0;
         Check(_page == Page.Gallery, "gallery");
