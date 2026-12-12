@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
@@ -178,11 +179,72 @@ public partial class Front
         Check(_page == Page.Home && _deckIndex == 0, "discard returns to menu");
     }
 
+    private IEnumerable<int> ExerciseSpellEffects()
+    {
+        var game = new GameMatch();
+        void Step(int side, JsonObject intent)
+        {
+            var batch = game.Submit(side, intent);
+            Check(batch.Ok, batch.Reason);
+            Receive(game.View(0), game.Legal(0), 0, game.ProjectEvents(0, batch.Events));
+        }
+        _mode = "pve";
+        var storm = game.Create(0, "PF1_R11", "hand");
+        var ward = game.Create(1, "PF1_G07", "hand");
+        var stun = game.Create(1, "PF1_B04", "hand");
+        var buff = game.Create(0, "PF1_G10", "hand");
+        Step(0, MatchBot.Fallback(game.View(0), game.Legal(0)));
+        Step(1, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
+            new JsonObject { ["hero"] = 67, ["slot"] = 3 }, new JsonObject { ["hero"] = 68, ["slot"] = 6 }) });
+        Advance(3);
+        Step(0, new() { ["t"] = "pass" });
+        JsonObject PlayAt(Entity unit, int slot = 0) => new() { ["t"] = "play_card", ["card"] = unit.Id, ["slot"] = slot };
+        Step(1, PlayAt(ward, 5));
+        while (Age < .5f) yield return 0; // Let the scene fade in before sampling the effect.
+        Advance(3);
+        Step(0, PlayAt(storm));
+        var shield = _cues.Single(c => c.Kind == "shield_broken");
+        Check(_cues.Count(c => c.Kind == "bolt") == 3 && _cues.Count(c => c.Kind == "damaged") == 2,
+            "storm projects at each enemy, ward prevents one hit");
+        Advance(shield.Begin - .09f);
+        yield return 0;
+        Check(DisplayUnit(ward.Id)["flags"]!["divine_shield"] != null, "shield stays until impact");
+        Capture("storm");
+        Advance(.22f);
+        yield return 0;
+        Check(DisplayUnit(ward.Id)["flags"]!["divine_shield"] == null, "shield breaks at impact");
+        Capture("shield");
+        Advance(3);
+        Step(1, PlayAt(stun));
+        Advance(3);
+        Step(1, new() { ["t"] = "respond", ["chosen"] = 64 });
+        Check(_cues.Any(c => c.Kind == "stunned") && _cues.Any(c => c.Kind == "unit_moved"), "stun and push");
+        Advance(.28f);
+        yield return 0;
+        Capture("stun");
+        Advance(3);
+        Step(0, PlayAt(buff));
+        Advance(3);
+        Step(0, new() { ["t"] = "respond", ["chosen"] = 63 });
+        Check(_cues.Any(c => c.Kind == "buffed"), "friendly buff");
+        Advance(.4f);
+        yield return 0;
+        Capture("blessing");
+        Advance(3);
+        Go(Page.Home);
+    }
+
     // Step on rendered frames so input is tested against the actual visible hit regions.
     private IEnumerable<int> ExerciseUi()
     {
         while (Age < 1.1f) yield return 0;
         Capture("home");
+        Click(517, 772);
+        while (Age < .5f) yield return 0;
+        Check(_page == Page.Guide, "guide");
+        Capture("guide");
+        Back();
+        yield return 0;
         foreach (int step in ExerciseDeckEditor()) yield return step;
         Click(187, 772);
         while (Age < .88f) yield return 0;
@@ -220,12 +282,34 @@ public partial class Front
         while (Busy || !CanPass) yield return 0;
         yield return 0;
         Capture("match");
-        var firstPlay = _hits.FirstOrDefault(h => h.Source > 0 && h.Card is { Spell: false });
+        Check(_forecast != null && _forecast.Attacks.Count == 4, "preview deployed heroes");
+        var firstPlay = _hits.FirstOrDefault(h => h.Box.Position.Y > 620 && h.Source > 0 && h.Card is { Spell: false });
         Check(firstPlay != null, "seeded playable unit");
         var from = firstPlay!.Box.GetCenter();
         Click(from.X, from.Y, Lane(true, 6).GetCenter());
         Check(View["slots"]![Seat]![6] != null, "play from hand");
+        while (Busy || !CanPass) yield return 0;
         yield return 0;
+        var move = Legal["shift"]!.AsArray()[0]!;
+        int mover = (int)move["unit"]!, dest = (int)move["slot"]!;
+        var source = Lane(true, (int)Entity(mover)["slot"]!).GetCenter();
+        var landing = Lane(true, dest).GetCenter();
+        Click(1440, 661);
+        yield return 0;
+        Check(_selectMover, "shift button");
+        Click(source.X, source.Y);
+        _GuiInput(new InputEventMouseMotion { Position = landing });
+        yield return 0;
+        Check(Moving && _previewSlot == dest && _forecast?.Landing == dest, "shift hover");
+        Capture("shift");
+        _GuiInput(new InputEventMouseButton { Position = landing, ButtonIndex = MouseButton.Right, Pressed = true });
+        yield return 0;
+        Check(!Moving && _selected == 0 && View["slots"]![Seat]![dest] == null, "cancel move");
+        Click(source.X, source.Y, landing);
+        Check((int?)View["slots"]![Seat]![dest] == mover && Busy && (bool)View["players"]![Seat]!["shifted"]!, "drag to shift");
+        Advance(.15f);
+        yield return 0;
+        Capture("moving");
         while ((int)View["round"]! < 2 || Busy)
         {
             if (Active && MyPrompt) Respond(View["pendingInput"]!["options"]![0]!.DeepClone());
@@ -239,12 +323,29 @@ public partial class Front
         for (int i = 0; i < 512 && (View["winner"] == null || Busy); i++)
         {
             if (Busy) Advance(3);
-            else if (Deploying || CanPass || MyPrompt) Send(bot.Choose(View, Legal).DeepClone().AsObject());
+            else if (Deploying || CanPass || MyPrompt)
+            {
+                var action = bot.Choose(View, Legal).DeepClone().AsObject();
+                if (MyPrompt && (string?)View["pendingInput"]!["kind"] == "select_target" &&
+                    (int?)action["chosen"] is int target && Entity(target)["slot"] is { } slot)
+                {
+                    var p = Lane((int)Entity(target)["owner"]! == Seat, (int)slot).GetCenter();
+                    _GuiInput(new InputEventMouseMotion { Position = p });
+                    yield return 0;
+                    Capture("target");
+                    Click(p.X, p.Y);
+                }
+                else Send(action);
+            }
             else _session.Tick(long.MaxValue);
             yield return 0;
         }
         Check(View["winner"] != null, "full match");
+        yield return 0;
         Capture("end");
+        Click(655, 560);
+        yield return 0;
+        Check(_page == Page.Match && Required == 2 && View["winner"] == null, "rematch");
         Go(Page.Home);
         Start("hotseat");
         yield return 0;
@@ -259,6 +360,7 @@ public partial class Front
         yield return 0;
         Check(!_handover && _hits.Count > 1, "next seat");
         Go(Page.Home);
+        foreach (int step in ExerciseSpellEffects()) yield return step;
         foreach (var replay in _replays[0])
         {
             Watch(replay.Name, 0);

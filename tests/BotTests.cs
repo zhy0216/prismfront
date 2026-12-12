@@ -1,0 +1,72 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+internal static class BotTests
+{
+    private static void Check(bool ok, string label)
+    {
+        if (!ok) throw new InvalidOperationException($"Bot: {label}");
+    }
+
+    private static JsonObject Choose(GameMatch game, int seed = 1) =>
+        new MatchBot(seed: seed).Choose(game.View(0), game.Legal(0));
+
+    private static GameMatch Start(params string[] cards)
+    {
+        var game = new GameMatch();
+        foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
+        foreach (var card in cards) game.Create(0, "PF1_" + card, "hand");
+        return game;
+    }
+
+    private static GameMatch Position(params string[] cards)
+    {
+        var game = Start(cards);
+        for (int seat = 0; seat < 2; ++seat)
+            Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy fixture");
+        // Both sides begin with red at 0 and green at 1.
+        return game;
+    }
+
+    public static void Run()
+    {
+        var game = Start("B02", "B07", "G01");
+        var plan = Choose(game);
+        Check(JsonNode.DeepEquals(plan, Choose(game)), "seeded deployment");
+        Check(plan["picks"]!.AsArray().All(p => game.Entities[(int)p!["hero"]!].CardId != "PF1_HERO_RED"),
+            "unlock both colors in hand");
+        Check(Enumerable.Range(1, 6).Any(seed => !JsonNode.DeepEquals(plan, Choose(game, seed))),
+            "different seeds vary deployment");
+
+        game = Position("R09", "G04");
+        int enemyBase = game.Players[1].BaseId;
+        game.Entities[enemyBase].Damage = game.Entities[enemyBase].Tags["health"] - 6;
+        var cast = Choose(game);
+        Check((string?)cast["t"] == "play_card" && game.Submit(0, cast).Ok && game.PendingInput != null,
+            "prefer immediate lethal");
+        Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0, "target lethal burn");
+
+        game = Position();
+        int guard = game.Slots[0][1]!.Value;
+        game.Move(game.Slots[1][1]!.Value, "board", 2);
+        var home = game.Entities[game.Players[0].BaseId];
+        home.Damage = home.Tags["health"] - 2;
+        var move = Choose(game);
+        Check((string?)move["t"] == "shift" && (int)move["unit"]! == guard && (int)move["slot"]! == 2
+            && game.Submit(0, move).Ok, "shift to block lethal without hand cards");
+
+        game = Position("R07");
+        foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
+        Check((string?)Choose(game)["t"] == "pass", "avoid burning friendly units");
+
+        game = Position("G11");
+        int attacker = game.Slots[0][0]!.Value;
+        int enemy = game.Slots[1][0]!.Value;
+        var duel = game.Zones["p0:hand"].Single();
+        Check(game.Submit(0, new() { ["t"] = "play_card", ["card"] = duel, ["slot"] = 0 }).Ok, "duel");
+        Check((int)Choose(game)["chosen"]! == attacker && game.Submit(0, Choose(game)).Ok, "duel attacker");
+        Check((int)Choose(game)["chosen"]! == enemy && game.Submit(0, Choose(game)).Ok
+            && game.Entities[enemy].Slot == null, "duel removes a threat");
+    }
+}

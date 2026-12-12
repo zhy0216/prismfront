@@ -5,65 +5,135 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane)
+    private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane)
     {
         public float End => Begin + Span;
+        public float Progress(float time) => Clamp((time - Begin) / Span);
+        public bool Impact => Kind is "damaged" or "healed" or "buffed" or "silenced"
+            or "stunned" or "destroyed" or "shield_broken";
     }
     private readonly List<Cue> _cues = [];
     private float _elapsed, _duration;
     private bool _combat;
     private bool Busy => _elapsed < _duration;
+    private bool ResolvingCombat => _combat && Busy && !_cues.Any(c => c.Kind == "round_began" && _elapsed >= c.Begin);
+    private JsonNode? Before(int id) => _previous?.View["entities"]?[id.ToString()];
 
-    // Resolve a whole server batch into a timeline. The rules never wait for
-    // particles or hit stops. Subsequent snapshots queue while this one plays.
+    // A snapshot already contains all damage. Reveal each hit when the beam lands.
+    private int DisplayHealth(int id)
+    {
+        var entity = Entity(id);
+        int hp = (int)entity["tags"]!["health"]! - (int)entity["damage"]!;
+        if (Busy)
+            foreach (var cue in _cues)
+                if (cue.Id == id && cue.Kind == "damaged" && _elapsed < cue.Begin) hp += cue.Amount;
+        return hp;
+    }
+
+    private JsonNode DisplayUnit(int id)
+    {
+        if (Busy && Before(id) is { } old && old["slot"] != null)
+            foreach (var cue in _cues)
+                if (cue.Id == id && _elapsed < cue.Begin && cue.Impact) return old;
+        return Entity(id);
+    }
+
+    private bool Returning(int id) => Busy && _cues.Any(c => c.Id == id && c.Kind == "hero_died" && c.End > _elapsed);
+
+    // A server batch may span an attack wave, reactions, deaths and the next
+    // draw. Only the presentation is delayed, never the simulation or network.
     private void Schedule(JsonArray events)
     {
         _cues.Clear();
         _elapsed = _duration = 0;
         _combat = false;
-        float strike = 0, lastImpact = 0, reveal = 0;
-        _action = "";
+        float strike = 0, impact = 0, reveal = 0, draw = 0;
+        int caster = (int?)_previous?.View["pendingInput"]?["source"] ?? 0;
+        // Keep the public card visible across multi-step target selections.
+        static string Played(Card card) => $"打出  ·  {card.Name}    {card.Text}";
+        _action = caster > 0 && Entity(caster)?["cardId"] != null ? Played(Face(caster)) : "";
+        bool hitFromStrike = false;
         foreach (var e in events.OfType<JsonObject>())
         {
             string kind = (string)e["name"]!;
             int id = (int?)e["target"] ?? 0;
             int source = (int?)e["source"] ?? 0;
-            void Add(float begin, float span)
+            Cue Add(float begin, float span, string? effect = null, int? from = null)
             {
-                _cues.Add(new(kind, id, source, begin, span, (int?)e["amount"] ?? 0, (int?)e["slot"] ?? -1));
-                _duration = Math.Max(_duration, begin + span);
+                var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
+                    (int?)e["amount"] ?? (int?)e["to"] ?? 0, (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1);
+                _cues.Add(cue);
+                _duration = Math.Max(_duration, cue.End);
+                return cue;
             }
+
             switch (kind)
             {
-                case "combat_began": _combat = true; strike = .16f; break;
-                case "struck":
-                    Add(strike, .42f);
-                    lastImpact = strike + .2f;
-                    strike += .085f;
+                case "combat_began":
+                    _combat = true;
+                    strike = impact = .12f;
                     break;
+                case "struck":
+                    Add(strike, .39f);
+                    impact = strike + .19f;
+                    strike += .085f;
+                    hitFromStrike = true;
+                    break;
+                case "shield_broken":
                 case "damaged":
                 case "healed":
                 case "buffed":
                 case "silenced":
-                    Add(lastImpact, .59f);
+                case "stunned":
+                case "destroyed":
+                    float hit = impact;
+                    if (source > 0 && source != id && !hitFromStrike)
+                    {
+                        // All reactions fly together after the last strike. A heal
+                        // and a buff from the same source share one projectile.
+                        float start = strike > 0 ? impact + .04f : reveal;
+                        var bolt = _cues.Find(c => c.Kind == "bolt" && c.Id == id && c.Source == source)
+                            ?? Add(start, .21f, "bolt");
+                        hit = bolt.End;
+                        if (strike == 0) impact = hit;
+                    }
+                    Add(hit, .58f);
+                    hitFromStrike = false;
                     break;
                 case "hero_died":
                 case "unit_died":
-                    Add(lastImpact + .24f, .44f);
+                    Add(Math.Max(impact, _cues.FindLast(c => c.Id == id && c.Impact)?.Begin ?? 0) + .15f,
+                        kind == "hero_died" ? .56f : .41f);
                     break;
                 case "hero_deployed":
                 case "unit_summoned":
-                    Add(reveal, .48f);
-                    reveal += .075f;
+                    Add(reveal, .43f);
+                    reveal += kind == "hero_deployed" ? .07f : .29f;
                     break;
-                case "unit_moved": Add(reveal > 0 ? .35f : 0, .41f); break;
+                case "unit_moved":
+                    Add(Math.Max(impact, reveal), .36f, from: caster);
+                    break;
+                case "direction_changed":
+                    Add(0, .36f);
+                    break;
+                case "card_drawn":
+                    Add(Math.Max(impact + .26f, reveal) + draw, .42f);
+                    draw += .07f;
+                    break;
+                case "round_began":
+                    Add(impact + .31f, .56f);
+                    break;
                 case "rejected": _action = "缺少同色英雄，出牌被拒绝"; break;
-                case "card_drawn": if (id > 0) Add(lastImpact + .27f, .4f); break;
                 case "player_passed": _action = "已让过"; break;
+                case "action_taken" when (string?)e["kind"] == "shift": _action = "调遣"; break;
                 case "card_played":
                     Card card = _library.Get((string)e["cardId"]!);
-                    _action = $"打出  ·  {card.Name}";
-                    if (card.Spell) Add(0, .58f);
+                    _action = (string?)e["cardId"] == card.Id ? Played(card) : $"打出  ·  {card.Name}";
+                    if (card.Spell)
+                    {
+                        Add(0, .51f);
+                        reveal = .28f;
+                    }
                     break;
             }
         }
@@ -76,7 +146,7 @@ public partial class Front
         foreach (var cue in _cues)
         {
             if (_elapsed < cue.Begin || _elapsed >= cue.End) continue;
-            float t = (_elapsed - cue.Begin) / cue.Span;
+            float t = cue.Progress(_elapsed);
             if (cue.Kind == "struck" && cue.Source == id)
             {
                 // Pull back briefly, then commit into the direction of the locked target.
@@ -91,10 +161,48 @@ public partial class Front
 
     private float DrawProgress(int id)
     {
-        if (_previous == null) return Clamp((Age - .08f) / .55f);
+        if (_previous == null) return Clamp((Age + .01f) / .62f);
         foreach (var cue in _cues)
-            if (cue.Kind == "card_drawn" && cue.Id == id) return Clamp((_elapsed - cue.Begin) / cue.Span);
+            if (cue.Kind == "card_drawn" && cue.Id == id) return cue.Progress(_elapsed);
         return 1;
+    }
+
+    private Rect2 RackMotion(int id, bool hero, Rect2 dest)
+    {
+        if (!Busy || _previous?.Seat != Seat || _elapsed >= .27f) return dest;
+        string name = hero ? "fountain" : "hand";
+        var row = _previous.View["zones"]![$"p{Seat}:{name}"]!.AsArray();
+        for (int i = 0; i < row.Count; i++)
+            if ((int)row[i]! == id)
+            {
+                float dx = RackBox(hero, i, row.Count).Position.X - dest.Position.X;
+                return Offset(dest, dx * (1 - Ease(_elapsed / .27f)), 0);
+            }
+        return dest;
+    }
+
+    private void CrystalRow(int side, int mana, int cap, float y)
+    {
+        var old = _previous?.View["players"]?[side];
+        int before = (int?)old?["crystals"] ?? mana;
+        float since = _elapsed - (_cues.Find(c => c.Kind == "round_began")?.Begin ?? 0);
+        if (ResolvingCombat)
+        {
+            mana = before;
+            cap = (int?)old?["crystalCap"] ?? cap;
+        }
+        Text($"光晶  {mana} / {cap}", 444, y - 15, 19, Ivory, false);
+        for (int i = 0; i < cap; i++)
+        {
+            var p = new Vector2(444 + 19 * (i - .5f * (cap - 1)), y + 15);
+            bool on = i < mana;
+            bool changed = on != (i < before);
+            float t = Clamp((since - Math.Abs(i - before) * .025f) / .24f);
+            float pulse = changed ? Mathf.Sin(t * Mathf.Pi) : 0;
+            if (pulse > 0) Glow(p, 45, 72, Alpha(on ? Aqua : Gold, .65f * pulse));
+            Diamond(p, 7 + 2 * pulse, on ? new("31a5d4") : Ink, on ? Aqua : Mist, 1.4f);
+            if (pulse > 0) Spark(p + Vector2.Up * t * 19, 7 * pulse, Ivory);
+        }
     }
 
     private bool Animating(int id) => Busy && _cues.Any(c => c.Id == id && c.End > _elapsed &&
@@ -102,113 +210,304 @@ public partial class Front
 
     private Vector2 Site(int id)
     {
-        var entity = _previous?.View["entities"]?[id.ToString()];
+        if (_cues.Find(c => c.Id == id && c.Kind == "unit_moved") is { } move)
+            return Movement(move).At;
+        var entity = Before(id);
         if (entity?["slot"] == null) entity = Entity(id);
-        if (entity == null) return new(800, 317);
-        bool mine = (int?)entity["owner"] == Seat;
-        return entity["slot"] is { } slot ? Lane(mine, (int)slot).GetCenter() : Nexus(mine).GetCenter();
+        bool mine = (int?)entity?["owner"] == Seat;
+        if (entity?["slot"] is { } slot) return Lane(mine, (int)slot).GetCenter();
+        return (string?)entity?["cardId"] == "__base" ? Nexus(mine).GetCenter() : new(800, 317);
     }
 
     private void EffectsLayer()
     {
         if (!Busy) return;
-        // Keep defeated units visible through simultaneous strikes, even
-        // though those entities are already absent in the authoritative row.
+
+        // A unit can enter and move again in the same batch. Keep one copy
+        // visible, even when a spell has a wind-up before moving it.
         foreach (var cue in _cues)
         {
             if (_elapsed >= cue.End) continue;
-            float t = Clamp((_elapsed - cue.Begin) / cue.Span);
-            int id = cue.Id;
+            float t = cue.Progress(_elapsed);
             switch (cue.Kind)
             {
                 case "unit_died":
                 case "hero_died":
-                    var dead = _previous?.View["entities"]?[id.ToString()];
-                    if (dead?["cardId"] == null) break;
-                    var card = _library.Get((string)dead["cardId"]!);
-                    var rect = Motion(id, Lane((int)dead["owner"]! == Seat, cue.Lane));
-                    if (t < .85f)
-                    {
-                        var collapse = ScaleAt(rect, 1 - t * t);
-                        collapse = Offset(collapse, 0, -47 * t);
-                        PaintCard(card, collapse, dead);
-                        Panel(collapse, Alpha(card.Tint, t), default, 7);
-                    }
-                    if (t > 0) Shards(rect.GetCenter(), card.Tint, t);
+                    Departure(cue, t);
                     break;
                 case "hero_deployed":
                 case "unit_summoned":
+                    if (t > 0 && !_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_moved" && c.Begin <= _elapsed))
+                        Arrival(cue, t);
+                    break;
                 case "unit_moved":
-                    if (t == 0 || Entity(id)?["slot"] == null) break;
-                    bool mine = (int)Entity(id)["owner"]! == Seat;
-                    var dest = Lane(mine, (int)Entity(id)["slot"]!);
-                    bool moving = cue.Kind == "unit_moved";
-                    if (!moving && _cues.Any(c => c.Id == id && c.Kind == "unit_moved"))
-                    {
-                        if (_elapsed >= .35f) break;
-                        dest = Lane(mine, cue.Lane);
-                    }
-                    var start = dest.GetCenter() + new Vector2(0, mine ? 171 : -171);
-                    if (moving)
-                    {
-                        var spawn = _cues.FirstOrDefault(c => c.Id == id && c.Kind == "unit_summoned");
-                        start = spawn == null ? Site(id) : Lane(mine, spawn.Lane).GetCenter();
-                    }
-                    var at = start.Lerp(dest.GetCenter(), Ease(t));
-                    float zoom = (moving ? 1 : .22f + .78f * Ease(t)) + .12f * Mathf.Sin(t * Mathf.Pi);
-                    var b = Center(at, dest.Size * zoom);
-                    var face = Face(id);
-                    PaintCard(face, b, Entity(id), true);
-                    if (t > .4f) Shards(at, face.Tint, (t - .4f) / .6f);
+                    if (_elapsed >= cue.Begin || !_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_summoned"))
+                        Arrival(cue, t);
                     break;
             }
         }
+
         foreach (var cue in _cues)
         {
             if (_elapsed < cue.Begin || _elapsed >= cue.End) continue;
-            float t = (_elapsed - cue.Begin) / cue.Span;
-            var to = Site(cue.Id);
+            float t = cue.Progress(_elapsed);
             switch (cue.Kind)
             {
                 case "struck":
                     var from = Site(cue.Source);
+                    var to = Site(cue.Id);
                     Color hue = from.Y > 317 ? Aqua : Coral;
                     var a = from.Lerp(to, Ease((t - .35f) / .64f));
-                    var b = from.Lerp(to, Clamp(t / .48f));
+                    var b = from.Lerp(to, Clamp(t / .49f));
                     DrawLine(a, b, Alpha(hue, .25f), 22, true);
                     DrawLine(a, b, hue, 7, true);
                     DrawLine(a, b, Ivory, 2, true);
                     Spark(b, 15 * (1 - t), Ivory);
                     break;
-                case "damaged":
-                case "healed":
-                case "buffed":
-                case "silenced":
-                    var color = cue.Kind == "damaged" ? Coral : Aqua;
-                    string value = cue.Kind switch
-                    {
-                        "buffed" => "强化",
-                        "silenced" => "沉默",
-                        "healed" => $"+{cue.Amount}",
-                        _ => $"−{cue.Amount}"
-                    };
-                    Shards(to, color, t);
-                    float dy = to.Y > 90 ? -55 : 45;
-                    var p = to + new Vector2(0, dy * Ease(t));
-                    Glow(p, 150, 100, Alpha(Ink, 1 - t));
-                    Text(value, p.X, p.Y, (int)(48 - 13 * t), Alpha(color, Clamp((1 - t) * 3)));
+                case "direction_changed":
+                    var step = new Vector2(cue.Amount * 150, Site(cue.Id).Y > 317 ? -224 : 224);
+                    Trail(Site(cue.Id), Site(cue.Id) + step, 0, Gold, t);
+                    break;
+                case "damaged": case "healed": case "buffed": case "silenced":
+                case "stunned": case "destroyed": case "shield_broken":
+                    Impact(cue, t);
+                    break;
+                case "bolt":
+                    SpellBolt(cue, t);
                     break;
                 case "card_played":
                     if (Entity(cue.Id)?["cardId"] == null) break;
                     var card = Face(cue.Id);
-                    float scale = .35f + .65f * Mathf.Sin(t * Mathf.Pi);
+                    float scale = .28f + .72f * Math.Min(Ease(3 * t), Ease(3 * (1 - t)));
                     var point = new Vector2(800, 317);
                     Glow(point, 700, 450, Alpha(card.Tint, .66f));
+                    DrawArc(point, 170 * scale, t * 4, t * 4 + 5, 60, Alpha(Gold, 1 - t), 2, true);
                     PaintCard(card, Center(point, new Vector2(162, 242) * scale), lit: true);
                     Shards(point, card.Tint, t);
                     break;
+                case "card_drawn" when cue.Id <= 0:
+                    // Enemy draws are anonymous, including in a hotseat handover.
+                    Trail(new(1230, 80), new(1090, 80), 14, Gold, t);
+                    break;
+                case "round_began":
+                    RoundSweep(t);
+                    break;
             }
         }
+    }
+
+    private readonly record struct Flight(Vector2 Start, Vector2 End, float Arch, float Progress)
+    {
+        public Vector2 At => ArcPoint(Start, End, Arch, Progress);
+    }
+
+    // Spells can hit during a push. Both the projectile and the floating
+    // label follow the unit on the same curve that places the moving card.
+    private Flight Movement(Cue cue)
+    {
+        var unit = Entity(cue.Id);
+        bool mine = (int)unit["owner"]! == Seat;
+        var start = Lane(mine, cue.Lane).GetCenter();
+        var dest = Lane(mine, (int)unit["slot"]!).GetCenter();
+        float t = cue.Progress(_elapsed);
+        return new(start, dest, Math.Sign(start.X - dest.X) * 42, t * t * (3 - 2 * t));
+    }
+
+    private void Arrival(Cue cue, float t)
+    {
+        int id = cue.Id;
+        var unit = Entity(id);
+        if (unit?["slot"] == null) return;
+        var face = Face(id);
+        bool mine = (int)unit["owner"]! == Seat;
+        bool move = cue.Kind == "unit_moved";
+        Color hue = face.Hero ? Gold : face.Tint;
+        var slot = Lane(mine, move ? (int)unit["slot"]! : cue.Lane);
+        var dest = slot.GetCenter();
+        Vector2 at;
+        if (move)
+        {
+            var path = Movement(cue);
+            at = path.At;
+            if (t > 0) Trail(path.Start, path.End, path.Arch, cue.Source > 0 ? Aqua : hue, path.Progress);
+        }
+        else
+        {
+            // Never infer an opponent's old hand position from hidden identifiers.
+            var start = dest + new Vector2(0, mine ? 171 : -171);
+            if (mine && _previous?.Seat == Seat)
+            {
+                string zone = face.Hero ? "fountain" : "hand";
+                var row = _previous.View["zones"]![$"p{Seat}:{zone}"]!.AsArray();
+                for (int i = 0; i < row.Count; i++)
+                    if ((int)row[i]! == id) start = RackBox(face.Hero, i, row.Count).GetCenter();
+            }
+            at = ArcPoint(start, dest, -26, Ease(t));
+        }
+        float zoom = (move ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
+        PaintCard(face, Center(at, slot.Size * zoom), DisplayUnit(id), true);
+        if (t > .46f)
+        {
+            float land = (t - .46f) / .54f;
+            if (!move) Shards(dest, hue, land);
+            Panel(slot.Grow(18 * Ease(land)), default, Alpha(hue, 1 - land), 11, 2);
+        }
+    }
+
+    private void Departure(Cue cue, float t)
+    {
+        var dead = Before(cue.Id);
+        if (dead?["cardId"] == null) return;
+        var card = _library.Get((string)dead["cardId"]!);
+        bool mine = (int)dead["owner"]! == Seat;
+        var rect = Motion(cue.Id, Lane(mine, cue.Lane));
+        float fade = card.Hero ? Clamp(t * 1.5f) : t;
+        if (fade < .84f)
+        {
+            var collapse = Offset(ScaleAt(rect, 1 - fade * fade), 0, -47 * fade);
+            PaintCard(card, collapse, dead);
+            Panel(collapse, Alpha(card.Tint, fade), default, 7);
+        }
+        if (t <= 0) return;
+        Shards(rect.GetCenter(), card.Tint, fade);
+        if (card.Hero && t > .36f)
+        {
+            var heroes = Zone(Seat, "fountain");
+            int index = Array.IndexOf(heroes, cue.Id);
+            var dest = index < 0 ? new Vector2(800, 0) : RackBox(true, index, heroes.Length).GetCenter();
+            Trail(rect.GetCenter(), dest, mine ? -110 : 80, card.Tint, (t - .36f) / .64f);
+        }
+    }
+
+    private void RoundSweep(float t)
+    {
+        float light = Mathf.Sin(Mathf.Pi * t);
+        var center = new Vector2(800, 317);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            var edge = new Vector2(side * 690, 0);
+            var point = center + edge * Ease(t);
+            DrawLine(center + edge * t * t, point, Alpha(Ivory, light), 3, true);
+            Spark(point, 18 * light, Gold);
+        }
+        string text = (int?)View["initiative"] == Seat ? "我方先手" : "对手先手";
+        Glow(center, 440, 120, Alpha(Shadow, light));
+        Panel(Center(center, new(192, 40)), Alpha(Ink, light), Alpha(Gold, light), 18);
+        Text(text, 800, 316, 27, Alpha(Ivory, Clamp(light * 2)));
+    }
+
+    private static Vector2 ArcPoint(Vector2 a, Vector2 b, float arch, float t) =>
+        a.Lerp(b, t) + Vector2.Down * (4 * t * (1 - t) * arch);
+
+    private void Trail(Vector2 a, Vector2 b, float arch, Color hue, float t)
+    {
+        var head = ArcPoint(a, b, arch, t);
+        var tail = head;
+        for (int i = 1; i <= 10; i++)
+        {
+            float u = Math.Max(0, t - .045f * i);
+            var p = ArcPoint(a, b, arch, u);
+            float power = (1 - i * .08f) * Clamp((1 - t) * 5);
+            DrawLine(tail, p, Alpha(hue, .25f * power), 22 * power, true);
+            DrawLine(tail, p, Alpha(hue, power), 7 * power, true);
+            DrawLine(tail, p, Alpha(Ivory, power), 2, true);
+            tail = p;
+            if (u == 0) break;
+        }
+        Spark(head, 15 * Clamp((1 - t) * 5), Ivory);
+    }
+
+    private void SpellBolt(Cue cue, float t)
+    {
+        Vector2 from = Site(cue.Source), to = Site(cue.Id);
+        var face = Face(cue.Source);
+        float bend = to.Y > 317 ? -48 : 48;
+        var core = ArcPoint(from, to, bend, t);
+        Trail(from, to, bend, face.Tint, t);
+        Glow(core, 137, 137, face.Tint);
+        if (face.Faction == "red")
+        {
+            for (int i = 1; i <= 7; i++)
+            {
+                var p = ArcPoint(from, to, bend, Clamp(t - i * .044f));
+                DrawCircle(p + Vector2.Up * i * Mathf.Sin(17 * t + i), 14 - i, Alpha(Coral, .6f - .07f * i));
+            }
+            DrawCircle(core, 13, Gold);
+            DrawCircle(core, 9, Ivory);
+        }
+        else if (face.Faction == "green")
+        {
+            for (int sign = -1; sign <= 1; sign += 2)
+                Spark(core + Vector2.FromAngle(t * 9) * (sign * 19), 11, Ivory);
+        }
+        else Diamond(core, 14, face.Tint, Ivory, 1.6f);
+    }
+
+    private void Impact(Cue cue, float t)
+    {
+        Vector2 p = Site(cue.Id);
+        bool damage = cue.Kind == "damaged";
+        bool shield = cue.Kind == "shield_broken";
+        bool aid = cue.Kind is "buffed" or "healed";
+        bool withHeal = cue.Kind == "buffed" && _cues.Exists(c => c.Id == cue.Id && c.Kind == "healed");
+        Color hue = damage ? Coral : shield ? Gold : aid ? new("83ffb8") : new("97deff");
+        float radius = 60 * Ease(t);
+        if (damage || shield)
+        {
+            Shards(p, hue, t);
+            DrawCircle(p, radius + 9, Alpha(Ivory, .72f * (1 - t)), false, 5 - 4 * t, true);
+            if (shield)
+                for (int i = 0; i < 8; i++)
+                {
+                    var ray = Vector2.FromAngle(i * Mathf.Tau / 8);
+                    var shard = p + ray * (radius + 27);
+                    DrawColoredPolygon([shard + ray.Orthogonal() * 13, shard - ray.Orthogonal() * 13, shard + ray * 26],
+                        Alpha(Gold, 1 - t));
+                }
+        }
+        else if (aid && !withHeal)
+        {
+            Glow(p, 222, 264, Alpha(hue, .7f * (1 - t)));
+            for (int i = 0; i < 10; i++)
+            {
+                var leaf = p + new Vector2(i * 47 % 108 - 54, i * 47 % 67 + 22 - 161 * t);
+                Spark(leaf, (7 + i % 6) * Mathf.Sin(Mathf.Pi * t), i % 2 == 0 ? hue : Ivory);
+            }
+        }
+        else if (!aid)
+        {
+            Glow(p, 238, 238, Alpha(cue.Kind == "stunned" ? hue : Shadow, 1 - t));
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = i * Mathf.Tau / 3 - 4 * t;
+                float ring = cue.Kind == "destroyed" ? 78 - radius : 26 + radius;
+                DrawArc(p, ring, angle, angle + 1.72f, 15, Alpha(hue, 1 - t), 3, true);
+                Spark(p + Vector2.FromAngle(angle) * ring, 10 * (1 - t), Ivory);
+            }
+        }
+
+        string value = cue.Kind switch
+        {
+            "buffed" => "强化",
+            "silenced" => "沉默",
+            "stunned" => "眩晕",
+            "shield_broken" => "抵挡",
+            "destroyed" => "消灭",
+            "healed" => $"+{cue.Amount}",
+            _ => $"−{cue.Amount}"
+        };
+        // Fan out overlapping hits on the same base or unit.
+        int stack = 0;
+        foreach (var other in _cues)
+        {
+            if (ReferenceEquals(other, cue)) break;
+            if (other.Id == cue.Id && other.End > cue.Begin && other.Impact) stack++;
+        }
+        if (withHeal) p.Y += 41;
+        else p.X += ((stack + 1) / 2) * (stack % 2 == 1 ? 55 : -55);
+        p.Y += (p.Y > 90 ? -55 : 45) * Ease(t);
+        Glow(p, 150, 100, Alpha(Ink, 1 - t));
+        Text(value, p.X, p.Y, (int)((damage ? 47 : 36) - 10 * t), Alpha(hue, Clamp((1 - t) * 3)));
     }
 
     private void Shards(Vector2 p, Color color, float t)

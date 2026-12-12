@@ -37,6 +37,17 @@ public sealed partial class GameMatch
                 if (CardError(unit, slot, out _) is string cardError) return Fail(cardError);
                 Play(unit, slot);
                 break;
+            case "shift":
+                if (ActionError(seat) is string shiftError) return Fail(shiftError);
+                if (Number(intent["unit"]) is not int mover || !Entities.TryGetValue(mover, out var ally))
+                    return Fail("unknown_entity");
+                int dest = Number(intent["slot"]) ?? -1;
+                if (ShiftError(seat, ally, dest) is string invalid) return Fail(invalid);
+                TakeAction(seat, "shift", 1);
+                Players[seat].Shifted = true;
+                Move(mover, "board", dest);
+                Deaths(); // Recompute positional auras before handing over.
+                break;
             case "pass":
                 if (ActionError(seat) is string passError) return Fail(passError);
                 Pass(seat);
@@ -77,6 +88,16 @@ public sealed partial class GameMatch
     {
         if (index < 0 || index >= Slots[seat].Length) return "invalid_slot";
         return Slots[seat][index].HasValue ? "slot_occupied" : null;
+    }
+
+    private string? ShiftError(int seat, Entity ally, int dest)
+    {
+        if (ally.Owner != seat || ally.Slot is not int from) return "wrong_zone";
+        if (Players[seat].Shifted) return "shift_used";
+        if (Players[seat].Crystals < 1) return "not_enough_crystals";
+        if (ally.Flags.Contains("stunned")) return "stunned";
+        if (SlotError(seat, dest) is string error) return error;
+        return Math.Abs(from - dest) == 1 ? null : "not_adjacent";
     }
 
     // Both Legal() and Submit() use the effective cost and the colors of living heroes.
@@ -131,6 +152,7 @@ public sealed partial class GameMatch
         foreach (int seat in order)
         {
             var player = Players[seat];
+            player.Shifted = false;
             int gained = cap - player.Crystals;
             player.CrystalCap = player.Crystals = cap;
             if (gained > 0)
@@ -211,17 +233,22 @@ public sealed partial class GameMatch
         return null;
     }
 
+    private void TakeAction(int seat, string kind, int cost)
+    {
+        var player = Players[seat];
+        player.Crystals -= cost;
+        ConsecutivePasses = 0;
+        Priority = 1 - seat;
+        EventLog.Add(new JsonObject { ["name"] = "action_taken", ["player"] = player.BaseId, ["kind"] = kind });
+    }
+
     private void Play(Entity unit, int slot)
     {
-        var player = Players[unit.Owner];
-        player.Crystals -= unit.Tags["cost"];
-        ConsecutivePasses = 0;
-        Priority = 1 - unit.Owner;
-        EventLog.Add(new JsonObject { ["name"] = "action_taken", ["player"] = player.BaseId, ["kind"] = "play_card" });
+        TakeAction(unit.Owner, "play_card", unit.Tags["cost"]);
         EventLog.Add(new JsonObject
         {
             ["name"] = "card_played",
-            ["player"] = player.BaseId,
+            ["player"] = Players[unit.Owner].BaseId,
             ["target"] = unit.Id,
             ["cardId"] = unit.CardId
         });

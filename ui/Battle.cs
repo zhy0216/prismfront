@@ -31,6 +31,7 @@ public partial class Front
     {
         _pending.Clear();
         _current = _previous = null;
+        ResetPlanning();
         _selected = 0;
         _recording = null;
         _action = "";
@@ -58,6 +59,7 @@ public partial class Front
         }
         _previous = _current;
         _current = next;
+        ResetPlanning();
         _handover = _mode == "hotseat" && _previous != null && _previous.Seat != Seat && View["winner"] == null;
         if (_handover || View["winner"] != null)
         {
@@ -90,6 +92,7 @@ public partial class Front
     private void SelectCard(int id, bool enabled)
     {
         if (!Active) return;
+        _selectMover = false;
         if (!enabled)
         {
             string? reason = (string?)Option(id)?["reason"];
@@ -107,9 +110,21 @@ public partial class Front
         else _selected = _selected == id ? 0 : id;
     }
 
+    private bool Accepts(int slot)
+    {
+        if (!Active || View["slots"]![Seat]![slot] != null) return false;
+        if (Deploying) return _draft.ContainsKey(slot) || _draft.Count < Required;
+        if (_selected <= 0 || Face(_selected).Spell) return false;
+        return Moving ? CanShift(_selected, slot) : (bool?)Option(_selected)?["legal"] == true;
+    }
+
     private void Place(int slot)
     {
-        if (!Active || View["slots"]![Seat]![slot] != null) return;
+        if (!Accepts(slot))
+        {
+            if (Moving) Notify("只能调遣至相邻空位");
+            return;
+        }
         if (_draft.Remove(slot)) { _selected = 0; return; }
         if (_selected == 0) return;
         if (Deploying)
@@ -118,6 +133,8 @@ public partial class Front
             _draft[slot] = _selected;
             _selected = 0;
         }
+        else if (Moving)
+            Send(new() { ["t"] = "shift", ["unit"] = _selected, ["slot"] = slot });
         else Play(_selected, slot);
     }
 
@@ -156,6 +173,7 @@ public partial class Front
             return;
         }
 
+        UpdateForecast();
         DrawRect(new(0, 619, 1600, 281), Alpha(Shadow, .74f));
         DrawLine(new(0, 619), new(1600, 619), Alpha(Gold, .65f));
         DrawLine(new(110, 317), new(1490, 317), Alpha(Gold, .65f));
@@ -167,9 +185,10 @@ public partial class Front
             Slot(false, i);
             Slot(true, i);
         }
+        ForecastLayer();
         StatusRow(false);
         StatusRow(true);
-        var round = Busy && _combat ? _previous?.View["round"] : View["round"];
+        var round = ResolvingCombat ? _previous?.View["round"] : View["round"];
         Text($"第 {round} 回合", 800, 38, 28, Ivory);
         Text(PhaseLabel(), 800, 76, 20, Aqua);
         Button(new(1410, 31, 131, 48), Watching ? "退出回放" : "菜单", Back, size: 18);
@@ -177,15 +196,16 @@ public partial class Front
         Controls();
         EffectsLayer();
 
-        if (_drag && _selected > 0) PaintCard(Face(_selected), Center(_pointer, new(131, 191)), lit: true);
-        else if (_hoverTime > .38f && !_confirm && _selected == 0 && _detail == null && !Busy &&
+        if (_drag && _selected > 0 && _previewSlot < 0)
+            PaintCard(Face(_selected), Center(_pointer, new(131, 191)), Entity(_selected), true);
+        else if (_hoverTime > .22f && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
                  At(_pointer) is { Card: { } card } hit) Tooltip(card, hit.Box);
         if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
     }
 
     private string PhaseLabel()
     {
-        if (Busy && _combat) return "战 斗 结 算";
+        if (Busy && _combat) return ResolvingCombat ? "战 斗 结 算" : "回 合 开 始";
         if (Watching) return $"战例回放   ·   {_index + 1} / {_recording!.Frames.Count}";
         if (View["winner"] != null) return "战局结束";
         if (MyPrompt) return "选择效果";
@@ -199,7 +219,7 @@ public partial class Front
         var p = View["players"]![side]!;
         int id = (int)p["baseId"]!;
         var nexus = Nexus(mine);
-        int hp = (int)Entity(id)["tags"]!["health"]! - (int)Entity(id)["damage"]!;
+        int hp = DisplayHealth(id);
         int mana = (int)p["crystals"]!;
         int cap = (int)p["crystalCap"]!;
         float y = nexus.GetCenter().Y;
@@ -218,14 +238,22 @@ public partial class Front
         string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : mine ? "我方基地" : "敌方基地";
         Text(label, 214, y - 2, 21, Ivory);
         Text(hp.ToString(), 300, y - 2, 33, hp < 10 ? Coral : hue);
-        if (selectable) _hits.Add(new(nexus, () => Respond(id)));
+        if (_forecast != null) LossBadge(y, hp, _forecast.BaseDamage[side]);
+        if (selectable)
+        {
+            if (nexus.HasPoint(_pointer)) Aim(new(300, y), 28);
+            _hits.Add(new(nexus, () => Respond(id)));
+        }
         int count = (int?)View["zoneCounts"]![$"p{side}:deck"] ?? 0;
-        Text($"光晶  {mana} / {cap}", 444, y - 15, 19, Ivory, false);
-        for (int i = 0; i < cap; i++)
-            Diamond(new(444 + 19 * (i - .5f * (cap - 1)), y + 15), 7, i < mana ? new("31a5d4") : Ink, i < mana ? Aqua : Mist, 1.4f);
+        CrystalRow(side, mana, cap, y);
         if (!mine)
         {
             Text($"手牌  {Zone(side, "hand").Length}       牌库  {count}", 1160, y, 20, Mist, false);
+            if (p["shifted"] != null && (string?)View["phase"] == "actions")
+            {
+                bool used = (bool)p["shifted"]!;
+                Text(used ? "已调遣" : "未调遣", 977, y, 18, used ? Mist : Gold, false);
+            }
             if (View["actionSecondsLeft"] is { } seconds && View["winner"] == null)
                 Text($"{Math.Max(0, (int)seconds - (int)(_clock - _current!.Received))} 秒", 1330, y, 18, Gold);
         }
@@ -238,7 +266,8 @@ public partial class Front
 
     private string Hint()
     {
-        if (Busy && _combat) return "双方同时出击";
+        if (Busy && _combat) return ResolvingCombat ? "双方同时出击" : "补充手牌与光晶";
+        if (Busy && !MyPrompt && _action.Length > 0) return _action;
         if (Watching)
         {
             if (View["winner"] is { } result) return result.ToString() == "draw" ? "平局" : $"玩家 {(int)result + 1} 获胜";
@@ -246,10 +275,14 @@ public partial class Front
                 return (string?)request["kind"] == "discover" ? "等待玩家发现卡牌" : "等待玩家选择目标";
             return _action.Length > 0 ? _action : _recording!.Scenario;
         }
-        if (Deploying) return _draft.Count == Required ? "点击已放置的英雄可撤回" : $"将 {Required} 名英雄拖至己方空位    {_draft.Count} / {Required}";
-        if (MyPrompt) return (string?)View["pendingInput"]!["kind"] == "choose_one" ? "选择斜攻方向" : "点击高亮单位或基地选择目标";
+        if (Deploying) return _draft.Count == Required ? "点击已放置的英雄可撤回" : $"部署英雄，解锁同色手牌    {_draft.Count} / {Required}";
+        if (MyPrompt) return PromptHint();
         if (!CanPass) return _action.Length > 0 ? _action : "等待对手完成行动";
-        if (_selected > 0) return "选择己方空位   ·   右键取消";
+        if (Moving) return "调遣至相邻空位   ·   消耗 1 光晶   ·   右键取消";
+        if (_selectMover) return "选择一名高亮友军   ·   每轮可调遣一次";
+        if (_selected > 0) return Face(_selected).Name + "   ·   " + Face(_selected).Text;
+        if (CanPass && _forecast is { } outlook && _pointer.Y is >= 710 and <= 787 && _pointer.X is >= 1320 and <= 1568)
+            return $"若现在战斗    ·    敌方基地受伤 {outlook.BaseDamage[1 - Seat]}    ·    我方基地受伤 {outlook.BaseDamage[Seat]}";
         if ((int?)View["consecutivePasses"] > 0) return "对手已让过，再次让过将进入战斗";
         return "拖动随从上场，点击法术施放";
     }
@@ -260,11 +293,14 @@ public partial class Front
         int id = (int?)View["slots"]![mine ? Seat : 1 - Seat]![lane] ?? 0;
         bool draft = mine && _draft.ContainsKey(lane);
         if (draft) id = _draft[lane];
-        bool accepts = Active && mine && id == 0 && (Deploying || _selected > 0);
+        bool accepts = mine && id == 0 && Accepts(lane);
         bool target = id != 0 && Target(id);
+        bool movable = mine && Active && !draft && id != 0 && CanShift(id);
+        bool picked = id != 0 && (id == _selected || id == (int?)View["pendingInput"]?["firstTarget"]);
         bool hover = box.HasPoint(_pointer);
         float pulse = .5f + .5f * Mathf.Sin(4.2f * _clock + lane * .36f);
-        Color edge = target ? Gold : accepts ? Alpha(Aqua, hover ? 1 : .48f + .25f * pulse) : Alpha(Gold, .36f);
+        Color edge = target || picked ? Gold : accepts || movable && _selectMover ?
+            Alpha(Aqua, hover ? 1 : .55f + .3f * pulse) : Alpha(Gold, .36f);
         Panel(box.Grow(3), Alpha(Ink, accepts && hover ? .3f : .54f), edge, 14, target ? 3 : 1.4f);
         Panel(box.Grow(-3), default, Alpha(edge, .4f), 11);
         if (id == 0)
@@ -272,6 +308,7 @@ public partial class Front
             if (accepts)
             {
                 Glow(box.GetCenter(), 132, 190, Alpha(Aqua, hover ? .42f : .1f + pulse * .07f));
+                if (Moving) ShiftMarker(box, lane);
             }
             // Press, motion and release may arrive before the next draw.
             if (mine) _hits.Add(new(box, () => Place(lane), Slot: lane));
@@ -282,12 +319,20 @@ public partial class Front
         if (draft || !Animating(id))
         {
             box = Motion(id, box);
-            PaintCard(card, box, Entity(id), draft || target);
-            StatusFlags(box, Entity(id));
+            var visible = DisplayUnit(id);
+            PaintCard(card, box, draft ? null : visible, draft || target || picked || movable && _selectMover);
+            if (picked && Moving && _previewSlot >= 0) Panel(box, Alpha(Shadow, .73f), default, 10);
+            if (target && hover) Aim(box.GetCenter() + Vector2.Up * 27, 46);
+            if (!draft) StatusFlags(box, visible);
             if (card.Hero)
                 Spark(new(box.GetCenter().X, box.Position.Y + 3), 7 * pulse, Alpha(Ivory, pulse));
         }
         if (draft) _hits.Add(new(box, () => Place(lane), card));
+        else if (movable) _hits.Add(new(box, () =>
+        {
+            _selected = _selected == id ? 0 : id;
+            _selectMover = false;
+        }, card, id));
         else _hits.Add(new(box, target ? () => Respond(id) : () => _detail = card, card));
     }
 
@@ -295,11 +340,16 @@ public partial class Front
     {
         var flags = entity["flags"]!;
         int direction = (int?)entity["tags"]?["direction"] ?? 0;
-        string state = (bool?)flags["stunned"] == true ? "眩晕" :
-            (bool?)flags["divine_shield"] == true ? "圣盾" : (bool?)flags["silenced"] == true ? "沉默" :
-            direction == 0 ? "" : direction == 1 ? "右斜" : "左斜";
-        if (state == "") return;
-        Panel(new(b.End.X - 51, b.Position.Y + 6, 51, 28), Ink, Gold, 5);
-        Text(state, b.End.X - 26, b.Position.Y + 20, 16, Aqua);
+        float y = b.Position.Y + 6;
+        void Flag(string state, Color color)
+        {
+            Panel(new(b.End.X - 51, y, 51, 28), Ink, color, 5);
+            Text(state, b.End.X - 26, y + 14, 16, color);
+            y += 30;
+        }
+        if ((bool?)flags["stunned"] == true) Flag("眩晕", Aqua);
+        if ((bool?)flags["divine_shield"] == true) Flag("圣盾", Gold);
+        if ((bool?)flags["silenced"] == true) Flag("沉默", Mist);
+        if (direction != 0) Flag(direction == 1 ? "右斜" : "左斜", Aqua);
     }
 }

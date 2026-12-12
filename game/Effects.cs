@@ -136,6 +136,10 @@ public sealed class Effects
     private static int[] Targets(GameMatch game, Context ctx, JsonElement target, JsonElement actions)
     {
         var options = Select(game, ctx, target);
+        // A stunned unit cannot be commanded to strike, even outside combat.
+        if (actions.EnumerateArray().Any(a => Text(a, "op") == "act.strike" &&
+            Text(a.GetProperty("attacker"), "op") == "sel.target"))
+            options = options.Where(id => !game.Entities[id].Flags.Contains("stunned")).ToArray();
         // For two-target spells offer only choices with a legal follow-up.
         if (actions.GetArrayLength() > 0 && Text(actions[0], "op") == "act.select_target")
         {
@@ -158,6 +162,8 @@ public sealed class Effects
         game.PendingInput = new JsonObject
         {
             ["player"] = game.Entities[state.Context.Source].Owner,
+            ["source"] = state.Context.Source,
+            ["firstTarget"] = state.Context.Target,
             ["kind"] = state.Binding == Input.Branch ? "choose_one" : "select_target",
             ["options"] = options,
             ["optional"] = false,
@@ -282,6 +288,7 @@ public sealed class Effects
                     break;
                 case "act.destroy":
                     unit.Damage = Math.Max(unit.Damage, unit.Tags["health"]);
+                    game.EventLog.Add(new JsonObject { ["name"] = "destroyed", ["source"] = ctx.Source, ["target"] = id });
                     break;
                 case "act.buff":
                     var key = Text(action, "ench");
@@ -304,6 +311,8 @@ public sealed class Effects
                     break;
                 case "act.set_flag":
                     SetFlag(unit, Text(action, "flag"), action.GetProperty("value").GetBoolean());
+                    if (Text(action, "flag") == "stunned" && unit.Flags.Contains("stunned"))
+                        game.EventLog.Add(new JsonObject { ["name"] = "stunned", ["source"] = ctx.Source, ["target"] = id });
                     break;
                 case "act.set_tag":
                     var tag = Text(action, "tag");
@@ -398,6 +407,7 @@ public sealed class Effects
                 if (Text(rule, "intercept") != "act.hit" || !Matches(game, ctx, rule)) continue;
                 if (Text(rule.GetProperty("effect"), "kind") != "cancel")
                     throw new InvalidDataException($"Unknown PF1 interceptor {rule}");
+                game.EventLog.Add(new JsonObject { ["name"] = "shield_broken", ["source"] = hit.Attacker, ["target"] = hit.Target });
                 if (rule.TryGetProperty("then", out var actions)) Run(game, ctx, actions, deferDeaths: true);
                 return;
             }

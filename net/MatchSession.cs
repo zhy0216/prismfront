@@ -19,7 +19,7 @@ public partial class MatchSession : Node
 
     private string _mode = "";
     private GameMatch? _game;
-    private readonly MatchBot _bot = new();
+    private MatchBot _bot = new();
     private RoomTransport? _link;
     private int _seat;
     private readonly int[] _lastSeq = [-1, -1];
@@ -51,6 +51,7 @@ public partial class MatchSession : Node
         }
         if (mode is "pve" or "hotseat")
         {
+            if (mode == "pve") _bot = new(seed: seed ^ 0x5a5a5a5a);
             Begin();
             return;
         }
@@ -184,6 +185,10 @@ public partial class MatchSession : Node
         switch (kind)
         {
             case "pass" or "concede": break;
+            case "shift" when IsInt(intent["unit"]) && IsInt(intent["slot"]):
+                action["unit"] = intent["unit"]!.DeepClone();
+                action["slot"] = intent["slot"]!.DeepClone();
+                break;
             case "play_card" when IsInt(intent["card"]) && IsInt(intent["slot"]):
                 action["card"] = intent["card"]!.DeepClone();
                 action["slot"] = intent["slot"]!.DeepClone();

@@ -27,6 +27,7 @@ public partial class Front
             for (int i = 0; i < row.Length; i++)
             {
                 int id = row[i];
+                if (hero && Returning(id)) continue;
                 Card card = Face(id);
                 bool placed = _draft.ContainsValue(id);
                 bool enabled = Active && (hero
@@ -36,6 +37,7 @@ public partial class Front
                 bool hover = rect.HasPoint(_pointer) && (i == row.Length - 1 || !RackBox(hero, i + 1, row.Length).HasPoint(_pointer));
                 bool selected = id == _selected;
                 Rect2 b = Offset(rect, 0, selected ? -22 : hover && !_drag ? -10 : 0);
+                b = RackMotion(id, hero, b);
                 if (!_drag || !selected)
                 {
                     float t = DrawProgress(id);
@@ -44,12 +46,18 @@ public partial class Front
                         b = Center(new Vector2(1455, 614).Lerp(b.GetCenter(), Ease(t)), b.Size * (.2f + .8f * Ease(t)));
                         b = Offset(b, 0, -80 * Mathf.Sin(t * Mathf.Pi));
                     }
-                    PaintCard(card, b, Entity(id), selected || enabled && hover, placed || !enabled && !Watching && !Deploying);
+                    if (t <= 0 && _previous != null) continue;
+                    // Heroes return at printed stats. Historical scenarios have
+                    // their own stats and use PF1 illustrations only as stand-ins.
+                    bool fresh = hero && (string?)Entity(id)["cardId"] == card.Id;
+                    PaintCard(card, b, fresh ? null : Entity(id), selected || enabled && hover,
+                        placed || !enabled && !Watching && !Deploying);
                 }
                 string label = "";
                 if (placed) label = "已部署";
                 else if (hero && (int?)Entity(id)["respawnAt"] is { } round && round > (int)View["round"]!) label = $"第 {round} 轮归队";
-                else if (!hero && CanPass && (string?)Option(id)?["reason"] == "color_locked") label = "未点亮";
+                else if (!hero && CanPass && (string?)Option(id)?["reason"] == "color_locked")
+                    label = card.Faction switch { "red" => "缺红色英雄", "blue" => "缺蓝色英雄", _ => "缺绿色英雄" };
                 if (label != "")
                 {
                     Panel(Center(b.GetCenter(), new(107, 32)), Alpha(Ink, .91f), Gold, 5);
@@ -76,25 +84,48 @@ public partial class Front
         }
         if (MyPrompt && (string?)View["pendingInput"]!["kind"] == "choose_one")
         {
-            Button(new(1321, 696, 248, 60), "向左斜攻", () => Respond("left"), true, Active);
-            Button(new(1321, 779, 248, 60), "向右斜攻", () => Respond("right"), true, Active);
+            Button(LeftChoice, "向左斜攻", () => Respond("left"), true, Active);
+            Button(RightChoice, "向右斜攻", () => Respond("right"), true, Active);
             return;
         }
         bool ready = Deploying ? _draft.Count == Required : CanPass;
         string action = Deploying ? "确认部署" : MyPrompt ? "选择目标" :
             CanPass ? (int?)View["consecutivePasses"] > 0 ? "让过并战斗" : "让 过" : "等待对手";
+        if ((string?)View["phase"] == "actions" && !MyPrompt)
+        {
+            bool choosing = _selectMover || Moving;
+            bool used = (bool)View["players"]![Seat]!["shifted"]!;
+            string shift = used ? "本轮已调遣" : choosing ? "取消调遣" : "调遣   ·   1 光晶";
+            Button(new(1320, 640, 248, 54), shift, () =>
+            {
+                _selected = 0;
+                _selectMover = !choosing;
+            }, choosing, Active && Legal["shift"]!.AsArray().Count > 0, 20);
+        }
         Button(new(1320, 710, 248, 77), action, PrimaryAction, true, ready && Active, 25);
-        Text(Deploying ? "点击或拖动英雄" : "右键查看卡牌", 1444, 824, 18, Mist, false);
+        if (Deploying || MyPrompt)
+        {
+            bool firstTarget = MyPrompt && View["pendingInput"]!["firstTarget"] == null &&
+                Face((int)View["pendingInput"]!["source"]!).Id is "PF1_B01" or "PF1_G11";
+            Text(Deploying ? "点击或拖动英雄" : firstTarget ? "第一目标  ·  1 / 2" : "悬停预览结算", 1444, 824, 18, Mist, false);
+        }
+        else
+        {
+            int? next = (int?)View["firstPasser"];
+            string first = next == null ? "先让过，获下轮先手" : next == Seat ? "下轮先手    我方" : "下轮先手    对手";
+            Text(first, 1444, 818, 19, next == null ? Gold : next == Seat ? Aqua : Coral);
+            Text("右键查看卡牌", 1444, 852, 16, Mist, false);
+        }
     }
 
     private void Tooltip(Card card, Rect2 box)
     {
         float x = Mathf.Clamp(box.GetCenter().X, 207, 1393);
-        float y = box.GetCenter().Y > 380 ? box.Position.Y - 99 : box.End.Y + 99;
-        var panel = Center(new(x, y), new(385, 155));
+        float y = box.GetCenter().Y > 380 ? box.Position.Y - 69 : box.End.Y + 69;
+        var panel = Center(new(x, y), new(396, 110));
         Panel(panel, Alpha(Shadow, .97f), card.Tint, 12);
-        Text(card.Name + "   ·   " + card.Type, x, y - 41, 22, card.Tint);
-        Paragraph(card.Text, x, y + 5, 19, 18);
+        Text(card.Name + "   ·   " + card.Type, x, y - 22, 22, card.Tint);
+        Text(card.Text, x, y + 20, 20, Ivory, false, 370);
     }
 
     private void EndDialog()
@@ -127,6 +158,11 @@ public partial class Front
         Text(result, 800, 360, 56, Ivory);
         Rule(800, 425, 396);
         Text($"第 {View["round"]} 回合   ·   对局结束", 800, 476, 22, Mist, false);
-        Button(new(655, 542, 290, 60), "返回主菜单", Back, true);
+        if (_mode is "hotseat" or "pve")
+        {
+            Button(new(520, 536, 258, 64), "再来一局", () => Start(_mode), true);
+            Button(new(822, 536, 258, 64), "返回主菜单", Back);
+        }
+        else Button(new(655, 542, 290, 60), "返回主菜单", Back, true);
     }
 }

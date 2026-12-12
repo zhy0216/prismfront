@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@3d2fca1ce0efff62",
+  "bundleId": "pf1@bf78921ffa6a095e",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.buff",
@@ -43,7 +43,7 @@
           "en": "Refraction Swap"
         },
         "text": {
-          "zh": "选择两个友方单位，交换它们的位置。"
+          "zh": "交换两名友军的位置。"
         },
         "kind": "spell",
         "cost": 1,
@@ -97,7 +97,7 @@
           "en": "Lightdraw"
         },
         "text": {
-          "zh": "抽 2 张牌。"
+          "zh": "抽2张牌。"
         },
         "kind": "spell",
         "cost": 2,
@@ -247,10 +247,10 @@
           "en": "Warp Apprentice"
         },
         "text": {
-          "zh": "战吼：移动到任意空格。"
+          "zh": "入场时跃迁至己方最左空格。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 1,
         "colors": [
           "blue"
         ],
@@ -287,7 +287,7 @@
           "en": "Memory Scholar"
         },
         "text": {
-          "zh": "战吼：抽 1。"
+          "zh": "入场时抽1张牌。"
         },
         "kind": "minion",
         "cost": 3,
@@ -323,7 +323,7 @@
           "en": "Inversion Pull"
         },
         "text": {
-          "zh": "战吼：推拉对面单位。"
+          "zh": "入场时将正面敌军左拉一格。"
         },
         "kind": "minion",
         "cost": 3,
@@ -363,7 +363,7 @@
           "en": "Frostglass Seer"
         },
         "text": {
-          "zh": "战吼：眩晕正对面并抽 1。"
+          "zh": "入场时使正面敌军本轮眩晕。抽1张。"
         },
         "kind": "minion",
         "cost": 5,
@@ -410,7 +410,7 @@
           "en": "Tactical Recorder"
         },
         "text": {
-          "zh": "每次战斗后抽 1。"
+          "zh": "每次战后抽1张牌。"
         },
         "kind": "minion",
         "cost": 6,
@@ -489,7 +489,20 @@
           "health": 3
         }
       },
-      "script": {}
+      "script": {
+        "play": [
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 2
+          }
+        ]
+      }
     },
     "PF1_G03": {
       "id": "PF1_G03",
@@ -533,11 +546,24 @@
         "collectible": true,
         "hero": "PF1_HERO_GREEN",
         "tags": {
-          "atk": 5,
+          "atk": 4,
           "health": 5
         }
       },
-      "script": {}
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "ench": "PF1_G08_ENCH"
+          }
+        ]
+      }
     },
     "PF1_G05": {
       "id": "PF1_G05",
@@ -572,7 +598,7 @@
           "en": "Thorn Guardian"
         },
         "text": {
-          "zh": "Retaliate 2。"
+          "zh": "反击。对攻击者造成2点伤害。"
         },
         "kind": "minion",
         "cost": 2,
@@ -621,7 +647,7 @@
           "en": "Divine Bough"
         },
         "text": {
-          "zh": "圣盾。"
+          "zh": "圣盾。抵挡一次伤害。"
         },
         "kind": "minion",
         "cost": 3,
@@ -702,7 +728,7 @@
           "en": "Battlebloom"
         },
         "text": {
-          "zh": "每次战斗后成长 +1/+1。"
+          "zh": "每次战后获得+1/+1。"
         },
         "kind": "minion",
         "cost": 4,
@@ -715,7 +741,7 @@
         "hero": "PF1_HERO_GREEN",
         "tags": {
           "atk": 3,
-          "health": 3
+          "health": 4
         }
       },
       "script": {
@@ -745,7 +771,7 @@
           "en": "Canopy Elder"
         },
         "text": {
-          "zh": "相邻友军 +1 攻击。"
+          "zh": "光环。相邻友军攻击力+1。"
         },
         "kind": "minion",
         "cost": 5,
@@ -1038,11 +1064,24 @@
         "collectible": true,
         "hero": "PF1_HERO_RED",
         "tags": {
-          "atk": 5,
+          "atk": 4,
           "health": 3
         }
       },
-      "script": {}
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 2
+          }
+        ]
+      }
     },
     "PF1_R04": {
       "id": "PF1_R04",
@@ -1053,7 +1092,7 @@
           "en": "Slant Spearman"
         },
         "text": {
-          "zh": "斜打：方向 ±1。"
+          "zh": "入场时选择向左或向右斜攻一格。"
         },
         "kind": "minion",
         "cost": 2,
@@ -1074,7 +1113,7 @@
           {
             "id": "left",
             "text": {
-              "zh": "方向 -1"
+              "zh": "向左斜攻"
             },
             "play": [
               {
@@ -1090,7 +1129,7 @@
           {
             "id": "right",
             "text": {
-              "zh": "方向 +1"
+              "zh": "向右斜攻"
             },
             "play": [
               {
@@ -1115,7 +1154,7 @@
           "en": "Linebreaker"
         },
         "text": {
-          "zh": "Cleave。"
+          "zh": "顺劈。对目标两侧敌军各造成1点伤害。"
         },
         "kind": "minion",
         "cost": 3,
@@ -1128,7 +1167,7 @@
         "hero": "PF1_HERO_RED",
         "tags": {
           "atk": 3,
-          "health": 1
+          "health": 2
         }
       },
       "script": {
@@ -1167,7 +1206,7 @@
           "en": "Siege Behemoth"
         },
         "text": {
-          "zh": "Siege 1。"
+          "zh": "攻城。攻击随从时敌方基地受1点伤害。"
         },
         "kind": "minion",
         "cost": 4,
@@ -1230,7 +1269,7 @@
           "en": "Ember Lance"
         },
         "text": {
-          "zh": "对一个单位造成 3 点伤害。"
+          "zh": "对任一单位造成3点伤害。"
         },
         "kind": "spell",
         "cost": 1,
@@ -1306,7 +1345,7 @@
           "en": "Fireball"
         },
         "text": {
-          "zh": "造成 6 点伤害。"
+          "zh": "对任一单位或基地造成6点伤害。"
         },
         "kind": "spell",
         "cost": 4,

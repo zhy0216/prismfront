@@ -44,6 +44,7 @@ public sealed partial class GameMatch
                     ["tags"] = Json(e.Tags),
                     ["damage"] = e.Damage,
                     ["respawnAt"] = e.RespawnAt,
+                    ["enchants"] = e.Slot != null && e.Enchantments.Count > 0 ? Json(e.Enchantments.Select(a => a.Ench)) : null,
                     ["flags"] = Json(e.Flags.ToDictionary(flag => flag, _ => true))
                 };
             }
@@ -131,11 +132,26 @@ public sealed partial class GameMatch
         };
         var actions = plays.DeepClone().AsArray();
         actions.Add(pass.DeepClone());
+        var shifts = new JsonArray();
+        if (gate == null)
+        {
+            foreach (int id in Slots[seat].OfType<int>())
+            {
+                var ally = Entities[id];
+                int from = ally.Slot!.Value;
+                foreach (int dest in new[] { from - 1, from + 1 })
+                    if (ShiftError(seat, ally, dest) == null)
+                        shifts.Add(new JsonObject { ["t"] = "shift", ["unit"] = id, ["slot"] = dest });
+            }
+            foreach (var move in shifts.OfType<JsonObject>())
+                actions.Add(new JsonObject { ["t"] = "shift", ["legal"] = true, ["intent"] = move.DeepClone() });
+        }
         var (available, required) = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : (Array.Empty<int>(), 0);
         return new()
         {
             ["player"] = seat,
             ["playCard"] = plays,
+            ["shift"] = shifts,
             ["pass"] = pass,
             ["actions"] = actions,
             ["deploy"] = new JsonObject { ["required"] = required, ["heroes"] = Json(available) }

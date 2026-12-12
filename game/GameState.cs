@@ -31,6 +31,7 @@ public sealed class Player(int baseId)
     public int Crystals { get; set; }
     public int CrystalCap { get; set; }
     public int Fatigue { get; set; }
+    public bool Shifted { get; set; }
 }
 
 public sealed partial class GameMatch
@@ -54,10 +55,10 @@ public sealed partial class GameMatch
           "board": {"slots": 9},
           "crystals": {"initial": 5, "growth": 1, "capMax": 10},
           "pass": {"combatAfterConsecutivePasses": 2},
-          "initiative": "alternate",
-          "baseHp": 30,
-          "deck": {"size": {{DeckSize}}, "maxCopies": {{MaxCopies}}, "startingHand": 4, "drawPerRound": 1, "fatigue": true},
-          "playerActions": ["play_card"],
+          "initiative": "first_passer",
+          "baseHp": 36,
+          "deck": {"size": {{DeckSize}}, "maxCopies": {{MaxCopies}}, "startingHand": 3, "drawPerRound": 2, "fatigue": true},
+          "playerActions": ["play_card", "shift"],
           "actionSeconds": 30,
           "reconnectSeconds": 90,
           "heroes": {
@@ -92,7 +93,7 @@ public sealed partial class GameMatch
             && card.GetProperty("data").TryGetProperty("hero", out var hero) ? hero.GetString() : null, "牌组");
 
     public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
-        string initiativeMode = "alternate", int firstPlayer = 0, string[]? deck = null)
+        string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null)
     {
         _rng = new(seedValue);
         Initiative = firstPlayer is 0 or 1 ? firstPlayer : _rng.Next(2);

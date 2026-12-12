@@ -41,7 +41,7 @@ public partial class SessionCli : Node
             switch (_args[0])
             {
                 case "play" or "sim":
-                    string initiative = Option("initiative", "alternate");
+                    string initiative = Option("initiative", "first_passer");
                     string p0 = Option("p0", "greedy"), p1 = Option("p1", "random");
                     if (initiative is not ("alternate" or "first_passer"))
                         throw new ArgumentException("--initiative 可选 alternate 或 first_passer");

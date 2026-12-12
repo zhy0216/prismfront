@@ -109,11 +109,17 @@ internal static class SessionTests
         Check(host.View["phase"]!.ToString() == "actions", "deploy timeout");
         host.Session.Tick(long.MaxValue);
         PumpUntil(() => guest.MyTurn && guest.View["phase"]!.ToString() == "actions", host, guest);
+        var move = guest.Legal["shift"]!.AsArray().Single()!.AsObject();
+        guest.Session.Submit(move);
+        PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
+        Check((bool)host.View["players"]![1]!["shifted"]! &&
+            (int)host.View["slots"]![1]![2]! == (int)move["unit"]!, "guest shift visible on host");
         guest.Session.Submit(new() { ["t"] = "concede", ["player"] = 0 });
         PumpUntil(() => guest.View["winner"] != null, host, guest);
         Check(host.View["winner"]!.GetValue<int>() == 0, "forged seat accepted");
         var record = JsonNode.Parse(host.Record!.ToJsonString())!.AsObject();
         var replay = Recording.FromMatch(record, 1);
+        Check((bool)replay.Frames[^1].View["players"]![1]!["shifted"]!, "replay reproduces guest shift");
         Check(JsonNode.DeepEquals(replay.Frames[0].View, expected.View(1)), "custom deck replay");
         record["deck"]![0] = "UNKNOWN";
         try { Recording.Replay(record); }

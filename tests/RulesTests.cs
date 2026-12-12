@@ -10,6 +10,7 @@ public static class RulesTests
         DeckConstruction();
         HiddenInformation();
         DeploymentAndGates();
+        ShiftAndInitiative();
         SpellsAndFullRows();
         TriggerCombatAndRevive();
         OneSidedRevival();
@@ -18,6 +19,8 @@ public static class RulesTests
         LethalTrade();
         ReplayArchive();
         ReplayMatch();
+        BotTests.Run();
+        ForecastTests.Run();
     }
 
     private static void Check(bool ok, string name)
@@ -109,7 +112,7 @@ public static class RulesTests
 
     private static void HiddenInformation()
     {
-        var game = new GameMatch();
+        var game = new GameMatch(initiativeMode: "alternate");
         var view = game.View(0);
         Check(!view.ContainsKey("rng") && view["zones"]!["p0:deck"]!.AsArray().Count == 0
             && (int)view["zoneCounts"]!["p1:deck"]! == 25, "hidden decks");
@@ -119,14 +122,14 @@ public static class RulesTests
             Check((int)id! < 0 && view["entities"]![id!.ToString()]!["cardId"] == null, "opaque hand tokens");
         view["slots"]![0]![0] = 42;
         view["rules"]!["baseHp"] = 1;
-        Check(game.Slots[0][0] == null && (int)game.Rules["baseHp"]! == 30, "projection detached");
+        Check(game.Slots[0][0] == null && (int)game.Rules["baseHp"]! == 36, "projection detached");
 
         Start(game);
         Pass(game);
         var batch = Pass(game);
         var draws = game.ProjectEvents(0, batch).Where(e => (string?)e!["name"] == "card_drawn").ToArray();
-        Check(draws.Length == 2 && draws[0]!["cardId"] == null && (int)draws[0]!["target"]! < 0
-            && draws[1]!["cardId"] != null, "draw redaction in initiative order");
+        Check(draws.Length == 4 && draws[0]!["cardId"] == null && (int)draws[0]!["target"]! < 0
+            && draws[1]!["cardId"] == null && draws[2]!["cardId"] != null && draws[3]!["cardId"] != null, "draw redaction in initiative order");
         Check(batch.Where(e => (string?)e!["name"] == "card_drawn").All(e => e!["cardId"] != null),
             "event redaction does not mutate authority");
     }
@@ -164,9 +167,47 @@ public static class RulesTests
         Check(game.ConsecutivePasses == 0 && game.FirstPasser == 1, "play resets pass streak");
     }
 
+    private static void ShiftAndInitiative()
+    {
+        static JsonObject Shift(int id, int slot) => new() { ["t"] = "shift", ["unit"] = id, ["slot"] = slot };
+        var game = new GameMatch();
+        Reject(game, 0, Shift(63, 1), "wrong_phase");
+        Start(game);
+        Reject(game, 1, Shift(67, 2), "wrong_player");
+        Reject(game, 0, Shift(66, 2), "wrong_zone");
+        Reject(game, 0, Shift(64, 0), "slot_occupied");
+        Reject(game, 0, Shift(64, 3), "not_adjacent");
+        Reject(game, 0, Shift(64, int.MinValue), "invalid_slot");
+        game.Players[0].Crystals = 0;
+        Reject(game, 0, Shift(64, 2), "not_enough_crystals");
+        game.Players[0].Crystals = 1;
+        Pass(game);
+        var ally = game.Entities[67];
+        ally.BaseFlags.Add("stunned");
+        game.Effects.Refresh(game);
+        Reject(game, 1, Shift(67, 2), "stunned");
+        Check(game.Legal(1)["shift"]!.AsArray().Count == 0, "no move if blocked or stunned");
+        ally.BaseFlags.Clear();
+        game.Move(game.Create(1, "PF1_G09", "hand").Id, "board", 3);
+        game.Effects.Refresh(game);
+        game.EventLog.Clear();
+        var legal = game.Legal(1)["shift"]!.AsArray();
+        Check(JsonNode.DeepEquals(legal[0], Shift(67, 2)), "offer shift");
+        var events = Apply(game, 1, legal[0]!.AsObject());
+        Check(events.Count == 2 && (string?)events[1]!["name"] == "unit_moved" &&
+            game.Players[1].Crystals == 4 && ally.Tags["atk"] == 5 && ally.Slot == 2 &&
+            game.Priority == 0 && game.ConsecutivePasses == 0, "shift spends, resets passes and updates aura");
+        Apply(game, 0, Shift(64, 2));
+        Reject(game, 1, Shift(67, 1), "shift_used");
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 2 && game.Priority == 0 && game.Players.All(p => !p.Shifted),
+            "original first passer gets initiative even after more actions, moves refresh");
+    }
+
     private static void TriggerCombatAndRevive()
     {
-        var game = new GameMatch();
+        var game = new GameMatch(initiativeMode: "alternate");
         Start(game);
         Pass(game);
         var combat = Pass(game);
@@ -260,19 +301,31 @@ public static class RulesTests
         foreach (var id in game.Zones["p0:deck"].ToArray()) game.Move(id, "graveyard");
         Pass(game);
         Pass(game);
-        Check(game.Priority == 0 && game.Players[0].Fatigue == 1 && game.Entities[1].Damage == 1,
+        Check(game.Priority == 0 && game.Players[0].Fatigue == 2 && game.Entities[1].Damage == 3,
             "first passer and first fatigue");
         Apply(game, 0, Deploy((65, 2)));
         Apply(game, 1, Deploy((68, 2)));
         game.Move(65, "graveyard");
         game.Move(68, "graveyard");
-        while (game.Round < 9)
+        while (game.Winner == null && game.Round < 9)
         {
             Pass(game);
             Pass(game);
         }
-        Check(game.Winner is 1 && game.Entities[1].Damage == 30 && game.Players[0].Crystals == 10,
-            "escalating fatigue and crystal cap");
+        Check(game.Winner is 1 && game.Entities[1].Damage == 36 && game.Players[0].Crystals == 9,
+            "escalating fatigue after 8 missed draws");
+
+        game = new GameMatch();
+        Start(game);
+        while (game.Round < 8)
+        {
+            if (game.Phase == "deploy")
+                foreach (int seat in new[] { 0, 1 })
+                    if (!game.Deployed[seat]) Apply(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
+            Pass(game);
+            Pass(game);
+        }
+        Check(game.Players.All(p => p.Crystals == 10), "crystal cap");
     }
 
     private static void LethalTrade()
@@ -280,7 +333,7 @@ public static class RulesTests
         var game = new GameMatch();
         Apply(game, 0, Deploy((63, 0), (64, 1)));
         Apply(game, 1, Deploy((66, 2), (67, 3)));
-        game.Entities[1].Damage = game.Entities[2].Damage = 29;
+        game.Entities[1].Damage = game.Entities[2].Damage = 35;
         Pass(game);
         var batch = Pass(game);
         Check(game.Winner is "draw" && game.Phase == "over" && batch.All(e => (string?)e!["name"] != "combat_ended"),

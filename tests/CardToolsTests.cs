@@ -12,6 +12,13 @@ public static class CardToolsTests
         CardValidator.Validate(bundle, presets, descriptions);
         Check(bundle["cards"]!.AsObject().Count == 36 && bundle["enchantments"]!.AsObject().Count == 4,
             "complete collection");
+        foreach (var (id, card) in bundle["cards"]!.AsObject())
+        {
+            string effect = (string)descriptions[id]!;
+            Check(effect.Length <= 18 && !effect.Contains('\n'), $"single-line effect for {id}");
+            if (card!["data"]!["text"]?["zh"] is { } inline)
+                Check(inline.GetValue<string>() == effect, $"matching effect text for {id}");
+        }
 
         // Bad mutations must fail the named check even if the fingerprint was updated.
         void Reject(string message, Action<JsonObject, JsonObject, JsonObject> mutate)

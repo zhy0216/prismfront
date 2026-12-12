@@ -172,13 +172,14 @@ public partial class Front : Control
         if (ev is InputEventMouseMotion && _pressed?.Source > 0 && _pointer.DistanceTo(_pressPoint) > 9)
         {
             _drag = true;
+            _selectMover = false;
             _selected = _pressed.Source;
         }
         if (ev is not InputEventMouseButton b) return;
         var hit = At(_pointer);
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
-            if (_selected != 0 || _detail != null) Back();
+            if (_selected != 0 || _detail != null || _selectMover) Back();
             else if (hit?.Card is { } card) _detail = card;
             return;
         }
@@ -195,7 +196,7 @@ public partial class Front : Control
         if (_drag)
         {
             _drag = false;
-            if (hit?.Slot >= 0) Place(hit.Slot);
+            if (hit?.Slot >= 0 && _selected > 0 && !Face(_selected).Spell) Place(hit.Slot);
             else if (_selected > 0 && Face(_selected).Spell && _pointer.Y < 625) Play(_selected, 0);
             else _selected = 0;
         }
@@ -218,7 +219,7 @@ public partial class Front : Control
         if (_detail != null) _detail = null;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
         else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
-        else if (_selected != 0) { _selected = 0; _drag = false; _pressed = null; }
+        else if (_selected != 0 || _selectMover) { _selected = 0; _selectMover = _drag = false; _pressed = null; }
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = !_confirm;
         else Go(Page.Home);
     }
