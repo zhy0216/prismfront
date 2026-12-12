@@ -113,9 +113,9 @@ public partial class Front
     {
         _hits.Clear();
         _hits.Add(new(ScreenRect, () => _detail = null));
-        DrawRect(ScreenRect, Alpha(Shadow, .94f));
-        Glow(new(560, 450), 1180, 1050, Alpha(card.Tint, .25f));
-        var image = Center(new(550, 450), card.Region.Size * (786 / card.Region.Size.Y));
+        DrawRect(ScreenRect, Shadow);
+        var image = Center(new(476, 450), new(786, 786));
+        Glow(image.GetCenter(), 1180, 1050, Alpha(card.Tint, .25f));
         Panel(image.Grow(7), Ink, Gold, 4, 2);
         DrawTextureRectRegion(card.Art, image, card.Region);
         Text(card.Type + "   ·   " + card.Id, 1139, 238, 21, card.Tint, false);

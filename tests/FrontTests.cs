@@ -10,6 +10,9 @@ public partial class Front
     private static void VerifyAssets()
     {
         var cards = new CardLibrary();
+        foreach (var card in cards.All.Values)
+            if (card.Region.Size.X != card.Region.Size.Y || card.Region.Size.X <= 0)
+                throw new InvalidDataException($"Expected square artwork for {card.Id}");
         foreach (var replay in Recording.Load(0).Concat(Recording.Load(1)))
             foreach (var frame in replay.Frames)
                 foreach (var (_, entity) in frame.View["entities"]!.AsObject())
@@ -78,6 +81,15 @@ public partial class Front
         Check(_detail != null, "inspect card");
         Capture("detail");
         Back();
+        yield return 0;
+        Click(800, 160);
+        yield return 0;
+        Check(_faction == 1, "green gallery");
+        Capture("gallery-green");
+        Click(1025, 160);
+        yield return 0;
+        Check(_faction == 2, "blue gallery");
+        Capture("gallery-blue");
         Back();
         yield return 0;
         Click(320, 441);

@@ -135,12 +135,14 @@ public partial class Front
         }
         bool menu = _page == Page.Home;
         float dx = (800 - _pointer.X) * .009f;
-        DrawTextureRect(_world, Offset(ScreenRect.Grow(12), dx, 4 * Mathf.Sin(.23f * _clock)), false);
+        var world = Offset(ScreenRect.Grow(12), dx, 4 * Mathf.Sin(.23f * _clock));
+        DrawTextureRect(_world, world, false);
         if (menu)
         {
             Glow(new(235, 440), 1500, 1700, Alpha(Shadow, .94f));
             Glow(new(420, 490), 920, 1230, Alpha(Ink, .64f));
-            Spark(new(1157 + dx, 256), 23 + 9 * Mathf.Sin(2 * _clock), Alpha(Ivory, .86f));
+            var prism = world.Position + world.Size * new Vector2(.741f, .224f);
+            Spark(prism, 23 + 9 * Mathf.Sin(2 * _clock), Alpha(Ivory, .86f));
         }
         else DrawRect(ScreenRect, Alpha(Ink, _page == Page.Gallery ? .86f : .8f));
         for (int i = 0; i < 72; i++)
@@ -153,38 +155,25 @@ public partial class Front
         }
     }
 
-    private void Portrait(Card card, Rect2 rect)
-    {
-        var region = card.Region;
-        float scale = Mathf.Max(rect.Size.X / region.Size.X, rect.Size.Y / region.Size.Y);
-        var size = rect.Size / scale;
-        // Keep heads and spell centres visible when a portrait fills a short board slot.
-        float focus = card.Spell ? .48f : .15f;
-        var source = new Rect2(region.Position + (region.Size - size) * new Vector2(.5f, focus), size);
-        DrawTextureRectRegion(card.Art, rect, source);
-    }
-
     private void PaintCard(Card c, Rect2 b, JsonNode? entity = null, bool lit = false, bool faded = false)
     {
         Color hue = c.Tint;
-        float w = b.Size.X, x = b.GetCenter().X, y = b.End.Y;
+        float w = b.Size.X, x = b.GetCenter().X;
         float k = w / 150;
         float rim = 4 * k, cut = 11 * k;
         if (lit) Glow(b.GetCenter(), w * 1.95f, b.Size.Y * 1.7f, Alpha(hue, .58f));
         Panel(Offset(b, 1, rim), Alpha(Shadow, .9f), default, cut);
         Panel(b, hue.Darkened(.77f), lit ? Ivory : c.Hero ? Gold : hue, cut, lit ? 3 : 1.6f);
         var frame = b.Grow(-rim);
-        Portrait(c, frame);
-        float bar = 46 * k;
-        var title = new Rect2(frame.Position.X, y - bar - rim, frame.Size.X, bar);
+        // Keep the entire square painting visible at every card height.
+        var art = new Rect2(frame.Position, Vector2.One * frame.Size.X);
+        DrawTextureRectRegion(c.Art, art, c.Region);
+        var title = new Rect2(frame.Position.X, art.End.Y, frame.Size.X, frame.End.Y - art.End.Y);
         DrawRect(title, Alpha(Ink, .94f));
         DrawLine(title.Position, new(title.End.X, title.Position.Y), hue, 1.3f);
-        if (!c.Spell)
-        {
-            DrawLine(new(x - w * .22f, y - 8 * k), new(x + w * .22f, y - 8 * k), Alpha(hue, .6f), 1);
-            Diamond(new(x, y - 8 * k), 3 * k, hue, hue);
-        }
-        Text(c.Name, x, y - 31 * k, (int)(19 * k), Ivory, true, w * .78f);
+        float nameY = title.Position.Y + title.Size.Y * .36f;
+        float statsY = title.Position.Y + title.Size.Y * .77f;
+        Text(c.Name, x, nameY, (int)(19 * k), Ivory, true, w * .78f);
 
         var tl = frame.Position;
         var tr = new Vector2(frame.End.X, frame.Position.Y);
@@ -207,14 +196,16 @@ public partial class Front
         }
         if (!c.Spell)
         {
+            DrawLine(new(x - w * .22f, statsY), new(x + w * .22f, statsY), Alpha(hue, .6f), 1);
+            Diamond(new(x, statsY), 3 * k, hue, hue);
             int damage = (int?)entity?["damage"] ?? 0;
             int atk = (int?)entity?["tags"]?["atk"] ?? c.Attack;
             int hp = ((int?)entity?["tags"]?["health"] ?? c.Health) - damage;
-            Badge(new(b.Position.X + 14 * k, y - 11 * k), atk, k, new("844919"), atk > c.Attack ? Aqua : Ivory);
-            Badge(new(b.End.X - 14 * k, y - 11 * k), hp, k, new("882f3c"), damage > 0 ? new("ffd1bd") : Ivory);
+            Badge(new(b.Position.X + 14 * k, statsY), atk, k, new("844919"), atk > c.Attack ? Aqua : Ivory);
+            Badge(new(b.End.X - 14 * k, statsY), hp, k, new("882f3c"), damage > 0 ? new("ffd1bd") : Ivory);
         }
-        else Text("法术", x, y - 13 * k, (int)(13 * k), hue, false);
-        if (faded) Panel(b, Alpha(Shadow, .48f), default, cut);
+        else Text("法术", x, statsY, (int)(13 * k), hue, false);
+        if (faded) Panel(b, Alpha(Shadow, .36f), default, cut);
     }
 
     private void Badge(Vector2 p, int value, float k, Color fill, Color text)

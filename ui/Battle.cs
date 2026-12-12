@@ -205,6 +205,13 @@ public partial class Front
         float y = nexus.GetCenter().Y;
         bool selectable = Target(id);
         Color hue = mine ? Aqua : Coral;
+        // Shade the labels locally so the landscape stays visible between lanes.
+        Glow(new(444, y), 560, 188, Alpha(Shadow, .92f));
+        if (mine)
+        {
+            Glow(new(900, y), 1480, 200, Alpha(Shadow, .78f));
+            Glow(new(1416, y), 396, 148, Alpha(Shadow, .95f));
+        }
         if (selectable) Glow(nexus.GetCenter(), 381, 149, Alpha(Gold, .6f));
         Panel(nexus, Alpha(Ink, .91f), selectable ? Ivory : hue, 14, selectable ? 3 : 1.5f);
         Diamond(new(148, y), 11, hue.Darkened(.45f), Ivory, 1.65f);
