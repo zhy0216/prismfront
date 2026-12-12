@@ -1,75 +1,42 @@
-# Prismfront CI
-#
-# 流水线顺序逐条对应《Prismfront 工程与技术架构》§3.3，一步不删、一步不换位。
-#
-# 为什么只有 test 一步是注释掉的（turbo 2.10.8 实测行为，别凭印象改）：
-#   任务名只要在根 turbo.json 的 tasks 里声明过，即使当前没有任何包实现它，
-#   turbo 也会正常解析、打一条 "No tasks were executed" warning、**退出 0**。
-#   实测：turbo ir:validate / build / sim 三者当前都 exit 0；
-#   只有 turbo.json 里根本没声明的任务名才报错（turbo nosuchtask → exit 1）。
-#   所以 ir:validate / build / sim 保持激活——今天空转为绿，等对应里程碑落地后
-#   自动变成真检查，不需要有人记得回来取消注释。
-#
-#   （M1 起 test 也已启用，见下方「test 脚本约定」。）
-#
-#   **不给各包加空 stub script 来凑绿——那是假绿。**
-#
-# ── test 脚本约定（M1 定，后续里程碑照办）────────────────────────────────────
-#   `bun test` 在**零测试文件**时 exit 1，所以**只有真正有 *.test.ts 的包才声明
-#   `"test": "bun test"`**。空的 test 脚本会让 `bunx turbo test` 永远红。
-#   各包在自己的里程碑落下第一条测试时，再把这一行加回该包的 package.json。
-#   当前有 test 脚本的包：packages/ir（M1）、packages/engine（M2）。
-#   待加回：cards（M4）、shared / bot / cli（M8）、server（M9）、client（M10）。
-#
-# ── 覆盖率闸门在哪里生效（M2 定，风险登记册 R-M0-2 的处置）────────────────────
-#   `turbo test` 的 cwd 是**包目录**，而 bun 只从 cwd 读 `bunfig.toml` ——
-#   所以闸门配在 `packages/*/bunfig.toml`，**不是**仓库根那一份（根的只在本地
-#   从根跑 `bun test` 时生效）。新包落第一条测试时，`bunfig.toml` 要和 `test`
-#   脚本一起加，否则该包的覆盖率不设防。写法上有两个坑（阈值必须是标量、
-#   且逐文件判定），详见 `packages/engine/bunfig.toml` 的文件头。
-#
-# 远程缓存（Vercel Remote Cache 或自建 S3，§3.3 末尾）在 sim 上收益最大，
-# 但那是建议不是 M0 任务：等 sim 真的进 CI（M8）再接。
-
-name: CI
-
+name: Godot .NET
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  ci:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GODOT_VERSION: 4.7.2-stable
     steps:
       - uses: actions/checkout@v5
-
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-dotnet@v5
         with:
-          # 与根 package.json 的 packageManager: "bun@1.3.14" 钉一致
-          bun-version: 1.3.14
-
-      - name: bun install
-        run: bun install --frozen-lockfile
-
-      - name: turbo boundaries # 分层铁律
-        run: bunx turbo boundaries
-
-      - name: turbo lint typecheck # 并行
-        run: bunx turbo lint typecheck
-
-      # 空转为绿，M4（packages/cards 有 ir:build / ir:validate）后自动变真检查
-      - name: turbo ir:validate # 卡牌数据闸门
-        run: bunx turbo ir:validate
-
-      - name: turbo test # 含确定性 / 隐藏信息 / 时序 / 战斗四类专项
-        run: bunx turbo test
-
-      # 空转为绿，M9 / M10（apps/server、apps/client 有 build）后自动变真检查
-      - name: turbo build
-        run: bunx turbo build
-
-      # 空转为绿，M8（apps/cli 有 sim）后自动变真检查
-      # 同一时机再考虑 nightly.yml（夜间 10 万局），M0 不建。
-      - name: turbo sim # smoke 级 fuzz；夜间任务跑 10 万局
-        run: bunx turbo sim -- --games=2000
+          dotnet-version: 10.0.x
+      - name: Install Godot .NET
+        run: |
+          name="Godot_v${GODOT_VERSION}_mono_linux_x86_64"
+          curl -fLsS --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/$name.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          ln -s "$RUNNER_TEMP/$name/Godot_v${GODOT_VERSION}_mono_linux.x86_64" "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build and import
+        run: |
+          dotnet build
+          godot --headless --import
+      - name: Validate card data, rules, recorded matches and sessions
+        run: |
+          godot --headless -- test
+          godot --headless -- test-session
+          godot --headless -- sim --games=600 --preset-all
+      - name: Exercise the rendered UI
+        run: |
+          set -o pipefail
+          xvfb-run -a godot --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 -- ui-test 2>&1 | tee "$RUNNER_TEMP/ui.log"
+          grep -q UI_TESTS_OK "$RUNNER_TEMP/ui.log"
+          ! grep -q 'ERROR:' "$RUNNER_TEMP/ui.log"

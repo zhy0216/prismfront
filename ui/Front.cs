@@ -1,0 +1,240 @@
+using Godot;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public partial class Front : Control
+{
+    private enum Page { Home, Guide, Gallery, Replays, Online, Waiting, Match }
+    private Page _page;
+    private CardLibrary _library = null!;
+    private MatchSession _session = null!;
+    private LineEdit _address = null!;
+    private string _mode = "", _notice = "";
+    private int _preset, _seed, _faction;
+    private static readonly string[] Presets = ["concentrated", "spread", "mixed"];
+    private static readonly string[] DeckNames = ["疾袭", "万象", "均衡"];
+    private static readonly string[] DeckNotes = ["低费快攻", "广域铺场", "攻守兼备"];
+    private float _clock, _entered, _noticeUntil;
+    private float Age => _clock - _entered;
+    private Card? _detail;
+    private bool _confirm, _handover;
+    private Vector2 _pointer;
+    private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1);
+    private readonly List<Hit> _hits = [];
+    private Hit? _pressed;
+    private Vector2 _pressPoint;
+    private float _hoverTime;
+    private bool _drag;
+    private readonly string[] _args = OS.GetCmdlineUserArgs();
+
+    public override void _Ready()
+    {
+        try
+        {
+            string? command = _args.FirstOrDefault();
+            if (command is "sim" or "online" or "replay" or "play" or "test-session" or "server")
+            {
+                AddChild(new SessionCli());
+                return;
+            }
+            if (command is "ir-validate" or "ir-print" or "ir-diff")
+            {
+                CardTools.Run(_args);
+                GetTree().Quit();
+                return;
+            }
+            if (command == "test")
+            {
+                RulesTests.Run();
+                EffectsTests.Run();
+                CardToolsTests.Run();
+                CardTools.Run(["ir-validate"]);
+                VerifyAssets();
+                GD.Print("PRISMFRONT_TESTS_OK");
+                GetTree().Quit();
+                return;
+            }
+            _library = new();
+            SetupArt();
+            TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+            _session = new();
+            AddChild(_session);
+            _session.Snapshot += Receive;
+            _session.Status += message => Notify(message, 90);
+            _address = new LineEdit
+            {
+                Position = new(552, 409),
+                Size = new(496, 52),
+                Visible = false,
+                Text = "127.0.0.1",
+                PlaceholderText = "主机地址",
+                MaxLength = 255,
+                Alignment = HorizontalAlignment.Center,
+                SelectAllOnFocus = true
+            };
+            _address.AddThemeFontOverride("font", _sans);
+            _address.AddThemeFontSizeOverride("font_size", 23);
+            AddChild(_address);
+            _preset = Math.Max(0, Array.IndexOf(Presets, Arg("preset")));
+            int.TryParse(Arg("seed"), out _seed);
+            LoadReplays();
+            switch (command)
+            {
+                case "pve":
+                case "hotseat":
+                case "host":
+                case "join":
+                    if (Arg("address") != "") _address.Text = Arg("address");
+                    Start(command);
+                    break;
+                case "gallery": Go(Page.Gallery); break;
+                case "watch":
+                    int seat = Arg("seat") == "1" ? 1 : 0;
+                    if (Arg("file") is { Length: > 0 } path) WatchFile(path, seat);
+                    else Watch(Arg("name"), seat);
+                    break;
+                case "ui-test": StartUiTest(); break;
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushError(ex.ToString());
+            GetTree().Quit(1);
+        }
+    }
+
+    private string Arg(string key) => _args.FirstOrDefault(x => x.StartsWith($"--{key}="))?[(key.Length + 3)..] ?? "";
+
+    private void Go(Page page)
+    {
+        _hits.Clear();
+        _pressed = null;
+        _confirm = _handover = _drag = false;
+        _page = page;
+        _entered = _clock;
+        _detail = null;
+        _notice = "";
+        _address.Visible = page == Page.Online;
+        if (page == Page.Replays)
+        {
+            string folder = ProjectSettings.GlobalizePath("user://matches");
+            _lastMatch = Directory.Exists(folder)
+                ? Directory.EnumerateFiles(folder, "*.json").OrderDescending(StringComparer.Ordinal).FirstOrDefault() : null;
+        }
+        if (page == Page.Home)
+        {
+            _session.Close();
+            ClearBoard();
+        }
+    }
+
+    private void Start(string mode)
+    {
+        ClearBoard();
+        _mode = mode;
+        Go(Page.Waiting);
+        _session.Start(mode, Presets[_preset], _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed, _address.Text);
+    }
+
+    private void Notify(string message, float seconds = 2.6f)
+    {
+        _notice = message;
+        _noticeUntil = _clock + seconds;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_library == null) return;
+        float dt = (float)delta;
+        _clock += dt;
+        _hoverTime += dt;
+        if (_page == Page.Match) Advance(dt);
+        if (_testing) RunUiTest();
+        QueueRedraw();
+    }
+
+    private Hit? At(Vector2 p) => _hits.FindLast(h => h.Box.HasPoint(p));
+
+    public override void _GuiInput(InputEvent ev)
+    {
+        if (ev is InputEventMouse mouse)
+        {
+            if (At(mouse.Position)?.Card != At(_pointer)?.Card) _hoverTime = 0;
+            _pointer = mouse.Position;
+        }
+        if (ev is InputEventMouseMotion && _pressed?.Source > 0 && _pointer.DistanceTo(_pressPoint) > 9)
+        {
+            _drag = true;
+            _selected = _pressed.Source;
+        }
+        if (ev is not InputEventMouseButton b) return;
+        var hit = At(_pointer);
+        if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
+        {
+            if (_selected != 0 || _detail != null) Back();
+            else if (hit?.Card is { } card) _detail = card;
+            return;
+        }
+        if (b.ButtonIndex != MouseButton.Left) return;
+        if (b.Pressed)
+        {
+            _pressPoint = _pointer;
+            _pressed = hit;
+            _drag = false;
+            return;
+        }
+        var pressed = _pressed;
+        _pressed = null;
+        if (_drag)
+        {
+            _drag = false;
+            if (hit?.Slot >= 0) Place(hit.Slot);
+            else if (_selected > 0 && Face(_selected).Spell && _pointer.Y < 625) Play(_selected, 0);
+            else _selected = 0;
+        }
+        else if (pressed != null && pressed.Box.HasPoint(_pointer)) pressed.Click?.Invoke();
+    }
+
+    public override void _Input(InputEvent ev)
+    {
+        if (ev is not InputEventKey { Pressed: true, Echo: false } k) return;
+        if (k.Keycode == Key.Escape) Back();
+        if (k.Keycode == Key.Space && _page == Page.Match && !_confirm && !_handover && _detail == null)
+            PrimaryAction();
+        if (k.Keycode == Key.F11)
+            DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen
+                ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+    }
+
+    private void Back()
+    {
+        if (_detail != null) _detail = null;
+        else if (_selected != 0) { _selected = 0; _drag = false; _pressed = null; }
+        else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = !_confirm;
+        else Go(Page.Home);
+    }
+
+    public override void _Draw()
+    {
+        if (_library == null) return;
+        _hits.Clear();
+        Backdrop();
+        switch (_page)
+        {
+            case Page.Home: Home(); break;
+            case Page.Online: case Page.Waiting: Online(); break;
+            case Page.Guide: Guide(); break;
+            case Page.Gallery: Gallery(); break;
+            case Page.Replays: ReplayList(); break;
+            case Page.Match: Battle(); break;
+        }
+        if (_clock < _noticeUntil && _notice != "" && _page == Page.Match && !_handover)
+        {
+            Panel(new(405, 102, 790, 48), Ink, Gold);
+            Text(_notice, 800, 126, 20, Ivory, false);
+        }
+        if (_detail != null) Detail(_detail);
+        if (Age < 0.35f) DrawRect(ScreenRect, Alpha(Ink, 1 - Age / .35f));
+    }
+}

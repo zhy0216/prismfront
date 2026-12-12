@@ -1,0 +1,220 @@
+using System.Text.Json.Nodes;
+using System.Text.Json;
+using Godot;
+
+namespace Prismfront;
+
+internal static class SessionTests
+{
+    private static void Check(bool ok, string message)
+    {
+        if (!ok) throw new InvalidDataException(message);
+    }
+
+    private sealed class Peer : IDisposable
+    {
+        public readonly MatchSession Session = new() { SaveResults = false, BotDelayMs = 0 };
+        public JsonObject View = new(), Legal = new();
+        public JsonObject? Record;
+        public string Status = "";
+        public int Seat = -1, Count;
+
+        public Peer()
+        {
+            Session.Snapshot += (view, legal, seat, events) =>
+            {
+                Seat = seat;
+                View = view;
+                Legal = legal;
+                Count++;
+                Check(legal["player"]!.GetValue<int>() == seat, "legal belongs to another seat");
+                string hand = $"p{1 - seat}:hand";
+                foreach (var card in view["zones"]![hand]!.AsArray())
+                    Check(view["entities"]![card!.ToString()]!["cardId"] == null, "opponent hand exposed");
+                Check(!view.ContainsKey("seed"), "seed exposed");
+                foreach (var entry in events.OfType<JsonObject>())
+                    if (entry["name"]!.ToString() == "card_drawn"
+                        && entry["player"]!.ToString() != view["players"]![seat]!["baseId"]!.ToString())
+                        Check(entry["cardId"] == null, "opponent draw exposed");
+            };
+            Session.Status += text => Status = text;
+            Session.Finished += record => Record = record;
+        }
+
+        public bool MyTurn => Seat >= 0 && View["winner"] == null &&
+            (View["pendingInput"] is JsonObject input ? input["player"]!.GetValue<int>() == Seat :
+            View["phase"]!.ToString() == "deploy" ? !View["deployed"]![Seat]!.GetValue<bool>() :
+            View["priority"]!.GetValue<int>() == Seat);
+
+        public void Dispose()
+        {
+            Session.Close();
+            Session.Free();
+        }
+    }
+
+    private static void Local(string mode)
+    {
+        using var peer = new Peer();
+        var bot = new MatchBot();
+        peer.Session.Start(mode, "mixed", 7001);
+        Check(peer.Seat == 0 && peer.MyTurn, "initial seat");
+        peer.Session.Tick(long.MaxValue);
+        peer.Session.Submit(new() { ["t"] = "deploy", ["picks"] = new JsonArray("bad") });
+        peer.Session.Submit(new() { ["t"] = "concede", ["seq"] = -1 });
+        Check(peer.Count == 1, "timeout, malformed or stale intent advanced local game");
+        for (int step = 0; step < 512 && peer.Record == null; step++)
+        {
+            if (mode == "pve") Check(peer.Seat == 0, "PvE exposed the bot seat");
+            else Check(peer.MyTurn, "hotseat selected the wrong player");
+            if (peer.MyTurn) peer.Session.Submit(bot.Choose(peer.View, peer.Legal));
+            else peer.Session._Process(0);
+        }
+        Check(peer.Record != null, $"{mode} stalled · {peer.Status}");
+        Simulation.Replay(peer.Record!, false);
+    }
+
+    private static void PumpUntil(Func<bool> condition, params Peer[] peers)
+    {
+        long end = System.Environment.TickCount64 + 5000;
+        while (!condition())
+        {
+            if (System.Environment.TickCount64 > end)
+                throw new TimeoutException(string.Join(", ", peers.Select(p => $"{p.Seat} seq={p.View["seq"]} {p.Status}")));
+            foreach (var peer in peers) peer.Session._Process(0);
+            Thread.Sleep(2);
+        }
+    }
+
+    private static void Hosted(int port)
+    {
+        using var host = new Peer();
+        using var guest = new Peer();
+        string address = $"127.0.0.1:{port}";
+        host.Session.Start("host", "spread", 123, address);
+        Check(host.Session.IsListening && host.Count == 0, "host must wait for guest");
+        guest.Session.Start("join", "mixed", 999, address);
+        PumpUntil(() => guest.Count > 0, host, guest);
+        Check(host.Seat == 0 && guest.Seat == 1, "seat ownership");
+        guest.Session.Submit(MatchBot.Fallback(guest.View, guest.Legal));
+        PumpUntil(() => guest.Count == 2, host, guest);
+        Check(host.Count == 1, "secret deploy changed opponent draft");
+        host.Session.Tick(long.MaxValue);
+        Check(host.View["phase"]!.ToString() == "actions", "deploy timeout");
+        host.Session.Tick(long.MaxValue);
+        PumpUntil(() => guest.MyTurn && guest.View["phase"]!.ToString() == "actions", host, guest);
+        guest.Session.Submit(new() { ["t"] = "concede", ["player"] = 0 });
+        PumpUntil(() => guest.View["winner"] != null, host, guest);
+        Check(host.View["winner"]!.GetValue<int>() == 0, "forged seat accepted");
+        Simulation.Replay(host.Record!, false);
+    }
+
+    private static void Reconnect(int port)
+    {
+        using var host = new Peer();
+        host.Session.Start("host", "mixed", 42, $"127.0.0.1:{port}");
+        var hello = new JsonObject { ["version"] = 1, ["bundle"] = GameMatch.BundleId, ["hello"] = "" };
+        using var guest = new ENetMultiplayerPeer();
+        guest.PeerConnected += id =>
+        {
+            guest.SetTargetPeer(1);
+            guest.PutPacket(JsonSerializer.SerializeToUtf8Bytes(hello));
+        };
+        void Connect()
+        {
+            Check(guest.CreateClient("127.0.0.1", port) == Error.Ok, "connect");
+            PumpUntil(() => { guest.Poll(); return guest.GetAvailablePacketCount() > 0; }, host);
+            string token = JsonNode.Parse(guest.GetPacket())!["token"]!.GetValue<string>();
+            Check(token.Length >= 32, "missing reconnect token");
+            hello["hello"] = token;
+        }
+        void Drop()
+        {
+            guest.DisconnectPeer(1);
+            PumpUntil(() => { guest.Poll(); return host.Status.Contains("掉线"); }, host);
+            guest.Close();
+        }
+        Connect();
+        host.Session.Submit(MatchBot.Fallback(host.View, host.Legal));
+        Drop();
+        int count = host.Count;
+        host.Session.Tick(System.Environment.TickCount64 + 31000);
+        Check(host.Count == count, "action timer advanced while paused");
+        using (var stranger = new Peer())
+        {
+            stranger.Session.Start("join", "mixed", 0, $"127.0.0.1:{port}");
+            PumpUntil(() => stranger.Status.Contains("凭据") || stranger.Count > 0, host, stranger);
+            Check(stranger.Count == 0, "a new client claimed an existing seat");
+        }
+        Connect();
+        Check(host.Count == count + 1 && host.View["deployed"]![0]!.GetValue<bool>(), "resume lost pending deployment");
+        Drop();
+        host.Session.Tick(long.MaxValue);
+        Check(host.Record?["reason"]?.ToString() == "disconnect_timeout"
+            && host.Record["winner"]!.GetValue<int>() == 0, "disconnect did not forfeit");
+    }
+
+    private static void ClientRetries(int port)
+    {
+        using var server = new ENetMultiplayerPeer();
+        using var client = new RoomTransport();
+        Check(server.CreateServer(port, 2) == Error.Ok, "test room failed");
+        bool acknowledged = false;
+        client.Status += text => acknowledged |= text.Contains("已连接");
+        Check(client.Join("127.0.0.1", port) == Error.Ok, "client failed");
+        bool Poll()
+        {
+            client.Poll();
+            server.Poll();
+            return server.GetAvailablePacketCount() > 0;
+        }
+        PumpUntil(Poll);
+        int original = server.GetPacketPeer();
+        Check(JsonNode.Parse(server.GetPacket())!["hello"]!.ToString() == "", "unexpected initial token");
+        server.SetTargetPeer(original);
+        server.PutPacket(JsonSerializer.SerializeToUtf8Bytes(new { token = "test-token" }));
+        PumpUntil(() => { Poll(); return acknowledged; });
+        server.DisconnectPeer(original);
+        PumpUntil(Poll);
+        Check(JsonNode.Parse(server.GetPacket())!["hello"]!.ToString() == "test-token", "client lost token");
+        server.Close();
+    }
+
+    public static void Online(string preset, int seed, int port)
+    {
+        using var server = new Peer();
+        using var a = new Peer();
+        using var b = new Peer();
+        string address = $"127.0.0.1:{port}";
+        server.Session.Start("server", preset, seed, address);
+        Check(server.Session.IsListening, server.Status);
+        foreach (var peer in new[] { a, b })
+        {
+            var bot = new MatchBot();
+            peer.Session.Snapshot += (_, _, _, _) =>
+            {
+                if (peer.MyTurn) peer.Session.Submit(bot.Choose(peer.View, peer.Legal));
+            };
+            peer.Session.Start("join", preset, 0, address);
+        }
+        PumpUntil(() => a.View["winner"] != null && b.View["winner"] != null, server, a, b);
+        Check(a.Seat != b.Seat && server.Record != null, "two distinct seats required");
+        foreach (string key in new[] { "winner", "seq", "round" })
+            Check(JsonNode.DeepEquals(a.View[key], b.View[key]) && JsonNode.DeepEquals(a.View[key], server.Record![key]),
+                $"peers disagree on {key}");
+        GD.Print($"ONLINE_MATCH_OVER winner={a.View["winner"]} seq={a.View["seq"]} round={a.View["round"]}");
+        Simulation.Replay(server.Record!, false);
+    }
+
+    public static void Run()
+    {
+        Local("pve");
+        Local("hotseat");
+        int port = Random.Shared.Next(22000, 48000);
+        Hosted(port);
+        Online("spread", 7401, port + 1);
+        Reconnect(port + 2);
+        ClientRetries(port + 3);
+        GD.Print("SESSION_TESTS_OK");
+    }
+}

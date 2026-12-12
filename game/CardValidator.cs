@@ -1,0 +1,320 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+/// <summary>Checks the PF1 subset supported by Effects, including the scope of selector bindings.</summary>
+internal sealed class CardValidator(JsonObject enchantments)
+{
+    [Flags]
+    private enum Scope { None = 0, Target = 1, Chosen = 2, Hit = 4, Play = 8 }
+    private readonly SortedSet<string> _ops = new(StringComparer.Ordinal);
+
+    private static void Require(bool ok, JsonNode node, string message)
+    {
+        if (!ok) throw new InvalidDataException($"{node.GetPath()} · {message}");
+    }
+
+    private static JsonObject Object(JsonNode node, string field) => node[field] as JsonObject
+        ?? throw new InvalidDataException($"{node.GetPath()}.{field} 应为对象");
+
+    private static JsonArray Items(JsonNode node, string field) => node[field] is JsonArray { Count: > 0 } array
+        && array.All(x => x != null) ? array : throw new InvalidDataException($"{node.GetPath()}.{field} 应为非空数组");
+
+    private static string Text(JsonNode node, string key) =>
+        node[key] is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s)
+            ? s : throw new InvalidDataException($"{node.GetPath()}.{key} 应为非空文本");
+
+    private static int Int(JsonNode node, string key) =>
+        node[key] is JsonValue v && v.TryGetValue<int>(out int n) && n != int.MinValue
+            ? n : throw new InvalidDataException($"{node.GetPath()}.{key} 应为整数");
+
+    private static void Only(JsonObject node, params string[] keys)
+    {
+        foreach (var pair in node)
+        {
+            Require(keys.Contains(pair.Key), node, $"不支持字段 {pair.Key}");
+            Require(pair.Value != null, node, $"{pair.Key} 不能为 null");
+        }
+    }
+
+    private string Op(JsonNode node)
+    {
+        var op = Text(node, "op");
+        _ops.Add(op);
+        return op;
+    }
+
+    internal static void Validate(JsonObject bundle, JsonObject presets, JsonObject descriptions)
+    {
+        var cards = Object(bundle, "cards");
+        var enchantments = Object(bundle, "enchantments");
+        var validator = new CardValidator(enchantments);
+        Require(Text(bundle, "irVersion") == "2.3.0", bundle, "仅支持 PF1 的 IR 2.3.0");
+        foreach (var (id, _) in enchantments)
+        {
+            var enchantment = Object(enchantments, id);
+            Only(enchantment, "id", "duration", "attachesTo", "mods", "flags");
+            Require(Text(enchantment, "id") == id && !cards.ContainsKey(id), enchantment, "附魔 ID 不匹配或与卡牌重名");
+            Require(Text(enchantment, "attachesTo") is "minion" or "hero", enchantment, "附魔对象无效");
+            Require(Text(enchantment, "duration") is "permanent" or "end_of_round" or "end_of_combat",
+                enchantment, "不支持该持续时间");
+            Grants(enchantment);
+        }
+        foreach (var (id, _) in cards)
+        {
+            var card = Object(cards, id);
+            Only(card, "id", "set", "data", "script");
+            Require(Text(card, "id") == id && Text(card, "set") == "pf1", card, "卡牌 ID 或卡集错误");
+            var data = Object(card, "data");
+            Only(data, "name", "text", "kind", "colors", "rarity", "art", "collectible", "tags", "cost", "hero");
+            Text(Object(data, "name"), "zh");
+            Text(Object(data, "name"), "en");
+            if (data.ContainsKey("text")) Text(Object(data, "text"), "zh");
+            Require(Text(data, "rarity") is "common" or "rare" or "epic" or "legendary", data, "未知稀有度");
+            Text(data, "art");
+            Text(descriptions, id);
+            var kind = Text(data, "kind");
+            Require(kind is "hero" or "minion" or "spell", data, "不支持该卡牌类型");
+            var colors = Items(data, "colors");
+            Require(colors.Count == 1 && (string?)colors[0] is "red" or "green" or "blue", data, "PF1 要求单色");
+            var hero = $"PF1_HERO_{colors[0]!.ToString().ToUpperInvariant()}";
+            Require((bool?)data["collectible"] == (kind != "hero"), data, "仅英雄不可收藏");
+            if (kind == "hero")
+                Require(id == hero && data["cost"] == null && data["hero"] == null, data, "英雄颜色或属性错误");
+            else
+                Require(Text(data, "hero") == hero && Int(data, "cost") >= 0, data, "所属英雄与颜色不匹配或费用为负");
+            if (kind == "spell") Require(!data.ContainsKey("tags"), data, "法术不使用单位属性");
+            else
+            {
+                var tags = Object(data, "tags");
+                Only(tags, "atk", "health", "direction");
+                Require(Int(tags, "atk") >= 0 && Int(tags, "health") > 0, tags, "单位攻血无效");
+                if (tags.ContainsKey("direction")) Int(tags, "direction");
+            }
+            validator.Script(Object(card, "script"), kind);
+        }
+        Require(descriptions.Count == cards.Count, descriptions, "存在未知卡牌文案");
+        Decks(cards, presets);
+        var expected = new JsonArray(validator._ops.Select(op => (JsonNode?)op).ToArray());
+        Require(JsonNode.DeepEquals(expected, bundle["opsUsed"]), bundle, $"opsUsed 应为 {expected.ToJsonString()}");
+        var fingerprint = CardTools.BundleId(bundle);
+        Require((string?)bundle["bundleId"] == fingerprint, bundle, $"bundleId 应为 {fingerprint}");
+    }
+
+    private static void Decks(JsonObject cards, JsonObject presets)
+    {
+        var rules = GameMatch.DefaultRules();
+        int size = (int)rules["deck"]!["size"]!, copies = (int)rules["deck"]!["maxCopies"]!;
+        int quota = (int)rules["heroes"]!["cardsPerHero"]!;
+        foreach (var hero in GameMatch.Heroes)
+        {
+            Require((string?)cards[hero]?["data"]?["kind"] == "hero", cards, $"缺少英雄 {hero}");
+            int pool = cards.Count(p => (string?)p.Value?["data"]?["hero"] == hero);
+            Require(pool * copies >= quota, cards, $"{hero} 专属卡种类不足");
+        }
+        foreach (var name in new[] { "concentrated", "spread", "mixed" }) Items(presets, name);
+        foreach (var (name, _) in presets)
+        {
+            var deck = Items(presets, name);
+            Require(deck.Count == size, deck, $"预构筑应为 {size} 张");
+            var counts = GameMatch.Heroes.ToDictionary(id => id, _ => 0);
+            foreach (var group in deck.GroupBy(item => item!.GetValue<string>()))
+            {
+                var hero = (string?)cards[group.Key]?["data"]?["hero"];
+                Require(hero != null && counts.ContainsKey(hero), deck, $"不是可构筑牌 {group.Key}");
+                Require(group.Count() <= copies, deck, $"{group.Key} 超出 {copies} 张上限");
+                counts[hero!] += group.Count();
+            }
+            foreach (var (hero, count) in counts) Require(count == quota, deck, $"{hero} 需要 {quota} 张专属卡");
+        }
+    }
+
+    private static void Grants(JsonObject node)
+    {
+        Require(node["mods"] != null || node["flags"] != null, node, "缺少 mods 或 flags");
+        if (node["mods"] != null)
+        {
+            var mods = Object(node, "mods");
+            Only(mods, "atk", "health", "direction");
+            foreach (var pair in mods) Int(mods, pair.Key);
+        }
+        if (node["flags"] != null)
+            foreach (var flag in Items(node, "flags"))
+                Require((string?)flag is "stunned" or "divine_shield", node, "未知状态");
+    }
+
+    private void Script(JsonObject script, string kind)
+    {
+        Only(script, "target", "play", "chooseOne", "triggers", "auras", "intercepts");
+        var scope = Scope.Play;
+        if (script["target"] != null)
+        {
+            Selector(Object(script, "target"), scope);
+            scope |= Scope.Target;
+            Require(script.ContainsKey("play"), script, "指定 target 时需要 play");
+        }
+        if (script.ContainsKey("play")) Actions(Items(script, "play"), scope);
+        if (script.ContainsKey("chooseOne"))
+        {
+            Require(!script.ContainsKey("play"), script, "chooseOne 不可与 play 并用");
+            var ids = new HashSet<string>();
+            foreach (var branch in Items(script, "chooseOne"))
+            {
+                Require(ids.Add(Text(branch!, "id")), branch!, "选项 ID 重复");
+                Text(Object(branch!, "text"), "zh");
+                Actions(Items(branch!, "play"), Scope.Play);
+            }
+        }
+        Require(kind != "hero" || script.Count == 0, script, "PF1 英雄没有技能");
+        foreach (var key in new[] { "triggers", "auras", "intercepts" })
+        {
+            if (!script.ContainsKey(key)) continue;
+            Require(kind == "minion", script, "只有随从能注册在场效果");
+            foreach (var entry in Items(script, key))
+            {
+                var rule = entry!.AsObject();
+                var reaction = Scope.None;
+                if (key != "intercepts") Require(Text(rule, "zone") == "board", rule, "只支持在场效果");
+                if (key == "auras")
+                {
+                    Only(rule, "zone", "affects", "mods", "flags");
+                    Selector(Object(rule, "affects"), reaction);
+                    Grants(rule);
+                    continue;
+                }
+                if (key == "intercepts")
+                {
+                    Only(rule, "intercept", "filter", "cond", "effect", "then", "priority");
+                    Require(Text(rule, "intercept") == "act.hit" && Text(Object(rule, "effect"), "kind") == "cancel",
+                        rule, "只支持取消命中");
+                    Require(Items(rule, "then").All(a => Text(a!, "op") == "act.set_flag"),
+                        rule, "拦截命中后只可改变状态，避免递归命中");
+                    reaction = Scope.Hit;
+                }
+                else
+                {
+                    Only(rule, "on", "zone", "filter", "cond", "do");
+                    var when = Text(rule, "on");
+                    Require(when is "combat_ended" or "struck" or "combat_began" or "hero_deployed" or
+                        "round_began" or "round_ended", rule, "未知触发时点");
+                    if (when == "struck") reaction = Scope.Hit;
+                }
+                if (rule["filter"] != null)
+                {
+                    Require(reaction == Scope.Hit, rule, "该时点没有命中事件");
+                    var filter = Object(rule, "filter");
+                    Only(filter, "source", "target");
+                    foreach (var field in filter) Selector(Object(filter, field.Key), reaction);
+                }
+                if (rule["cond"] != null) Condition(Object(rule, "cond"), reaction);
+                Actions(Items(rule, key == "intercepts" ? "then" : "do"), reaction);
+            }
+        }
+    }
+
+    private void Selector(JsonObject node, Scope scope)
+    {
+        var op = Op(node);
+        switch (op)
+        {
+            case "sel.self" or "sel.controller": return;
+            case "sel.target": Require(scope.HasFlag(Scope.Target), node, "未声明首个目标"); return;
+            case "sel.chosen": Require(scope.HasFlag(Scope.Chosen), node, "尚未选择第二个目标"); return;
+            case "sel.event":
+                Require(scope.HasFlag(Scope.Hit) && Text(node, "field") is "source" or "target", node, "事件引用无效");
+                return;
+            case "sel.zone":
+                Require(Text(node, "side") is "friendly" or "enemy" or "both", node, "非法阵营");
+                var zones = node["zone"] is JsonArray ? Items(node, "zone").Select(z => z!.GetValue<string>())
+                    : [Text(node, "zone")];
+                Require(zones.All(z => z is "board" or "base"), node, "仅可选择战线与基地");
+                return;
+            case "sel.minus" or "sel.adjacent" or "sel.opposite":
+                Selector(Object(node, "of"), scope);
+                if (op == "sel.minus") Selector(Object(node, "exclude"), scope);
+                return;
+            default: throw new InvalidDataException($"{node.GetPath()} 未知选择器 {op}");
+        }
+    }
+
+    private void Condition(JsonObject node, Scope scope)
+    {
+        switch (Op(node))
+        {
+            case "cond.and":
+                foreach (var part in Items(node, "of")) Condition(part!.AsObject(), scope);
+                return;
+            case "cond.gt":
+                foreach (var key in new[] { "l", "r" })
+                    if (node[key] is JsonObject number)
+                        Require(scope.HasFlag(Scope.Hit) && Op(number) == "num.field" && Text(number, "field") == "amount",
+                            node, "只支持引用命中伤害值");
+                    else Int(node, key);
+                return;
+            case "cond.has_flag":
+                Require(Text(node, "flag") is "stunned" or "divine_shield" or "silenced", node, "未知状态");
+                break;
+            case "cond.is_kind":
+                Require(Text(node, "kind") is "minion" or "hero", node, "未知单位类型");
+                break;
+            default: throw new InvalidDataException($"{node.GetPath()} 未知条件");
+        }
+        Selector(Object(node, "of"), scope);
+    }
+
+    private void Actions(JsonArray actions, Scope scope)
+    {
+        foreach (var entry in actions)
+        {
+            var node = entry!.AsObject();
+            var op = Op(node);
+            switch (op)
+            {
+                case "act.draw":
+                    Selector(Object(node, "player"), scope);
+                    if (node.ContainsKey("count")) Require(Int(node, "count") > 0, node, "抽牌数量须为正");
+                    continue;
+                case "act.swap":
+                    Selector(Object(node, "a"), scope);
+                    Selector(Object(node, "b"), scope);
+                    continue;
+                case "act.select_target":
+                    Require(scope.HasFlag(Scope.Play) && node == actions[0], node, "二次选目标须为打出后的第一步");
+                    Selector(Object(node, "from"), scope);
+                    scope |= Scope.Chosen;
+                    continue;
+                case "act.when":
+                    Condition(Object(node, "cond"), scope);
+                    Actions(Items(node, "then"), scope & ~Scope.Play);
+                    continue;
+                case "act.strike":
+                    Require(scope.HasFlag(Scope.Play), node, "触发出手可能形成循环");
+                    Selector(Object(node, "attacker"), scope);
+                    break;
+                case "act.hit" or "act.heal":
+                    Require(Int(node, "amount") > 0, node, "伤害或治疗量须为正");
+                    break;
+                case "act.destroy" or "act.silence": break;
+                case "act.shift":
+                    Require(Int(node, "delta") != 0, node, "位移量不能为零");
+                    break;
+                case "act.move_to":
+                    var slot = Object(node, "to");
+                    Require(Op(slot) == "slot.first_empty" && Text(slot, "side") == "friendly", node, "不支持的移动目标");
+                    break;
+                case "act.set_flag":
+                    Require(Text(node, "flag") is "stunned" or "divine_shield" && node["value"] is JsonValue v
+                        && v.TryGetValue<bool>(out _), node, "状态或布尔值无效");
+                    break;
+                case "act.set_tag":
+                    Require(Text(node, "tag") == "direction" && Int(node, "value") is -1 or 0 or 1, node, "出手方向无效");
+                    break;
+                case "act.buff":
+                    Require(enchantments.ContainsKey(Text(node, "ench")), node, "引用了不存在的附魔");
+                    break;
+                default: throw new InvalidDataException($"{node.GetPath()} 未知动作 {op}");
+            }
+            Selector(Object(node, "target"), scope);
+        }
+    }
+}

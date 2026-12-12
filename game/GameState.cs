@@ -1,0 +1,267 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public sealed record Attached(string Ench, int Source, string Duration);
+public sealed record Strike(int Attacker, int Target, int Amount);
+public sealed record SubmitResult(bool Ok, string Reason, JsonArray Events);
+
+public sealed class Entity(int id, string cardId, int owner, string zone, Dictionary<string, int> tags)
+{
+    public int Id { get; } = id;
+    public int Owner { get; } = owner;
+    public string CardId { get; } = cardId;
+    public string Zone { get; set; } = zone;
+    public int? Slot { get; set; }
+    public int PlayOrder { get; set; }
+    public int? RespawnAt { get; set; }
+    public int Damage { get; set; }
+    public Dictionary<string, int> Base { get; set; } = tags;
+    public Dictionary<string, int> Tags { get; set; } = new(tags);
+    public HashSet<string> BaseFlags { get; set; } = [];
+    public HashSet<string> Flags { get; set; } = [];
+    public List<Attached> Enchantments { get; set; } = [];
+    public bool IsDead => Damage >= Tags["health"];
+}
+
+public sealed class Player(int baseId)
+{
+    public int BaseId { get; } = baseId;
+    public int Crystals { get; set; }
+    public int CrystalCap { get; set; }
+    public int Fatigue { get; set; }
+}
+
+public sealed partial class GameMatch
+{
+    private static JsonElement LoadData(string name) =>
+        JsonSerializer.Deserialize<JsonElement>(Godot.FileAccess.GetFileAsString($"res://data/{name}.json"));
+
+    private static readonly JsonElement Bundle = LoadData("cards");
+    public static JsonElement Cards { get; } = Bundle.GetProperty("cards");
+    public static JsonElement Enchantments { get; } = Bundle.GetProperty("enchantments");
+    public static JsonElement Presets { get; } = LoadData("presets");
+    public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
+    internal static readonly string[] Heroes = ["PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"];
+    private static readonly string[] ZoneTypes = ["board", "hand", "deck", "graveyard", "secret", "weapon", "base", "fountain"];
+
+    public JsonObject Rules { get; } = DefaultRules();
+
+    internal static JsonObject DefaultRules() => JsonNode.Parse("""
+        {
+          "board": {"slots": 9},
+          "crystals": {"initial": 5, "growth": 1, "capMax": 10},
+          "pass": {"combatAfterConsecutivePasses": 2},
+          "initiative": "alternate",
+          "baseHp": 30,
+          "deck": {"size": 30, "maxCopies": 3, "startingHand": 4, "drawPerRound": 1, "fatigue": true},
+          "playerActions": ["play_card"],
+          "actionSeconds": 30,
+          "reconnectSeconds": 90,
+          "heroes": {
+            "perDeck": 3, "deploySchedule": [2, 1], "respawnDelay": 1,
+            "allowDuplicates": false, "cardsPerHero": 10
+          }
+        }
+        """)!.AsObject();
+
+    private readonly MatchRandom _rng;
+    private int _nextOrder = 3; // The two bases have play orders 1 and 2.
+    public Effects Effects { get; } = new();
+    public Player[] Players { get; } = new Player[2];
+    public Dictionary<int, Entity> Entities { get; } = [];
+    public Dictionary<string, List<int>> Zones { get; } = [];
+    public int?[][] Slots { get; } = new int?[2][];
+    public JsonArray EventLog { get; private set; } = [];
+    public int Seq { get; private set; }
+    public int Round { get; private set; }
+    public string Phase { get; private set; } = "round_start";
+    public int Priority { get; private set; }
+    public int Initiative { get; private set; }
+    public int? FirstPasser { get; private set; }
+    public int ConsecutivePasses { get; private set; }
+    public bool[] Deployed { get; } = new bool[2];
+    public JsonObject? PendingInput { get; set; }
+    public object? Winner { get; private set; }
+    private readonly List<(int Hero, int Slot)>[] _picks = [[], []];
+
+    public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
+        string initiativeMode = "alternate", int firstPlayer = 0)
+    {
+        _rng = new(seedValue);
+        Initiative = firstPlayer is 0 or 1 ? firstPlayer : _rng.Next(2);
+        Rules["initiative"] = initiativeMode;
+        var deck = Presets.TryGetProperty(preset, out var found) ? found : Presets.GetProperty("concentrated");
+        var opponent = Presets.TryGetProperty(opponentPreset, out var other) ? other : deck;
+
+        // Seed consumption and ID allocation order are part of the replay format.
+        for (int seat = 0; seat < 2; seat++)
+        {
+            Slots[seat] = new int?[(int)Rules["board"]!["slots"]!];
+            foreach (var zone in ZoneTypes) Zones[$"p{seat}:{zone}"] = [];
+            var nexus = Create(seat, "__base", "base");
+            nexus.PlayOrder = nexus.Id;
+            Players[seat] = new(nexus.Id);
+        }
+        for (int seat = 0; seat < 2; seat++)
+        {
+            foreach (var card in (seat == 0 ? deck : opponent).EnumerateArray())
+                Create(seat, card.GetString()!, "deck");
+            _rng.Shuffle(Zones[$"p{seat}:deck"]);
+        }
+        for (int seat = 0; seat < 2; seat++)
+        {
+            foreach (var key in Heroes) Create(seat, key, "fountain").RespawnAt = 1;
+            for (int i = 0; i < (int)Rules["deck"]!["startingHand"]!; i++) Draw(seat);
+        }
+        BeginRound();
+        EventLog.Clear();
+    }
+
+    private static JsonElement Data(Entity unit) => Cards.GetProperty(unit.CardId).GetProperty("data");
+    private static string Kind(Entity unit) => Data(unit).GetProperty("kind").GetString()!;
+
+    private Dictionary<string, int> Tags(string key)
+    {
+        var tags = new Dictionary<string, int>
+        {
+            ["atk"] = 0,
+            ["health"] = 0,
+            ["armor"] = 0,
+            ["direction"] = 0,
+            ["cost"] = 0
+        };
+        if (key == "__base")
+        {
+            tags["health"] = (int)Rules["baseHp"]!;
+            return tags;
+        }
+        var data = Cards.GetProperty(key).GetProperty("data");
+        if (data.TryGetProperty("cost", out var cost)) tags["cost"] = cost.GetInt32();
+        if (data.TryGetProperty("tags", out var stats))
+            foreach (var stat in stats.EnumerateObject()) tags[stat.Name] = stat.Value.GetInt32();
+        return tags;
+    }
+
+    internal Entity Create(int seat, string key, string zone)
+    {
+        var unit = new Entity(Entities.Count + 1, key, seat, $"p{seat}:{zone}", Tags(key));
+        Entities.Add(unit.Id, unit);
+        Zones[unit.Zone].Add(unit.Id);
+        return unit;
+    }
+
+    internal bool Move(int id, string zone, int slot = -1)
+    {
+        var unit = Entities[id];
+        int seat = unit.Owner;
+        if (zone == "board" && SlotError(seat, slot) != null) return false;
+        int? previous = unit.Slot;
+        if (previous.HasValue) Slots[seat][previous.Value] = null;
+        string destination = $"p{seat}:{zone}";
+        if (unit.Zone != destination)
+        {
+            Zones[unit.Zone].Remove(id);
+            Zones[destination].Add(id);
+            unit.Zone = destination;
+        }
+        unit.Slot = null;
+        if (zone != "board") return true;
+
+        unit.Slot = slot;
+        Slots[seat][slot] = id;
+        if (previous.HasValue)
+        {
+            EventLog.Add(new JsonObject
+            {
+                ["name"] = "unit_moved",
+                ["target"] = id,
+                ["fromSlot"] = previous,
+                ["toSlot"] = slot
+            });
+            return true;
+        }
+        unit.PlayOrder = _nextOrder++;
+        bool hero = Kind(unit) == "hero";
+        var entry = new JsonObject
+        {
+            ["name"] = hero ? "hero_deployed" : "unit_summoned",
+            ["player"] = Players[seat].BaseId,
+            ["target"] = id,
+            ["cardId"] = unit.CardId,
+            ["slot"] = slot
+        };
+        if (!hero) entry["source"] = null;
+        EventLog.Add(entry);
+        return true;
+    }
+
+    internal bool Draw(int seat)
+    {
+        var deck = Zones[$"p{seat}:deck"];
+        if (deck.Count == 0) return false;
+        int id = deck[0];
+        Move(id, "hand");
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "card_drawn",
+            ["player"] = Players[seat].BaseId,
+            ["target"] = id,
+            ["cardId"] = Entities[id].CardId
+        });
+        return true;
+    }
+
+    internal int Damage(int source, int target, int amount)
+    {
+        var unit = Entities[target];
+        if (unit.CardId == "__base") amount = Math.Min(amount, unit.Tags["health"] - unit.Damage);
+        if (amount <= 0) return 0;
+        unit.Damage += amount;
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "damaged",
+            ["source"] = source == 0 ? null : source,
+            ["target"] = target,
+            ["amount"] = amount
+        });
+        return amount;
+    }
+
+    internal void Deaths()
+    {
+        if (Winner != null) return;
+        // A lost aura can cause additional deaths. Remove one complete wave at a time.
+        while (true)
+        {
+            Effects.Refresh(this);
+            var wave = Entities.Values.Where(e => e.Slot.HasValue && e.IsDead).OrderBy(e => e.PlayOrder).ToArray();
+            if (wave.Length == 0) break;
+            foreach (var unit in wave)
+            {
+                var entry = new JsonObject { ["name"] = "unit_died", ["target"] = unit.Id, ["slot"] = unit.Slot };
+                if (Kind(unit) == "hero")
+                {
+                    Move(unit.Id, "fountain");
+                    unit.RespawnAt = Round + 1 + (int)Rules["heroes"]!["respawnDelay"]!;
+                    entry["name"] = "hero_died";
+                    entry["respawnAt"] = unit.RespawnAt;
+                }
+                else Move(unit.Id, "graveyard");
+                EventLog.Add(entry);
+            }
+        }
+        bool down0 = Entities[Players[0].BaseId].IsDead;
+        bool down1 = Entities[Players[1].BaseId].IsDead;
+        if (down0 || down1) Finish(down0 && down1 ? "draw" : down0 ? 1 : 0);
+    }
+
+    private void Finish(object result)
+    {
+        Winner = result;
+        Phase = "over";
+        PendingInput = null;
+        foreach (var picks in _picks) picks.Clear();
+    }
+}

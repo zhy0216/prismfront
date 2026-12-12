@@ -1,0 +1,66 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public static class CardToolsTests
+{
+    public static void Run()
+    {
+        var bundle = Read("cards");
+        var descriptions = Read("descriptions");
+        var presets = Read("presets");
+        CardValidator.Validate(bundle, presets, descriptions);
+        Check(bundle["cards"]!.AsObject().Count == 36 && bundle["enchantments"]!.AsObject().Count == 4,
+            "complete collection");
+
+        // Bad mutations must fail the named check even if the fingerprint was updated.
+        void Reject(string message, Action<JsonObject, JsonObject, JsonObject> mutate)
+        {
+            var copy = bundle.DeepClone().AsObject();
+            var decks = presets.DeepClone().AsObject();
+            var text = descriptions.DeepClone().AsObject();
+            mutate(copy, decks, text);
+            copy["bundleId"] = CardTools.BundleId(copy);
+            try { CardValidator.Validate(copy, decks, text); }
+            catch (InvalidDataException ex) when (ex.Message.Contains(message, StringComparison.Ordinal)) { return; }
+            throw new InvalidOperationException($"Card validator missed {message}");
+        }
+
+        Reject("PF1_G02", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_BLUE");
+        Reject("PF1_R07", (b, _, _) => b["cards"]!["PF1_R07"]!["script"]!.AsObject().Remove("target"));
+        Reject("PF1_G07", (b, _, _) => b["enchantments"]!.AsObject().Remove("PF1_G07_ENCH"));
+        Reject("递归命中", (b, _, _) =>
+            b["cards"]!["PF1_G07"]!["script"]!["intercepts"]![0]!["then"]![0]!["op"] = "act.hit");
+        Reject("PF1_R04", (b, _, _) => b["cards"]!["PF1_R04"]!["script"]!["chooseOne"]![1]!["id"] = "left");
+        Reject("未知动作", (b, _, _) => b["cards"]!["PF1_B02"]!["script"]!["play"]![0]!["op"] = "act.missing");
+        Reject("opsUsed", (b, _, _) => b["opsUsed"]!.AsArray().RemoveAt(0));
+        Reject("PF1_G01", (_, _, d) => d.Remove("PF1_G01"));
+        Reject("上限", (_, p, _) => p["concentrated"]![3] = "PF1_R01");
+        Reject("专属卡", (_, p, _) => p["concentrated"]![3] = "PF1_B05");
+        Reject("可构筑", (_, p, _) => p["spread"]![0] = "UNKNOWN");
+        Reject("预构筑", (_, p, _) => p["mixed"]!.AsArray().RemoveAt(0));
+
+        var extract = CardTools.Select(bundle, descriptions, ["PF1_G07", "PF1_G07", "PF1_G10_ENCH"]);
+        Check(extract["cards"]!.AsObject().Count == 1 && extract["enchantments"]!.AsObject().Count == 2
+            && extract["enchantments"]!["PF1_G07_ENCH"] != null && extract["descriptions"]!["PF1_G07"] != null,
+            "printed dependencies");
+
+        var next = bundle.DeepClone().AsObject();
+        next["createdAt"] = "changed metadata";
+        Check(CardTools.Diff(bundle, next) == "卡牌与附魔无变更", "ignore metadata");
+        next["cards"]!["PF1_R09"]!["script"]!["play"]![0]!["amount"] = 7;
+        next["cards"]!.AsObject().Remove("PF1_R01");
+        next["enchantments"]!["NEW"] = new JsonObject { ["id"] = "NEW" };
+        var diff = CardTools.Diff(bundle, next);
+        Check(diff.Contains("PF1_R09.script.play[0].amount") && diff.Contains("6 → 7")
+            && diff.Contains("- cards.PF1_R01") && diff.Contains("+ enchantments.NEW"), "field-level diff");
+    }
+
+    private static JsonObject Read(string file) =>
+        JsonNode.Parse(Godot.FileAccess.GetFileAsString($"res://data/{file}.json"))!.AsObject();
+
+    private static void Check(bool ok, string reason)
+    {
+        if (!ok) throw new InvalidOperationException($"Card tools failure: {reason}");
+    }
+}

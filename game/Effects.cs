@@ -1,0 +1,500 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+/// <summary>
+/// Executes the PF1 script vocabulary in data/cards.json. Scripts and continuation
+/// bindings stay in the authoritative match. Views see only the requested choices.
+/// </summary>
+public sealed class Effects
+{
+    private readonly record struct Context(int Source, int? Target = null, int? Chosen = null,
+        Strike? Hit = null, int? HitSlot = null);
+    private readonly record struct Reaction(Context Context, JsonElement Actions);
+    private enum Input { Target, Chosen, Branch }
+    private sealed record Continuation(Context Context, Input Binding, JsonElement Actions, int Next);
+    private Continuation? _waiting;
+
+    private static string Text(JsonElement node, string field) => node.GetProperty(field).GetString()!;
+
+    private static bool HasScript(Entity unit, string key, out JsonElement value)
+    {
+        value = default;
+        return !unit.Flags.Contains("silenced") && GameMatch.Cards.TryGetProperty(unit.CardId, out var card)
+            && card.GetProperty("script").TryGetProperty(key, out value);
+    }
+
+    private static int? EventId(Context ctx, string field) => field switch
+    {
+        "source" => ctx.Hit?.Attacker,
+        "target" => ctx.Hit?.Target,
+        _ => throw new InvalidDataException($"Unknown PF1 event field {field}")
+    };
+
+    private static int[] Select(GameMatch game, Context ctx, JsonElement selector)
+    {
+        var owner = game.Entities[ctx.Source].Owner;
+        var ids = new List<int>();
+        var op = Text(selector, "op");
+        switch (op)
+        {
+            case "sel.self":
+                return [ctx.Source];
+            case "sel.controller":
+                return [game.Players[owner].BaseId];
+            case "sel.target":
+                return ctx.Target is int target ? [target] : [];
+            case "sel.chosen":
+                return ctx.Chosen is int chosen ? [chosen] : [];
+            case "sel.event":
+                return EventId(ctx, Text(selector, "field")) is int id ? [id] : [];
+            case "sel.zone":
+                // Friendly before enemy. A board's order is physical, independent of summon time.
+                var side = Text(selector, "side");
+                var zone = selector.GetProperty("zone");
+                JsonElement[] zones = zone.ValueKind == JsonValueKind.Array ? zone.EnumerateArray().ToArray() : [zone];
+                foreach (var seat in new[] { owner, 1 - owner })
+                {
+                    if (side == "friendly" && seat != owner || side == "enemy" && seat == owner)
+                        continue;
+                    foreach (var name in zones)
+                    {
+                        if (name.ValueEquals("board"))
+                            ids.AddRange(game.Slots[seat].OfType<int>());
+                        else
+                            ids.AddRange(game.Zones[$"p{seat}:{name.GetString()}"]);
+                    }
+                }
+                break;
+            case "sel.minus":
+                return Select(game, ctx, selector.GetProperty("of"))
+                    .Except(Select(game, ctx, selector.GetProperty("exclude"))).ToArray();
+            case "sel.adjacent":
+            case "sel.opposite":
+                foreach (var origin in Select(game, ctx, selector.GetProperty("of")))
+                {
+                    var unit = game.Entities[origin];
+                    // A lethal hit vacates the target's slot before a queued cleave resolves.
+                    var position = origin == ctx.Hit?.Target ? ctx.HitSlot : unit.Slot;
+                    if (position is not int slot) continue;
+                    if (op == "sel.opposite")
+                    {
+                        if (game.Slots[1 - unit.Owner][slot] is int facing) ids.Add(facing);
+                        continue;
+                    }
+                    var row = game.Slots[unit.Owner];
+                    if (slot > 0 && row[slot - 1] is int left) ids.Add(left);
+                    if (slot + 1 < row.Length && row[slot + 1] is int right) ids.Add(right);
+                }
+                break;
+            default:
+                throw new InvalidDataException($"Unknown PF1 selector {op}");
+        }
+        return ids.Distinct().ToArray();
+    }
+
+    private static int Number(Context ctx, JsonElement node)
+    {
+        if (node.ValueKind == JsonValueKind.Number) return node.GetInt32();
+        if (Text(node, "op") == "num.field" && Text(node, "field") == "amount")
+            return ctx.Hit?.Amount ?? 0;
+        throw new InvalidDataException($"Unknown PF1 number {node}");
+    }
+
+    private static bool Condition(GameMatch game, Context ctx, JsonElement condition)
+    {
+        var op = Text(condition, "op");
+        switch (op)
+        {
+            case "cond.and":
+                return condition.GetProperty("of").EnumerateArray().All(part => Condition(game, ctx, part));
+            case "cond.gt":
+                return Number(ctx, condition.GetProperty("l")) > Number(ctx, condition.GetProperty("r"));
+            case "cond.has_flag":
+            case "cond.is_kind":
+                var selected = Select(game, ctx, condition.GetProperty("of"));
+                if (selected.Length == 0) return false;
+                if (op == "cond.has_flag")
+                    return selected.All(id => game.Entities[id].Flags.Contains(Text(condition, "flag")));
+                return selected.All(id => GameMatch.Cards.TryGetProperty(game.Entities[id].CardId, out var card)
+                    && Text(card.GetProperty("data"), "kind") == Text(condition, "kind"));
+            default:
+                throw new InvalidDataException($"Unknown PF1 condition {op}");
+        }
+    }
+
+    private static bool Matches(GameMatch game, Context ctx, JsonElement rule)
+    {
+        if (rule.TryGetProperty("filter", out var filter))
+            foreach (var field in filter.EnumerateObject())
+                if (EventId(ctx, field.Name) is not int id || !Select(game, ctx, field.Value).Contains(id))
+                    return false;
+        return !rule.TryGetProperty("cond", out var condition) || Condition(game, ctx, condition);
+    }
+
+    private static int[] Targets(GameMatch game, Context ctx, JsonElement target, JsonElement actions)
+    {
+        var options = Select(game, ctx, target);
+        // For two-target spells offer only choices with a legal follow-up.
+        if (actions.GetArrayLength() > 0 && Text(actions[0], "op") == "act.select_target")
+        {
+            var next = actions[0].GetProperty("from");
+            return options.Where(id => Select(game, ctx with { Target = id }, next).Length > 0).ToArray();
+        }
+        return options;
+    }
+
+    public bool HasTargets(GameMatch game, int id)
+    {
+        var unit = game.Entities[id];
+        return !HasScript(unit, "target", out var target) || !HasScript(unit, "play", out var actions)
+            || Targets(game, new Context(id), target, actions).Length > 0;
+    }
+
+    private void Ask(GameMatch game, Continuation state, JsonArray options)
+    {
+        _waiting = state;
+        game.PendingInput = new JsonObject
+        {
+            ["player"] = game.Entities[state.Context.Source].Owner,
+            ["kind"] = state.Binding == Input.Branch ? "choose_one" : "select_target",
+            ["options"] = options,
+            ["optional"] = false,
+            ["deadline"] = null,
+        };
+    }
+
+    private static JsonArray Choices(int[] options) => new(options.Select(id => (JsonNode?)id).ToArray());
+
+    public void Play(GameMatch game, int id)
+    {
+        var unit = game.Entities[id];
+        var ctx = new Context(id);
+        if (HasScript(unit, "chooseOne", out var branches))
+        {
+            var options = new JsonArray();
+            foreach (var branch in branches.EnumerateArray()) options.Add(Text(branch, "id"));
+            Ask(game, new(ctx, Input.Branch, branches, 0), options);
+            return;
+        }
+        if (!HasScript(unit, "play", out var actions)) return;
+        if (HasScript(unit, "target", out var target))
+        {
+            var choices = Targets(game, ctx, target, actions);
+            if (choices.Length == 0) return;
+            // A group hit declares its entire domain directly as its action target.
+            if (!actions[0].TryGetProperty("target", out var group) || !JsonElement.DeepEquals(group, target))
+            {
+                Ask(game, new(ctx, Input.Target, actions, 0), Choices(choices));
+                return;
+            }
+        }
+        Run(game, ctx, actions);
+    }
+
+    public void Respond(GameMatch game, JsonNode? chosen)
+    {
+        // GameMatch validates seat and choice before calling us.
+        var state = _waiting ?? throw new InvalidOperationException("No suspended script");
+        _waiting = null;
+        game.PendingInput = null;
+        if (state.Binding == Input.Branch)
+        {
+            var branch = state.Actions.EnumerateArray().Single(b => Text(b, "id") == chosen!.GetValue<string>());
+            Run(game, state.Context, branch.GetProperty("play"));
+            return;
+        }
+        var id = chosen!.GetValue<int>();
+        var ctx = state.Binding == Input.Target ? state.Context with { Target = id } : state.Context with { Chosen = id };
+        Run(game, ctx, state.Actions, state.Next);
+    }
+
+    private void Run(GameMatch game, Context ctx, JsonElement actions, int start = 0, bool deferDeaths = false)
+    {
+        for (var i = start; i < actions.GetArrayLength(); i++)
+        {
+            var action = actions[i];
+            switch (Text(action, "op"))
+            {
+                case "act.select_target":
+                    var options = Select(game, ctx, action.GetProperty("from"));
+                    if (options.Length == 0) continue;
+                    Ask(game, new(ctx, Input.Chosen, actions, i + 1), Choices(options));
+                    return;
+                case "act.when":
+                    if (Condition(game, ctx, action.GetProperty("cond")))
+                        Run(game, ctx, action.GetProperty("then"), deferDeaths: deferDeaths);
+                    break;
+                default:
+                    Apply(game, ctx, action);
+                    break;
+            }
+            if (deferDeaths) continue;
+            game.Deaths();
+            if (game.Winner != null) return;
+        }
+    }
+
+    private void Apply(GameMatch game, Context ctx, JsonElement action)
+    {
+        var op = Text(action, "op");
+        switch (op)
+        {
+            case "act.draw":
+                var count = action.TryGetProperty("count", out var n) ? Number(ctx, n) : 1;
+                foreach (var player in Select(game, ctx, action.GetProperty("player")))
+                    for (var i = 0; i < count; i++)
+                        if (!game.Draw(game.Entities[player].Owner)) break;
+                return;
+            case "act.swap":
+                if (Select(game, ctx, action.GetProperty("a")) is [var a]
+                    && Select(game, ctx, action.GetProperty("b")) is [var b])
+                    Swap(game, game.Entities[a], game.Entities[b]);
+                return;
+            case "act.strike":
+                if (Select(game, ctx, action.GetProperty("attacker")) is [var attacker]
+                    && Select(game, ctx, action.GetProperty("target")) is [var defender])
+                    Strikes(game, [new Strike(attacker, defender, game.Entities[attacker].Tags["atk"])]);
+                return;
+        }
+
+        // Freeze each action's targets before applying any of its hits or movements.
+        foreach (var id in Select(game, ctx, action.GetProperty("target")))
+        {
+            var unit = game.Entities[id];
+            switch (op)
+            {
+                case "act.hit":
+                    Hit(game, new Strike(ctx.Source, id, Number(ctx, action.GetProperty("amount"))));
+                    break;
+                case "act.heal":
+                    var amount = Math.Min(unit.Damage, Number(ctx, action.GetProperty("amount")));
+                    if (amount <= 0) break;
+                    unit.Damage -= amount;
+                    game.EventLog.Add(new JsonObject
+                    {
+                        ["name"] = "healed",
+                        ["source"] = ctx.Source,
+                        ["target"] = id,
+                        ["amount"] = amount
+                    });
+                    break;
+                case "act.destroy":
+                    unit.Damage = Math.Max(unit.Damage, unit.Tags["health"]);
+                    break;
+                case "act.buff":
+                    var key = Text(action, "ench");
+                    var duration = Text(GameMatch.Enchantments.GetProperty(key), "duration");
+                    unit.Enchantments.Add(new Attached(key, ctx.Source, duration));
+                    game.EventLog.Add(new JsonObject
+                    {
+                        ["name"] = "buffed",
+                        ["source"] = ctx.Source,
+                        ["target"] = id,
+                        ["ench"] = key
+                    });
+                    break;
+                case "act.silence":
+                    unit.Enchantments.Clear();
+                    unit.Base["direction"] = 0;
+                    unit.BaseFlags.Clear();
+                    unit.BaseFlags.Add("silenced");
+                    game.EventLog.Add(new JsonObject { ["name"] = "silenced", ["source"] = ctx.Source, ["target"] = id });
+                    break;
+                case "act.set_flag":
+                    SetFlag(unit, Text(action, "flag"), action.GetProperty("value").GetBoolean());
+                    break;
+                case "act.set_tag":
+                    var tag = Text(action, "tag");
+                    var value = Number(ctx, action.GetProperty("value"));
+                    var old = unit.Tags[tag];
+                    unit.Base[tag] = value;
+                    if (tag == "direction" && value != old)
+                        game.EventLog.Add(new JsonObject
+                        {
+                            ["name"] = "direction_changed",
+                            ["target"] = id,
+                            ["from"] = old,
+                            ["to"] = value
+                        });
+                    break;
+                case "act.shift":
+                    Shift(game, unit, Number(ctx, action.GetProperty("delta")));
+                    break;
+                case "act.move_to":
+                    if (Text(action.GetProperty("to"), "op") != "slot.first_empty")
+                        throw new InvalidDataException($"Unknown PF1 destination {action}");
+                    var index = Array.IndexOf(game.Slots[unit.Owner], null);
+                    if (index >= 0) game.Move(unit.Id, "board", index);
+                    break;
+                default:
+                    throw new InvalidDataException($"Unknown PF1 action {op}");
+            }
+        }
+    }
+
+    private static void Shift(GameMatch game, Entity unit, int delta)
+    {
+        if (unit.Slot is not int index) return;
+        var row = game.Slots[unit.Owner];
+        for (var i = 0; i < Math.Abs(delta); i++)
+        {
+            var dest = index + Math.Sign(delta);
+            if (dest < 0 || dest >= row.Length || row[dest] != null) break;
+            index = dest;
+        }
+        if (index != unit.Slot) game.Move(unit.Id, "board", index);
+    }
+
+    private static void Swap(GameMatch game, Entity a, Entity b)
+    {
+        if (a.Id == b.Id || a.Owner != b.Owner || a.Slot is not int fromA || b.Slot is not int fromB) return;
+        // Change both friendly slots atomically, preserving play order and zone membership.
+        game.Slots[a.Owner][fromB] = a.Id;
+        game.Slots[b.Owner][fromA] = b.Id;
+        a.Slot = fromB;
+        b.Slot = fromA;
+        game.EventLog.Add(new JsonObject
+        {
+            ["name"] = "unit_moved",
+            ["target"] = a.Id,
+            ["fromSlot"] = fromA,
+            ["toSlot"] = fromB
+        });
+        game.EventLog.Add(new JsonObject
+        {
+            ["name"] = "unit_moved",
+            ["target"] = b.Id,
+            ["fromSlot"] = fromB,
+            ["toSlot"] = fromA
+        });
+    }
+
+    private static void SetFlag(Entity unit, string flag, bool value)
+    {
+        if (value)
+        {
+            unit.BaseFlags.Add(flag);
+            unit.Flags.Add(flag);
+            return;
+        }
+        unit.BaseFlags.Remove(flag);
+        unit.Flags.Remove(flag);
+        // Consuming a shield also consumes its grant, so a refresh cannot restore it.
+        unit.Enchantments.RemoveAll(attached =>
+            GameMatch.Enchantments.GetProperty(attached.Ench).TryGetProperty("flags", out var flags)
+            && flags.EnumerateArray().Any(f => f.ValueEquals(flag)));
+    }
+
+    private void Hit(GameMatch game, Strike hit)
+    {
+        var target = game.Entities[hit.Target];
+        if (HasScript(target, "intercepts", out var intercepts))
+        {
+            var ctx = new Context(target.Id, Hit: hit, HitSlot: target.Slot);
+            foreach (var rule in intercepts.EnumerateArray())
+            {
+                if (Text(rule, "intercept") != "act.hit" || !Matches(game, ctx, rule)) continue;
+                if (Text(rule.GetProperty("effect"), "kind") != "cancel")
+                    throw new InvalidDataException($"Unknown PF1 interceptor {rule}");
+                if (rule.TryGetProperty("then", out var actions)) Run(game, ctx, actions, deferDeaths: true);
+                return;
+            }
+        }
+        game.Damage(hit.Attacker, hit.Target, hit.Amount);
+    }
+
+    private static IEnumerable<Reaction> Triggers(GameMatch game, string name, Strike? hit = null)
+    {
+        var active = game.Phase == "actions" ? game.Priority : game.Initiative;
+        foreach (var side in new[] { active, 1 - active })
+        {
+            // The board zone retains play order even after a unit changes slots.
+            foreach (var id in game.Zones[$"p{side}:board"])
+            {
+                if (!HasScript(game.Entities[id], "triggers", out var triggers)) continue;
+                foreach (var trigger in triggers.EnumerateArray())
+                {
+                    if (Text(trigger, "on") != name) continue;
+                    var ctx = new Context(id, Hit: hit, HitSlot: hit == null ? null : game.Entities[hit.Target].Slot);
+                    if (Matches(game, ctx, trigger))
+                        yield return new Reaction(ctx, trigger.GetProperty("do"));
+                }
+            }
+        }
+    }
+
+    public void Strikes(GameMatch game, List<Strike> plan)
+    {
+        // Match triggers while both units are present. Settle the whole strike
+        // batch before reactions, even if their owner has since died.
+        var queue = new List<Reaction>();
+        foreach (var strike in plan)
+        {
+            game.EventLog.Add(new JsonObject
+            {
+                ["name"] = "struck",
+                ["source"] = strike.Attacker,
+                ["target"] = strike.Target,
+                ["amount"] = strike.Amount
+            });
+            queue.AddRange(Triggers(game, "struck", strike));
+            Hit(game, strike);
+        }
+        game.Deaths();
+        foreach (var reaction in queue)
+        {
+            if (game.Winner != null) break;
+            Run(game, reaction.Context, reaction.Actions);
+        }
+    }
+
+    public void Event(GameMatch game, string name)
+    {
+        foreach (var reaction in Triggers(game, name).ToArray())
+        {
+            Run(game, reaction.Context, reaction.Actions);
+            if (game.Winner != null) return;
+        }
+    }
+
+    private static void Grant(Entity unit, JsonElement effect)
+    {
+        if (effect.TryGetProperty("mods", out var mods))
+            foreach (var field in mods.EnumerateObject()) unit.Tags[field.Name] += field.Value.GetInt32();
+        if (effect.TryGetProperty("flags", out var flags))
+            foreach (var flag in flags.EnumerateArray()) unit.Flags.Add(flag.GetString()!);
+    }
+
+    public void Refresh(GameMatch game)
+    {
+        // Never accumulate positional bonuses. First restore the underlying card
+        // and its personal enchantments, then apply auras to the current slots.
+        foreach (var unit in game.Entities.Values)
+        {
+            foreach (var (tag, value) in unit.Base) unit.Tags[tag] = value;
+            unit.Flags.Clear();
+            unit.Flags.UnionWith(unit.BaseFlags);
+            foreach (var attached in unit.Enchantments) Grant(unit, GameMatch.Enchantments.GetProperty(attached.Ench));
+        }
+        foreach (var row in game.Slots)
+            foreach (var id in row)
+            {
+                if (id is not int source || !HasScript(game.Entities[source], "auras", out var auras)) continue;
+                foreach (var aura in auras.EnumerateArray())
+                    foreach (var target in Select(game, new Context(source), aura.GetProperty("affects")))
+                        Grant(game.Entities[target], aura);
+            }
+    }
+
+    public void Expire(GameMatch game, string duration)
+    {
+        foreach (var unit in game.Entities.Values)
+        {
+            if (duration == "end_of_combat") unit.BaseFlags.Remove("stunned");
+            unit.Enchantments.RemoveAll(attached => attached.Duration == duration);
+        }
+        Refresh(game);
+    }
+}

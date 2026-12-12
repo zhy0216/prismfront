@@ -1,0 +1,144 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public sealed partial class GameMatch
+{
+    private static JsonNode? Json<T>(T value) => JsonSerializer.SerializeToNode(value, JsonSerializerOptions.Web);
+
+    /// <summary>Produces a detached snapshot for one seat, never exposing decks, RNG or private picks.</summary>
+    public JsonObject View(int seat)
+    {
+        var entities = new JsonObject();
+        var zones = new JsonObject();
+        var counts = new JsonObject();
+        foreach (var (zone, ids) in Zones)
+        {
+            counts[zone] = ids.Count;
+            var visible = new JsonArray();
+            zones[zone] = visible;
+            if (zone.EndsWith(":deck")) continue;
+
+            // Raw IDs follow the known preset's card order. Merely omitting cardId leaks the identity.
+            bool hand = zone == $"p{1 - seat}:hand";
+            bool secret = zone == $"p{1 - seat}:secret";
+            foreach (int id in ids)
+            {
+                if (hand || secret)
+                {
+                    int token = hand ? HiddenHandId(visible.Count) : int.MinValue + visible.Count;
+                    visible.Add(token);
+                    entities[token.ToString()] = new JsonObject { ["id"] = token, ["cardId"] = null };
+                    continue;
+                }
+                var e = Entities[id];
+                visible.Add(id);
+                entities[id.ToString()] = new JsonObject
+                {
+                    ["id"] = id,
+                    ["owner"] = e.Owner,
+                    ["zone"] = e.Zone,
+                    ["cardId"] = e.CardId,
+                    ["slot"] = e.Slot,
+                    ["tags"] = Json(e.Tags),
+                    ["damage"] = e.Damage,
+                    ["respawnAt"] = e.RespawnAt,
+                    ["flags"] = Json(e.Flags.ToDictionary(flag => flag, _ => true))
+                };
+            }
+        }
+        var input = PendingInput?.DeepClone();
+        if (input != null && Number(input["player"]) != seat)
+        {
+            var options = input["options"]!.AsArray();
+            for (int i = 0; i < options.Count; i++)
+                if (Number(options[i]) == null) options[i] = null;
+        }
+        return new()
+        {
+            ["bundleId"] = BundleId,
+            ["rules"] = Rules.DeepClone(),
+            ["seq"] = Seq,
+            ["round"] = Round,
+            ["phase"] = Phase,
+            ["priority"] = Priority,
+            ["initiative"] = Initiative,
+            ["firstPasser"] = FirstPasser,
+            ["consecutivePasses"] = ConsecutivePasses,
+            ["players"] = Json(Players),
+            ["entities"] = entities,
+            ["zones"] = zones,
+            ["zoneCounts"] = counts,
+            ["slots"] = Json(Slots),
+            ["deployed"] = Json(Deployed),
+            ["pendingInput"] = input,
+            ["winner"] = Json(Winner)
+        };
+    }
+
+    private static int HiddenHandId(int index) => -1 - index;
+
+    public JsonArray ProjectEvents(int seat, JsonArray events)
+    {
+        var projected = events.DeepClone().AsArray();
+        foreach (var item in projected.OfType<JsonObject>())
+        {
+            if ((string?)item["name"] is not ("card_drawn" or "card_added_to_hand")
+                || Number(item["player"]) == Players[seat].BaseId) continue;
+            item["cardId"] = null;
+            int index = Zones[$"p{1 - seat}:hand"].IndexOf(Number(item["target"]) ?? -1);
+            item["target"] = index >= 0 ? HiddenHandId(index) : null;
+        }
+        return projected;
+    }
+
+    /// <summary>One row per card. Slots enumerate all legal landing choices without multiplying actions.</summary>
+    public JsonObject Legal(int seat)
+    {
+        var plays = new JsonArray();
+        string? gate = ActionError(seat);
+        int[] vacancies = Enumerable.Range(0, Slots[seat].Length).Where(i => Slots[seat][i] == null).ToArray();
+        int slot = vacancies.FirstOrDefault();
+        foreach (int id in Zones[$"p{seat}:hand"])
+        {
+            string[] missing = [];
+            string? reason = gate ?? CardError(Entities[id], slot, out missing);
+            plays.Add(new JsonObject
+            {
+                ["t"] = "play_card",
+                ["card"] = id,
+                ["slot"] = slot,
+                ["slots"] = Json(vacancies),
+                ["legal"] = reason == null,
+                ["reason"] = reason,
+                ["illegalReason"] = reason,
+                ["missingColors"] = Json(missing),
+                ["intent"] = new JsonObject { ["t"] = "play_card", ["player"] = seat, ["card"] = id, ["slot"] = slot }
+            });
+        }
+        var pass = new JsonObject
+        {
+            ["t"] = "pass",
+            ["card"] = null,
+            ["slot"] = null,
+            ["slots"] = new JsonArray(),
+            ["legal"] = gate == null,
+            ["reason"] = gate,
+            ["illegalReason"] = gate,
+            ["missingColors"] = new JsonArray(),
+            ["intent"] = new JsonObject { ["t"] = "pass", ["player"] = seat }
+        };
+        var actions = plays.DeepClone().AsArray();
+        actions.Add(pass.DeepClone());
+        var (available, required) = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : (Array.Empty<int>(), 0);
+        return new()
+        {
+            ["player"] = seat,
+            ["playCard"] = plays,
+            ["pass"] = pass,
+            ["actions"] = actions,
+            ["deploy"] = new JsonObject { ["required"] = required, ["heroes"] = Json(available) }
+        };
+    }
+}

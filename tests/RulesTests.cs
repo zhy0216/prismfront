@@ -1,0 +1,321 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public static class RulesTests
+{
+    public static void Run()
+    {
+        LegacyRandomStream();
+        DeckConstruction();
+        HiddenInformation();
+        DeploymentAndGates();
+        SpellsAndFullRows();
+        TriggerCombatAndRevive();
+        OneSidedRevival();
+        RespondAndConcede();
+        InitiativeAndFatigue();
+        LethalTrade();
+        ReplayArchive();
+        ReplayMatch();
+    }
+
+    private static void Check(bool ok, string name)
+    {
+        if (!ok) throw new InvalidOperationException($"PF1 rules failure: {name}");
+    }
+
+    private static JsonObject Deploy(params (int Hero, int Slot)[] choices)
+    {
+        var picks = new JsonArray();
+        foreach (var (hero, slot) in choices)
+            picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = slot });
+        return new() { ["t"] = "deploy", ["picks"] = picks };
+    }
+
+    private static JsonObject Play(int id, int slot = 0) => new() { ["t"] = "play_card", ["card"] = id, ["slot"] = slot };
+    private static JsonObject Respond(JsonNode choice) => new() { ["t"] = "respond", ["chosen"] = choice };
+
+    private static JsonArray Apply(GameMatch game, int seat, JsonObject action)
+    {
+        var seq = game.Seq;
+        var result = game.Submit(seat, action);
+        Check(result.Ok && game.Seq == seq + 1 && game.EventLog.Count == 0, $"apply {action} {result.Reason}");
+        return result.Events;
+    }
+
+    private static void Reject(GameMatch game, int seat, JsonObject action, string reason)
+    {
+        var before = game.View(0);
+        var result = game.Submit(seat, action);
+        Check(!result.Ok && result.Reason == reason && result.Events.Count == 0
+            && JsonNode.DeepEquals(before, game.View(0)), $"reject {action}: expected {reason} got {result.Reason}");
+    }
+
+    private static JsonArray Pass(GameMatch game) => Apply(game, game.Priority, new() { ["t"] = "pass" });
+
+    private static void Start(GameMatch game)
+    {
+        Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Apply(game, 1, Deploy((66, 0), (67, 1)));
+    }
+
+    private static void LegacyRandomStream()
+    {
+        var rng = new MatchRandom(0x9f1);
+        uint[] expected = [2098657400, 378417152, 4144009662, 3321073112, 3826915839, 4253612502, 1482203263, 45050088];
+        foreach (var word in expected) Check(rng.NextWord() == word, "xoroshiro64** golden vector");
+        var game = new GameMatch();
+        Check(game.Zones["p0:hand"].SequenceEqual([27, 31, 21, 4, 30])
+            && game.Zones["p1:hand"].SequenceEqual([36, 51, 62, 58, 34]), "legacy seed 7001 starting hands");
+        Check(game.Zones["p0:deck"].Count == 25 && game.Round == 1 && game.Phase == "deploy", "round 1 draw");
+        Check(game.Players.All(p => p.Crystals == 5 && p.CrystalCap == 5), "opening crystals");
+    }
+
+    private static void DeckConstruction()
+    {
+        foreach (var preset in GameMatch.Presets.EnumerateObject())
+        {
+            var cards = preset.Value.EnumerateArray().Select(v => v.GetString()!).ToArray();
+            Check(cards.Length == 30 && cards.GroupBy(key => key).All(g => g.Count() <= 3), preset.Name);
+            var heroes = cards.GroupBy(key => GameMatch.Cards.GetProperty(key).GetProperty("data").GetProperty("hero").GetString());
+            Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10), "per-hero quota");
+        }
+    }
+
+    private static void HiddenInformation()
+    {
+        var game = new GameMatch();
+        var view = game.View(0);
+        Check(!view.ContainsKey("rng") && view["zones"]!["p0:deck"]!.AsArray().Count == 0
+            && (int)view["zoneCounts"]!["p1:deck"]! == 25, "hidden decks");
+        foreach (var id in game.Zones["p1:hand"].Concat(game.Zones["p0:deck"]).Concat(game.Zones["p1:deck"]))
+            Check(view["entities"]![id.ToString()] == null, "no raw IDs from private zones");
+        foreach (var id in view["zones"]!["p1:hand"]!.AsArray())
+            Check((int)id! < 0 && view["entities"]![id!.ToString()]!["cardId"] == null, "opaque hand tokens");
+        view["slots"]![0]![0] = 42;
+        view["rules"]!["baseHp"] = 1;
+        Check(game.Slots[0][0] == null && (int)game.Rules["baseHp"]! == 30, "projection detached");
+
+        Start(game);
+        Pass(game);
+        var batch = Pass(game);
+        var draws = game.ProjectEvents(0, batch).Where(e => (string?)e!["name"] == "card_drawn").ToArray();
+        Check(draws.Length == 2 && draws[0]!["cardId"] == null && (int)draws[0]!["target"]! < 0
+            && draws[1]!["cardId"] != null, "draw redaction in initiative order");
+        Check(batch.Where(e => (string?)e!["name"] == "card_drawn").All(e => e!["cardId"] != null),
+            "event redaction does not mutate authority");
+    }
+
+    private static void DeploymentAndGates()
+    {
+        var game = new GameMatch();
+        Check((int)game.Legal(0)["deploy"]!["required"]! == 2, "initial quota");
+        Reject(game, 0, Deploy((63, 0)), "invalid_choice");
+        Reject(game, 0, Deploy((63, -1), (64, 1)), "invalid_slot");
+        Reject(game, 0, Deploy((63, 0), (63, 1)), "slot_occupied");
+        Reject(game, 0, Deploy((63, 0), (64, 0)), "slot_occupied");
+        Reject(game, 0, Deploy((66, 0), (64, 1)), "wrong_zone");
+        var plan = Deploy((66, 0), (67, 1));
+        Check(Apply(game, 1, plan).Count == 0 && game.Deployed[1], "secret commitment");
+        plan["picks"]![0]!["slot"] = 7;
+        Check(game.View(0)["slots"]![1]!.AsArray().All(id => id == null), "no early reveal");
+        Reject(game, 1, plan, "invalid_choice");
+        var reveal = Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Check(reveal.Select(e => (int)e!["target"]!).SequenceEqual([63, 64, 66, 67])
+            && game.Slots[1][0] == 66, "atomic, deterministic reveal");
+        Reject(game, 1, Play(36, 8), "wrong_player");
+        Reject(game, 0, Play(36, 8), "wrong_zone");
+        Reject(game, 0, Play(4, 0), "slot_occupied");
+        Reject(game, 0, Play(4, 9), "invalid_slot");
+        Reject(game, 0, Play(27, 8), "color_locked");
+        var legal = game.Legal(0)["playCard"]!.AsArray()[0]!;
+        Check((string?)legal["missingColors"]![0] == "blue", "legal moves report missing colors");
+        var big = game.Create(0, "PF1_G05", "hand");
+        Reject(game, 0, Play(big.Id, 2), "not_enough_crystals");
+        Apply(game, 0, Play(4, 2));
+        Check(game.Players[0].Crystals == 4 && game.Priority == 1 && game.Slots[0][2] == 4, "minion play");
+        Pass(game);
+        Apply(game, 0, Play(21, 3));
+        Check(game.ConsecutivePasses == 0 && game.FirstPasser == 1, "play resets pass streak");
+    }
+
+    private static void TriggerCombatAndRevive()
+    {
+        var game = new GameMatch();
+        Start(game);
+        Pass(game);
+        var combat = Pass(game);
+        Check(combat.Count(e => (string?)e!["name"] == "struck") == 4 && game.Round == 2, "both sides strike");
+        Check(game.Entities[63].RespawnAt == 3 && game.Entities[66].RespawnAt == 3
+            && game.Entities[64].Damage == 4, "simultaneous deaths and surviving damage");
+        Check(game.Priority == 1 && game.Players[0].Crystals == 6, "round two initiative and refill");
+        Apply(game, 0, Deploy((65, 2)));
+        Reject(game, 1, Deploy((66, 2)), "wrong_zone");
+        Apply(game, 1, Deploy((68, 2)));
+        Reject(game, 1, Play(36, 0), "color_locked");
+        Pass(game);
+        Pass(game);
+        Check((int)game.Legal(0)["deploy"]!["required"]! == 1, "respawns after schedule ends");
+        Apply(game, 0, Deploy((63, 3)));
+        Apply(game, 1, Deploy((66, 5)));
+        Check(game.Entities[63].Damage == 0 && game.Entities[63].RespawnAt == null, "respawn reset");
+        Pass(game);
+        Pass(game);
+        Check(game.Entities[1].Damage == 5 && game.Entities[2].Damage == 5, "empty lanes hit bases");
+    }
+
+    private static void SpellsAndFullRows()
+    {
+        var game = new GameMatch();
+        Start(game);
+        for (int i = 2; i < 9; i++)
+            game.Move(game.Create(0, "PF1_G01", "hand").Id, "board", i);
+        game.EventLog.Clear();
+        var spell = game.Create(0, "PF1_R09", "hand");
+        var legal = game.Legal(0)["playCard"]!.AsArray();
+        var row = legal.Single(a => (int)a!["card"]! == spell.Id)!;
+        Check((bool)row["legal"]! && row["slots"]!.AsArray().Count == 0, "spells need no vacancy");
+        Reject(game, 0, Play(4, 4), "slot_occupied");
+        Apply(game, 0, row["intent"]!.AsObject());
+        Check(game.PendingInput != null && spell.Zone == "p0:graveyard", "spell asks for target after payment");
+        Reject(game, 0, Respond(-1), "invalid_choice");
+        Reject(game, 0, Respond("2"), "invalid_choice");
+        Apply(game, 0, JsonNode.Parse("""{"t":"respond","chosen":2}""")!.AsObject());
+        Check(game.Entities[2].Damage == 6 && game.Players[0].Crystals == 1 && game.Priority == 1,
+            "network target id and single cost payment");
+
+        game = new GameMatch();
+        Start(game);
+        game.Move(66, "graveyard");
+        game.Move(67, "graveyard");
+        Reject(game, 0, Play(game.Create(0, "PF1_R10", "hand").Id), "no_target");
+    }
+
+    private static void OneSidedRevival()
+    {
+        var game = new GameMatch();
+        Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Apply(game, 1, Deploy((67, 0), (68, 1)));
+        Pass(game);
+        Pass(game);
+        Apply(game, 0, Deploy((65, 2)));
+        Apply(game, 1, Deploy((66, 2)));
+        Pass(game);
+        Pass(game);
+        Check(game.Phase == "deploy" && game.Deployed.SequenceEqual([false, true]), "automatic empty deployment");
+        Apply(game, 0, Deploy((63, 5)));
+        Check(game.Phase == "actions" && game.Slots[0][5] == 63, "do not wait on a player with no legal picks");
+    }
+
+    private static void RespondAndConcede()
+    {
+        var game = new GameMatch();
+        Start(game);
+        var unit = game.Create(0, "PF1_R04", "hand");
+        Apply(game, 0, Play(unit.Id, 8));
+        Reject(game, 1, new() { ["t"] = "pass" }, "awaiting_input");
+        Reject(game, 1, Respond("left"), "wrong_player");
+        Reject(game, 0, Respond("unknown"), "invalid_choice");
+        Check(game.View(1)["pendingInput"]!["options"]!.AsArray().All(o => o == null), "private branch options");
+        Apply(game, 0, Respond("right"));
+        Pass(game);
+        Pass(game);
+        Check(game.Entities[2].Damage == 4, "diagonal out of bounds hits enemy base");
+        Apply(game, 0, new() { ["t"] = "concede" });
+        Check(game.Winner is 1 && game.Phase == "over", "concession during deployment");
+        Reject(game, 0, new() { ["t"] = "pass" }, "game_over");
+    }
+
+    private static void InitiativeAndFatigue()
+    {
+        var game = new GameMatch(initiativeMode: "first_passer");
+        Start(game);
+        foreach (var hero in game.Entities.Values.Where(e => e.Slot != null).ToArray())
+            game.Move(hero.Id, "graveyard");
+        foreach (var id in game.Zones["p0:deck"].ToArray()) game.Move(id, "graveyard");
+        Pass(game);
+        Pass(game);
+        Check(game.Priority == 0 && game.Players[0].Fatigue == 1 && game.Entities[1].Damage == 1,
+            "first passer and first fatigue");
+        Apply(game, 0, Deploy((65, 2)));
+        Apply(game, 1, Deploy((68, 2)));
+        game.Move(65, "graveyard");
+        game.Move(68, "graveyard");
+        while (game.Round < 9)
+        {
+            Pass(game);
+            Pass(game);
+        }
+        Check(game.Winner is 1 && game.Entities[1].Damage == 30 && game.Players[0].Crystals == 10,
+            "escalating fatigue and crystal cap");
+    }
+
+    private static void LethalTrade()
+    {
+        var game = new GameMatch();
+        Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Apply(game, 1, Deploy((66, 2), (67, 3)));
+        game.Entities[1].Damage = game.Entities[2].Damage = 29;
+        Pass(game);
+        var batch = Pass(game);
+        Check(game.Winner is "draw" && game.Phase == "over" && batch.All(e => (string?)e!["name"] != "combat_ended"),
+            "both bases down atomically, no further phase");
+    }
+
+    private static void ReplayArchive()
+    {
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var archive = Recording.Load(seat);
+            Check(archive.Count == 8, "all golden recordings are bundled");
+            foreach (var recording in archive)
+            {
+                var source = JsonNode.Parse(Godot.FileAccess.GetFileAsString($"res://replays/golden/{recording.Name}.json"))!;
+                int i = 0;
+                foreach (var frame in recording.Frames)
+                {
+                    Check((int)frame.View["seq"]! == i++ && (int)frame.Legal["player"]! == seat,
+                        $"timeline for {recording.Name}");
+                    Check(frame.View["deployed"]!.AsArray().Count == 2, "archive seat status");
+                    foreach (var (_, unit) in frame.View["entities"]!.AsObject())
+                        Check(unit!["cardId"] == null || unit["flags"] is JsonObject, "normalized flags");
+                }
+                var events = recording.Frames.SelectMany(f => f.Events).OfType<JsonObject>().ToArray();
+                foreach (var (type, amount) in source["expectedEventCounts"]!.AsObject())
+                    Check(events.Count(e => (string?)e["name"] == type) == (int)amount!, $"{recording.Name} {type}");
+                int cursor = 0;
+                foreach (var expected in source["expectedEventSequence"]!.AsArray().OfType<JsonObject>())
+                {
+                    int found = Array.FindIndex(events, cursor, e => expected.All(pair => JsonNode.DeepEquals(e[pair.Key], pair.Value)));
+                    Check(found >= 0, $"{recording.Name} missing {expected}");
+                    cursor = found + 1;
+                }
+            }
+        }
+    }
+
+    private static void ReplayMatch()
+    {
+        var record = new JsonObject
+        {
+            ["bundleId"] = GameMatch.BundleId,
+            ["preset"] = "spread",
+            ["seed"] = 678,
+            ["intents"] = new JsonArray(new JsonObject { ["t"] = "concede", ["player"] = 0 }),
+            ["winner"] = 1,
+            ["seq"] = 1,
+            ["round"] = 1
+        };
+        var recording = Recording.FromMatch(record, 1);
+        Check(recording.Frames.Count == 2 && recording.Frames[0].View["winner"] == null
+            && (int)recording.Frames[1].View["winner"]! == 1, "PF1 replay frames");
+        record["winner"] = 0;
+        try
+        {
+            Recording.Replay(record);
+            throw new InvalidOperationException("replay accepted a mismatching result");
+        }
+        catch (InvalidDataException) { }
+    }
+}

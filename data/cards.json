@@ -1,0 +1,1457 @@
+{
+  "irVersion": "2.3.0",
+  "bundleId": "pf1@3d2fca1ce0efff62",
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "opsUsed": [
+    "act.buff",
+    "act.destroy",
+    "act.draw",
+    "act.heal",
+    "act.hit",
+    "act.move_to",
+    "act.select_target",
+    "act.set_flag",
+    "act.set_tag",
+    "act.shift",
+    "act.silence",
+    "act.strike",
+    "act.swap",
+    "act.when",
+    "cond.and",
+    "cond.gt",
+    "cond.has_flag",
+    "cond.is_kind",
+    "num.field",
+    "sel.adjacent",
+    "sel.chosen",
+    "sel.controller",
+    "sel.event",
+    "sel.minus",
+    "sel.opposite",
+    "sel.self",
+    "sel.target",
+    "sel.zone",
+    "slot.first_empty"
+  ],
+  "cards": {
+    "PF1_B01": {
+      "id": "PF1_B01",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "换位术",
+          "en": "Refraction Swap"
+        },
+        "text": {
+          "zh": "选择两个友方单位，交换它们的位置。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b01-refraction-swap",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B02": {
+      "id": "PF1_B02",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "引光术",
+          "en": "Lightdraw"
+        },
+        "text": {
+          "zh": "抽 2 张牌。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b02-lightdraw",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 2
+          }
+        ]
+      }
+    },
+    "PF1_B03": {
+      "id": "PF1_B03",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "静默洞见",
+          "en": "Silencing Insight"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b03-silencing-insight",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.silence",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B04": {
+      "id": "PF1_B04",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "强制折射",
+          "en": "Forced Refraction"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b04-forced-refraction",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": 1
+          },
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.target"
+            },
+            "flag": "stunned",
+            "value": true
+          }
+        ]
+      }
+    },
+    "PF1_B05": {
+      "id": "PF1_B05",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "虚空抹除",
+          "en": "Null Erasure"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "epic",
+        "art": "pf1/b05-null-erasure",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.destroy",
+            "target": {
+              "op": "sel.target"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B06": {
+      "id": "PF1_B06",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "跃迁学徒",
+          "en": "Warp Apprentice"
+        },
+        "text": {
+          "zh": "战吼：移动到任意空格。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b06-warp-apprentice",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 1,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.move_to",
+            "target": {
+              "op": "sel.self"
+            },
+            "to": {
+              "op": "slot.first_empty",
+              "side": "friendly"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B07": {
+      "id": "PF1_B07",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "记忆学者",
+          "en": "Memory Scholar"
+        },
+        "text": {
+          "zh": "战吼：抽 1。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b07-memory-scholar",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B08": {
+      "id": "PF1_B08",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "逆向牵引",
+          "en": "Inversion Pull"
+        },
+        "text": {
+          "zh": "战吼：推拉对面单位。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b08-inversion-pull",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": -1
+          }
+        ]
+      }
+    },
+    "PF1_B09": {
+      "id": "PF1_B09",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "霜镜先知",
+          "en": "Frostglass Seer"
+        },
+        "text": {
+          "zh": "战吼：眩晕正对面并抽 1。"
+        },
+        "kind": "minion",
+        "cost": 5,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b09-frostglass-seer",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B10": {
+      "id": "PF1_B10",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "战术记录员",
+          "en": "Tactical Recorder"
+        },
+        "text": {
+          "zh": "每次战斗后抽 1。"
+        },
+        "kind": "minion",
+        "cost": 6,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "epic",
+        "art": "pf1/b10-tactical-recorder",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 4,
+          "health": 6
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G01": {
+      "id": "PF1_G01",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "新芽树裔",
+          "en": "Sapling Scion"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g01-sapling-scion",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        }
+      },
+      "script": {}
+    },
+    "PF1_G02": {
+      "id": "PF1_G02",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "巡林木灵",
+          "en": "Grove Warden"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g02-grove-warden",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 3,
+          "health": 3
+        }
+      },
+      "script": {}
+    },
+    "PF1_G03": {
+      "id": "PF1_G03",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "林海巨兽",
+          "en": "Verdant Behemoth"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g03-verdant-behemoth",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 4,
+          "health": 4
+        }
+      },
+      "script": {}
+    },
+    "PF1_G04": {
+      "id": "PF1_G04",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "苔背巨鹿",
+          "en": "Mossback Stag"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g04-mossback-stag",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 5,
+          "health": 5
+        }
+      },
+      "script": {}
+    },
+    "PF1_G05": {
+      "id": "PF1_G05",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "擎天古木",
+          "en": "Titanbough Elder"
+        },
+        "kind": "minion",
+        "cost": 6,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g05-titanbough-elder",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 7,
+          "health": 7
+        }
+      },
+      "script": {}
+    },
+    "PF1_G06": {
+      "id": "PF1_G06",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "荆棘卫士",
+          "en": "Thorn Guardian"
+        },
+        "text": {
+          "zh": "Retaliate 2。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g06-thorn-guardian",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 1,
+          "health": 4
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "filter": {
+              "target": {
+                "op": "sel.self"
+              }
+            },
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.event",
+                  "field": "source"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G07": {
+      "id": "PF1_G07",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "圣枝护卫",
+          "en": "Divine Bough"
+        },
+        "text": {
+          "zh": "圣盾。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g07-divine-bough",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 3,
+          "health": 2
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.self"
+            },
+            "ench": "PF1_G07_ENCH"
+          }
+        ],
+        "intercepts": [
+          {
+            "intercept": "act.hit",
+            "filter": {
+              "target": {
+                "op": "sel.self"
+              }
+            },
+            "cond": {
+              "op": "cond.and",
+              "of": [
+                {
+                  "op": "cond.has_flag",
+                  "of": {
+                    "op": "sel.self"
+                  },
+                  "flag": "divine_shield"
+                },
+                {
+                  "op": "cond.gt",
+                  "l": {
+                    "op": "num.field",
+                    "field": "amount"
+                  },
+                  "r": 0
+                }
+              ]
+            },
+            "effect": {
+              "kind": "cancel"
+            },
+            "then": [
+              {
+                "op": "act.set_flag",
+                "target": {
+                  "op": "sel.self"
+                },
+                "flag": "divine_shield",
+                "value": false
+              }
+            ],
+            "priority": 100
+          }
+        ]
+      }
+    },
+    "PF1_G08": {
+      "id": "PF1_G08",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "战后新生",
+          "en": "Battlebloom"
+        },
+        "text": {
+          "zh": "每次战斗后成长 +1/+1。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g08-battlebloom",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 3,
+          "health": 3
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G09": {
+      "id": "PF1_G09",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "林冠长老",
+          "en": "Canopy Elder"
+        },
+        "text": {
+          "zh": "相邻友军 +1 攻击。"
+        },
+        "kind": "minion",
+        "cost": 5,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g09-canopy-elder",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 4,
+          "health": 5
+        }
+      },
+      "script": {
+        "auras": [
+          {
+            "affects": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "mods": {
+              "atk": 1
+            },
+            "zone": "board"
+          }
+        ]
+      }
+    },
+    "PF1_G10": {
+      "id": "PF1_G10",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "繁茂祝福",
+          "en": "Verdant Blessing"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g10-verdant-blessing",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G10_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G11": {
+      "id": "PF1_G11",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "林间决斗",
+          "en": "Verdant Duel"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g11-verdant-duel",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            }
+          },
+          {
+            "op": "act.strike",
+            "attacker": {
+              "op": "sel.target"
+            },
+            "target": {
+              "op": "sel.chosen"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_G12": {
+      "id": "PF1_G12",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "回春祷言",
+          "en": "Renewing Prayer"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g12-renewing-prayer",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 6
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G12_ENCH"
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_HERO_BLUE": {
+      "id": "PF1_HERO_BLUE",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "折光导师",
+          "en": "Refraction Master"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-blue",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6
+        }
+      },
+      "script": {}
+    },
+    "PF1_HERO_GREEN": {
+      "id": "PF1_HERO_GREEN",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "翠冠贤者",
+          "en": "Verdant Sage"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-green",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 6
+        }
+      },
+      "script": {}
+    },
+    "PF1_HERO_RED": {
+      "id": "PF1_HERO_RED",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "燎火汗王",
+          "en": "Ember Khan"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-red",
+        "collectible": false,
+        "tags": {
+          "atk": 5,
+          "health": 4
+        }
+      },
+      "script": {}
+    },
+    "PF1_R01": {
+      "id": "PF1_R01",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "烬鬃斥候",
+          "en": "Embermane Scout"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r01-embermane-scout",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 3,
+          "health": 1
+        }
+      },
+      "script": {}
+    },
+    "PF1_R02": {
+      "id": "PF1_R02",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "焰鬃斗士",
+          "en": "Embermane Fighter"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r02-embermane-fighter",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 4,
+          "health": 2
+        }
+      },
+      "script": {}
+    },
+    "PF1_R03": {
+      "id": "PF1_R03",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "熔火猛士",
+          "en": "Molten Brute"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r03-molten-brute",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 5,
+          "health": 3
+        }
+      },
+      "script": {}
+    },
+    "PF1_R04": {
+      "id": "PF1_R04",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "斜刺长枪兵",
+          "en": "Slant Spearman"
+        },
+        "text": {
+          "zh": "斜打：方向 ±1。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r04-slant-spearman",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 4,
+          "health": 3
+        }
+      },
+      "script": {
+        "chooseOne": [
+          {
+            "id": "left",
+            "text": {
+              "zh": "方向 -1"
+            },
+            "play": [
+              {
+                "op": "act.set_tag",
+                "target": {
+                  "op": "sel.self"
+                },
+                "tag": "direction",
+                "value": -1
+              }
+            ]
+          },
+          {
+            "id": "right",
+            "text": {
+              "zh": "方向 +1"
+            },
+            "play": [
+              {
+                "op": "act.set_tag",
+                "target": {
+                  "op": "sel.self"
+                },
+                "tag": "direction",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R05": {
+      "id": "PF1_R05",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "裂阵斧手",
+          "en": "Linebreaker"
+        },
+        "text": {
+          "zh": "Cleave。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r05-linebreaker",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 3,
+          "health": 1
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "filter": {
+              "source": {
+                "op": "sel.self"
+              }
+            },
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.event",
+                    "field": "target"
+                  }
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R06": {
+      "id": "PF1_R06",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "攻城巨兽",
+          "en": "Siege Behemoth"
+        },
+        "text": {
+          "zh": "Siege 1。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r06-siege-behemoth",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 5,
+          "health": 3
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "filter": {
+              "source": {
+                "op": "sel.self"
+              }
+            },
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.when",
+                "cond": {
+                  "op": "cond.is_kind",
+                  "of": {
+                    "op": "sel.event",
+                    "field": "target"
+                  },
+                  "kind": "minion"
+                },
+                "then": [
+                  {
+                    "op": "act.hit",
+                    "target": {
+                      "op": "sel.zone",
+                      "side": "enemy",
+                      "zone": "base"
+                    },
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R07": {
+      "id": "PF1_R07",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "灼刺",
+          "en": "Ember Lance"
+        },
+        "text": {
+          "zh": "对一个单位造成 3 点伤害。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r07-ember-lance",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "both",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    },
+    "PF1_R08": {
+      "id": "PF1_R08",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "焚界烈焰",
+          "en": "Worldfire"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r08-worldfire",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "both",
+          "zone": [
+            "board",
+            "base"
+          ]
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 4
+          }
+        ]
+      }
+    },
+    "PF1_R09": {
+      "id": "PF1_R09",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "火球术",
+          "en": "Fireball"
+        },
+        "text": {
+          "zh": "造成 6 点伤害。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r09-fireball",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "both",
+          "zone": [
+            "board",
+            "base"
+          ]
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 6
+          }
+        ]
+      }
+    },
+    "PF1_R10": {
+      "id": "PF1_R10",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "冲击余烬",
+          "en": "Impact Ember"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r10-impact-ember",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": 1
+          }
+        ]
+      }
+    },
+    "PF1_R11": {
+      "id": "PF1_R11",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "赤焰风暴",
+          "en": "Crimson Storm"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r11-crimson-storm",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    }
+  },
+  "enchantments": {
+    "PF1_G07_ENCH": {
+      "id": "PF1_G07_ENCH",
+      "attachesTo": "minion",
+      "flags": [
+        "divine_shield"
+      ],
+      "duration": "permanent"
+    },
+    "PF1_G08_ENCH": {
+      "id": "PF1_G08_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "atk": 1,
+        "health": 1
+      },
+      "duration": "permanent"
+    },
+    "PF1_G10_ENCH": {
+      "id": "PF1_G10_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "atk": 2,
+        "health": 2
+      },
+      "duration": "permanent"
+    },
+    "PF1_G12_ENCH": {
+      "id": "PF1_G12_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "health": 2
+      },
+      "duration": "permanent"
+    }
+  }
+}

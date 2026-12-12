@@ -1,0 +1,107 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public sealed record ReplayFrame(JsonObject View, JsonObject Legal, JsonArray Events);
+
+/// <summary>One perspective on a recording. Events describe the transition into that frame.</summary>
+public sealed record Recording(string Name, string Scenario, List<ReplayFrame> Frames)
+{
+    private const string Archive = "res://replays/golden";
+
+    public static Recording FromMatch(JsonObject record, int seat)
+    {
+        if (seat is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(seat));
+        var frames = new List<ReplayFrame>();
+        var game = Replay(record, (state, _, events) =>
+            frames.Add(new(state.View(seat), state.Legal(seat), state.ProjectEvents(seat, events))));
+        return new($"match-{record["seed"]}", $"本地战报 · {game.Round} 回合", frames);
+    }
+
+    // The CLI can verify a match without materializing the snapshots required by the renderer.
+    internal static GameMatch Replay(JsonObject record, Action<GameMatch, JsonObject?, JsonArray>? onStep = null)
+    {
+        if ((string?)record["bundleId"] != GameMatch.BundleId)
+            throw new InvalidDataException("战报与当前卡牌版本不一致");
+        string preset = (string)record["preset"]!;
+        if (!GameMatch.Presets.TryGetProperty(preset, out _))
+            throw new InvalidDataException($"战报包含未知预构筑 {preset}");
+        var game = new GameMatch(preset, (int)record["seed"]!);
+        onStep?.Invoke(game, null, []);
+        foreach (var step in record["intents"]!.AsArray())
+        {
+            var intent = step!.AsObject();
+            var result = game.Submit((int)intent["player"]!, intent);
+            if (!result.Ok) throw new InvalidDataException($"seq={game.Seq} {result.Reason}");
+            onStep?.Invoke(game, intent, result.Events);
+        }
+        if (game.Winner == null || !JsonNode.DeepEquals(JsonSerializer.SerializeToNode(game.Winner), record["winner"])
+            || game.Seq != (int)record["seq"]! || game.Round != (int)record["round"]!)
+            throw new InvalidDataException("重放结果和战报不一致");
+        return game;
+    }
+
+    public static List<Recording> Load(int seat)
+    {
+        if (seat is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(seat));
+        var recordings = new List<Recording>();
+        foreach (var file in Godot.DirAccess.GetFilesAt(Archive).Order(StringComparer.Ordinal))
+        {
+            if (!file.EndsWith(".json", StringComparison.Ordinal)) continue;
+            var text = Godot.FileAccess.GetFileAsString($"{Archive}/{file}");
+            recordings.Add(FromArchive(JsonNode.Parse(text)!.AsObject(), seat));
+        }
+        return recordings;
+    }
+
+    // Golden scenarios used synthetic units and predate PF1. Their recorded projections are authoritative.
+    private static Recording FromArchive(JsonObject source, int seat)
+    {
+        string name = (string)source["name"]!;
+        var messages = source["messagesPerSeat"]!;
+        var other = messages[1 - seat]!.AsArray().OfType<JsonObject>()
+            .Where(m => (string?)m["t"] == "snapshot")
+            .ToDictionary(m => (int)m["seq"]!, m => (int)m["legal"]!["deploy"]!["required"]! == 0);
+        var frames = new List<ReplayFrame>();
+        var events = new JsonArray();
+        foreach (var message in messages[seat]!.AsArray().OfType<JsonObject>())
+        {
+            int seq = (int)message["seq"]!;
+            switch ((string?)message["t"])
+            {
+                case "events":
+                    if (seq != frames.Count) throw new InvalidDataException($"{name}: event order at {seq}");
+                    events = message["events"]!.DeepClone().AsArray();
+                    break;
+                case "snapshot":
+                    if (seq != frames.Count) throw new InvalidDataException($"{name}: snapshot order at {seq}");
+                    var legal = message["legal"]!.DeepClone().AsObject();
+                    var view = message["view"]!.DeepClone().AsObject();
+                    var deployed = new JsonArray(false, false);
+                    deployed[seat] = (int)legal["deploy"]!["required"]! == 0;
+                    deployed[1 - seat] = other[seq];
+                    view["deployed"] = deployed;
+                    foreach (var (_, entity) in view["entities"]!.AsObject())
+                    {
+                        if (entity?["flags"] == null) continue;
+                        int mask = (int)entity["flags"]!;
+                        var flags = new JsonObject();
+                        if ((mask & 1) != 0) flags["divine_shield"] = true;
+                        if ((mask & 2) != 0) flags["stunned"] = true;
+                        if ((mask & 4) != 0) flags["silenced"] = true;
+                        entity["flags"] = flags;
+                    }
+                    frames.Add(new(view, legal, events));
+                    events = [];
+                    break;
+                case "rejected":
+                    // No state change or new snapshot for a rejected intent.
+                    frames[seq].Events.Add(new JsonObject { ["name"] = "rejected", ["code"] = (string?)message["code"] });
+                    break;
+            }
+        }
+        if (frames.Count == 0 || events.Count != 0) throw new InvalidDataException($"{name}: incomplete recording");
+        return new(name, (string)source["scenario"]!, frames);
+    }
+}
