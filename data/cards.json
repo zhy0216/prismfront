@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@b973503692424c3a",
+  "bundleId": "pf1@b20f832a3ac51fd9",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.buff",
@@ -108,7 +108,7 @@
         "rarity": "common",
         "art": "pf1/b02-lightdraw",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE"
+        "hero": "PF1_HERO_STAR"
       },
       "script": {
         "play": [
@@ -138,7 +138,7 @@
         "rarity": "rare",
         "art": "pf1/b03-silencing-insight",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE"
+        "hero": "PF1_HERO_VOID"
       },
       "script": {
         "target": {
@@ -221,7 +221,7 @@
         "rarity": "epic",
         "art": "pf1/b05-null-erasure",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE"
+        "hero": "PF1_HERO_VOID"
       },
       "script": {
         "target": {
@@ -298,7 +298,7 @@
         "rarity": "common",
         "art": "pf1/b07-memory-scholar",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE",
+        "hero": "PF1_HERO_STAR",
         "tags": {
           "atk": 2,
           "health": 3
@@ -374,7 +374,7 @@
         "rarity": "rare",
         "art": "pf1/b09-frostglass-seer",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE",
+        "hero": "PF1_HERO_FROST",
         "tags": {
           "atk": 3,
           "health": 4
@@ -421,7 +421,7 @@
         "rarity": "epic",
         "art": "pf1/b10-tactical-recorder",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE",
+        "hero": "PF1_HERO_STAR",
         "tags": {
           "atk": 4,
           "health": 6
@@ -463,7 +463,7 @@
         "rarity": "common",
         "art": "pf1/b11-lightfoot-courier",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE",
+        "hero": "PF1_HERO_MIRROR",
         "tags": {
           "atk": 2,
           "health": 2
@@ -501,7 +501,7 @@
         "rarity": "epic",
         "art": "pf1/b12-shard-adept",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE",
+        "hero": "PF1_HERO_MIRROR",
         "tags": {
           "atk": 3,
           "health": 4
@@ -548,7 +548,7 @@
         "rarity": "common",
         "art": "pf1/b13-brittle-prism",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE",
+        "hero": "PF1_HERO_MIRROR",
         "quick": true
       },
       "script": {
@@ -587,7 +587,7 @@
         "rarity": "rare",
         "art": "pf1/b14-tidal-prison",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE"
+        "hero": "PF1_HERO_MIRROR"
       },
       "script": {
         "target": {
@@ -634,7 +634,7 @@
         "rarity": "rare",
         "art": "pf1/b15-divided-tides",
         "collectible": true,
-        "hero": "PF1_HERO_BLUE"
+        "hero": "PF1_HERO_MIRROR"
       },
       "script": {
         "chooseOne": [
@@ -750,7 +750,7 @@
         "rarity": "common",
         "art": "pf1/g03-verdant-behemoth",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_DUEL",
         "tags": {
           "atk": 4,
           "health": 4
@@ -811,7 +811,7 @@
         "rarity": "common",
         "art": "pf1/g05-titanbough-elder",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_DUEL",
         "tags": {
           "atk": 7,
           "health": 7
@@ -838,7 +838,7 @@
         "rarity": "common",
         "art": "pf1/g06-thorn-guardian",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_BRIAR",
         "tags": {
           "atk": 1,
           "health": 4
@@ -887,7 +887,7 @@
         "rarity": "rare",
         "art": "pf1/g07-divine-bough",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_BRIAR",
         "tags": {
           "atk": 3,
           "health": 2
@@ -968,7 +968,7 @@
         "rarity": "rare",
         "art": "pf1/g08-battlebloom",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_SPRING",
         "tags": {
           "atk": 3,
           "health": 4
@@ -1050,7 +1050,7 @@
         "rarity": "common",
         "art": "pf1/g10-verdant-blessing",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN"
+        "hero": "PF1_HERO_DUEL"
       },
       "script": {
         "target": {
@@ -1085,7 +1085,7 @@
         "rarity": "rare",
         "art": "pf1/g11-verdant-duel",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN"
+        "hero": "PF1_HERO_DUEL"
       },
       "script": {
         "target": {
@@ -1130,7 +1130,7 @@
         "rarity": "rare",
         "art": "pf1/g12-renewing-prayer",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN"
+        "hero": "PF1_HERO_SPRING"
       },
       "script": {
         "target": {
@@ -1181,7 +1181,7 @@
         "rarity": "common",
         "art": "pf1/g13-mossback-tortoise",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_MOON",
         "tags": {
           "atk": 2,
           "health": 6,
@@ -1225,7 +1225,7 @@
         "rarity": "epic",
         "art": "pf1/g14-moonwood-matriarch",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_MOON",
         "tags": {
           "atk": 3,
           "health": 4
@@ -1269,7 +1269,7 @@
         "rarity": "rare",
         "art": "pf1/g15-bark-singer",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN",
+        "hero": "PF1_HERO_MOON",
         "tags": {
           "atk": 2,
           "health": 4
@@ -1309,7 +1309,7 @@
         "rarity": "common",
         "art": "pf1/g16-briar-bastion",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN"
+        "hero": "PF1_HERO_MOON"
       },
       "script": {
         "target": {
@@ -1347,7 +1347,7 @@
         "rarity": "rare",
         "art": "pf1/g17-call-of-the-pack",
         "collectible": true,
-        "hero": "PF1_HERO_GREEN"
+        "hero": "PF1_HERO_MOON"
       },
       "script": {
         "play": [
@@ -1380,7 +1380,10 @@
         "tags": {
           "atk": 3,
           "health": 6
-        }
+        },
+        "theme": "移形换位",
+        "partner": "PF1_HERO_RED",
+        "combo": "用强制折射推开守军，让焰鬃斗士直攻基地。"
       },
       "script": {}
     },
@@ -1402,7 +1405,10 @@
         "tags": {
           "atk": 4,
           "health": 6
-        }
+        },
+        "theme": "邻位共生",
+        "partner": "PF1_HERO_BLUE",
+        "combo": "用换位术在两名伤员间留一格，再把巡林木灵放在中间。"
       },
       "script": {}
     },
@@ -1424,7 +1430,10 @@
         "tags": {
           "atk": 5,
           "health": 4
-        }
+        },
+        "theme": "低费抢攻",
+        "partner": "PF1_HERO_GREEN",
+        "combo": "让苔背巨鹿站在两名斥候中间，再敲响烈鬃战鼓。"
       },
       "script": {}
     },
@@ -1532,7 +1541,7 @@
         "rarity": "rare",
         "art": "pf1/r04-slant-spearman",
         "collectible": true,
-        "hero": "PF1_HERO_RED",
+        "hero": "PF1_HERO_FALCON",
         "tags": {
           "atk": 4,
           "health": 3
@@ -1594,7 +1603,7 @@
         "rarity": "rare",
         "art": "pf1/r05-linebreaker",
         "collectible": true,
-        "hero": "PF1_HERO_RED",
+        "hero": "PF1_HERO_FORGE",
         "tags": {
           "atk": 3,
           "health": 2
@@ -1646,7 +1655,7 @@
         "rarity": "rare",
         "art": "pf1/r06-siege-behemoth",
         "collectible": true,
-        "hero": "PF1_HERO_RED",
+        "hero": "PF1_HERO_FORGE",
         "tags": {
           "atk": 5,
           "health": 3
@@ -1744,7 +1753,7 @@
         "rarity": "rare",
         "art": "pf1/r08-worldfire",
         "collectible": true,
-        "hero": "PF1_HERO_RED"
+        "hero": "PF1_HERO_SUN"
       },
       "script": {
         "target": {
@@ -1785,7 +1794,7 @@
         "rarity": "common",
         "art": "pf1/r09-fireball",
         "collectible": true,
-        "hero": "PF1_HERO_RED"
+        "hero": "PF1_HERO_SUN"
       },
       "script": {
         "target": {
@@ -1823,7 +1832,7 @@
         "rarity": "rare",
         "art": "pf1/r10-impact-ember",
         "collectible": true,
-        "hero": "PF1_HERO_RED"
+        "hero": "PF1_HERO_FALCON"
       },
       "script": {
         "target": {
@@ -1865,7 +1874,7 @@
         "rarity": "rare",
         "art": "pf1/r11-crimson-storm",
         "collectible": true,
-        "hero": "PF1_HERO_RED"
+        "hero": "PF1_HERO_FORGE"
       },
       "script": {
         "target": {
@@ -1905,7 +1914,7 @@
         "rarity": "common",
         "art": "pf1/r12-emberhoof-vanguard",
         "collectible": true,
-        "hero": "PF1_HERO_RED",
+        "hero": "PF1_HERO_BREACH",
         "tags": {
           "atk": 5,
           "health": 2
@@ -1936,7 +1945,7 @@
         "rarity": "epic",
         "art": "pf1/r13-ironmane-champion",
         "collectible": true,
-        "hero": "PF1_HERO_RED",
+        "hero": "PF1_HERO_BREACH",
         "tags": {
           "atk": 4,
           "health": 5,
@@ -1967,7 +1976,7 @@
         "rarity": "rare",
         "art": "pf1/r14-breach-herald",
         "collectible": true,
-        "hero": "PF1_HERO_RED",
+        "hero": "PF1_HERO_BREACH",
         "tags": {
           "atk": 4,
           "health": 3
@@ -2007,7 +2016,7 @@
         "rarity": "common",
         "art": "pf1/r15-searing-heart",
         "collectible": true,
-        "hero": "PF1_HERO_RED"
+        "hero": "PF1_HERO_BREACH"
       },
       "script": {
         "target": {
@@ -2046,7 +2055,7 @@
         "rarity": "rare",
         "art": "pf1/r16-anthem-of-the-steppes",
         "collectible": true,
-        "hero": "PF1_HERO_RED"
+        "hero": "PF1_HERO_BREACH"
       },
       "script": {
         "target": {
@@ -2094,6 +2103,1579 @@
         ]
       },
       "script": {}
+    },
+    "PF1_HERO_FALCON": {
+      "id": "PF1_HERO_FALCON",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "赤隼统领",
+          "en": "Falcon Marshal"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-falcon",
+        "collectible": false,
+        "tags": {
+          "atk": 5,
+          "health": 3,
+          "armor": 1
+        },
+        "theme": "侧翼包抄",
+        "partner": "PF1_HERO_BLUE",
+        "combo": "用换位术把左翼猎隼送到最左格，越界直攻基地。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_FORGE": {
+      "id": "PF1_HERO_FORGE",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "熔城督军",
+          "en": "Cinder Castellan"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-forge",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5,
+          "armor": 1
+        },
+        "theme": "顺劈攻城",
+        "partner": "PF1_HERO_DUEL",
+        "combo": "让攻城巨兽与随从决斗，提前触发一次攻城。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_BREACH": {
+      "id": "PF1_HERO_BREACH",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "破军犀王",
+          "en": "Breach Lord"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-breach",
+        "collectible": false,
+        "tags": {
+          "atk": 5,
+          "health": 4
+        },
+        "theme": "集火溢伤",
+        "partner": "PF1_HERO_MIRROR",
+        "combo": "用脆化棱镜标记敌方嘲讽，再唱响赤原战歌。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_SUN": {
+      "id": "PF1_HERO_SUN",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "焚日祭司",
+          "en": "Sun Oracle"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-sun",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 6
+        },
+        "theme": "烈焰直伤",
+        "partner": "PF1_HERO_FROST",
+        "combo": "先用寒星眩晕敌军，再用焚心烙印灼伤敌方基地。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_DUEL": {
+      "id": "PF1_HERO_DUEL",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "翠刃斗魁",
+          "en": "Wild Duelist"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-duel",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5
+        },
+        "theme": "巨兽决斗",
+        "partner": "PF1_HERO_BREACH",
+        "combo": "派烬蹄先锋决斗羸弱敌军，让溢伤直达基地。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_BRIAR": {
+      "id": "PF1_HERO_BRIAR",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "荆棘女爵",
+          "en": "Briar Duchess"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-briar",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6,
+          "armor": 1
+        },
+        "theme": "嘲讽反击",
+        "partner": "PF1_HERO_STAR",
+        "combo": "给星纸鸢施加引战藤蔓，每次受攻击都能抽牌。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_MOON": {
+      "id": "PF1_HERO_MOON",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "月林唤狼者",
+          "en": "Moonwood Caller"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-moon",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5,
+          "armor": 1
+        },
+        "theme": "披甲狼群",
+        "partner": "PF1_HERO_BREACH",
+        "combo": "先用群狼呼唤召唤幼狼，再用赤原战歌全军加攻。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_SPRING": {
+      "id": "PF1_HERO_SPRING",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "长春花母",
+          "en": "Keeper of Spring"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-spring",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 7
+        },
+        "theme": "战后成长",
+        "partner": "PF1_HERO_FROST",
+        "combo": "用霜环术冻住敌军，给播春树精留出结果的时间。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_STAR": {
+      "id": "PF1_HERO_STAR",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "星图馆长",
+          "en": "Celestial Archivist"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-star",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 7
+        },
+        "theme": "持续补牌",
+        "partner": "PF1_HERO_BRIAR",
+        "combo": "把棘背豪猪放在战术记录员旁，替她吸引火力。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_VOID": {
+      "id": "PF1_HERO_VOID",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "虚空裁官",
+          "en": "Void Arbiter"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-void",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5
+        },
+        "theme": "沉默抹除",
+        "partner": "PF1_HERO_FALCON",
+        "combo": "用回旋风左拉已沉默的敌军，送到寂灭行者面前。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_MIRROR": {
+      "id": "PF1_HERO_MIRROR",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "镜海使者",
+          "en": "Mirrorsea Envoy"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-mirror",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "theme": "碎镜穿刺",
+        "partner": "PF1_HERO_DUEL",
+        "combo": "脆化棱镜后立刻发起林间决斗，打出溢伤。"
+      },
+      "script": {}
+    },
+    "PF1_HERO_FROST": {
+      "id": "PF1_HERO_FROST",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "霜潮女王",
+          "en": "Frost Regent"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "art": "pf1/hero-frost",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 5,
+          "armor": 1
+        },
+        "theme": "连环霜冻",
+        "partner": "PF1_HERO_SUN",
+        "combo": "霜环术眩晕三格敌军，为焚心烙印提供目标。"
+      },
+      "script": {}
+    },
+    "PF1_R17": {
+      "id": "PF1_R17",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "烈鬃战鼓",
+          "en": "Embermane Drums"
+        },
+        "text": {
+          "zh": "一名友军及其两侧友军本轮攻击+2。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r17-embermane-drums",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_R16_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "ench": "PF1_R16_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R18": {
+      "id": "PF1_R18",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "左翼猎隼",
+          "en": "Leftwing Kestrel"
+        },
+        "text": {
+          "zh": "迅捷。向左斜攻一格。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r18-leftwing-kestrel",
+        "collectible": true,
+        "hero": "PF1_HERO_FALCON",
+        "tags": {
+          "atk": 5,
+          "health": 2,
+          "direction": -1
+        },
+        "quick": true
+      },
+      "script": {}
+    },
+    "PF1_R19": {
+      "id": "PF1_R19",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "逐风猎豹",
+          "en": "Windchaser"
+        },
+        "text": {
+          "zh": "入场时将正面敌军右推一格。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r19-windchaser",
+        "collectible": true,
+        "hero": "PF1_HERO_FALCON",
+        "tags": {
+          "atk": 4,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": 1
+          }
+        ]
+      }
+    },
+    "PF1_R20": {
+      "id": "PF1_R20",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "回旋风",
+          "en": "Whirling Gale"
+        },
+        "text": {
+          "zh": "迅捷。一名敌军受1伤，再左移一格。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r20-whirling-gale",
+        "collectible": true,
+        "hero": "PF1_HERO_FALCON",
+        "quick": true
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": -1
+          }
+        ]
+      }
+    },
+    "PF1_R21": {
+      "id": "PF1_R21",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "战炉巨像",
+          "en": "Furnace Colossus"
+        },
+        "text": {
+          "zh": "每次战前对正面随从造成3点伤害。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r21-furnace-colossus",
+        "collectible": true,
+        "hero": "PF1_HERO_FORGE",
+        "tags": {
+          "atk": 4,
+          "health": 4
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "cond": {
+              "op": "cond.is_kind",
+              "of": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "minion"
+            },
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R22": {
+      "id": "PF1_R22",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "熔石轰击",
+          "en": "Volcanic Barrage"
+        },
+        "text": {
+          "zh": "对一名敌军造成3伤，敌方基地受1伤。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r22-volcanic-barrage",
+        "collectible": true,
+        "hero": "PF1_HERO_FORGE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "base"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_R23": {
+      "id": "PF1_R23",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "火羽渡鸦",
+          "en": "Cinder Raven"
+        },
+        "text": {
+          "zh": "入场时对敌方基地造成1点伤害。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r23-cinder-raven",
+        "collectible": true,
+        "hero": "PF1_HERO_SUN",
+        "tags": {
+          "atk": 3,
+          "health": 1
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "base"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_R24": {
+      "id": "PF1_R24",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "日轮司炬",
+          "en": "Sun Keeper"
+        },
+        "text": {
+          "zh": "每次战前对敌方基地造成1点伤害。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r24-sun-keeper",
+        "collectible": true,
+        "hero": "PF1_HERO_SUN",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "base"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R25": {
+      "id": "PF1_R25",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "焚心烙印",
+          "en": "Solar Brand"
+        },
+        "text": {
+          "zh": "一名敌军受3伤，眩晕则敌基地受2伤。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r25-solar-brand",
+        "collectible": true,
+        "hero": "PF1_HERO_SUN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          },
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.has_flag",
+              "of": {
+                "op": "sel.target"
+              },
+              "flag": "stunned"
+            },
+            "then": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "base"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G18": {
+      "id": "PF1_G18",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "连枝祷词",
+          "en": "Interwoven Boughs"
+        },
+        "text": {
+          "zh": "一名友军及其两侧友军生命上限+2。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g18-interwoven-boughs",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G12_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "ench": "PF1_G12_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G19": {
+      "id": "PF1_G19",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "逐猎剑豹",
+          "en": "Hunt Champion"
+        },
+        "text": {
+          "zh": "每次攻击随从时，抽1张牌。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g19-hunt-champion",
+        "collectible": true,
+        "hero": "PF1_HERO_DUEL",
+        "tags": {
+          "atk": 3,
+          "health": 3
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "zone": "board",
+            "filter": {
+              "source": {
+                "op": "sel.self"
+              }
+            },
+            "cond": {
+              "op": "cond.is_kind",
+              "of": {
+                "op": "sel.event",
+                "field": "target"
+              },
+              "kind": "minion"
+            },
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G20": {
+      "id": "PF1_G20",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "棘背豪猪",
+          "en": "Briarback"
+        },
+        "text": {
+          "zh": "嘲讽。对每个攻击者反击1点伤害。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g20-briarback",
+        "collectible": true,
+        "hero": "PF1_HERO_BRIAR",
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "flags": [
+          "taunt"
+        ]
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "zone": "board",
+            "filter": {
+              "target": {
+                "op": "sel.self"
+              }
+            },
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.event",
+                  "field": "source"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G21": {
+      "id": "PF1_G21",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "棘盾卫士",
+          "en": "Willow Guard"
+        },
+        "text": {
+          "zh": "入场时，相邻友军本轮护甲+2。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g21-willow-guard",
+        "collectible": true,
+        "hero": "PF1_HERO_BRIAR",
+        "tags": {
+          "atk": 3,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "ench": "PF1_B15_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G22": {
+      "id": "PF1_G22",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "引战藤蔓",
+          "en": "Challenging Vines"
+        },
+        "text": {
+          "zh": "一名友军永久获得嘲讽和1点护甲。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g22-challenging-vines",
+        "collectible": true,
+        "hero": "PF1_HERO_BRIAR"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G22_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G23": {
+      "id": "PF1_G23",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "饮露灵鹿",
+          "en": "Dewspring Doe"
+        },
+        "text": {
+          "zh": "每次战后，相邻友军各恢复2点生命。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g23-dewspring-doe",
+        "collectible": true,
+        "hero": "PF1_HERO_SPRING",
+        "tags": {
+          "atk": 3,
+          "health": 3
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.heal",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G24": {
+      "id": "PF1_G24",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "播春树精",
+          "en": "Spring Sower"
+        },
+        "text": {
+          "zh": "每次战后，在最左空格召唤1/2灵芽。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g24-spring-sower",
+        "collectible": true,
+        "hero": "PF1_HERO_SPRING",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.summon",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "card": "PF1_BUD",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G25": {
+      "id": "PF1_G25",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "春潮漫野",
+          "en": "Meadow Tide"
+        },
+        "text": {
+          "zh": "全体友军永久获得+1/+1。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "epic",
+        "art": "pf1/g25-meadow-tide",
+        "collectible": true,
+        "hero": "PF1_HERO_SPRING"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "ench": "PF1_G08_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_BUD": {
+      "id": "PF1_BUD",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "灵芽",
+          "en": "Budling"
+        },
+        "text": {
+          "zh": "播春树精在战后召唤的随从。"
+        },
+        "kind": "minion",
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/bud-budling",
+        "collectible": false,
+        "tags": {
+          "atk": 1,
+          "health": 2
+        }
+      },
+      "script": {}
+    },
+    "PF1_B16": {
+      "id": "PF1_B16",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "回流术",
+          "en": "Return Current"
+        },
+        "text": {
+          "zh": "迅捷。一名友军移至最左空格。抽1张。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b16-return-current",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "quick": true
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.move_to",
+            "target": {
+              "op": "sel.target"
+            },
+            "to": {
+              "op": "slot.first_empty",
+              "side": "friendly"
+            }
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B17": {
+      "id": "PF1_B17",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "星纸鸢",
+          "en": "Star Kite"
+        },
+        "text": {
+          "zh": "每次受到攻击时，抽1张牌。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b17-star-kite",
+        "collectible": true,
+        "hero": "PF1_HERO_STAR",
+        "tags": {
+          "atk": 2,
+          "health": 1
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "zone": "board",
+            "filter": {
+              "target": {
+                "op": "sel.self"
+              }
+            },
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B18": {
+      "id": "PF1_B18",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "星图指引",
+          "en": "Starlit Guidance"
+        },
+        "text": {
+          "zh": "迅捷。一名友军本轮护甲+2。抽1张。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b18-starlit-guidance",
+        "collectible": true,
+        "hero": "PF1_HERO_STAR",
+        "quick": true
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_B15_ENCH"
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B19": {
+      "id": "PF1_B19",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "裂隙学监",
+          "en": "Rift Provost"
+        },
+        "text": {
+          "zh": "入场时沉默正面敌军。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b19-rift-provost",
+        "collectible": true,
+        "hero": "PF1_HERO_VOID",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.silence",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B20": {
+      "id": "PF1_B20",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "寂灭行者",
+          "en": "Endwalker"
+        },
+        "text": {
+          "zh": "每次战前消灭正面已沉默的敌军。"
+        },
+        "kind": "minion",
+        "cost": 5,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "epic",
+        "art": "pf1/b20-endwalker",
+        "collectible": true,
+        "hero": "PF1_HERO_VOID",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "cond": {
+              "op": "cond.has_flag",
+              "of": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "flag": "silenced"
+            },
+            "do": [
+              {
+                "op": "act.destroy",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B21": {
+      "id": "PF1_B21",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "封咒环",
+          "en": "Ring of Silence"
+        },
+        "text": {
+          "zh": "沉默一名敌军及其两侧敌军。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b21-ring-of-silence",
+        "collectible": true,
+        "hero": "PF1_HERO_VOID"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.silence",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.silence",
+            "target": {
+              "op": "sel.target"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B22": {
+      "id": "PF1_B22",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "冻雾信徒",
+          "en": "Mist Acolyte"
+        },
+        "text": {
+          "zh": "入场时使正面敌军本轮眩晕。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b22-mist-acolyte",
+        "collectible": true,
+        "hero": "PF1_HERO_FROST",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "flag": "stunned",
+            "value": true
+          }
+        ]
+      }
+    },
+    "PF1_B23": {
+      "id": "PF1_B23",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "冰狱镇守",
+          "en": "Icebound Warden"
+        },
+        "text": {
+          "zh": "战前对正面眩晕的敌军造成4伤。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b23-icebound-warden",
+        "collectible": true,
+        "hero": "PF1_HERO_FROST",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "cond": {
+              "op": "cond.has_flag",
+              "of": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "flag": "stunned"
+            },
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B24": {
+      "id": "PF1_B24",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "霜环术",
+          "en": "Ring of Frost"
+        },
+        "text": {
+          "zh": "使一名敌军及其两侧敌军本轮眩晕。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "epic",
+        "art": "pf1/b24-ring-of-frost",
+        "collectible": true,
+        "hero": "PF1_HERO_FROST"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.target"
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "flag": "stunned",
+            "value": true
+          }
+        ]
+      }
+    },
+    "PF1_B25": {
+      "id": "PF1_B25",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "寒星",
+          "en": "Rime Star"
+        },
+        "text": {
+          "zh": "迅捷。使一名敌军本轮眩晕。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b25-rime-star",
+        "collectible": true,
+        "hero": "PF1_HERO_FROST",
+        "quick": true
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.target"
+            },
+            "flag": "stunned",
+            "value": true
+          }
+        ]
+      }
     }
   },
   "enchantments": {
@@ -2173,6 +3755,17 @@
         "armor": 2
       },
       "duration": "end_of_round"
+    },
+    "PF1_G22_ENCH": {
+      "id": "PF1_G22_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "armor": 1
+      },
+      "flags": [
+        "taunt"
+      ],
+      "duration": "permanent"
     }
   }
 }

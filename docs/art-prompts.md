@@ -152,3 +152,112 @@ Use case: stylized-concept. One panoramic 16:9 widescreen, full-bleed museum-qua
 ```text
 Use case: stylized-concept. One panoramic 16:9 widescreen, full-bleed museum-quality classical fantasy oil painting on linen for the original game Prismfront. Old master chiaroscuro, the grandeur of a nineteenth-century Romantic landscape, luminous dark masses, pearly shafts of raking light, subtle visible natural bristle strokes, scumbled mist and broken impasto highlights on warm ground. Noble, deeply atmospheric and haunting, grounded believable architecture. Midnight Prussian blue, warm ochres and raw umber, antique gold, muted vermilion. A real handmade canvas from edge to edge. No digital VFX, no modern objects, text, lettering, signatures, cards, diagram, HUD, UI, border or framing. A magnificent abandoned battlefield of the fallen empire at dusk, view from a broken marble terrace across a valley of ruined aqueducts, distant domes and jagged mountains half submerged in steel blue mist. A broken sky with a golden rift through dark stormclouds sends one oblique beam from upper left into the mist across the distant valley. Place the glowing amber horizon at ONE THIRD down from the top. Tiny half-buried stone spires and an immense shattered ring rise beyond dark hills in the distance. At the extreme LEFT edge only, a monumental weathered column and a long torn vermilion war standard hanging down into view with warm gold embroidery of a simple empty diamond; at the extreme RIGHT edge a matching beautiful ultramarine blue banner beside a ruined pillar. Both banners hang within the outermost ten percent, catching a muted glimmer of light on silk. A small fire in a bronze brazier on each far side at mid height casts ochre highlights on broken stone. The central space is a continuous open landscape of atmospheric distance, quite dark, broad simple forms, no figure. In the lower half, a dark empty flat ancient stone terrace with a worn circular inlay in deep twilight shadow. Allow overlays to remain legible; keep the top sky very dark and the foreground in shadow. No characters, no game board grid. The painting itself is the entire scene.
 ```
+
+## 英雄专属卡
+
+12 位新英雄、27 种新专属卡和灵芽共用 10 张四宫格图集。用内置 imagegen 以 [stampede.png](../assets/cards/stampede.png) 为画风和布局参考，下方共同提示词后依次追加每组的场景描述。四格顺序对应左上、右上、左下、右下。
+
+```text
+Use case: stylized-concept. Make a new edition of the supplied original Prismfront art atlas. Keep EXACTLY its layout, style, surface, raking light and subject scale. Repaint every quadrant with the NEW subjects listed below. This is a square 2 by 2 grid of four independent square full-bleed oil paintings touching at exact 50% centerlines. NO gutters, borders, frames, grid lines, text, letters, signatures, watermarks or UI. No subject from the old atlas should reappear.
+Classical fantasy painting on linen, intimate old master chiaroscuro, sculptural anatomy, natural hair, soulful gazes, deep luminous darks, restrained gold impasto accents. A pearly shaft from the upper left lights each subject, bold close silhouettes centered in their own square legible even at thumbnail size. Avoid busy background detail, sparkles and modern digital effects.
+```
+
+### [HERO_FALCON · HERO_FORGE · HERO_BREACH · HERO_SUN](../assets/cards/khanate.png)
+
+```text
+Portraits of four very different legendary heroes of the volcanic steppe. Rich oxblood, crimson silk, antique gold.
+UPPER LEFT: The Falcon Marshal. Fearless young adult steppe horsewoman with tawny skin, black windblown braids, scarlet cloak, a bronze winged headband. In three-quarter view looking sharply over her shoulder to the right. Beside her one small red falcon, wings folded.
+UPPER RIGHT: The Cinder Castellan. A monumental elder dwarf, white-hot light glows up from below onto a soot-dark craggy face, great square black beard bound with two gold bands, heavy blackened iron crown shaped like fortress battlements, rich scarlet shoulders. Glaring down to the left.
+LOWER LEFT: The Breach Lord. A proud anthropomorphic rhinoceros warlord, a huge single pale horn, grey weathered skin, great golden earring, a gilded steel gorget under a flowing red mantle. Profile facing right.
+LOWER RIGHT: The Sun Oracle. An imposing dark-skinned adult priestess with a smooth shaved head, an ancient hammered gold sun disk halo glowing behind her, thin streak of red paint down her chin. Eyes lifted to golden fire reflected on her cheek. Crimson ceremonial robes.
+```
+
+### [HERO_DUEL · HERO_BRIAR · HERO_MOON · HERO_SPRING](../assets/cards/council.png)
+
+```text
+Portraits of four very different legendary heroes of the deep forest. Black emerald green, moss, amber, touches of ivory.
+UPPER LEFT: The Wild Duelist. A magnificent male anthropomorphic black panther, upright and regal, proud green eyes, fine whiskers, wearing flower-engraved gilded green plate armor and a laurel diadem. In three quarter view looking to the right.
+UPPER RIGHT: The Briar Duchess. Stern adult warrior queen with deep olive skin, high cheekbones and intense amber eyes, a spreading crown of twisting black thorns with crimson berries, hunter green cloak and verdigris plate. Nearly front view.
+LOWER LEFT: The Moonwood Caller. Noble mature elven man with long loose silver hair and a cropped beard, wearing a thick white wolf pelt mantle, head of wolf clearly visible over one shoulder, small crescent silver crown. Strong profile looking left in cool shaft of moonlight.
+LOWER RIGHT: The Everlasting Spring. An elderly dryad with kind eyes, a gentle smile and sun-dark wrinkled skin, white hair swept up into a beautifully twisted bun interwoven with white magnolia flowers. Holds a delicate glowing green bud near her face. Deep leaf green silk.
+```
+
+### [HERO_STAR · HERO_VOID · HERO_MIRROR · HERO_FROST](../assets/cards/academy.png)
+
+```text
+Portraits of four very different legendary heroes of the floating academy over the sea. Deep midnight blue and indigo silk, antique gold, silver and pearl.
+UPPER LEFT: The Celestial Archivist. A confident, middle-aged woman with warm brown skin, round brass spectacles and dark curls piled high with a few gold pins, looking up past a golden armillary sphere. Cobalt collar, starlight in her eyes.
+UPPER RIGHT: The Void Arbiter. A stern and imposing figure, face completely veiled by a smooth silver mask with long angular closed eyes and a single tiny black circle set in its brow. A high midnight blue hood trimmed in antique gold. A distant solar eclipse frames the head. Symmetric and mysterious.
+LOWER LEFT: The Mirrorsea Envoy. Handsome young adult merman with sea-blue skin, luminous eyes, swept-back black hair, delicate high translucent fin ears and a silver diadem of angular mirrored crystals. Turning to the left towards a shaft of cool light. Navy silk mantle.
+LOWER RIGHT: The Frost Regent. Imperious mature queen with long white hair swept to the right by icy wind, wearing a dramatic diadem of long translucent blue icicles, a rich Prussian blue robe and ermine collar. Quiet profile looking down, pale aquamarine light on her face.
+```
+
+### [R17 · R18 · R19 · R20](../assets/cards/flank.png)
+
+```text
+Four paintings for the steppe cavalry. Vermilion and deep umber grounds, glints of brass and sunlight.
+UPPER LEFT: A single massive ceremonial war drum at an angle, oxhide stretched over crimson lacquer, bronze lion relief ornament on the side and two padded mallets rebounding in a burst of golden dust. Dramatic still life, no people.
+UPPER RIGHT: A tawny kestrel with fierce dark eyes and a tiny scarlet silk pennant tied to one leg in a spectacular diagonal dive down to the LEFT, close view of its head, wings and talons, on a dark vermilion ground. No rider.
+LOWER LEFT: A powerful golden cheetah with black tear stripes leaping to the RIGHT, long red ribbons trailing from a bronze collar. Close portrait, mouth open, spotted golden fur, dark crimson dust.
+LOWER RIGHT: A tiny red-cloaked rider on a dark steed dragged sideways to the LEFT by an immense curling breaker of bronze-red sand. Sweeping diagonal, dark red sky, glinting sand against dramatic shadows.
+```
+
+### [R21 · R22 · R23 · R24](../assets/cards/caldera.png)
+
+```text
+Four paintings of volcanic sorcery, oxblood and nearly black skies, molten gold, deep red.
+UPPER LEFT: A colossal animated iron furnace golem whose riveted iron head and shoulders resemble a smoky fortress. Two eyes of molten fire and a blazing slatted furnace opening in its chest. Seen from below, monumental portrait.
+UPPER RIGHT: Volcanic bombardment. One enormous rough incandescent lava rock trailing a broad plume of smoke as it falls diagonally toward a dark medieval red stone battlement. A scattering of glowing smaller rocks, raking evening light.
+LOWER LEFT: Cinder Raven. A single black raven, with the tips of its long dark feathers turning into wisps of copper flame. Intelligent amber eye, strong beak seen in profile, wings half raised against deep maroon.
+LOWER RIGHT: Sun Keeper. A devout mature male acolyte with bronze skin, close cropped black beard and red ceremonial cowl, holding high a glowing golden brazier in the shape of a sun, light flooding his uplifted face.
+```
+
+### [R25 · G18 · G19 · G20](../assets/cards/oath.png)
+
+```text
+Upper left is the last red spell, the next three belong to the ancient woodland, dark forest green grounds.
+UPPER LEFT: A magical sun brand. Close-up of the back of a clenched dark iron gauntlet, an incandescent golden sun disk with short rays branded into it, glowing through the seams against a deep crimson-red background. No face.
+UPPER RIGHT: A woodland enchantment. Three slender saplings twisting together into a single intricate knot with three branches crowned in luminous spring leaves, vivid yellow sunlight catching their tips against a near black green ground.
+LOWER LEFT: A proud anthropomorphic golden spotted leopard champion, moss-green silk over one shoulder, polished bronze laurel on brow, leaning low and ready to pounce. A bright green jungle behind in deepest shadow.
+LOWER RIGHT: An angry wild porcupine. Close expressive view of the bristling animal, a huge fan of ivory and black quills standing on end, a few green leaves caught in it, dark mossy ground, warm backlight.
+```
+
+### [G21 · G22 · G23 · G24](../assets/cards/thicket.png)
+
+```text
+Four paintings from the deep forest. Moss green, malachite, amber and golden leaf.
+UPPER LEFT: A rugged, broad-shouldered adult male elf with a dark ginger beard and a high green hood, bracing a large kite-shaped shield made from braided willow over one shoulder. Side view, dramatic chiaroscuro.
+UPPER RIGHT: A single huge green thorn vine rising in an arch to form a thorny crown around a glowing golden amber stone in the center. Dew on tender leaves, dark olive shadows, still life.
+LOWER LEFT: A graceful young roe deer with a white-spotted gold coat lowering her head to drink at a sunlit forest pool. Gleaming droplets and a small white flower against the lovely animal's ear. Enveloping green shadows.
+LOWER RIGHT: A jovial old orchard spirit, wrinkled applewood face with a crooked smile and moss beard, two small branches growing like antlers and heavy with white blossoms. He offers a single luminous green seed in bark hands. Dark fern forest.
+```
+
+### [G25 · BUD · B16 · B17](../assets/cards/solstice.png)
+
+```text
+Two forest subjects in deep emerald and two magical subjects in midnight blue.
+UPPER LEFT: A great wave of delicate tiny white wildflowers breaking like a crest in a dark meadow and sweeping into a sunlit clearing, golden dawn through ancient oaks, rich green, painterly romantic landscape. No people.
+UPPER RIGHT: Budling. One tiny, adorable living flower bud, round pale green face and two curious big dark eyes, nestled in a little calyx of green leaves, huge pink-tipped white bud on its head. Sunlit dew on dark moss, portrait.
+LOWER LEFT: Return Current. A lone adult robed magician in a cobalt cloak gliding toward the LEFT on a great arc of luminous silvery-blue water curving back on itself. Dark sapphire dusk, a single gold clasp and spray lit by moonlight.
+LOWER RIGHT: Star Kite. A magical origami crane folded from luminous ivory parchment diagrammed with fine golden constellations, wings outstretched against midnight blue clouds. One trailing dark blue ribbon, no text or letters.
+```
+
+### [B18 · B19 · B20 · B21](../assets/cards/archive.png)
+
+```text
+Four paintings of blue magic on very deep ultramarine grounds, metal gold highlights and spectral indigo.
+UPPER LEFT: A celestial astrolabe of chased gold on blue velvet, its central sapphire shining and projecting one great stylized eight pointed silver star. Close and luminous still life, no writing.
+UPPER RIGHT: A stern middle-aged East Asian male scholar with swept black hair, navy high-collar robe and an elegantly long silver ear cuff. Looking toward a narrow floating vertical crack of pale violet light, finger poised before it. Dark indigo ground.
+LOWER LEFT: The Endwalker. A menacing apparition in a trailing blue-black cloak with an empty impenetrably dark hood, pale silver shoulders and thin skeletal hands surrounding a tiny violet eclipse. Strong silhouette, deep shadow.
+LOWER RIGHT: The Ring of Silence. A single enormous luminous silver ring spreading horizontally in the night over three tiny dark figures standing side by side on a rocky ridge. Flowing ink-blue fog below, the last of a bright light above, haunting Romantic landscape.
+```
+
+### [B22 · B23 · B24 · B25](../assets/cards/winter.png)
+
+```text
+Four paintings of the ice court. Midnight blue grounds, vivid gold highlights, luminous silver-blue ice and indigo.
+UPPER LEFT: The Mist Acolyte. A young adult elf woman in a cobalt velvet cowl lined with white fur, short white curls, exhaling a curl of frosty air from pursed lips into her cupped hands, profile to the right.
+UPPER RIGHT: A gigantic armored polar bear guardian with pale blue eyes and antique silver shoulder armor inset with a large sapphire, frosted breath on its muzzle. Three quarter view roaring toward the left, dark blue background.
+LOWER LEFT: A circular wave of great translucent ice spires exploding up around three distant cloaked figures on a frozen lake at midnight. Moonlight on razor sharp facets, deep Prussian blue, powerful sweeping landscape.
+LOWER RIGHT: A single six-pointed star of ice in a night sky, deep sculpted crystalline facets, one corner trailing a swift serpentine tail of blue-white frost. Silver and deep indigo, minimal and iconic. No other objects.
+```

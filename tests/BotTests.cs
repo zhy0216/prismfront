@@ -39,6 +39,13 @@ internal static class BotTests
         Check(Enumerable.Range(1, 6).Any(seed => !JsonNode.DeepEquals(plan, Choose(game, seed))),
             "different seeds vary deployment");
 
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_STAR"));
+        foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
+        foreach (string code in new[] { "R01", "R03", "R04", "R18", "B17" })
+            game.Create(0, "PF1_" + code, "hand");
+        Check(Choose(game)["picks"]!.AsArray().Any(p => game.Entities[(int)p!["hero"]!].CardId == "PF1_HERO_STAR"),
+            "a second red hero does not unlock extra red cards");
+
         game = Position("R09", "G04");
         int enemyBase = game.Players[1].BaseId;
         game.Entities[enemyBase].Damage = game.Entities[enemyBase].Tags["health"] - 6;

@@ -1,17 +1,41 @@
 using Godot;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
 internal record Card(string Id, string Name, string English, string Kind, string Faction, int Cost,
-    int Attack, int Health, int Armor, bool Collectible, bool Quick, bool Breakthrough,
+    int Attack, int Health, int Armor, bool Collectible, bool Quick, string? HeroId,
     string Text, Texture2D Art, Rect2 Region)
 {
+    public string[] Caption { get; } = CaptionRows(Text);
+
+    // Keep the two short lines under each card legible, especially quantities and their units.
+    private static string[] CaptionRows(string text)
+    {
+        text = text.TrimEnd('。');
+        if (text.Length <= 10) return [text];
+        string[] endings = ["，", "。", "选择", "消灭", "随从时", "移至", "单位", "攻击者", "基地", "随从",
+            "友军", "敌军", "最左空格", "时", "获得", "召唤"];
+        int split = (text.Length + 1) / 2;
+        foreach (var word in endings)
+        {
+            int limit = Math.Min(text.Length - 3, word is "，" or "。" ? 12 : 10);
+            int index = text.AsSpan(0, limit).LastIndexOf(word);
+            if (index < 0 || text.Length - index - word.Length > 10) continue;
+            split = index + word.Length;
+            break;
+        }
+        return [text[..split].TrimEnd('。', '，'), text[split..]];
+    }
+
     public bool Hero => Kind == "hero";
     public bool Spell => Kind == "spell";
     public string Type => Hero ? "承光者" : Spell ? "法术" : Collectible ? "随从" : "衍生随从";
     public Color Tint => new(Faction switch { "red" => "ff805d", "green" => "67ebb1", _ => "7cbdff" });
 }
+
+internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string Combo, Card[] Cards, Card[] Tokens);
 
 internal sealed class CardLibrary
 {
@@ -30,10 +54,21 @@ internal sealed class CardLibrary
         ["stampede"] = ["R12", "R13", "R14", "R15"],
         ["moonwood"] = ["G13", "G14", "G15", "WOLF"],
         ["reflections"] = ["B11", "B12", "B13", "B14"],
-        ["rally"] = ["R16", "G16", "G17", "B15"]
+        ["rally"] = ["R16", "G16", "G17", "B15"],
+        ["khanate"] = ["HERO_FALCON", "HERO_FORGE", "HERO_BREACH", "HERO_SUN"],
+        ["council"] = ["HERO_DUEL", "HERO_BRIAR", "HERO_MOON", "HERO_SPRING"],
+        ["academy"] = ["HERO_STAR", "HERO_VOID", "HERO_MIRROR", "HERO_FROST"],
+        ["flank"] = ["R17", "R18", "R19", "R20"],
+        ["caldera"] = ["R21", "R22", "R23", "R24"],
+        ["oath"] = ["R25", "G18", "G19", "G20"],
+        ["thicket"] = ["G21", "G22", "G23", "G24"],
+        ["solstice"] = ["G25", "BUD", "B16", "B17"],
+        ["archive"] = ["B18", "B19", "B20", "B21"],
+        ["winter"] = ["B22", "B23", "B24", "B25"]
     };
 
     public Dictionary<string, Card> All { get; } = new();
+    public Dictionary<string, HeroProfile> Heroes { get; } = new();
 
     public CardLibrary()
     {
@@ -58,10 +93,20 @@ internal sealed class CardLibrary
                     data.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,
                     Stat("atk"), Stat("health"), Stat("armor"), data.GetProperty("collectible").GetBoolean(),
                     data.TryGetProperty("quick", out var quick) && quick.GetBoolean(),
-                    card.GetProperty("set").ValueEquals("breakthrough"), text[id], image, crop));
+                    data.TryGetProperty("hero", out var owner) ? owner.GetString() : null, text[id], image, crop));
             }
         }
         if (GameMatch.Cards.EnumerateObject().Count() != All.Count) throw new InvalidDataException("卡图数量与卡表不符");
+        foreach (var hero in All.Values.Where(c => c.Hero))
+        {
+            var data = GameMatch.Cards.GetProperty(hero.Id).GetProperty("data");
+            var pool = All.Values.Where(c => c.HeroId == hero.Id).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal).ToArray();
+            var tokens = pool.SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
+                    .GetProperty("script").Deserialize<JsonObject>()))
+                .Where(n => (string?)n["op"] == "act.summon").Select(n => Get((string)n["card"]!)).Distinct().ToArray();
+            Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!,
+                Get(data.GetProperty("partner").GetString()!), data.GetProperty("combo").GetString()!, pool, tokens));
+        }
     }
 
     // Legacy recordings use synthetic card IDs. Stats always come from the recorded entity.

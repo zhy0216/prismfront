@@ -125,7 +125,8 @@ public partial class Front
     // Keep arrows, targets and the two damage forecasts clear while reading a card.
     private void Tooltip(Card card, int id, float y)
     {
-        string title = card.Name + "   ·   " + card.Type;
+        string title = card.Name + "   ·   " + (card.Hero ? _library.Heroes[card.Id].Theme : card.Type);
+        if (card.HeroId is string owner) title += $"   ·   {_library.Get(owner).Name}专属";
         string note = CardNote(card);
         if (id > 0)
         {

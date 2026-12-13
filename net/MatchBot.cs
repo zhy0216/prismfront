@@ -86,7 +86,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                     var unit = trial.Entities[id];
                     value += unit.Tags["atk"] + .65 * (unit.Tags["health"] - unit.Damage + unit.Tags["armor"])
                         + (unit.Flags.Contains("divine_shield") ? 2 : 0)
-                        + (unit.CardId.StartsWith("PF1_HERO_", StringComparison.Ordinal) ? 2 : 0);
+                        + (GameMatch.HeroColors.ContainsKey(unit.CardId) ? 2 : 0);
                 }
                 return value;
             }
@@ -98,14 +98,27 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             var hand = view["zones"]![$"p{seat}:hand"]!.AsArray().Select(id =>
                 GameMatch.Cards.GetProperty(Key((int)id!)).GetProperty("data")).ToArray();
             int mana = (int)view["players"]![seat]!["crystals"]!;
-            double Unlock(int hero) => hand.Where(c => c.GetProperty("hero").ValueEquals(Key(hero)))
-                .Sum(c => c.GetProperty("cost").GetInt32() <= mana ? 1 : .2) + random.NextDouble() * .1;
-            var heroes = deploy["heroes"]!.AsArray().Select(id => (int)id!).OrderByDescending(Unlock);
+            // Cards are packed by owner, but one living hero unlocks its entire color.
+            string Color(int id) => GameMatch.HeroColors[Key(id)];
+            var unlocked = view["zones"]![$"p{seat}:board"]!.AsArray().Select(id => (int)id!)
+                .Where(id => GameMatch.HeroColors.ContainsKey(Key(id)))
+                .Select(Color).ToHashSet();
+            double Unlock(int hero)
+            {
+                var color = Color(hero);
+                double value = unlocked.Contains(color) ? 0 : hand.Where(c => c.GetProperty("colors")[0].ValueEquals(color))
+                    .Sum(c => c.GetProperty("cost").GetInt32() <= mana ? 1 : .2);
+                return value + random.NextDouble() * .1;
+            }
+            var heroes = deploy["heroes"]!.AsArray().Select(id => (int)id!).ToList();
             var picks = new JsonArray();
             var row = view["slots"]![seat]!.AsArray();
             var empty = Enumerable.Range(0, row.Count).Where(i => row[i] == null).ToList();
-            foreach (int hero in heroes.Take((int)deploy["required"]!))
+            while (picks.Count < (int)deploy["required"]!)
             {
+                int hero = heroes.MaxBy(Unlock);
+                heroes.Remove(hero);
+                unlocked.Add(Color(hero));
                 int slot = empty.MaxBy(i =>
                 {
                     var trial = new GameMatch(view);

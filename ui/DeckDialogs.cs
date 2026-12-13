@@ -122,7 +122,8 @@ public partial class Front
             _deckError = name.Length == 0 ? "请输入牌组名称" : "此名称已用于预构筑，请换一个名称";
             return;
         }
-        var deck = new SavedDeck(name, _editCards.ToArray());
+        var deck = new SavedDeck(name, !DeckChanged && _sourceDeck != null
+            ? _sourceDeck.Cards : GameMatch.BuildDeck([.. _roster]));
         int existing = _decks.FindIndex(d => d.Name == name);
         if (existing >= 0) ConfirmDeckAction($"覆盖牌组「{name}」？", "确认覆盖", Save);
         else Save();
@@ -205,8 +206,8 @@ public partial class Front
         for (int i = 0; i < Presets.Length; i++)
         {
             int index = i;
-            Button(new(396 + i * 206, 223, 190, 54), $"{DeckNames[i]}  ·  {DeckNotes[i]}", () => ChooseDeck(index),
-                i == _deckIndex, size: 19);
+            Button(new(380 + i * 170, 223, 160, 54), $"{DeckNames[i]} · {DeckNotes[i]}", () => ChooseDeck(index),
+                i == _deckIndex, size: 18);
         }
         int count = _decks.Count - Presets.Length;
         Text($"我的牌组   ·   {count}", 800, 326, 23, Gold);
@@ -221,11 +222,11 @@ public partial class Front
             if (index >= _decks.Count) break;
             int y = 365 + row * 64;
             var deck = _decks[index];
-            int spells = deck.Cards.Count(id => _library.Get(id).Spell);
+            string lineup = string.Join(" · ", GameMatch.DeckHeroes(deck.Cards).Select(id => _library.Get(id).Name));
             var box = new Rect2(407, y, 649, 52);
             Button(box, "", () => ChooseDeck(index), _deckIndex == index);
-            Text(deck.Name, 610, y + 25, 22, Ivory, width: 360);
-            Text($"随从 {deck.Cards.Length - spells}   ·   法术 {spells}", 924, y + 25, 18, Mist, false);
+            Text(deck.Name, 558, y + 25, 22, Ivory, width: 266);
+            Text(lineup, 868, y + 25, 18, Mist, false, 338);
             Button(new(1074, y, 119, 52), "删除", () => DeleteDeck(index), size: 19);
         }
         if (_deckError != "") Text(_deckError, 800, 703, 19, Coral, false);

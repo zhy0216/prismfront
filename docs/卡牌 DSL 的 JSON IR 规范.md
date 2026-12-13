@@ -6,6 +6,8 @@ tags: 卡牌游戏, DSL, IR, JSON, TypeScript, 规范, Colyseus
 
 # 卡牌 DSL 的 JSON IR 规范 v1.0
 
+> 本文保留早期设计。当前构筑采用 3 位不同英雄，每位带 5 种专属卡，每种 2 张。详见[英雄与专属卡](英雄与专属卡.md)。
+
 > 配套文档：《Colyseus 卡牌游戏技术框架设计》
 >
 > 定位：TS builder 是**编写层**，本 IR 是**运行时格式与传输格式**。

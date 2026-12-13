@@ -112,7 +112,7 @@ public sealed partial class GameMatch
         static IEnumerable<string> Colors(Entity e) =>
             Data(e).GetProperty("colors").EnumerateArray().Select(c => c.GetString()!);
         var available = Zones[$"p{seat}:board"].Select(id => Entities[id])
-            .Where(e => !e.IsDead && Kind(e) == "hero").SelectMany(Colors);
+            .Where(e => !e.IsDead && HeroColors.ContainsKey(e.CardId)).Select(e => HeroColors[e.CardId]);
         missing = Colors(unit).Except(available).ToArray();
         if (missing.Length != 0) return "color_locked";
         if (Players[seat].Crystals < unit.Tags["cost"]) return "not_enough_crystals";

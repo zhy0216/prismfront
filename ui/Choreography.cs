@@ -96,7 +96,7 @@ public partial class Front
         _elapsed = _duration = 0;
         _combat = false;
         if (_previous == null && !Watching) _sounds.Enqueue(Sound.Deal, 0);
-        float strike = 0, impact = 0, reveal = 0, draw = 0;
+        float strike = 0, impact = 0, reveal = 0, draw = 0, afterCombat = 0;
         int caster = (int?)_previous?.View["pendingInput"]?["source"] ?? 0;
         // Keep the public card visible across multi-step target selections.
         static string Played(Card card) => $"打出  ·  {card.Name}    {card.Text}";
@@ -126,6 +126,10 @@ public partial class Front
             {
                 case "combat_began":
                     _combat = beforeStrikes = true;
+                    break;
+                case "combat_ended":
+                    // A post-combat summon can occupy a slot just vacated by a casualty.
+                    afterCombat = _duration;
                     break;
                 case "struck":
                     if (beforeStrikes)
@@ -170,6 +174,7 @@ public partial class Front
                     break;
                 case "hero_deployed":
                 case "unit_summoned":
+                    reveal = Math.Max(reveal, afterCombat);
                     Add(reveal, .43f);
                     reveal += kind == "hero_deployed" ? .07f : .29f;
                     break;

@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 52 && bundle["enchantments"]!.AsObject().Count == 9,
+        Check(bundle["cards"]!.AsObject().Count == 92 && bundle["enchantments"]!.AsObject().Count == 10,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -34,6 +34,20 @@ public static class CardToolsTests
         }
 
         Reject("PF1_G02", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_BLUE");
+        Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_G01");
+        Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "UNKNOWN");
+        Reject("5 种专属卡", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_MOON");
+        Reject("主题重复", (b, _, _) => b["cards"]!["PF1_HERO_BLUE"]!["data"]!["theme"] =
+            b["cards"]!["PF1_HERO_FROST"]!["data"]!["theme"]!.DeepClone());
+        Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_HERO_RED");
+        Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_R03");
+        Reject("5 位英雄", (b, _, d) =>
+        {
+            var cards = b["cards"]!.AsObject();
+            cards["EXTRA"] = cards["PF1_HERO_BLUE"]!.DeepClone();
+            cards["EXTRA"]!["id"] = "EXTRA";
+            d["EXTRA"] = "额外英雄";
+        });
         Reject("PF1_R07", (b, _, _) => b["cards"]!["PF1_R07"]!["script"]!.AsObject().Remove("target"));
         Reject("PF1_G07", (b, _, _) => b["enchantments"]!.AsObject().Remove("PF1_G07_ENCH"));
         Reject("递归命中", (b, _, _) =>
@@ -42,8 +56,12 @@ public static class CardToolsTests
         Reject("未知动作", (b, _, _) => b["cards"]!["PF1_B02"]!["script"]!["play"]![0]!["op"] = "act.missing");
         Reject("opsUsed", (b, _, _) => b["opsUsed"]!.AsArray().RemoveAt(0));
         Reject("PF1_G01", (_, _, d) => d.Remove("PF1_G01"));
-        Reject("上限", (_, p, _) => p["concentrated"]![3] = "PF1_R01");
-        Reject("专属卡", (_, p, _) => p["concentrated"]![3] = "PF1_B05");
+        Reject("需要 2 张", (_, p, _) => p["concentrated"]![3] = "PF1_R01");
+        Reject("3 名不同英雄", (_, p, _) =>
+        {
+            p["concentrated"]![2] = "PF1_R04";
+            p["concentrated"]![3] = "PF1_R04";
+        });
         Reject("可构筑", (_, p, _) => p["spread"]![0] = "UNKNOWN");
         Reject("预构筑", (_, p, _) => p["mixed"]!.AsArray().RemoveAt(0));
         Reject("可构筑", (_, p, _) => p["breakthrough"]![10] = "PF1_WOLF");
@@ -64,6 +82,11 @@ public static class CardToolsTests
         var pack = CardTools.Select(bundle, descriptions, ["PF1_G14", "PF1_G17"]);
         Check(pack["cards"]!.AsObject().Count == 3 && pack["descriptions"]!["PF1_WOLF"] != null,
             "print shared summon dependency once");
+
+        var garden = CardTools.Select(bundle, descriptions, ["PF1_HERO_SPRING", "PF1_G24"]);
+        Check(garden["cards"]!.AsObject().Count == 7 && garden["cards"]!["PF1_G25"] != null &&
+            garden["descriptions"]!["PF1_BUD"] != null && garden["enchantments"]!["PF1_G08_ENCH"] != null,
+            "a hero expands into its five exclusive cards and their dependencies");
 
         var next = bundle.DeepClone().AsObject();
         next["createdAt"] = "changed metadata";

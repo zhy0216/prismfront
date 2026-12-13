@@ -4,20 +4,37 @@ namespace Prismfront;
 
 public partial class Front
 {
-    // A draft owns its list. Neither browsing nor cancelling an edit changes a playable deck.
+    // Browse freely without mutating the saved deck. A draft contains whole hero packages.
     private SavedDeck? _sourceDeck;
-    private List<string> _editCards = [];
-    private int _editFaction;
-    private bool DeckChanged => !_editCards.SequenceEqual(_sourceDeck?.Cards ?? []);
+    private List<string> _roster = [];
+    private HeroProfile _profile = null!;
+    private bool DeckChanged => !_roster.SequenceEqual(_sourceDeck == null ? [] : GameMatch.DeckHeroes(_sourceDeck.Cards));
+
+    private void BrowseHeroes(SavedDeck? source)
+    {
+        _sourceDeck = source;
+        _roster = source == null ? [] : [.. GameMatch.DeckHeroes(source.Cards)];
+        _profile = _roster.Count > 0 ? _library.Heroes[_roster[0]] : _library.Heroes.Values.First();
+    }
 
     private void EditDeck(SavedDeck? source)
     {
-        _sourceDeck = source;
-        _editCards = [.. source?.Cards ?? []];
-        _editFaction = 0;
-        _showExpansion = _editCards.Any(id => _library.Get(id).Breakthrough);
+        BrowseHeroes(source);
         if (_page != Page.DeckEditor) Go(Page.DeckEditor);
         _notice = "";
+    }
+
+    private void ChangeHero(int index, string? heroId)
+    {
+        _hits.Clear(); // A second click before redraw must not reuse a stale row.
+        if (heroId == null) _roster.RemoveAt(index);
+        else if (index == _roster.Count) _roster.Add(heroId);
+        else _roster[index] = heroId;
+
+        // Restoring the original trio also restores the original pre-shuffle order.
+        if (_sourceDeck == null || _roster.Count != GameMatch.HeroesPerDeck) return;
+        var source = GameMatch.DeckHeroes(_sourceDeck.Cards);
+        if (source.All(_roster.Contains)) _roster = [.. source];
     }
 
     private void LeaveEditor(Action action)
@@ -26,138 +43,158 @@ public partial class Front
         else action();
     }
 
-    private int FactionCount(string faction) => _editCards.Count(id => _library.Get(id).Faction == faction);
-
-    private void AddCopy(Card card)
+    private void SelectFaction(string faction)
     {
-        if (_editCards.Count(id => id == card.Id) >= GameMatch.MaxCopies)
-            Notify($"同名卡最多选 {GameMatch.MaxCopies} 张");
-        else if (FactionCount(card.Faction) >= GameMatch.CardsPerHero)
-            Notify($"本阵营已满 {GameMatch.CardsPerHero} 张，请先移除一张");
+        if (_profile.Hero.Faction == faction) return;
+        _profile = _roster.Select(id => _library.Heroes[id]).FirstOrDefault(p => p.Hero.Faction == faction)
+            ?? _library.Heroes.Values.First(p => p.Hero.Faction == faction);
+    }
+
+    private void HeroBrowser()
+    {
+        bool edit = _page == Page.DeckEditor;
+        Header(edit ? "编辑牌组" : "卡牌图鉴");
+        if (edit)
+        {
+            Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));
+            Button(new(1385, 48, 155, 51), "载入牌组", OpenDeckList);
+        }
         else
         {
-            _editCards.Add(card.Id);
-            // Reversing an edit should also restore the order used by seeded matches.
-            if (_sourceDeck != null && _editCards.Count == GameMatch.DeckSize &&
-                _editCards.Order(StringComparer.Ordinal).SequenceEqual(_sourceDeck.Cards.Order(StringComparer.Ordinal)))
-                _editCards = [.. _sourceDeck.Cards];
-            _notice = "";
+            Text("15 位英雄   ·   75 种专属卡", 369, 73, 20, Mist, false);
+            Button(new(1385, 48, 155, 51), "编辑牌组", () => Go(Page.DeckEditor));
         }
-    }
 
-    private void RemoveCopy(Card card)
-    {
-        _editCards.Remove(card.Id);
-        _notice = "";
-    }
-
-    private void DeckEditor()
-    {
-        Header("编辑牌组");
-        CollectionTabs();
-        Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));
-        Button(new(1385, 48, 155, 51), "载入牌组", OpenDeckList);
-        for (int i = 0; i < Factions.Length; i++) FactionTab(i);
-
-        string faction = Factions[_editFaction];
-        var cards = _library.All.Values.Where(c => c.Collectible && c.Faction == faction).OrderBy(c => c.Cost).ToArray();
-        bool full = FactionCount(faction) == GameMatch.CardsPerHero;
-        int index = 0;
-        foreach (var card in cards.Where(c => c.Breakthrough == _showExpansion))
+        var hero = _profile.Hero;
+        for (int i = 0; i < Factions.Length; i++)
         {
-            int copies = _editCards.Count(id => id == card.Id);
-            var box = _showExpansion ? new Rect2(72 + index * 202, 300, 174, 258)
-                : new Rect2(60 + index % 6 * 172, 239 + index / 6 * 290, 148, 216);
+            string faction = Factions[i];
+            Button(new(60 + i * 344, 135, 320, 52), FactionNames[i], () => SelectFaction(faction), faction == hero.Faction);
+        }
+        int column = 0;
+        foreach (var profile in _library.Heroes.Values.Where(p => p.Hero.Faction == hero.Faction))
+        {
+            float x = 156 + column++ * 204;
+            var box = Center(new(x, 316), new(146, 208));
+            var hit = box.GrowSide(Side.Bottom, 42);
+            bool selected = _profile == profile;
+            bool hover = hit.HasPoint(_pointer) && _detail == null && _deckDialog == DeckDialog.None;
+            if (selected) Panel(box.Grow(7), Alpha(hero.Tint, .16f), hero.Tint, 14, 2);
+            PaintCard(profile.Hero, box, lit: selected || hover);
+            if (edit && _roster.Contains(profile.Hero.Id))
+            {
+                Panel(new(box.End.X - 62, box.Position.Y + 7, 68, 28), Ink, Aqua, 6);
+                Text("已入队", box.End.X - 28, box.Position.Y + 21, 16, Aqua);
+            }
+            Text(profile.Theme, x, 446, 20, selected ? hero.Tint : Mist);
+            _hits.Add(new(hit, () => _profile = profile, profile.Hero));
+        }
+
+        Panel(new(60, 479, 1008, 57), Alpha(Ink, .84f), Alpha(hero.Tint, .54f), 9);
+        Text(hero.Name, 168, 507, 25, hero.Tint);
+        Text(hero.Text, 504, 508, 20, Ivory, false, 420);
+        Text($"{GameMatch.KindsPerHero} 种 × {GameMatch.MaxCopies} 张", 792, 508, 19, Gold, false);
+        bool joined = _roster.Contains(hero.Id);
+        bool full = _roster.Count == GameMatch.HeroesPerDeck;
+        Rect2 action = new(893, 484, 165, 46);
+        if (!edit) Button(action, "英雄详情", () => _detail = hero, size: 20);
+        else if (joined) Button(action, "移出队伍", () => ChangeHero(_roster.IndexOf(hero.Id), null), size: 20);
+        else if (!full) Button(action, "加入队伍", () => ChangeHero(_roster.Count, hero.Id), true, size: 20);
+        else Text("在右侧替换 ›", 975, 508, 19, Aqua);
+
+        column = 0;
+        foreach (var card in _profile.Cards)
+        {
+            float x = 156 + column++ * 204;
+            var box = Center(new(x, 665), new(147, 216));
             bool hover = box.HasPoint(_pointer) && _detail == null && _deckDialog == DeckDialog.None;
-            PaintCard(card, box, lit: hover, faded: full && copies == 0 && !hover);
-            _hits.Add(new(box, () => AddCopy(card), card));
-            CopyBar(card, box, copies, full);
-            if (_showExpansion) CardCaption(card, box.GetCenter().X, 664);
-            index++;
+            PaintCard(card, box, lit: hover);
+            for (int line = 0; line < card.Caption.Length; line++)
+                Text(card.Caption[line], x, card.Caption.Length == 1 ? 813 : 798 + 30 * line, 19, Ivory, false, 190);
+            _hits.Add(new(box, () => _detail = card, card));
         }
-        if (_showExpansion)
-        {
-            Rule(563, 741, 389);
-            Text("切换到基础卡牌可混合构筑", 563, 778, 19, Mist, false);
-        }
-        DeckSummary(cards);
         var focus = At(_pointer)?.Card;
-        string action = full ? "点击 − 移除一张，再点击卡牌加入" : "点击卡牌加入牌组";
-        string hint = focus != null ? $"{focus.Name}   ·   {focus.Text}" :
-            $"{action}   ·   右键查看详情   ·   每个阵营 {GameMatch.CardsPerHero} 张，同名卡最多 {GameMatch.MaxCopies} 张";
-        bool warning = _notice != "" && _clock < _noticeUntil;
-        Text(warning ? _notice : hint, 563, 847, 20, warning ? Coral : focus?.Tint ?? Mist, false, 1000);
+        string hint = edit ? "点击英雄查看专属卡   ·   可选同色英雄   ·   右键查看详情" :
+            "点击英雄切换专属卡   ·   点击卡牌或右键查看详情";
+        Text(focus == null ? hint : $"{focus.Name}   ·   {focus.Text}", 564, 871, 19, focus?.Tint ?? Mist, false, 990);
+
+        Panel(new(1102, 135, 438, 730), Alpha(Ink, .92f), Alpha(Gold, .8f), 18);
+        if (edit) DeckSummary(full, full && !joined);
+        else GalleryPortrait();
+        PartnerGuide(edit);
     }
 
-    private void FactionTab(int index)
-    {
-        var hero = _library.Get(GameMatch.Heroes[index]);
-        var box = new Rect2(60 + index * 344, 140, 320, 73);
-        var center = box.GetCenter();
-        bool active = _editFaction == index, hover = box.HasPoint(_pointer);
-        Color hue = hero.Tint;
-        Panel(box, active ? hue.Darkened(.76f) : Alpha(Ink, .86f), active || hover ? hue : Alpha(hue, .42f),
-            10, active ? 2 : 1);
-        var art = new Rect2(box.Position + new Vector2(10, 7), new(59, 59));
-        DrawTextureRectRegion(hero.Art, art, hero.Region);
-        Text(FactionNames[index], center.X - 5, center.Y - 1, 23, active || hover ? Ivory : Mist);
-        int count = FactionCount(hero.Faction);
-        Text($"{count} / {GameMatch.CardsPerHero}", center.X + 107, center.Y, 20, hue, false);
-        if (active) Diamond(new(center.X, box.End.Y), 7, hue, Ivory);
-        _hits.Add(new(box, () => { _editFaction = index; _notice = ""; }, hero));
-    }
-
-    private void CopyBar(Card card, Rect2 box, int count, bool full)
-    {
-        var bar = new Rect2(box.Position.X, box.End.Y + 6, box.Size.X, 40);
-        var mid = bar.GetCenter();
-        Panel(bar, Alpha(Ink, .92f), Alpha(count > 0 ? card.Tint : Mist, .45f), 7);
-        Text(count.ToString(), mid.X, mid.Y, 21, count > 0 ? Ivory : Mist);
-        Step(-1, count > 0, () => RemoveCopy(card));
-        Step(1, !full && count < GameMatch.MaxCopies, () => AddCopy(card));
-
-        void Step(int sign, bool enabled, Action change)
-        {
-            var button = Center(mid + new Vector2(sign * 50, 0), new(48, 40));
-            var divider = mid + new Vector2(sign * 26, 0);
-            DrawLine(divider - Vector2.Down * 11, divider + Vector2.Down * 11, Alpha(Mist, .27f));
-            bool hover = enabled && button.HasPoint(_pointer);
-            if (hover) Panel(button, Alpha(card.Tint, .21f), card.Tint, 7);
-            Text(sign < 0 ? "−" : "+", button.GetCenter().X, mid.Y - 1, 25, enabled ? Gold : Alpha(Mist, .35f), false);
-            if (enabled) _hits.Add(new(button, change, card));
-        }
-    }
-
-    private void DeckSummary(Card[] cards)
+    private void DeckSummary(bool ready, bool replacing)
     {
         const int x = 1321;
-        Panel(new(1102, 140, 438, 728), Alpha(Ink, .9f), Alpha(Gold, .8f), 18);
-        Text(_sourceDeck?.Name ?? "新牌组", x, 187, 30, Ivory, width: 374);
-        int total = _editCards.Count, spells = _editCards.Count(id => _library.Get(id).Spell);
-        bool ready = total == GameMatch.DeckSize;
-        Text($"{total} / {GameMatch.DeckSize} 张     ·     随从 {total - spells}     法术 {spells}", x, 234, 20, ready ? Aqua : Mist, false);
-        Rule(x, 270, 366);
-        Text(FactionNames[_editFaction] + "   ·   已选卡牌", x, 304, 21, Gold);
-        int row = 0;
-        foreach (var card in cards)
+        Text(_sourceDeck?.Name ?? "新牌组", x, 177, 29, Ivory, width: 374);
+        int total = _roster.Count * GameMatch.CardsPerHero;
+        int spells = _roster.Sum(id => _library.Heroes[id].Cards.Count(c => c.Spell)) * GameMatch.MaxCopies;
+        Text($"{total} / {GameMatch.DeckSize} 张     ·     随从 {total - spells}     法术 {spells}", x, 221, 19, ready ? Aqua : Mist, false);
+        Rule(x, 255, 365);
+        for (int i = 0; i < GameMatch.HeroesPerDeck; i++)
         {
-            int copies = _editCards.Count(id => id == card.Id);
-            if (copies == 0) continue;
-            var box = new Rect2(1127, 330 + row++ * 39, 388, 36);
+            var box = new Rect2(1125, 274 + i * 94, 392, 82);
             float y = box.GetCenter().Y;
-            bool hover = box.HasPoint(_pointer);
-            Panel(box, Alpha(card.Tint, hover ? .22f : .08f), hover ? card.Tint : default, 5);
-            DrawTextureRectRegion(card.Art, new(1131, y - 16, 32, 32), card.Region);
-            Diamond(new(1192, y), 14, card.Tint.Darkened(.68f), card.Tint, 1.1f);
-            Text(card.Cost.ToString(), 1192, y, 16, Ivory);
-            Text(card.Name, 1300, y, 18, Ivory);
-            Text($"× {copies}", 1424, y, 18, card.Tint, false);
-            Text("−", 1485, y - 1, 22, hover ? Ivory : Gold, false);
-            _hits.Add(new(box, () => RemoveCopy(card), card));
+            if (i >= _roster.Count)
+            {
+                Panel(box, Alpha(Mist, .03f), Alpha(Mist, .32f));
+                Text($"空位   ·   第 {i + 1} 位英雄", x, y, 19, Mist, false);
+                continue;
+            }
+            int index = i;
+            var member = _library.Heroes[_roster[i]];
+            var hero = member.Hero;
+            bool active = member == _profile;
+            Panel(box, Alpha(hero.Tint, active ? .17f : .06f), Alpha(hero.Tint, active ? 1 : .4f));
+            DrawTextureRectRegion(hero.Art, new(1134, y - 32, 64, 64), hero.Region);
+            Text(hero.Name, 1298, y - 16, 22, Ivory);
+            Text($"{member.Theme}   ·   {GameMatch.CardsPerHero} 张", 1298, y + 17, 17, hero.Tint, false);
+            _hits.Add(new(box, () => _profile = member, hero));
+            string? candidate = replacing ? _profile.Hero.Id : null;
+            Button(new(1408, y - 22, 96, 44), replacing ? "替换" : "移除",
+                () => ChangeHero(index, candidate), replacing, size: 19);
         }
-        if (row == 0) Text("点击左侧卡牌添加", x, 491, 21, Mist, false);
-        Text(ready ? "牌组已满，可保存使用" : $"还需选择 {GameMatch.DeckSize - total} 张卡牌", x, 748, 19,
-            ready ? Aqua : Mist, false);
+        string hint = replacing ? $"选择一位英雄换成{_profile.Hero.Name}" : ready ? "已选满三位英雄" :
+            $"还需选择 {GameMatch.HeroesPerDeck - _roster.Count} 位英雄";
+        Text(hint, x, 576, 19, ready ? Aqua : Mist, false);
         Button(new(1141, 784, 360, 59), "保存并使用", OpenDeckName, true, ready, 24);
+    }
+
+    private void GalleryPortrait()
+    {
+        var hero = _profile.Hero;
+        Text(hero.Name, 1321, 177, 31, Ivory);
+        Text(hero.English, 1321, 219, 19, Gold, false);
+        var portrait = Center(new(1321, 421), new(336, 336));
+        Panel(portrait.Grow(4), Ink, hero.Tint, 3);
+        DrawTextureRectRegion(hero.Art, portrait, hero.Region);
+        _hits.Add(new(portrait, () => _detail = hero, hero));
+        if (_profile.Tokens.Length == 0)
+            Text("在场时解锁同色牌，阵亡后休整一轮。", 1321, 636, 18, Mist, false);
+        foreach (var token in _profile.Tokens)
+        {
+            var row = new Rect2(1141, 609, 360, 56);
+            Panel(row, Alpha(token.Tint, .09f), row.HasPoint(_pointer) ? Ivory : token.Tint);
+            DrawTextureRectRegion(token.Art, new(1151, 614, 46, 46), token.Region);
+            Text($"衍生随从    ·    {token.Name}    ›", 1346, 636, 20, Ivory);
+            _hits.Add(new(row, () => _detail = token, token));
+        }
+    }
+
+    private void PartnerGuide(bool edit)
+    {
+        int y = edit ? 612 : 686;
+        var partner = _profile.Partner;
+        Rule(1321, y, 360);
+        var row = new Rect2(1135, y + 8, 372, 60);
+        DrawTextureRectRegion(partner.Art, new(1152, y + 15, 46, 46), partner.Region);
+        string label = edit && _roster.Contains(partner.Id) ? "队内联动" : "推荐搭档";
+        Text($"{label}   ·   {partner.Name}   ›", 1351, y + 37, 21, row.HasPoint(_pointer) ? Ivory : partner.Tint);
+        _hits.Add(new(row, () => _profile = _library.Heroes[partner.Id], partner));
+        string combo = _profile.Combo;
+        int split = combo.IndexOf('，') + 1;
+        Text(combo[..split], 1321, y + 86, 18, Ivory, false, 383);
+        Text(combo[split..], 1321, y + 115, 18, Ivory, false, 383);
     }
 }

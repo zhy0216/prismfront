@@ -67,7 +67,7 @@ internal sealed class CardValidator(JsonObject cards, JsonObject enchantments)
             Require(Text(card, "id") == id && Text(card, "set") is "pf1" or "breakthrough", card, "卡牌 ID 或卡集错误");
             var data = Object(card, "data");
             Only(data, "name", "text", "kind", "colors", "rarity", "art", "collectible", "tags", "cost", "hero",
-                "quick", "flags");
+                "quick", "flags", "theme", "partner", "combo");
             Text(Object(data, "name"), "zh");
             Text(Object(data, "name"), "en");
             if (data.ContainsKey("text")) Text(Object(data, "text"), "zh");
@@ -78,16 +78,27 @@ internal sealed class CardValidator(JsonObject cards, JsonObject enchantments)
             Require(kind is "hero" or "minion" or "spell", data, "不支持该卡牌类型");
             var colors = Items(data, "colors");
             Require(colors.Count == 1 && (string?)colors[0] is "red" or "green" or "blue", data, "PF1 要求单色");
-            var hero = $"PF1_HERO_{colors[0]!.ToString().ToUpperInvariant()}";
             Require(data["collectible"] is JsonValue value && value.TryGetValue<bool>(out _), data, "collectible 应为布尔值");
             bool collectible = (bool)data["collectible"]!;
             if (kind == "hero")
-                Require(!collectible && id == hero && data["cost"] == null && data["hero"] == null, data, "英雄颜色或属性错误");
+            {
+                Require(!collectible && data["cost"] == null && data["hero"] == null, data, "英雄属性错误");
+                Text(data, "theme");
+                Text(data, "combo");
+                string partner = Text(data, "partner");
+                Require(id != partner && (string?)cards[partner]?["data"]?["kind"] == "hero", data, "联动英雄无效");
+            }
             else if (!collectible)
                 Require(kind == "minion" && data["cost"] == null && data["hero"] == null &&
                     Object(card, "script").Count == 0, data, "衍生随从不能有费用、所属英雄或脚本");
             else
-                Require(Text(data, "hero") == hero && Int(data, "cost") >= 0, data, "所属英雄与颜色不匹配或费用为负");
+            {
+                var owner = cards[Text(data, "hero")]?["data"];
+                Require((string?)owner?["kind"] == "hero" && JsonNode.DeepEquals(owner["colors"], colors)
+                    && Int(data, "cost") >= 0, data, "所属英雄与颜色不匹配或费用为负");
+            }
+            if (kind != "hero")
+                Require(data["theme"] == null && data["partner"] == null && data["combo"] == null, data, "只有英雄可声明主题和联动");
             if (data.ContainsKey("quick"))
                 Require(collectible && Int(data, "cost") > 0 && data["quick"] is JsonValue quick &&
                     quick.TryGetValue<bool>(out _), data, "迅捷须为有费用卡牌的布尔字段");
@@ -115,13 +126,18 @@ internal sealed class CardValidator(JsonObject cards, JsonObject enchantments)
 
     private static void Decks(JsonObject cards, JsonObject presets)
     {
-        foreach (var hero in GameMatch.Heroes)
+        var heroes = cards.Where(p => (string?)p.Value!["data"]!["kind"] == "hero").ToArray();
+        foreach (string color in new[] { "red", "green", "blue" })
+            Require(heroes.Count(p => (string?)p.Value!["data"]!["colors"]![0] == color) == GameMatch.HeroesPerColor,
+                cards, $"{color} 需要 {GameMatch.HeroesPerColor} 位英雄");
+        var themes = new HashSet<string>();
+        foreach (var (hero, card) in heroes)
         {
-            Require((string?)cards[hero]?["data"]?["kind"] == "hero", cards, $"缺少英雄 {hero}");
+            Require(themes.Add(Text(card!["data"]!, "theme")), card!, "英雄主题重复");
             int pool = cards.Count(p => (string?)p.Value?["data"]?["hero"] == hero);
-            Require(pool * GameMatch.MaxCopies >= GameMatch.CardsPerHero, cards, $"{hero} 专属卡种类不足");
+            Require(pool == GameMatch.KindsPerHero, card!, $"{hero} 需要 {GameMatch.KindsPerHero} 种专属卡");
         }
-        foreach (var name in new[] { "concentrated", "spread", "mixed", "breakthrough" }) Items(presets, name);
+        foreach (var name in new[] { "concentrated", "spread", "mixed", "breakthrough", "frostfire" }) Items(presets, name);
         foreach (var (name, _) in presets)
         {
             var deck = Items(presets, name);
@@ -134,23 +150,27 @@ internal sealed class CardValidator(JsonObject cards, JsonObject enchantments)
         : throw new InvalidDataException("牌组应为卡牌 ID 数组");
 
     // Authoring commands may supply a different card bundle from the one in the running game.
-    internal static void ValidateDeck(IReadOnlyList<string> deck, Func<string, string?> heroFor, string label)
+    internal static string[] ValidateDeck(IReadOnlyList<string> deck, Func<string, string?> heroFor, string label)
     {
         if (deck == null || deck.Count != GameMatch.DeckSize)
             throw new InvalidDataException($"{label}应为 {GameMatch.DeckSize} 张");
-        var counts = GameMatch.Heroes.ToDictionary(id => id, _ => 0);
-        foreach (var group in deck.GroupBy(id => id))
+        // GroupBy preserves the first occurrence of each hero in the unshuffled deck.
+        var groups = deck.GroupBy(id =>
         {
-            var hero = string.IsNullOrWhiteSpace(group.Key) ? null : heroFor(group.Key);
-            if (hero == null || !counts.ContainsKey(hero))
-                throw new InvalidDataException($"{label} · 不是可构筑牌 {group.Key}");
-            if (group.Count() > GameMatch.MaxCopies)
-                throw new InvalidDataException($"{label} · {group.Key} 超出 {GameMatch.MaxCopies} 张上限");
-            counts[hero] += group.Count();
+            var hero = string.IsNullOrWhiteSpace(id) ? null : heroFor(id);
+            return hero ?? throw new InvalidDataException($"{label} · 不是可构筑牌 {id}");
+        }).ToArray();
+        if (groups.Length != GameMatch.HeroesPerDeck)
+            throw new InvalidDataException($"{label} · 需要 {GameMatch.HeroesPerDeck} 名不同英雄的专属卡");
+        foreach (var group in groups)
+        {
+            if (group.Count() != GameMatch.CardsPerHero)
+                throw new InvalidDataException($"{label} · {group.Key} 需要 {GameMatch.CardsPerHero} 张专属卡");
+            foreach (var pair in group.GroupBy(id => id))
+                if (pair.Count() != GameMatch.MaxCopies)
+                    throw new InvalidDataException($"{label} · 专属卡 {pair.Key} 需要 {GameMatch.MaxCopies} 张");
         }
-        foreach (var (hero, count) in counts)
-            if (count != GameMatch.CardsPerHero)
-                throw new InvalidDataException($"{label} · {hero} 需要 {GameMatch.CardsPerHero} 张专属卡");
+        return groups.Select(g => g.Key).ToArray();
     }
 
     private static void Grants(JsonObject node)

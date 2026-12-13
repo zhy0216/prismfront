@@ -24,12 +24,12 @@ public partial class Front
         yield return 0;
         Click(352, 836);
         while (Age < .85f) yield return 0;
-        Check(_page == Page.Gallery && _showExpansion, "expansion gallery");
+        Check(_page == Page.Gallery && _profile.Hero.Id == "PF1_HERO_BREACH", "expansion gallery");
         for (int i = 0; i < 3; i++)
         {
-            Click(575 + i * 225, 160);
+            Click(220 + i * 344, 160);
             yield return 0;
-            Check(_hits.Count(h => h.Card is { Collectible: true, Breakthrough: true }) == 5,
+            Check(_hits.Count(h => h.Card is { Collectible: true } c && CurrentDeck.Cards.Contains(c.Id)) == 5,
                 "all new collectibles visible for faction");
             Capture("gallery-" + Factions[i] + "-new");
             if (i == 1)
@@ -43,56 +43,33 @@ public partial class Front
                 yield return 0;
             }
         }
-        Click(285, 72);
+        Click(156, 316);
         yield return 0;
-        Check(!_showExpansion && _hits.Any(h => h.Card?.Id == "PF1_HERO_BLUE"), "browse base collection");
+        Check(_profile.Hero.Id == "PF1_HERO_BLUE" && _hits.Any(h => h.Card?.Id == "PF1_B01"), "browse base collection");
         Back();
         yield return 0;
         Click(230, 664);
         while (Age < .5f) yield return 0;
-        Check(_page == Page.DeckEditor && _showExpansion, "edit expansion preset");
+        Check(_page == Page.DeckEditor && _profile.Hero.Id == "PF1_HERO_BREACH", "edit expansion preset");
         Capture("deck-breakthrough");
         Click(563, 170);
         yield return 0;
         Check(!_hits.Any(h => h.Card?.Id == "PF1_WOLF"), "tokens cannot be added");
-        Click(1280, 345);
+        Click(156, 316);
         yield return 0;
-        Click(280, 72);
+        Click(1450, 409);
         yield return 0;
-        Click(130, 340);
-        yield return 0;
-        Check(_editCards.Contains("PF1_G01") && _editCards.Count == 30 &&
-            _hits.Any(h => h.Card is { Breakthrough: true } && h.Box.Position.X > 1100),
-            "combine collections with the whole deck still visible");
-        GameMatch.ValidateDeck(_editCards);
+        var deck = GameMatch.BuildDeck([.. _roster]);
+        Check(deck.Contains("PF1_G01") && !deck.Contains("PF1_G14") && deck.Contains("PF1_B15") &&
+            _hits.Any(h => h.Card?.Id == "PF1_HERO_MIRROR" && h.Box.Position.X > 1100),
+            "replace the whole green package without affecting the other two");
         Back();
         yield return 0;
         Click(940, 570);
         yield return 0;
 
         // Seed 7001 gives P1 the vanguard and Divided Tides, P2 the pack spell.
-        Click(242, 510);
-        while (Age < .8f) yield return 0;
-        Check(_mode == "hotseat" && Required == 2, "start breakthrough");
-        Click(101, 766, Lane(true, 0).GetCenter());
-        yield return 0;
-        Click(389, 766, Lane(true, 8).GetCenter());
-        yield return 0;
-        PrimaryAction();
-        yield return 0;
-        Click(800, 575);
-        yield return 0;
-        Click(101, 766, Lane(true, 0).GetCenter());
-        yield return 0;
-        Click(245, 766, Lane(true, 8).GetCenter());
-        yield return 0;
-        PrimaryAction();
-        yield return 0;
-        Click(800, 575);
-        while (Busy) yield return 0;
-        yield return 0;
-
-        Vector2 Held(string key) => _hits.Single(h => h.Source > 0 && h.Card?.Id == key).Box.GetCenter();
+        foreach (int step in DeployHotseatCorners()) yield return step;
         var horse = Held("PF1_R12");
         Click(horse.X, horse.Y, Lane(true, 4).GetCenter());
         while (Busy) yield return 0;
@@ -160,6 +137,7 @@ public partial class Front
         Deploy(1, 66, 8, 68, 6);
         Advance(3);
         Place(0, "G14", 2);
+        Place(0, "G24", 1);
         Place(0, "G13", 6);
         Place(1, "B12", 0);
         Place(1, "R13", 4);
@@ -173,12 +151,16 @@ public partial class Front
             "forecast summoned casualty and three attackers on one feeble guard");
         Capture("taunt");
         Step(1, new() { ["t"] = "pass" });
-        var wolf = _cues.Single(c => c.Kind == "unit_summoned");
+        var wolf = _cues.Single(c => c.Kind == "unit_summoned" && Face(c.Id).Id == "PF1_WOLF");
+        var bud = _cues.Single(c => c.Kind == "unit_summoned" && Face(c.Id).Id == "PF1_BUD");
         var strike = _cues.First(c => c.Kind == "struck");
         var armor = _cues.First(c => c.Kind == "armor_absorbed");
         var spill = _cues.First(c => c.Kind == "overflow");
         Check(wolf.End < strike.Begin && _cues.Any(c => c.Label == "穿刺" && c.Id == wolf.Id && c.Begin < strike.Begin)
             && armor.Begin <= spill.Begin, "combat cues follow trigger order");
+        Check(bud.Lane == wolf.Lane && bud.Begin >= _cues
+            .Where(c => c.Kind is "struck" or "unit_died" or "hero_died").Max(c => c.End),
+            "the post-combat bud must appear after the wolf dies and all strikes resolve");
         Advance(wolf.End + .1f);
         yield return 0;
         Capture("piercing");
@@ -189,6 +171,9 @@ public partial class Front
         Advance(spill.Begin - _elapsed + .14f);
         yield return 0;
         Capture("overflow");
+        Advance(bud.Begin - _elapsed + .22f);
+        yield return 0;
+        Capture("bud");
         Advance(4);
         Go(Page.Home);
     }

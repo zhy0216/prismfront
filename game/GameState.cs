@@ -47,8 +47,14 @@ public sealed partial class GameMatch
     public static JsonElement Enchantments { get; } = Bundle.GetProperty("enchantments");
     public static JsonElement Presets { get; } = LoadData("presets");
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
-    public const int DeckSize = 30, MaxCopies = 3, CardsPerHero = 10;
-    internal static readonly string[] Heroes = ["PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"];
+    public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 5, MaxCopies = 2;
+    public const int CardsPerHero = KindsPerHero * MaxCopies, DeckSize = HeroesPerDeck * CardsPerHero;
+    internal static readonly IReadOnlyDictionary<string, string> HeroColors = Cards.EnumerateObject()
+        .Where(c => c.Value.GetProperty("data").GetProperty("kind").ValueEquals("hero"))
+        .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("colors")[0].GetString()!);
+    private static readonly Dictionary<string, string> CardOwners = Cards.EnumerateObject()
+        .Where(c => c.Value.GetProperty("data").GetProperty("collectible").GetBoolean())
+        .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("hero").GetString()!);
     private static readonly string[] ZoneTypes = ["board", "hand", "deck", "graveyard", "secret", "weapon", "base", "fountain"];
 
     public JsonObject Rules { get; } = DefaultRules();
@@ -65,8 +71,8 @@ public sealed partial class GameMatch
           "actionSeconds": 30,
           "reconnectSeconds": 90,
           "heroes": {
-            "perDeck": 3, "deploySchedule": [2, 1], "respawnDelay": 1,
-            "allowDuplicates": false, "cardsPerHero": {{CardsPerHero}}
+            "perDeck": {{HeroesPerDeck}}, "deploySchedule": [2, 1], "respawnDelay": 1,
+            "allowDuplicates": false, "cardsPerHero": {{CardsPerHero}}, "kindsPerHero": {{KindsPerHero}}
           }
         }
         """)!.AsObject();
@@ -92,9 +98,24 @@ public sealed partial class GameMatch
     public object? Winner { get; private set; }
     private readonly List<(int Hero, int Slot)>[] _picks = [[], []];
 
-    public static void ValidateDeck(IReadOnlyList<string> deck) =>
-        CardValidator.ValidateDeck(deck, id => Cards.TryGetProperty(id, out var card)
-            && card.GetProperty("data").TryGetProperty("hero", out var hero) ? hero.GetString() : null, "牌组");
+    // A saved deck's card IDs are the single source of truth for its roster.
+    // First appearance (before the shuffle) fixes entity order for replays.
+    internal static string[] DeckHeroes(IReadOnlyList<string> deck) =>
+        CardValidator.ValidateDeck(deck, CardOwners.GetValueOrDefault, "牌组");
+
+    public static void ValidateDeck(IReadOnlyList<string> deck) => DeckHeroes(deck);
+
+    public static string[] BuildDeck(params string[] heroes)
+    {
+        if (heroes == null || heroes.Length != HeroesPerDeck || heroes.Distinct().Count() != HeroesPerDeck ||
+            heroes.Any(id => string.IsNullOrWhiteSpace(id) || !HeroColors.ContainsKey(id)))
+            throw new InvalidDataException($"请选择 {HeroesPerDeck} 名不同的英雄");
+        var deck = heroes.SelectMany(hero => CardOwners.Where(p => p.Value == hero)
+                .Select(p => p.Key).Order(StringComparer.Ordinal))
+            .SelectMany(id => Enumerable.Repeat(id, MaxCopies)).ToArray();
+        ValidateDeck(deck);
+        return deck;
+    }
 
     public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
         string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null)
@@ -102,10 +123,11 @@ public sealed partial class GameMatch
         _rng = new(seedValue);
         Initiative = firstPlayer is 0 or 1 ? firstPlayer : _rng.Next(2);
         Rules["initiative"] = initiativeMode;
-        if (deck != null) ValidateDeck(deck);
-        else deck = (Presets.TryGetProperty(preset, out var found) ? found : Presets.GetProperty("concentrated"))
+        deck ??= (Presets.TryGetProperty(preset, out var found) ? found : Presets.GetProperty("concentrated"))
             .Deserialize<string[]>()!;
         var opponent = Presets.TryGetProperty(opponentPreset, out var other) ? other.Deserialize<string[]>()! : deck;
+        var roster = DeckHeroes(deck);
+        var rivals = opponent == deck ? roster : DeckHeroes(opponent);
 
         // Seed consumption and ID allocation order are part of the replay format.
         for (int seat = 0; seat < 2; seat++)
@@ -124,7 +146,7 @@ public sealed partial class GameMatch
         }
         for (int seat = 0; seat < 2; seat++)
         {
-            foreach (var key in Heroes) Create(seat, key, "fountain").RespawnAt = 1;
+            foreach (var key in seat == 0 ? roster : rivals) Create(seat, key, "fountain").RespawnAt = 1;
             for (int i = 0; i < (int)Rules["deck"]!["startingHand"]!; i++) Draw(seat);
         }
         BeginRound();

@@ -123,30 +123,43 @@ public partial class Front
     {
         Click(230, 664);
         while (Age < .6f) yield return 0;
-        Check(_page == Page.DeckEditor && _editCards.SequenceEqual(CurrentDeck.Cards), "edit selected deck");
+        Check(_page == Page.DeckEditor && !DeckChanged && _roster.SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
+            "edit selected heroes");
         Capture("deck-editor");
-        Click(305, 326);
-        Check(_editCards.Count == 30, "faction cap");
-        Click(84, 481);
+        Click(1450, 316);
+        Click(1450, 316);
+        yield return 0;
+        Check(_roster.Count == 2, "a rapid click cannot remove the next row");
+        Click(974, 508);
+        yield return 0;
+        Check(!DeckChanged, "restoring the first hero keeps the original order");
+        Click(1450, 503);
         yield return 0;
         Click(1317, 814);
-        Check(_editCards.Count == 29 && _deckDialog == DeckDialog.None, "incomplete deck cannot be saved");
-        Click(184, 481);
+        Check(_roster.Count == 2 && _deckDialog == DeckDialog.None, "incomplete deck cannot be saved");
+        Click(915, 160);
         yield return 0;
-        Check(!DeckChanged && _editCards.SequenceEqual(CurrentDeck.Cards), "undo preserves initial order");
-        Click(84, 481);
+        Click(974, 508);
         yield return 0;
+        Check(!DeckChanged, "adding back the same hero restores the draft");
+        Click(220, 160);
+        yield return 0;
+        Click(360, 316);
+        yield return 0;
+        Check(!DeckChanged && _profile.Hero.Id == "PF1_HERO_FALCON", "inspect before replacing");
+        Capture("deck-replace");
+        Click(1450, 409);
+        yield return 0;
+        Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_BLUE"]) &&
+            !CurrentDeck.Cards.Contains("PF1_R18"), "two red heroes, draft isolated");
         Back();
         yield return 0;
         Check(_deckDialog == DeckDialog.Confirm, "discard confirmation");
         Back();
         yield return 0;
-        Click(355, 481);
-        yield return 0;
-        Check(_editCards.Contains("PF1_R07") && !CurrentDeck.Cards.Contains("PF1_R07"), "draft isolated");
         Click(561, 176);
         yield return 0;
-        Check(_editFaction == 1, "change faction");
+        Check(_profile.Hero.Faction == "green", "change faction");
         Capture("deck-green");
         Click(1317, 814);
         yield return 0;
@@ -163,6 +176,8 @@ public partial class Front
         yield return 0;
         Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == "烈焰前线", "saved and selected");
         var saved = CurrentDeck.Cards;
+        Check(saved.SequenceEqual(GameMatch.BuildDeck([.. _roster])) && saved.Count(id => id == "PF1_R18") == 2,
+            "save expands the three heroes into the correct thirty cards");
         Click(540, 594);
         yield return 0;
         Check(IsPreset, "cycle back to presets");
@@ -174,6 +189,11 @@ public partial class Front
         yield return 0;
         Check(!IsPreset && CurrentDeck.Cards != saved && CurrentDeck.Cards.SequenceEqual(saved), "reload from disk");
         Capture("deck-home");
+        Click(352, 720);
+        yield return 0;
+        Check(_page == Page.Gallery && _profile.Hero.Id == "PF1_HERO_FALCON", "open a custom hero from the menu");
+        Back();
+        yield return 0;
         Click(320, 441);
         yield return 0;
         var expected = new GameMatch(seedValue: _seed, deck: saved);
@@ -204,18 +224,85 @@ public partial class Front
         yield return 0;
         Click(1287, 74);
         yield return 0;
-        Check(_editCards.Count == 0, "new empty deck");
-        for (int i = 0; i < 4; i++)
+        Check(_roster.Count == 0, "new empty deck");
+        for (int i = 0; i < 3; i++)
         {
-            Click(135, 330);
+            Click(156 + 204 * i, 316);
+            yield return 0;
+            Click(974, 508);
             yield return 0;
         }
-        Check(_editCards.Count == GameMatch.MaxCopies, "copy limit");
+        Check(_roster.Count == 3 && _roster.Distinct().Count() == 3 &&
+            _roster.All(id => _library.Get(id).Faction == "red"), "three different same-color heroes");
+        Capture("deck-mono");
         Back();
         yield return 0;
         Click(940, 570);
         yield return 0;
         Check(_page == Page.Home && _deckIndex == 0, "discard returns to menu");
+    }
+
+    private Vector2 Held(string key) => _hits.Single(h => h.Source > 0 && h.Card?.Id == key).Box.GetCenter();
+
+    private IEnumerable<int> DeployHotseatCorners()
+    {
+        Click(242, 510);
+        while (Age < .8f) yield return 0;
+        Check(_mode == "hotseat" && Required == 2, "start three-hero hotseat");
+        Click(101, 766, Lane(true, 0).GetCenter());
+        yield return 0;
+        Click(389, 766, Lane(true, 8).GetCenter());
+        yield return 0;
+        PrimaryAction();
+        yield return 0;
+        Click(800, 575);
+        yield return 0;
+        Click(101, 766, Lane(true, 0).GetCenter());
+        yield return 0;
+        Click(245, 766, Lane(true, 8).GetCenter());
+        yield return 0;
+        PrimaryAction();
+        yield return 0;
+        Click(800, 575);
+        while (Busy) yield return 0;
+        yield return 0;
+    }
+
+    private IEnumerable<int> ExerciseFrostfire()
+    {
+        yield return 0;
+        Click(466, 664);
+        yield return 0;
+        Click(1140, 250);
+        yield return 0;
+        Check(CurrentDeck.Name == "霜火" && _homeHeroes[2].Id == "PF1_HERO_FROST", "select the fifth preset");
+        _seed = 61;
+        foreach (int step in DeployHotseatCorners()) yield return step;
+        _seed = 7001;
+        var enemy = Lane(false, 0).GetCenter();
+        foreach (string key in new[] { "PF1_B25", "PF1_R25" })
+        {
+            var spell = Held(key);
+            Click(spell.X, spell.Y);
+            while (Busy) yield return 0;
+            yield return 0;
+            Check(MyPrompt, "choose a frostfire target");
+            _GuiInput(new InputEventMouseMotion { Position = enemy });
+            yield return 0;
+            if (key == "PF1_R25")
+            {
+                Check(_forecast!.BaseDamage[1] == 2, "preview the extra burn from frost");
+                Capture("frostfire");
+            }
+            Click(enemy.X, enemy.Y);
+            if (key == "PF1_R25") break;
+            while (Busy) yield return 0;
+            yield return 0;
+            Check(_quick && !_handover && Seat == 0 && CanPass, "quick stun allows the follow-up");
+        }
+        Check(_handover && Seat == 1 && (int)Entity((int)View["players"]![1]!["baseId"]!)["damage"]! == 2,
+            "hand over only after both spells");
+        Go(Page.Home);
     }
 
     private IEnumerable<int> ExerciseSpellEffects()
@@ -293,20 +380,43 @@ public partial class Front
         while (Age < .88f) yield return 0;
         Check(_page == Page.Gallery, "gallery");
         Capture("gallery");
-        Click(320, 361);
+        Click(360, 665);
         yield return 0;
-        Check(_detail != null, "inspect card");
+        Check(_detail?.HeroId == _profile.Hero.Id, "inspect exclusive card");
         Capture("detail");
         Back();
         yield return 0;
-        Click(800, 160);
+        Click(1331, 722);
         yield return 0;
-        Check(_faction == 1, "green gallery");
+        Check(_profile.Hero.Id == "PF1_HERO_GREEN", "navigate to suggested partner");
         Capture("gallery-green");
-        Click(1025, 160);
+        Click(972, 316);
         yield return 0;
-        Check(_faction == 2, "blue gallery");
+        Click(1345, 636);
+        yield return 0;
+        Check(_detail?.Id == "PF1_BUD", "inspect budling");
+        Back();
+        yield return 0;
+        Click(915, 160);
+        yield return 0;
+        Check(_profile.Hero.Faction == "blue", "blue gallery");
         Capture("gallery-blue");
+        var viewed = new HashSet<string>();
+        for (int color = 0; color < Factions.Length; color++)
+        {
+            Click(220 + color * 344, 160);
+            yield return 0;
+            for (int i = 0; i < 5; i++)
+            {
+                Click(156 + i * 204, 316);
+                yield return 0;
+                Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 5, "five exclusive cards visible");
+                viewed.Add(_profile.Hero.Id);
+                foreach (var hit in _hits.Where(h => h.Card is { Hero: false })) viewed.Add(hit.Card!.Id);
+                Capture("hero-" + _profile.Hero.Id);
+            }
+        }
+        Check(viewed.SetEquals(_library.All.Keys), "every hero, card and token reachable");
         Back();
         yield return 0;
         Click(320, 441);
@@ -407,6 +517,7 @@ public partial class Front
         Go(Page.Home);
         foreach (int step in ExerciseSpellEffects()) yield return step;
         foreach (int step in ExerciseBreakthrough()) yield return step;
+        foreach (int step in ExerciseFrostfire()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
         foreach (var replay in _replays[0])
         {

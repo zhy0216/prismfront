@@ -8,6 +8,9 @@ public static class RulesTests
     {
         LegacyRandomStream();
         DeckConstruction();
+        HeroRosters();
+        SharedColorUnlocks();
+        StarterHands();
         HiddenInformation();
         DeploymentAndGates();
         ShiftAndInitiative();
@@ -81,13 +84,12 @@ public static class RulesTests
         {
             var cards = preset.Value.EnumerateArray().Select(v => v.GetString()!).ToArray();
             GameMatch.ValidateDeck(cards);
-            Check(cards.Length == 30 && cards.GroupBy(key => key).All(g => g.Count() <= 3), preset.Name);
+            Check(cards.Length == 30 && cards.GroupBy(key => key).All(g => g.Count() == 2), preset.Name);
             var heroes = cards.GroupBy(key => GameMatch.Cards.GetProperty(key).GetProperty("data").GetProperty("hero").GetString());
             Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10), "per-hero quota");
         }
 
-        var deck = GameMatch.Presets.GetProperty("concentrated").EnumerateArray().Select(v => v.GetString()!).ToArray();
-        deck[9] = "PF1_R11";
+        var deck = GameMatch.BuildDeck("PF1_HERO_FROST", "PF1_HERO_GREEN", "PF1_HERO_RED").Reverse().ToArray();
         var game = new GameMatch(deck: deck);
         for (int seat = 0; seat < 2; seat++)
         {
@@ -103,11 +105,97 @@ public static class RulesTests
         }
         InvalidDeck(deck[..^1]);
         InvalidDeck([.. deck, "PF1_R11"]);
-        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R01", "PF1_B01" })
+        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R02", "PF1_B01", "PF1_BUD" })
         {
             deck[9] = id!;
             InvalidDeck(deck);
         }
+        deck[8] = deck[9] = "PF1_R04";
+        InvalidDeck(deck); // Same color and two copies, but a fourth owner.
+    }
+
+    private static void HeroRosters()
+    {
+        var heroes = GameMatch.Cards.EnumerateObject().Where(c => c.Value.GetProperty("data")
+            .GetProperty("kind").ValueEquals("hero")).Select(c => c.Name).ToArray();
+        var presets = GameMatch.Presets.EnumerateObject().Select(p =>
+            p.Value.EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
+        Check(heroes.Length == 15 && presets.SelectMany(GameMatch.DeckHeroes).Order().SequenceEqual(heroes.Order()),
+            "the five starter decks feature every hero once");
+        Check(presets.All(d => GameMatch.BuildDeck(GameMatch.DeckHeroes(d)).SequenceEqual(d)),
+            "selecting preset heroes recreates the exact preset order");
+        int tested = 0;
+        for (int a = 0; a < heroes.Length; a++)
+        for (int b = a + 1; b < heroes.Length; b++)
+        for (int c = b + 1; c < heroes.Length; c++)
+        {
+            string[] roster = [heroes[a], heroes[b], heroes[c]];
+            var deck = GameMatch.BuildDeck(roster);
+            var match = new GameMatch(deck: deck, seedValue: tested++, opponentPreset: "frostfire");
+            string[] Fountain(int seat) => match.Zones[$"p{seat}:fountain"].Select(id => match.Entities[id].CardId).ToArray();
+            Check(Fountain(0).SequenceEqual(roster) &&
+                Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_SPRING", "PF1_HERO_FROST"]),
+                "each seat deploys only its own heroes");
+            Check(deck.Length == 30 && deck.Distinct().Count() == 15 && deck.GroupBy(id => id).All(g => g.Count() == 2)
+                && roster.All(hero => deck.Count(id => GameMatch.Cards.GetProperty(id).GetProperty("data")
+                    .GetProperty("hero").ValueEquals(hero)) == 10), "five unique pairs per hero");
+        }
+        Check(tested == 455, "every possible roster");
+        foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],
+            [heroes[0], heroes[1], "UNKNOWN"], [heroes[0], heroes[1], "PF1_G01"] })
+        {
+            try { GameMatch.BuildDeck(invalid); }
+            catch (InvalidDataException) { continue; }
+            throw new InvalidOperationException("accepted invalid heroes");
+        }
+    }
+
+    // The guide supplies a seed for trying each lineup with the relevant cards in hand.
+    private static void StarterHands()
+    {
+        static GameMatch Open(string preset, int seed, params string[] cards)
+        {
+            var game = new GameMatch(preset, seed);
+            var hand = game.Zones["p0:hand"].Select(id => game.Entities[id].CardId).ToList();
+            Check(cards.All(code => hand.Remove("PF1_" + code)), $"{preset} example starting hand");
+            return game;
+        }
+        Open("concentrated", 1377, "R01", "R01", "G04", "R17");
+        Open("spread", 23, "B21", "B20", "R20");
+        Open("mixed", 142, "R06", "G10", "G11");
+        Open("breakthrough", 55, "G17", "R16", "B13");
+        var game = Open("frostfire", 61, "R25", "B25", "G24");
+        Apply(game, 0, Deploy((63, 0), (65, 8)));
+        Apply(game, 1, Deploy((66, 0), (67, 8)));
+        int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
+        Apply(game, 0, Play(Held("B25")));
+        Apply(game, 0, Respond(66));
+        Check(game.Priority == 0 && game.Entities[66].Flags.Contains("stunned"), "quick frost keeps priority");
+        Apply(game, 0, Play(Held("R25")));
+        Apply(game, 0, Respond(66));
+        Check(game.Priority == 1 && game.Players[0].Crystals == 1 && game.Entities[66].Damage == 3 &&
+            game.Entities[game.Players[1].BaseId].Damage == 2, "four-crystal frostfire opening");
+    }
+
+    private static void SharedColorUnlocks()
+    {
+        var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_STAR"));
+        Apply(game, 0, Deploy((63, 0), (65, 8)));
+        Apply(game, 1, Deploy((66, 0), (68, 8)));
+        // The falcon is still in the fountain. The Khan unlocks all red cards.
+        var bird = game.Create(0, "PF1_R18", "hand");
+        Apply(game, 0, Play(bird.Id, 2));
+        Pass(game);
+        Pass(game);
+        Check(game.Entities[63].RespawnAt == 3, "khan defeated");
+        Apply(game, 0, Deploy((64, 3)));
+        Apply(game, 1, Deploy((67, 3)));
+        Check(game.Entities[64].ArmorLeft == 1, "falcon deploys with printed armor");
+        Apply(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 5));
+        Pass(game);
+        game.Entities[64].Damage = game.Entities[64].Tags["health"];
+        game.Deaths();
+        Reject(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 4), "color_locked");
     }
 
     private static void HiddenInformation()

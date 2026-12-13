@@ -17,6 +17,7 @@ public static partial class EffectsTests
         DrawAndGrowthUseTheirDeclaredTiming();
         DiagonalAttackCanBeSilenced();
         Breakthrough();
+        HeroCards();
     }
 
     private static void Check(bool ok, string reason)

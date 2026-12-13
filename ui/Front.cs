@@ -12,10 +12,10 @@ public partial class Front : Control
     private MatchSession _session = null!;
     private LineEdit _address = null!;
     private string _mode = "", _notice = "";
-    private int _deckIndex, _seed, _faction;
-    private static readonly string[] Presets = ["concentrated", "spread", "mixed", "breakthrough"];
-    private static readonly string[] DeckNames = ["疾袭", "万象", "均衡", "破阵"];
-    private static readonly string[] DeckNotes = ["低费快攻", "广域铺场", "攻守兼备", "新卡体验"];
+    private int _deckIndex, _seed;
+    private static readonly string[] Presets = ["concentrated", "spread", "mixed", "breakthrough", "frostfire"];
+    private static readonly string[] DeckNames = ["疾袭", "万象", "均衡", "破阵", "霜火"];
+    private static readonly string[] DeckNotes = ["邻位快攻", "沉默包抄", "攻城决斗", "狼群集火", "冰火连击"];
     private static readonly string[] Factions = ["red", "green", "blue"];
     private static readonly string[] FactionNames = ["燎火汗庭", "翠冠议会", "折光学府"];
     private float _clock, _entered, _noticeUntil;
@@ -136,7 +136,7 @@ public partial class Front : Control
         _detail = null;
         _notice = "";
         _address.Visible = page == Page.Online;
-        if (page == Page.Gallery) _showExpansion = CurrentDeck.Cards.Any(id => _library.Get(id).Breakthrough);
+        if (page == Page.Gallery) BrowseHeroes(CurrentDeck);
         if (page == Page.Replays)
         {
             string folder = ProjectSettings.GlobalizePath("user://matches");
@@ -277,8 +277,7 @@ public partial class Front : Control
             case Page.Home: Home(); break;
             case Page.Online: case Page.Waiting: Online(); break;
             case Page.Guide: Guide(); break;
-            case Page.Gallery: Gallery(); break;
-            case Page.DeckEditor: DeckEditor(); break;
+            case Page.Gallery: case Page.DeckEditor: HeroBrowser(); break;
             case Page.Replays: ReplayList(); break;
             case Page.Match: Battle(); break;
         }

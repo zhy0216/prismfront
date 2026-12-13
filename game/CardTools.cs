@@ -71,7 +71,14 @@ public static class CardTools
         var selected = new JsonObject();
         var attachments = new JsonObject();
         var texts = new JsonObject();
-        foreach (var id in ids.Distinct())
+        IEnumerable<string> WithExclusiveCards(string id)
+        {
+            yield return id;
+            if ((string?)bundle["cards"]?[id]?["data"]?["kind"] != "hero") yield break;
+            foreach (var (key, entry) in bundle["cards"]!.AsObject())
+                if ((string?)entry?["data"]?["hero"] == id) yield return key;
+        }
+        foreach (var id in ids.SelectMany(WithExclusiveCards).Distinct())
         {
             if (bundle["cards"]?[id] is JsonObject card)
             {

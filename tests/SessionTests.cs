@@ -91,7 +91,7 @@ internal static class SessionTests
         using var host = new Peer();
         using var guest = new Peer();
         string address = $"127.0.0.1:{port}";
-        var deck = GameMatch.Presets.GetProperty("spread").Deserialize<string[]>()!.Reverse().ToArray();
+        var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_SUN", "PF1_HERO_FROST").Reverse().ToArray();
         var expected = new GameMatch(seedValue: 123, deck: deck);
         host.Session.Start("host", "spread", 123, address, deck);
         Array.Clear(deck); // Editing the source must not change the game or its recording.
