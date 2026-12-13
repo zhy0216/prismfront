@@ -34,8 +34,8 @@ internal static class BotTests
         var game = Start("B02", "B07", "G01");
         var plan = Choose(game);
         Check(JsonNode.DeepEquals(plan, Choose(game)), "seeded deployment");
-        Check(plan["picks"]!.AsArray().All(p => game.Entities[(int)p!["hero"]!].CardId != "PF1_HERO_RED"),
-            "unlock both colors in hand");
+        Check(plan["picks"]!.AsArray().Select(p => (int)p!["hero"]!).SequenceEqual([63, 64]),
+            "bot follows deployment order even with blue cards in hand");
         Check(Enumerable.Range(1, 6).Any(seed => !JsonNode.DeepEquals(plan, Choose(game, seed))),
             "different seeds vary deployment");
 
@@ -43,8 +43,11 @@ internal static class BotTests
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
         foreach (string code in new[] { "R01", "R03", "R04", "R18", "B17" })
             game.Create(0, "PF1_" + code, "hand");
-        Check(Choose(game)["picks"]!.AsArray().Any(p => game.Entities[(int)p!["hero"]!].CardId == "PF1_HERO_STAR"),
-            "a second red hero does not unlock extra red cards");
+        Check(Choose(game)["picks"]!.AsArray().Select(p => (int)p!["hero"]!).SequenceEqual([63, 64]),
+            "both red heroes deploy before the star hero");
+        var partial = MatchBot.CompleteDeployment(game.View(0), game.Legal(0), new Dictionary<int, int> { [5] = 64 });
+        Check(partial.Count == 2 && partial.Any(p => (int)p!["hero"]! == 64 && (int)p["slot"]! == 5) &&
+            partial.Any(p => (int)p!["hero"]! == 63 && (int)p["slot"]! != 5), "fill around a retained second hero");
 
         game = Position("R09", "G04");
         int enemyBase = game.Players[1].BaseId;

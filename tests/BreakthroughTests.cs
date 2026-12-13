@@ -29,7 +29,7 @@ public static partial class EffectsTests
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "every lesson step is explained and projected for the viewer");
             var battles = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "combat_began")).ToList();
-            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 11,
+            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 10,
                 "demo first combat matches the caption");
             var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
             Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([2, 5]),
@@ -49,9 +49,10 @@ public static partial class EffectsTests
     }
 
     // Mirrored heroes leave the interior seven slots free for the effect under test.
-    private static GameMatch Field(int first = 0, int secondHero = 2)
+    private static GameMatch Field(int first = 0, bool green = false)
     {
-        var game = new GameMatch("breakthrough", firstPlayer: first);
+        var game = new GameMatch("breakthrough", firstPlayer: first, deck: green ?
+            GameMatch.BuildDeck("PF1_HERO_BREACH", "PF1_HERO_MOON", "PF1_HERO_MIRROR") : null);
         for (int side = 0; side < 2; side++)
         {
             var heroes = game.Zones[$"p{side}:fountain"];
@@ -59,7 +60,7 @@ public static partial class EffectsTests
             {
                 ["t"] = "deploy", ["picks"] = new JsonArray(
                     new JsonObject { ["hero"] = heroes[0], ["slot"] = 0 },
-                    new JsonObject { ["hero"] = heroes[secondHero], ["slot"] = 8 })
+                    new JsonObject { ["hero"] = heroes[1], ["slot"] = 8 })
             });
         }
         return game;
@@ -200,7 +201,7 @@ public static partial class EffectsTests
 
     private static void PackDeployment()
     {
-        var game = Field(secondHero: 1);
+        var game = Field(green: true);
         Place(game, "G09", 0, 2);
         var spell = game.Create(0, "PF1_G17", "hand");
         game.EventLog.Clear();
@@ -217,7 +218,7 @@ public static partial class EffectsTests
         game.Effects.Expire(game, "end_of_round");
         Check(pups.All(id => game.Entities[id].Tags["atk"] == 3), "team buff expires independently of aura");
 
-        game = Field(secondHero: 1);
+        game = Field(green: true);
         foreach (int i in Enumerable.Range(1, 6)) Place(game, "G13", 0, i);
         var pack = Play(game, "G17");
         Check(pack.Count(e => (string?)e!["cardId"] == "PF1_WOLF") == 1 && !game.Slots[0].Contains(null),

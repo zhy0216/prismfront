@@ -10,7 +10,7 @@ namespace Prismfront;
 internal sealed class RoomTransport : IDisposable
 {
     public const int DefaultPort = 27355;
-    private const int Protocol = 1, HandshakeMs = 8000, RetryMs = 1000;
+    private const int Protocol = GameMatch.RulesVersion, HandshakeMs = 8000, RetryMs = 1000;
     private static long Now => System.Environment.TickCount64;
 
     public event Action? Ready;

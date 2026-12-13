@@ -33,6 +33,9 @@ public sealed partial class GameMatch
                     continue;
                 }
                 var e = Entities[id];
+                // Keep future debuts out of both lineups. Counts still include
+                // their allocated IDs for deterministic summon previews.
+                if (e.PlayOrder == 0 && e.RespawnAt > Round) continue;
                 visible.Add(id);
                 entities[id.ToString()] = new JsonObject
                 {
@@ -149,7 +152,7 @@ public sealed partial class GameMatch
             foreach (var move in shifts.OfType<JsonObject>())
                 actions.Add(new JsonObject { ["t"] = "shift", ["legal"] = true, ["intent"] = move.DeepClone() });
         }
-        var (available, required) = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : (Array.Empty<int>(), 0);
+        int[] available = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : [];
         return new()
         {
             ["player"] = seat,
@@ -157,7 +160,7 @@ public sealed partial class GameMatch
             ["shift"] = shifts,
             ["pass"] = pass,
             ["actions"] = actions,
-            ["deploy"] = new JsonObject { ["required"] = required, ["heroes"] = Json(available) }
+            ["deploy"] = new JsonObject { ["required"] = available.Length, ["heroes"] = Json(available) }
         };
     }
 }

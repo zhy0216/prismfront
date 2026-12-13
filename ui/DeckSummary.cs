@@ -23,7 +23,7 @@ public partial class Front
         var shortHero = _roster.FirstOrDefault(h => _composition.Total(h) < GameMatch.CardsPerHero);
         string hint = shortHero != null
             ? $"{_library.Get(shortHero).Name}还缺 {GameMatch.CardsPerHero - _composition.Total(shortHero)} 张专属卡"
-            : replacing ? $"选择一位英雄换成{_profile.Hero.Name}" : ready ? "每位英雄 10 张   ·   同名最多 3 张" :
+            : replacing ? $"选择一位英雄换成{_profile.Hero.Name}" : ready ? "拖动英雄名换位   ·   前两位首轮部署" :
                 $"还需选择 {GameMatch.HeroesPerDeck - _roster.Count} 位英雄";
         if (_pendingCopy != null) hint = $"换入{_pendingCopy.Name}   ·   请选择换出的牌";
         Text(hint, x, 771, 18, _pendingCopy != null ? Aqua : shortHero != null ? Coral : Mist, false, 388);
@@ -33,7 +33,7 @@ public partial class Front
     private void DeckGroup(int index, bool replacing)
     {
         var box = HeroGroupBox(index);
-        bool dropping = _drag && _pressed?.Card?.Hero == true && box.HasPoint(_pointer);
+        bool dropping = _drag && _pressed?.Card is { Hero: true } held && box.HasPoint(_pointer) && HeroDropIndex(held) >= 0;
         if (index >= _roster.Count)
         {
             bool canAdd = !_roster.Contains(_profile.Hero.Id);
@@ -58,9 +58,10 @@ public partial class Front
         var header = new Rect2(box.Position, new(box.Size.X, 40));
         Panel(header, Alpha(hero.Tint, active ? .14f : .08f), default, 7);
         DrawTextureRectRegion(hero.Art, new(1131, y - 16, 32, 32), hero.Region);
-        Text(hero.Name, 1241, y - 1, 20, Ivory, width: 138);
-        Text($"{total} / {GameMatch.CardsPerHero}", 1365, y - 1, 18, total == GameMatch.CardsPerHero ? hero.Tint : Coral, false);
-        _hits.Add(new(header, () => _profile = member, hero));
+        Text(hero.Name, 1220, y - 1, 19, Ivory, width: 112);
+        Text(index < 2 ? "首轮" : "次轮", 1306, y - 1, 16, index < 2 ? Gold : Mist, false);
+        Text($"{total} / {GameMatch.CardsPerHero}", 1373, y - 1, 18, total == GameMatch.CardsPerHero ? hero.Tint : Coral, false);
+        _hits.Add(new(header, () => _profile = member, hero, DeckDrag: true));
         string? candidate = replacing ? _profile.Hero.Id : null;
         Button(new(1421, y - 17, 89, 33), replacing ? "替换" : "移除",
             () => ChangeHero(index, candidate), replacing, size: 17);
@@ -137,10 +138,15 @@ public partial class Front
 
     // Compute both previews and drops from geometry. A fast drag can finish
     // before the next draw, and the pointer can be over a row's +/- controls.
-    private int HeroDropIndex()
+    private int HeroDropIndex(Card hero)
     {
+        int from = _roster.IndexOf(hero.Id);
         for (int i = 0; i < GameMatch.HeroesPerDeck; i++)
-            if (HeroGroupBox(i).HasPoint(_pointer)) return Math.Min(i, _roster.Count);
+        {
+            if (!HeroGroupBox(i).HasPoint(_pointer)) continue;
+            if (from >= 0 && (from == i || i >= _roster.Count)) return -1;
+            return Math.Min(i, _roster.Count);
+        }
         return -1;
     }
 
@@ -164,7 +170,7 @@ public partial class Front
 
     private void DropDeckCard(Card card)
     {
-        if (card.Hero && HeroDropIndex() is int index and >= 0)
+        if (card.Hero && HeroDropIndex(card) is int index and >= 0)
             ChangeHero(index, card.Id);
         else if (!card.Hero && ExchangeCard(card) is { } outgoing)
             _composition.Exchange(card.HeroId!, card.Id, outgoing.Id);
@@ -181,7 +187,10 @@ public partial class Front
         var card = _pressed!.Card!;
         if (card.Hero)
         {
-            int index = HeroDropIndex();
+            int index = HeroDropIndex(card);
+            if (_roster.Contains(card.Id))
+                return index >= 0
+                    ? $"与{_library.Get(_roster[index]).Name}交换部署顺序" : "拖到另一位队内英雄上换位";
             return index < 0 ? "拖至右侧空位加入，拖至已有英雄直接替换" :
                 index < _roster.Count ? $"用{card.Name}替换{_library.Get(_roster[index]).Name}" : $"加入{card.Name}";
         }

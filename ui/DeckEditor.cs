@@ -88,7 +88,7 @@ public partial class Front
                 Text("已入队", box.End.X - 28, box.Position.Y + 21, 16, Aqua);
             }
             Text(profile.Theme, x, 446, 20, selected ? hero.Tint : Mist);
-            _hits.Add(new(hit, () => _profile = profile, profile.Hero, DeckDrag: edit && !_roster.Contains(profile.Hero.Id)));
+            _hits.Add(new(hit, () => _profile = profile, profile.Hero, DeckDrag: edit));
         }
 
         Panel(new(60, 479, 1008, 57), Alpha(Ink, .84f), Alpha(hero.Tint, .54f), 9);

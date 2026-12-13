@@ -182,28 +182,21 @@ public sealed partial class GameMatch
             if (Winner != null) return;
         }
 
-        for (int seat = 0; seat < 2; seat++) Deployed[seat] = Deployment(seat).Required == 0;
+        for (int seat = 0; seat < 2; seat++) Deployed[seat] = Deployment(seat).Length == 0;
         Phase = Deployed.All(done => done) ? "actions" : "deploy";
         Effects.Event(this, "round_began");
     }
 
-    private (int[] Heroes, int Required) Deployment(int seat)
-    {
-        int[] ready = Zones[$"p{seat}:fountain"].Where(id => Entities[id].RespawnAt <= Round).ToArray();
-        int returning = ready.Count(id => Entities[id].PlayOrder > 0);
-        // Cumulative unlocks let a debut deferred by a full row use the next
-        // available slot. Returning heroes do not consume a first appearance.
-        var heroes = Rules["heroes"]!;
-        int unlocked = heroes["deploySchedule"]!.AsArray().Take(Round).Sum(n => (int)n!);
-        int locked = Math.Max(0, (int)heroes["perDeck"]! - unlocked);
-        int count = Math.Max(returning, ready.Length - locked);
-        return (ready, Math.Min(count, Slots[seat].Count(id => id == null)));
-    }
+    // The fountain starts in deck order. Fallen heroes rejoin at the back.
+    // A full row defers the remaining heroes without losing their place.
+    private int[] Deployment(int seat) => Zones[$"p{seat}:fountain"]
+        .Where(id => Entities[id].RespawnAt <= Round)
+        .Take(Slots[seat].Count(id => id == null)).ToArray();
 
     private string? Deploy(int seat, JsonArray? picks)
     {
-        var (available, required) = Deployment(seat);
-        if (picks == null || picks.Count != required) return "invalid_choice";
+        var available = Deployment(seat);
+        if (picks == null || picks.Count != available.Length) return "invalid_choice";
         var placements = new List<(int Hero, int Slot)>();
         foreach (var node in picks)
         {
@@ -215,6 +208,8 @@ public sealed partial class GameMatch
             if (placements.Any(p => p.Hero == hero || p.Slot == slot)) return "slot_occupied";
             placements.Add((hero, slot));
         }
+        // Swapping positions or reversing a packet must not reorder triggers.
+        placements.Sort((a, b) => Array.IndexOf(available, a.Hero).CompareTo(Array.IndexOf(available, b.Hero)));
         _picks[seat] = placements;
         Deployed[seat] = true;
         if (Deployed.Contains(false)) return null;

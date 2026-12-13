@@ -51,6 +51,7 @@ public partial class MatchSession : Node
             _record = new()
             {
                 ["bundleId"] = GameMatch.BundleId,
+                ["rulesVersion"] = GameMatch.RulesVersion,
                 ["seed"] = seed,
                 ["intents"] = new JsonArray()
             };

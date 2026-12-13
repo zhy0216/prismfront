@@ -249,18 +249,16 @@ public partial class Front
         return 1;
     }
 
-    private Rect2 RackMotion(int id, bool hero, Rect2 dest)
+    private Rect2 RackMotion(int id, Rect2 dest)
     {
         if (!Busy || _previous?.Seat != Seat) return dest;
         float elapsed = DeploymentStage ? _elapsed - (_cues.Find(c => c.Kind == "round_began")?.Begin ?? 0) : _elapsed;
         if (elapsed >= .27f) return dest;
-        string name = hero ? "fountain" : "hand";
-        var row = _previous.View["zones"]![$"p{Seat}:{name}"]!.AsArray();
+        var row = _previous.View["zones"]![$"p{Seat}:hand"]!.AsArray();
         for (int i = 0; i < row.Count; i++)
             if ((int)row[i]! == id)
             {
-                var origin = !Watching && (string?)_previous.View["phase"] == "deploy"
-                    ? DeploymentCardBox(hero, i, row.Count) : RackBox(hero, i, row.Count);
+                var origin = HandBox(i, row.Count);
                 float t = Ease(elapsed / .27f);
                 return Center(origin.GetCenter().Lerp(dest.GetCenter(), t), origin.Size.Lerp(dest.Size, t));
             }
@@ -437,7 +435,8 @@ public partial class Front
                 string zone = face.Hero ? "fountain" : "hand";
                 var row = _previous.View["zones"]![$"p{Seat}:{zone}"]!.AsArray();
                 for (int i = 0; i < row.Count; i++)
-                    if ((int)row[i]! == id) start = RackBox(face.Hero, i, row.Count).GetCenter();
+                    if ((int)row[i]! == id)
+                        start = (face.Hero ? PortraitBox(true, i, row.Count) : HandBox(i, row.Count)).GetCenter();
             }
             at = ArcPoint(start, dest, -26, Ease(t));
         }
@@ -477,9 +476,9 @@ public partial class Front
         Shards(rect.GetCenter(), card.Tint, fade);
         if (card.Hero && t > .36f)
         {
-            var heroes = Zone(Seat, "fountain");
+            var heroes = Zone(mine ? Seat : 1 - Seat, "fountain");
             int index = Array.IndexOf(heroes, cue.Id);
-            var dest = index < 0 ? new Vector2(800, 0) : RackBox(true, index, heroes.Length).GetCenter();
+            var dest = index < 0 ? new Vector2(800, 0) : PortraitBox(mine, index, heroes.Length).GetCenter();
             Trail(rect.GetCenter(), dest, mine ? -110 : 80, card.Tint, (t - .36f) / .64f);
         }
     }

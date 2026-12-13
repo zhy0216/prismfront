@@ -135,7 +135,7 @@ public static class RulesTests
             var match = new GameMatch(deck: deck, seedValue: tested++, opponentPreset: "frostfire");
             string[] Fountain(int seat) => match.Zones[$"p{seat}:fountain"].Select(id => match.Entities[id].CardId).ToArray();
             Check(Fountain(0).SequenceEqual(roster) &&
-                Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_SPRING", "PF1_HERO_FROST"]),
+                Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_SPRING"]),
                 "each seat deploys only its own heroes");
             Check(deck.Length == 30 && deck.Distinct().Count() == 12 && roster.All(hero =>
                 GameMatch.ExclusiveCards(hero).Select(id => deck.Count(c => c == id)).SequenceEqual([3, 3, 3, 1, 0])),
@@ -166,7 +166,7 @@ public static class RulesTests
         Open("mixed", 142, "R06", "G10", "G11");
         Open("breakthrough", 55, "G17", "R16", "B13");
         var game = Open("frostfire", 61, "R25", "B25", "G24");
-        Apply(game, 0, Deploy((63, 0), (65, 8)));
+        Apply(game, 0, Deploy((63, 0), (64, 8)));
         Apply(game, 1, Deploy((66, 0), (67, 8)));
         int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
         Apply(game, 0, Play(Held("B25")));
@@ -180,21 +180,21 @@ public static class RulesTests
 
     private static void SharedColorUnlocks()
     {
-        var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_STAR"));
-        Apply(game, 0, Deploy((63, 0), (65, 8)));
-        Apply(game, 1, Deploy((66, 0), (68, 8)));
+        var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_FALCON"));
+        Apply(game, 0, Deploy((63, 0), (64, 8)));
+        Apply(game, 1, Deploy((66, 0), (67, 8)));
         // The falcon is still in the fountain. The Khan unlocks all red cards.
         var bird = game.Create(0, "PF1_R18", "hand");
         Apply(game, 0, Play(bird.Id, 2));
         Pass(game);
         Pass(game);
         Check(game.Entities[63].RespawnAt == 3, "khan defeated");
-        Apply(game, 0, Deploy((64, 3)));
-        Apply(game, 1, Deploy((67, 3)));
-        Check(game.Entities[64].ArmorLeft == 1, "falcon deploys with printed armor");
+        Apply(game, 0, Deploy((65, 3)));
+        Apply(game, 1, Deploy((68, 3)));
+        Check(game.Entities[65].ArmorLeft == 1, "falcon deploys with printed armor");
         Apply(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 5));
         Pass(game);
-        game.Entities[64].Damage = game.Entities[64].Tags["health"];
+        game.Entities[65].Damage = game.Entities[65].Tags["health"];
         game.Deaths();
         Reject(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 4), "color_locked");
     }
@@ -226,7 +226,18 @@ public static class RulesTests
     private static void DeploymentAndGates()
     {
         var game = new GameMatch();
-        Check((int)game.Legal(0)["deploy"]!["required"]! == 2, "initial quota");
+        var opening = game.Legal(0)["deploy"]!;
+        Check((int)opening["required"]! == 2 && JsonNode.DeepEquals(opening["heroes"], new JsonArray(63, 64)),
+            "offer only the first two heroes in deck order");
+        foreach (int seat in new[] { 0, 1 })
+        {
+            var view = game.View(seat);
+            Check(JsonNode.DeepEquals(view["zones"]!["p0:fountain"], new JsonArray(63, 64)) &&
+                JsonNode.DeepEquals(view["zones"]!["p1:fountain"], new JsonArray(66, 67)) &&
+                view["entities"]!["65"] == null && view["entities"]!["68"] == null,
+                "neither lineup shows a future debut");
+        }
+        Reject(game, 0, Deploy((63, 0), (65, 1)), "wrong_zone");
         Reject(game, 0, Deploy((63, 0)), "invalid_choice");
         Reject(game, 0, Deploy((63, -1), (64, 1)), "invalid_slot");
         Reject(game, 0, Deploy((63, 0), (63, 1)), "slot_occupied");
@@ -237,7 +248,7 @@ public static class RulesTests
         plan["picks"]![0]!["slot"] = 7;
         Check(game.View(0)["slots"]![1]!.AsArray().All(id => id == null), "no early reveal");
         Reject(game, 1, plan, "invalid_choice");
-        var reveal = Apply(game, 0, Deploy((63, 0), (64, 1)));
+        var reveal = Apply(game, 0, Deploy((64, 1), (63, 0)));
         Check(reveal.Select(e => (int)e!["target"]!).SequenceEqual([63, 64, 66, 67])
             && game.Slots[1][0] == 66, "atomic, deterministic reveal");
         Reject(game, 1, Play(36, 8), "wrong_player");
@@ -304,6 +315,9 @@ public static class RulesTests
         Check(game.Entities[63].RespawnAt == 3 && game.Entities[66].RespawnAt == 3
             && game.Entities[64].Damage == 4, "simultaneous deaths and surviving damage");
         Check(game.Priority == 1 && game.Players[0].Crystals == 6, "round two initiative and refill");
+        Check(JsonNode.DeepEquals(game.Legal(0)["deploy"]!["heroes"], new JsonArray(65)) &&
+            JsonNode.DeepEquals(game.View(0)["zones"]!["p0:fountain"], new JsonArray(65, 63)),
+            "third hero debuts while a fallen hero rests");
         Apply(game, 0, Deploy((65, 2)));
         Reject(game, 1, Deploy((66, 2)), "wrong_zone");
         Apply(game, 1, Deploy((68, 2)));
@@ -348,13 +362,12 @@ public static class RulesTests
 
     private static void OneSidedRevival()
     {
-        var game = new GameMatch();
-        Apply(game, 0, Deploy((63, 0), (64, 1)));
-        Apply(game, 1, Deploy((67, 0), (68, 1)));
+        var game = new GameMatch(opponentDeck: GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_BLUE", "PF1_HERO_RED"));
+        Start(game);
         Pass(game);
         Pass(game);
         Apply(game, 0, Deploy((65, 2)));
-        Apply(game, 1, Deploy((66, 2)));
+        Apply(game, 1, Deploy((68, 2)));
         Pass(game);
         Pass(game);
         Check(game.Phase == "deploy" && game.Deployed.SequenceEqual([false, true]), "automatic empty deployment");
@@ -466,6 +479,7 @@ public static class RulesTests
         var record = new JsonObject
         {
             ["bundleId"] = GameMatch.BundleId,
+            ["rulesVersion"] = GameMatch.RulesVersion,
             ["preset"] = "spread",
             ["seed"] = 678,
             ["intents"] = new JsonArray(new JsonObject { ["t"] = "concede", ["player"] = 0 }),
@@ -481,6 +495,15 @@ public static class RulesTests
         {
             Recording.Replay(record);
             throw new InvalidOperationException("replay accepted a mismatching result");
+        }
+        catch (InvalidDataException) { }
+
+        record["winner"] = 1;
+        record.Remove("rulesVersion");
+        try
+        {
+            Recording.Replay(record);
+            throw new InvalidOperationException("replay accepted a recording with obsolete deployment rules");
         }
         catch (InvalidDataException) { }
     }

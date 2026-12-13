@@ -66,6 +66,8 @@ internal static class DeckStoreTests
         Check(draft.ChangeHero(1, green) && draft.ChangeHero(2, blue) && draft.Ready &&
             !draft.ChangeHero(3, falcon) && draft.Build().SequenceEqual(GameMatch.BuildDeck(red, green, blue)),
             "adding heroes fills all thirty cards");
+        Check(draft.ChangeHero(1, blue) && GameMatch.DeckHeroes(draft.Build()).SequenceEqual([red, blue, green])
+            && draft.ChangeHero(2, blue) && !draft.ChangeHero(1, green), "move a hero between opening and second round");
         Check(GameMatch.ExclusiveCards(red).SequenceEqual(["PF1_R01", "PF1_R07", "PF1_R02", "PF1_R17", "PF1_R03"]),
             "default order is cost then ID");
         draft.Adjust(red, "PF1_R03", -1);

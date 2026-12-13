@@ -57,7 +57,7 @@ public partial class Front
         Check(!_hits.Any(h => h.Card?.Id == "PF1_WOLF"), "tokens cannot be added");
         Click(156, 316);
         yield return 0;
-        Click(1450, 417);
+        Click(1450, 597);
         yield return 0;
         var deck = _composition.Build();
         Check(deck.Contains("PF1_G01") && !deck.Contains("PF1_G14") && deck.Contains("PF1_B15") &&
@@ -68,7 +68,7 @@ public partial class Front
         Click(940, 570);
         yield return 0;
 
-        // Seed 7001 gives P1 the vanguard and Divided Tides, P2 the pack spell.
+        // Seed 7001 gives P1 the vanguard and Divided Tides, P2 the pack spell for round two.
         foreach (int step in DeployHotseatCorners()) yield return step;
         var horse = Held("PF1_R12");
         Click(horse.X, horse.Y, Lane(true, 4).GetCenter());
@@ -95,6 +95,28 @@ public partial class Front
         yield return 0;
         Check(_handover && Seat == 1 && (int)Entity(hero)["armorLeft"]! == 2, "apply spell branch and hand over");
         Click(800, 575);
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(!_hits.Any(h => h.Card?.Id == "PF1_G17" && h.Source != 0), "pack waits for the third hero");
+        PrimaryAction();
+        yield return 0;
+        Click(800, 575);
+        yield return 0;
+        PrimaryAction();
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(Seat == 0 && Required == 1 && Face(NextHero).Id == "PF1_HERO_MOON", "third hero arrives in round two");
+        Click(650, 429);
+        yield return 0;
+        PrimaryAction();
+        yield return 0;
+        Click(800, 575);
+        yield return 0;
+        Check(Seat == 1 && Required == 1 && Zone(Seat, "fountain").Length == 2, "one debut, one resting hero");
+        Capture("deploy-resting");
+        Click(200, 429);
+        yield return 0;
+        PrimaryAction();
         while (Busy) yield return 0;
         yield return 0;
         var pack = Held("PF1_G17");
@@ -134,7 +156,7 @@ public partial class Front
             game.Effects.Play(game, unit.Id);
         }
         Deploy(0, 63, 3, 64, 7);
-        Deploy(1, 66, 8, 68, 6);
+        Deploy(1, 66, 8, 67, 6);
         Advance(3);
         Place(0, "G14", 2);
         Place(0, "G24", 1);

@@ -5,66 +5,68 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private static Rect2 RackBox(bool hero, int n, int total)
+    private static Rect2 HandBox(int index, int count)
     {
-        float spread = Math.Min(144, (hero ? 296f : 640f) / Math.Max(1, total - 1));
-        float x = (hero ? 245 : 883) + (n - (total - 1) * .5f) * spread;
-        return Center(new(x, 777), new(127, 188));
+        float spread = Math.Min(154, 1080f / Math.Max(1, count - 1));
+        return Center(new(646 + (index - (count - 1) * .5f) * spread, 774), new(132, 192));
     }
 
     private void Rack()
     {
-        int[] heroes = Zone(Seat, "fountain"), hand = Zone(Seat, "hand");
-        Text("复 燃 泉", 245, 648, 20, Gold);
-        Text($"手 牌   ·   {hand.Length}", 883, 648, 20, Gold);
-        DrawLine(new(473, 651), new(473, 870), Alpha(Gold, .5f));
+        int[] hand = Zone(Seat, "hand");
+        var colors = DeploymentStage ? DeploymentColors() : null;
+        string title = colors == null ? $"手 牌   ·   {hand.Length}" :
+            $"手牌   ·   部署后解锁  {hand.Count(id => colors.Contains(Face(id).Faction))} / {hand.Length}";
+        Text(title, 646, 647, 20, Gold);
         DrawLine(new(1291, 651), new(1291, 870), Alpha(Gold, .5f));
-        if (heroes.Length == 0) Text("承光者已出战", 245, 777, 20, Mist, false);
-        if (hand.Length == 0) Text("暂无手牌", 883, 777, 20, Mist, false);
-        foreach (int[] row in new[] { heroes, hand })
+        if (hand.Length == 0) Text("暂无手牌", 646, 777, 20, Mist, false);
+
+        // Keep the hit order stable while the hovered card rises above its neighbours.
+        (int Id, Rect2 Box, bool Locked)? focus = null;
+        for (int i = 0; i < hand.Length; i++)
         {
-            bool hero = row == heroes;
-            for (int i = 0; i < row.Length; i++)
+            int id = hand[i];
+            Card card = Face(id);
+            var option = Option(id);
+            bool enabled = Active && (bool?)option?["legal"] == true;
+            var rect = HandBox(i, hand.Length);
+            bool hover = !_drag && _detail == null && rect.HasPoint(_pointer) &&
+                (i == hand.Length - 1 || !HandBox(i + 1, hand.Length).HasPoint(_pointer));
+            bool selected = id == _selected;
+            bool locked = colors != null ? !colors.Contains(card.Faction) :
+                CanPass && (string?)option?["reason"] == "color_locked";
+            var b = RackMotion(id, Offset(rect, 0, selected ? -22 : hover ? -13 : 0));
+            if (!_drag || !selected)
             {
-                int id = row[i];
-                if (hero && Returning(id)) continue;
-                Card card = Face(id);
-                bool enabled = Active && !hero && (bool?)Option(id)?["legal"] == true;
-                Rect2 rect = RackBox(hero, i, row.Length);
-                bool hover = rect.HasPoint(_pointer) && (i == row.Length - 1 || !RackBox(hero, i + 1, row.Length).HasPoint(_pointer));
-                bool selected = id == _selected;
-                Rect2 b = Offset(rect, 0, selected ? -22 : hover && !_drag ? -10 : 0);
-                b = RackMotion(id, hero, b);
-                if (!_drag || !selected)
+                float t = DrawProgress(id);
+                if (t <= 0 && _previous != null) continue;
+                if (t < 1)
                 {
-                    float t = DrawProgress(id);
-                    if (t < 1)
-                    {
-                        b = Center(new Vector2(1455, 614).Lerp(b.GetCenter(), Ease(t)), b.Size * (.2f + .8f * Ease(t)));
-                        b = Offset(b, 0, -80 * Mathf.Sin(t * Mathf.Pi));
-                    }
-                    if (t <= 0 && _previous != null) continue;
-                    // Heroes return at printed stats. Historical scenarios have
-                    // their own stats and use PF1 illustrations only as stand-ins.
-                    bool fresh = hero && (string?)Entity(id)["cardId"] == card.Id;
-                    PaintCard(card, b, fresh ? null : Entity(id), selected || enabled && hover, !enabled && !Watching && !Deploying);
+                    b = Center(new Vector2(1455, 614).Lerp(b.GetCenter(), Ease(t)), b.Size * (.2f + .8f * Ease(t)));
+                    b = Offset(b, 0, -80 * Mathf.Sin(t * Mathf.Pi));
                 }
-                string label = "";
-                if (hero && (int?)Entity(id)["respawnAt"] is { } round && round > (int)View["round"]!) label = $"第 {round} 轮归队";
-                else if (!hero && CanPass && (string?)Option(id)?["reason"] == "color_locked")
-                    label = card.Faction switch { "red" => "缺红色英雄", "blue" => "缺蓝色英雄", _ => "缺绿色英雄" };
-                if (label != "")
-                {
-                    Panel(Center(b.GetCenter(), new(107, 32)), Alpha(Ink, .91f), Gold, 5);
-                    Text(label, b.GetCenter().X, b.GetCenter().Y, 16, Ivory);
-                }
-                _hits.Add(new(rect.Merge(b), () =>
-                {
-                    if (Watching || hero) _detail = card;
-                    else SelectCard(id, enabled);
-                }, card, enabled ? id : 0));
+                if (hover && t == 1) focus = (id, b, locked);
+                else HandCard(id, b, t == 1 && locked, selected || colors != null && !locked,
+                    colors != null ? locked : !enabled && !Watching);
             }
+            _hits.Add(new(rect.Merge(b), () =>
+            {
+                if (Watching || DeploymentStage) _detail = card;
+                else SelectCard(id, enabled);
+            }, card, enabled ? id : 0, ColorLocked: locked));
         }
+        if (focus is { } top) HandCard(top.Id, top.Box, top.Locked, true, false);
+    }
+
+    private void HandCard(int id, Rect2 box, bool locked, bool lit, bool faded)
+    {
+        PaintCard(Face(id), box, Entity(id), lit, faded);
+        if (!locked) return;
+        var p = box.Position + new Vector2(23, box.Size.X - 23);
+        Panel(Center(p, new(33, 34)), Alpha(Ink, .95f), Gold, 6);
+        DrawArc(p + Vector2.Up * 3, 6, Mathf.Pi, Mathf.Tau, 16, Ivory, 2.5f, true);
+        Panel(Center(p + Vector2.Down * 5, new(18, 13)), Gold, default, 2);
+        DrawCircle(p + Vector2.Down * 5, 2.3f, Ink, true, -1, true);
     }
 
     private void Controls()
@@ -117,10 +119,18 @@ public partial class Front
     }
 
     // Keep arrows, targets and the two damage forecasts clear while reading a card.
-    private void Tooltip(Card card, int id, float y)
+    private void Tooltip(Hit hit, float y)
     {
+        var card = hit.Card!;
+        int id = hit.Unit;
         string title = card.Name + "   ·   " + (card.Hero ? _library.Heroes[card.Id].Theme : card.Type);
         if (card.HeroId is string owner) title += $"   ·   {_library.Get(owner).Name}专属";
+        if (hit.ColorLocked) title += card.Faction switch
+        {
+            "red" => "   ·   缺红色英雄", "blue" => "   ·   缺蓝色英雄", _ => "   ·   缺绿色英雄"
+        };
+        if (card.Hero && id == 0)
+            title += $"   ·   攻击 {card.Attack}   护甲 {card.Armor}   生命 {card.Health}";
         string note = CardNote(card);
         if (id > 0)
         {
@@ -135,7 +145,7 @@ public partial class Front
                     "羸弱使基地承受超过剩余护甲与生命的攻击伤害。";
         }
         Panel(Center(new(910, y - 2), new(710, 88)), Alpha(Shadow, .88f), card.Tint, 12);
-        Text(title, 910, y - (note.Length > 0 ? 28 : 20), 20, card.Tint);
+        Text(title, 910, y - (note.Length > 0 ? 28 : 20), 20, card.Tint, width: 670);
         Text(card.Text, 910, y + (note.Length > 0 ? -2 : 14), 20, Ivory, false, 670);
         if (note.Length > 0) Text(note, 910, y + 24, 18, Mist, false, 670);
     }

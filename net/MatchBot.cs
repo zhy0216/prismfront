@@ -100,38 +100,19 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
 
         public JsonObject Deploy(JsonNode deploy, IReadOnlyDictionary<int, int>? placed = null)
         {
-            var hand = view["zones"]![$"p{seat}:hand"]!.AsArray().Select(id =>
-                GameMatch.Cards.GetProperty(Key((int)id!)).GetProperty("data")).ToArray();
-            int mana = (int)view["players"]![seat]!["crystals"]!;
-            // Cards are packed by owner, but one living hero unlocks its entire color.
-            string Color(int id) => GameMatch.HeroColors[Key(id)];
-            var unlocked = view["zones"]![$"p{seat}:board"]!.AsArray().Select(id => (int)id!)
-                .Where(id => GameMatch.HeroColors.ContainsKey(Key(id)))
-                .Select(Color).ToHashSet();
-            double Unlock(int hero)
-            {
-                var color = Color(hero);
-                double value = unlocked.Contains(color) ? 0 : hand.Where(c => c.GetProperty("colors")[0].ValueEquals(color))
-                    .Sum(c => c.GetProperty("cost").GetInt32() <= mana ? 1 : .2);
-                return value + random.NextDouble() * .1;
-            }
-            var heroes = deploy["heroes"]!.AsArray().Select(id => (int)id!).ToList();
             var picks = new JsonArray();
             var row = view["slots"]![seat]!.AsArray();
             var empty = Enumerable.Range(0, row.Count).Where(i => row[i] == null).ToList();
             if (placed != null)
                 foreach (var (slot, hero) in placed)
                 {
-                    heroes.Remove(hero);
                     empty.Remove(slot);
-                    unlocked.Add(Color(hero));
                     picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = slot });
                 }
-            while (picks.Count < (int)deploy["required"]!)
+            foreach (var next in deploy["heroes"]!.AsArray())
             {
-                int hero = heroes.MaxBy(Unlock);
-                heroes.Remove(hero);
-                unlocked.Add(Color(hero));
+                int hero = (int)next!;
+                if (placed?.Values.Contains(hero) == true) continue;
                 int slot = empty.MaxBy(i =>
                 {
                     var trial = new GameMatch(view);

@@ -34,17 +34,18 @@ internal sealed class DeckDraft
         }
         else
         {
-            if (!GameMatch.HeroColors.ContainsKey(hero) || Heroes.Contains(hero)) return false;
+            if (!GameMatch.HeroColors.ContainsKey(hero)) return false;
+            int from = Heroes.IndexOf(hero);
+            if (from >= 0)
+            {
+                if (index == from || index == Heroes.Count) return false;
+                (Heroes[index], Heroes[from]) = (Heroes[from], Heroes[index]);
+                return true;
+            }
             if (index == Heroes.Count) Heroes.Add(hero);
             else Heroes[index] = hero;
             // Remember the player's edits if they try another hero and switch back.
             if (!GameMatch.ExclusiveCards(hero).Any(_copies.ContainsKey)) Reset(hero);
-        }
-        if (Heroes.Count == GameMatch.HeroesPerDeck && _originalHeroes.Length == Heroes.Count &&
-            _originalHeroes.All(Heroes.Contains))
-        {
-            Heroes.Clear();
-            Heroes.AddRange(_originalHeroes);
         }
         return true;
     }

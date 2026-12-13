@@ -161,8 +161,8 @@ public partial class Front
         if (Deploying && _draft.Count == Required && !_drag && _selected == 0)
         {
             var picks = new JsonArray();
-            foreach (var (slot, hero) in _draft)
-                picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = slot });
+            foreach (int hero in DeploymentOrder)
+                picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = Location(_draft, hero) });
             Send(new() { ["t"] = "deploy", ["picks"] = picks });
         }
         else if (CanPass) Send(new() { ["t"] = "pass" });
@@ -187,11 +187,13 @@ public partial class Front
         DrawLine(new(0, 619), new(1600, 619), Alpha(Gold, .65f));
         DrawLine(new(110, 317), new(1490, 317), Alpha(Gold, .65f));
         // Rebuild the hand hit boxes before checking for a hovered spell.
-        if (DeploymentStage) DeploymentRack();
-        else Rack();
+        if (DeploymentStage) PreviewDeployment();
+        Rack();
         UpdateForecast();
         bool opening = DeploymentStage && (int)View["round"]! == 1;
+        Reserve(true);
         if (opening) OpponentLineup();
+        else Reserve(false);
         for (int i = 0; i < 9; i++)
         {
             int x = 200 + 150 * i;
@@ -282,8 +284,8 @@ public partial class Front
         }
         else
         {
-            if (LessonCaption == null && _hoverTime > .22f && !_confirm && _selected == 0 && _chosenLane < 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
-                At(_pointer) is { Card: { } card } hit) Tooltip(card, hit.Unit, y);
+            if (LessonCaption == null && _hoverTime > .22f && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
+                At(_pointer) is { Card: not null } hit) Tooltip(hit, y);
             else Text(Hint(), 900, y - 1, 22, Ivory, true, 674);
             Text($"牌库  {count}", 1416, y - 1, 20, Mist, false);
         }

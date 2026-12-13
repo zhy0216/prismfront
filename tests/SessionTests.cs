@@ -132,7 +132,7 @@ internal static partial class SessionTests
     {
         using var host = new Peer();
         host.Session.Start("host", "mixed", 42, $"127.0.0.1:{port}");
-        var hello = new JsonObject { ["version"] = 1, ["bundle"] = GameMatch.BundleId, ["hello"] = "" };
+        var hello = new JsonObject { ["version"] = GameMatch.RulesVersion, ["bundle"] = GameMatch.BundleId, ["hello"] = "" };
         using var guest = new ENetMultiplayerPeer();
         guest.PeerConnected += id =>
         {

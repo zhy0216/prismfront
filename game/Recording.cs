@@ -41,6 +41,8 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
     {
         if ((string?)record["bundleId"] != GameMatch.BundleId)
             throw new InvalidDataException("战报与当前卡牌版本不一致");
+        if ((int?)record["rulesVersion"] != GameMatch.RulesVersion)
+            throw new InvalidDataException("战报与当前对局规则版本不一致");
         int seed = (int)record["seed"]!;
         GameMatch game;
         if (record.TryGetPropertyValue("deck", out var deck))

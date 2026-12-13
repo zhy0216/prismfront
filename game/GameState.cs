@@ -54,6 +54,7 @@ public sealed partial class GameMatch
     public static JsonElement Enchantments { get; } = Bundle.GetProperty("enchantments");
     public static JsonElement Presets { get; } = LoadData("presets");
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
+    public const int RulesVersion = 2;
     public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 5, MaxCopies = 3;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
     internal static readonly IReadOnlyDictionary<string, string> HeroColors = Cards.EnumerateObject()
@@ -160,9 +161,15 @@ public sealed partial class GameMatch
                 Create(seat, card, "deck");
             _rng.Shuffle(Zones[$"p{seat}:deck"]);
         }
+        // First appearances and revivals both wait in the fountain until their
+        // scheduled round. Allocate all IDs up front to keep seeded draws stable.
+        var arrivals = Rules["heroes"]!["deploySchedule"]!.AsArray()
+            .SelectMany((count, index) => Enumerable.Repeat(index + 1, (int)count!)).ToArray();
         for (int seat = 0; seat < 2; seat++)
         {
-            foreach (var key in seat == 0 ? roster : rivals) Create(seat, key, "fountain").RespawnAt = 1;
+            var lineup = seat == 0 ? roster : rivals;
+            for (int i = 0; i < lineup.Length; i++)
+                Create(seat, lineup[i], "fountain").RespawnAt = arrivals[i];
             for (int i = 0; i < (int)Rules["deck"]!["startingHand"]!; i++) Draw(seat);
         }
         BeginRound();

@@ -66,7 +66,9 @@ internal static partial class SessionTests
         {
             var heroes = peer.View["zones"]![$"p{peer.Seat}:fountain"]!.AsArray()
                 .Select(id => (string)peer.View["entities"]![id!.ToString()]!["cardId"]!);
-            Check(heroes.SequenceEqual(GameMatch.DeckHeroes(deck)), "each player brings their own deck");
+            Check(heroes.SequenceEqual(GameMatch.DeckHeroes(deck).Take(2)) &&
+                JsonNode.DeepEquals(peer.Legal["deploy"]!["heroes"], peer.View["zones"]![$"p{peer.Seat}:fountain"]),
+                "server offers the two starters from each player's own deck");
             Check(!peer.View.ContainsKey("deck") && !peer.View.ContainsKey("key"), "private data");
         }
 

@@ -24,7 +24,7 @@ public partial class Front : Control
     private bool _confirm, _handover;
     private Vector2 _pointer;
     private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
-        bool DeckDrag = false);
+        bool DeckDrag = false, bool ColorLocked = false);
     private readonly List<Hit> _hits = [];
     private Hit? _pressed;
     private Vector2 _pressPoint;
@@ -192,14 +192,13 @@ public partial class Front : Control
             _drag = true;
             _selectMover = false;
             _pendingCopy = null;
-            _chosenLane = -1;
             _selected = _pressed.Source;
         }
         if (ev is not InputEventMouseButton b) return;
         var hit = At(_pointer);
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
-            if (_drag || _pendingCopy != null || _chosenLane >= 0 || _selected != 0 || _detail != null || _selectMover) Back();
+            if (_drag || _pendingCopy != null || _selected != 0 || _detail != null || _selectMover) Back();
             else if (hit?.Card is { } card)
             {
                 _detail = card;
@@ -269,10 +268,10 @@ public partial class Front : Control
         if (_detail != null) _detail = null;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
         else if (_pendingCopy != null) { _pendingCopy = null; _pressed = null; _hits.Clear(); }
-        else if (_drag || _selected != 0 || _selectMover || _chosenLane >= 0)
+        else if (_drag || _selected != 0 || _selectMover)
         {
             _selected = 0;
-            _chosenLane = -1;
+            _previewOrigin = _pointer;
             _selectMover = _drag = false;
             _pressed = null;
         }
