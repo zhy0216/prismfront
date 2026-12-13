@@ -1,0 +1,63 @@
+{
+  "preset": "breakthrough",
+  "seed": 2902,
+  "title": "破阵  ·  三格集火与战前召唤",
+  "steps": [
+    {
+      "caption": "首轮各自秘密部署两名英雄。留意第4、5、6格。",
+      "player": 0, "t": "deploy", "picks": [{"hero": 63, "slot": 3}, {"hero": 64, "slot": 7}]
+    },
+    {
+      "caption": "双方同时揭示站位。玩家1的汗王在第4格，前方无人。",
+      "player": 1, "t": "deploy", "picks": [{"hero": 66, "slot": 8}, {"hero": 68, "slot": 6}]
+    },
+    {
+      "caption": "玩家1在第6格打出烬蹄先锋。迅捷让玩家1继续行动。",
+      "player": 0, "t": "play_card", "card": 4, "slot": 5
+    },
+    {
+      "caption": "玩家1先让过，锁定下轮先手，手里还留着3点光晶。",
+      "player": 0, "t": "pass"
+    },
+    {
+      "caption": "玩家2在第5格打出铁鬃战魁。嘲讽把两侧的箭头引向自己。",
+      "player": 1, "t": "play_card", "card": 35, "slot": 4
+    },
+    {
+      "caption": "玩家1在正面打出裂阵号手，使战魁羸弱。现在三格都打向它。",
+      "player": 0, "t": "play_card", "card": 7, "slot": 4
+    },
+    {
+      "caption": "三格共14攻，战魁只有2甲5血。金色数字2和5是即将溢出的伤害。",
+      "player": 1, "t": "pass"
+    },
+    {
+      "caption": "7点溢伤加上贤者直攻的4点，玩家2的基地共失去11点生命。",
+      "player": 0, "t": "pass"
+    },
+    {
+      "caption": "第二轮部署最后一名英雄。接下来看第1格。",
+      "player": 0, "t": "deploy", "picks": [{"hero": 65, "slot": 6}]
+    },
+    {
+      "caption": "双方都留空了第1格。玩家1上一轮先让过，这轮先行动。",
+      "player": 1, "t": "deploy", "picks": [{"hero": 67, "slot": 7}]
+    },
+    {
+      "caption": "月林狼母将在战前召唤一只幼狼。青色轮廓标出最左空格。",
+      "player": 0, "t": "play_card", "card": 15, "slot": 2
+    },
+    {
+      "caption": "玩家2把碎镜术士放在第1格。它将在战前对正面造成2点穿刺。",
+      "player": 1, "t": "play_card", "card": 56, "slot": 0
+    },
+    {
+      "caption": "先手方的狼母先召唤，随后术士出手。红叉表示幼狼将阵亡。",
+      "player": 0, "t": "pass"
+    },
+    {
+      "caption": "战前效果结算后才锁定出击目标。术士清空第1格，直攻基地。",
+      "player": 1, "t": "pass"
+    }
+  ]
+}

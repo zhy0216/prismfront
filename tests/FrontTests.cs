@@ -406,6 +406,8 @@ public partial class Front
         Check(!_handover && _hits.Count > 1, "next seat");
         Go(Page.Home);
         foreach (int step in ExerciseSpellEffects()) yield return step;
+        foreach (int step in ExerciseBreakthrough()) yield return step;
+        foreach (int step in ExerciseCombatCues()) yield return step;
         foreach (var replay in _replays[0])
         {
             Watch(replay.Name, 0);
@@ -414,11 +416,24 @@ public partial class Front
             while (_index < replay.Frames.Count - 1)
             {
                 Advance(3);
+                if (replay.Name == "breakthrough" && (_index == 6 || _index == 12))
+                {
+                    yield return 0;
+                    Check(_forecast != null && Hint() == LessonCaption, "forecast and caption in lesson");
+                    Capture(_index == 6 ? "lesson-taunt" : "lesson-piercing");
+                }
                 NextStep();
                 yield return 0;
                 Advance(_combat ? .33f : .16f);
                 yield return 0;
                 if (_combat && replay.Name == "deploy-r1-r2" && _index == 3) Capture("combat");
+            }
+            if (replay.Name == "breakthrough")
+            {
+                Advance(4);
+                yield return 0;
+                Check(LessonEnded && _forecast == null, "lesson finishes without predicting an unplayed third round");
+                Capture("lesson-end");
             }
         }
     }

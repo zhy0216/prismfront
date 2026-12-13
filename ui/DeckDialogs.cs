@@ -205,8 +205,8 @@ public partial class Front
         for (int i = 0; i < Presets.Length; i++)
         {
             int index = i;
-            Button(new(407 + i * 268, 223, 250, 54), $"{DeckNames[i]}   ·   {DeckNotes[i]}", () => ChooseDeck(index),
-                i == _deckIndex, size: 20);
+            Button(new(396 + i * 206, 223, 190, 54), $"{DeckNames[i]}  ·  {DeckNotes[i]}", () => ChooseDeck(index),
+                i == _deckIndex, size: 19);
         }
         int count = _decks.Count - Presets.Length;
         Text($"我的牌组   ·   {count}", 800, 326, 23, Gold);

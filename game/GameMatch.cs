@@ -43,10 +43,7 @@ public sealed partial class GameMatch
                     return Fail("unknown_entity");
                 int dest = Number(intent["slot"]) ?? -1;
                 if (ShiftError(seat, ally, dest) is string invalid) return Fail(invalid);
-                TakeAction(seat, "shift", 1);
-                Players[seat].Shifted = true;
-                Move(mover, "board", dest);
-                Deaths(); // Recompute positional auras before handing over.
+                Shift(ally, dest);
                 break;
             case "pass":
                 if (ActionError(seat) is string passError) return Fail(passError);
@@ -100,6 +97,14 @@ public sealed partial class GameMatch
         return Math.Abs(from - dest) == 1 ? null : "not_adjacent";
     }
 
+    private void Shift(Entity ally, int dest)
+    {
+        TakeAction(ally.Owner, "shift", 1);
+        Players[ally.Owner].Shifted = true;
+        Move(ally.Id, "board", dest);
+        Deaths(); // Recompute positional auras before handing over.
+    }
+
     // Both Legal() and Submit() use the effective cost and the colors of living heroes.
     private string? CardError(Entity unit, int slot, out string[] missing)
     {
@@ -145,6 +150,8 @@ public sealed partial class GameMatch
         FirstPasser = null;
         ConsecutivePasses = 0;
         Priority = Initiative;
+        foreach (var unit in Entities.Values)
+            if (unit.Slot != null) unit.ArmorSpent = 0;
 
         int[] order = [Initiative, 1 - Initiative];
         var c = Rules["crystals"]!;
@@ -184,10 +191,12 @@ public sealed partial class GameMatch
     {
         int[] ready = Zones[$"p{seat}:fountain"].Where(id => Entities[id].RespawnAt <= Round).ToArray();
         int returning = ready.Count(id => Entities[id].PlayOrder > 0);
-        var schedule = Rules["heroes"]!["deploySchedule"]!.AsArray();
-        int quota = Round <= schedule.Count ? (int)schedule[Round - 1]! : 0;
-        // The schedule covers first appearances only. Returning heroes have their own places.
-        int count = Math.Min(quota, ready.Length - returning) + returning;
+        // Cumulative unlocks let a debut deferred by a full row use the next
+        // available slot. Returning heroes do not consume a first appearance.
+        var heroes = Rules["heroes"]!;
+        int unlocked = heroes["deploySchedule"]!.AsArray().Take(Round).Sum(n => (int)n!);
+        int locked = Math.Max(0, (int)heroes["perDeck"]! - unlocked);
+        int count = Math.Max(returning, ready.Length - locked);
         return (ready, Math.Min(count, Slots[seat].Count(id => id == null)));
     }
 
@@ -219,6 +228,7 @@ public sealed partial class GameMatch
                 unit.Base = Tags(unit.CardId);
                 unit.Tags = new(unit.Base);
                 unit.Damage = 0;
+                unit.ArmorSpent = 0;
                 unit.Enchantments.Clear();
                 unit.BaseFlags.Clear();
                 unit.Flags.Clear();
@@ -233,23 +243,25 @@ public sealed partial class GameMatch
         return null;
     }
 
-    private void TakeAction(int seat, string kind, int cost)
+    private void TakeAction(int seat, string kind, int cost, bool quick = false)
     {
         var player = Players[seat];
         player.Crystals -= cost;
         ConsecutivePasses = 0;
-        Priority = 1 - seat;
+        Priority = quick ? seat : 1 - seat;
         EventLog.Add(new JsonObject { ["name"] = "action_taken", ["player"] = player.BaseId, ["kind"] = kind });
     }
 
     private void Play(Entity unit, int slot)
     {
-        TakeAction(unit.Owner, "play_card", unit.Tags["cost"]);
+        bool quick = Data(unit).TryGetProperty("quick", out var speed) && speed.GetBoolean();
+        TakeAction(unit.Owner, "play_card", unit.Tags["cost"], quick);
         EventLog.Add(new JsonObject
         {
             ["name"] = "card_played",
             ["player"] = Players[unit.Owner].BaseId,
             ["target"] = unit.Id,
+            ["quick"] = quick,
             ["cardId"] = unit.CardId
         });
         Move(unit.Id, Kind(unit) == "spell" ? "graveyard" : "board", slot);
@@ -266,11 +278,23 @@ public sealed partial class GameMatch
             Priority = 1 - seat;
             return;
         }
+        ResolveRound();
+        if (Winner == null) BeginRound();
+    }
+
+    private List<Strike> BeginCombat()
+    {
         Phase = "combat";
         EventLog.Add(new JsonObject { ["name"] = "combat_began", ["round"] = Round });
         Effects.Event(this, "combat_began");
+        return Winner == null ? PlanStrikes() : [];
+    }
+
+    internal void ResolveRound()
+    {
+        var plan = BeginCombat();
         if (Winner != null) return;
-        Effects.Strikes(this, PlanStrikes());
+        Effects.Strikes(this, plan);
         if (Winner != null) return;
         Effects.Expire(this, "end_of_combat");
         EventLog.Add(new JsonObject { ["name"] = "combat_ended", ["round"] = Round });
@@ -280,7 +304,18 @@ public sealed partial class GameMatch
         Effects.Expire(this, "end_of_round");
         EventLog.Add(new JsonObject { ["name"] = "round_ended", ["round"] = Round });
         Effects.Event(this, "round_ended");
-        if (Winner == null) BeginRound();
+    }
+
+    // Taunt changes this combat's aim only. Prefer the opposite slot, then left, then right.
+    private int CombatTarget(Entity unit)
+    {
+        int other = 1 - unit.Owner, slot = unit.Slot!.Value;
+        var enemy = Slots[other];
+        ReadOnlySpan<int> offsets = [0, -1, 1];
+        foreach (int delta in offsets)
+            if (enemy.ElementAtOrDefault(slot + delta) is int id && Entities[id].Flags.Contains("taunt"))
+                return id;
+        return enemy.ElementAtOrDefault(slot + unit.Tags["direction"]) ?? Players[other].BaseId;
     }
 
     private List<Strike> PlanStrikes()
@@ -289,15 +324,12 @@ public sealed partial class GameMatch
         var plan = new List<Strike>();
         foreach (int seat in new[] { Initiative, 1 - Initiative })
         {
-            var enemy = Slots[1 - seat];
             foreach (int? id in Slots[seat])
             {
                 if (id == null) continue;
                 var unit = Entities[id.Value];
                 if (unit.Tags["atk"] <= 0 || unit.Flags.Contains("stunned")) continue;
-                int index = unit.Slot!.Value + unit.Tags["direction"];
-                int target = enemy.ElementAtOrDefault(index) ?? Players[1 - seat].BaseId;
-                plan.Add(new(unit.Id, target, unit.Tags["atk"]));
+                plan.Add(new(unit.Id, CombatTarget(unit), unit.Tags["atk"]));
             }
         }
         return plan;

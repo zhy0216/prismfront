@@ -4,7 +4,7 @@
 
 ## 卡牌
 
-其余 32 张插画用内置 imagegen 生成。每次以同一张 E 组四宫格为参考图，在下方共同提示词后追加一组场景。组名按左上、右上、左下、右下列出卡号，省略 `PF1_` 前缀。
+基础卡池中其余 32 张插画用内置 imagegen 生成。每次以同一张 E 组四宫格为参考图，在下方共同提示词后追加一组场景。组名按左上、右上、左下、右下列出卡号，省略 `PF1_` 前缀。
 
 生成后将每张 627 × 627 的原画按 [CardLibrary.Atlas](../ui/CardLibrary.cs) 的顺序打包到 [9 张 PNG 图集](../assets/cards)。游戏从每个象限的四边各内缩 4 像素取样，手牌、战场、图鉴和详情页都使用方形画窗。
 
@@ -92,6 +92,49 @@ UPPER LEFT: Forced Refraction. A close view of a dark armored warrior in a blue 
 UPPER RIGHT: Null Erasure. A stark black circle in a violet night sky, with a narrow ring of pale lavender light at its rim. A small cloaked human figure seen from the back at the lower edge of the void, dissolving into a few sweeping strokes of dark pigment, being swallowed by the abyss. Minimal, ominous.
 LOWER LEFT: Warp Apprentice. Close portrait of a joyful young adult woman with short windswept deep blue hair and billowing ivory scarf leaning forward, bursting out of an arched doorway of turquoise light. Hopeful upturned smiling face, blue silk clothes.
 LOWER RIGHT: Memory Scholar. An elderly black male scholar with silver wire spectacles, a splendid white beard, and a midnight blue scholar's cap reading from an open ancient book. Two large, luminous sky-blue butterflies rise up from the book, softly lighting his absorbed face. No legible writing.
+```
+
+## 破阵
+
+破阵的 15 张可构筑卡与 1 张衍生随从也用内置 imagegen 生成。使用同一张 E 组四宫格作为参考图，沿用上方共同提示词，每张原图直接作为一份 1254 × 1254 图集。下列顺序对应左上、右上、左下、右下。
+
+### [R12 · R13 · R14 · R15](../assets/cards/stampede.png)
+
+```text
+All four for the Khanate of the volcanic steppe. Oxblood, vermilion and gold light.
+UPPER LEFT: Emberhoof Vanguard. A magnificent dark bay stallion at full gallop, noble head in profile flying toward the right, flared nostrils, wild copper mane swept back like fire, crimson tassels streaming from an antique golden bridle, no rider. Dark red dust.
+UPPER RIGHT: Ironmane Champion. A huge anthropomorphic wild boar with ivory tusks and angry amber eyes in burnished bronze scale mail, throwing back his head to roar a challenge. A dark bristling crest and folds of scarlet silk. Strong frontal silhouette.
+LOWER LEFT: Breach Herald. A weathered female dwarf with dark auburn braids in a crimson wool cloak blowing an enormous curved pale ram's horn with bronze bands. Strong profile facing left, eye intent, a single shaft of amber sunlight on the horn.
+LOWER RIGHT: Searing Heart. A dramatic close still life. A dark burnished antique breastplate on an empty stand, a blazing white-gold sunbeam slants down from the upper left and punches a single molten hole through the center, glowing trails of hot orange light. No person, no gore.
+```
+
+### [G13 · G14 · G15 · WOLF](../assets/cards/moonwood.png)
+
+```text
+All four in the deep shadowed emerald forests of the Verdant Council. Fern green, touches of honey gold, cool silvery light.
+UPPER LEFT: Mossback Tortoise. The massive wise craggy head of a giant land tortoise, looking right, leathery amber eye, a huge segmented shield-like stone shell thick with soft moss, a few curling green ferns growing on the shell. Grandeur and weight.
+UPPER RIGHT: Moonwood Matriarch. A regal adult white she-wolf in profile, head tipped back and howling, a mane of moonlit ivory fur flowing over her chest. A large pale crescent moon shining through deep forest green mist behind her. No other wolves.
+LOWER LEFT: Bark Singer. A noble dark-skinned adult elven woman with high cheekbones, pointed ears and close-cropped curls, lifting her chin to sing. Warm light glides over her face and the intricate, natural overlapping plates of burnished golden bark growing over her emerald mantle.
+LOWER RIGHT: Moonwood Pup. One endearing small silver-grey wolf cub looking straight at us, bright amber eyes, round young features, big soft ears and dark nose, one oversized paw on a bed of vivid green moss. A leafy glade, dark forest ground.
+```
+
+### [B11 · B12 · B13 · B14](../assets/cards/reflections.png)
+
+```text
+All four from the academy of light. Rich midnight blue backgrounds, indigo silk, icy pearly light and restrained accents of gold.
+UPPER LEFT: Lightfoot Courier. A young adult male messenger with windblown black curls, laughing and turning to glance back as he runs, cobalt scarf flying behind him, pressing a cream letter sealed with a gold seal to his chest, strong diagonal silhouette, no lettering.
+UPPER RIGHT: Shard Adept. A formidable mature female mage with severe angular features and long jet black hair in a high knot, midnight silk and silver collar. Staring out at us from behind two large levitating razor-sharp mirror shards catching the light, reflected fragments of one intense eye.
+LOWER LEFT: Brittle Prism. Stark still life of a single luminous, thick triangular prism of blue crystal, a bright branching fissure of white light splitting it in half, a few clean fragments breaking away. Deep ultramarine background. Minimal and iconic.
+LOWER RIGHT: Tidal Prison. The dark silhouette of a cloaked magician encased upright in a broad jagged spike of translucent silver-blue ice rising from the churning waves. Cool slanting white light through cracks in the great glacier, frozen spray, a deep indigo storm sky.
+```
+
+### [R16 · G16 · G17 · B15](../assets/cards/rally.png)
+
+```text
+UPPER LEFT: Anthem of the Steppes. A huge scarlet silk battle standard with a golden sun disc emblem billowing high above a row of distant riders silhouetted against a magnificent fiery sunset. Glowing edges, dark red and gold clouds, no letters or symbols apart from the plain sun disk.
+UPPER RIGHT: Briar Bastion. Close view of a heroic adult elven guardian facing left, half hidden behind a broad circular emerald shield formed by twisting dark thorn branches with bright green leaves and a single glowing amber stone at its heart. Deep forest green ground.
+LOWER LEFT: Call of the Pack. Exactly two powerful silver-grey wolves racing together toward the viewer, one leaping down from a mossy log, the other charging alongside, their bright eyes and fur caught in a shaft of moonlight through deep green forest mist. Close and dynamic.
+LOWER RIGHT: Divided Tides. A magical still life. An open ancient book with parchment pages on a dark lectern, two great contrasting curls of pale blue seawater rise out of the binding and divide to left and right like beating wings. A glint of gold, rich midnight blue ground. No writing.
 ```
 
 ## 场景

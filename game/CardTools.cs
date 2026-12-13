@@ -83,6 +83,13 @@ public static class CardTools
                     attachments[key] = bundle["enchantments"]?[key]?.DeepClone()
                         ?? throw new InvalidDataException($"{id} 引用了不存在的附魔 {key}");
                 }
+                foreach (var action in Objects(card).Where(n => (string?)n["op"] == "act.summon"))
+                {
+                    var key = (string)action["card"]!;
+                    selected[key] = bundle["cards"]?[key]?.DeepClone()
+                        ?? throw new InvalidDataException($"{id} 引用了不存在的衍生随从 {key}");
+                    texts[key] = descriptions[key]?.DeepClone();
+                }
             }
             else if (bundle["enchantments"]?[id] is JsonObject enchantment)
                 attachments[id] = enchantment.DeepClone();

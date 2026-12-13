@@ -15,6 +15,7 @@ public partial class Front
         _sourceDeck = source;
         _editCards = [.. source?.Cards ?? []];
         _editFaction = 0;
+        _showExpansion = _editCards.Any(id => _library.Get(id).Breakthrough);
         if (_page != Page.DeckEditor) Go(Page.DeckEditor);
         _notice = "";
     }
@@ -53,25 +54,32 @@ public partial class Front
     private void DeckEditor()
     {
         Header("编辑牌组");
+        CollectionTabs();
         Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));
         Button(new(1385, 48, 155, 51), "载入牌组", OpenDeckList);
         for (int i = 0; i < Factions.Length; i++) FactionTab(i);
 
         string faction = Factions[_editFaction];
-        var cards = _library.All.Values.Where(c => !c.Hero && c.Faction == faction).OrderBy(c => c.Cost).ToArray();
+        var cards = _library.All.Values.Where(c => c.Collectible && c.Faction == faction).OrderBy(c => c.Cost).ToArray();
         bool full = FactionCount(faction) == GameMatch.CardsPerHero;
         int index = 0;
-        foreach (var card in cards)
+        foreach (var card in cards.Where(c => c.Breakthrough == _showExpansion))
         {
             int copies = _editCards.Count(id => id == card.Id);
-            var box = new Rect2(60 + index % 6 * 172, 239 + index / 6 * 290, 148, 216);
+            var box = _showExpansion ? new Rect2(72 + index * 202, 300, 174, 258)
+                : new Rect2(60 + index % 6 * 172, 239 + index / 6 * 290, 148, 216);
             bool hover = box.HasPoint(_pointer) && _detail == null && _deckDialog == DeckDialog.None;
             PaintCard(card, box, lit: hover, faded: full && copies == 0 && !hover);
             _hits.Add(new(box, () => AddCopy(card), card));
             CopyBar(card, box, copies, full);
+            if (_showExpansion) CardCaption(card, box.GetCenter().X, 664);
             index++;
         }
-
+        if (_showExpansion)
+        {
+            Rule(563, 741, 389);
+            Text("切换到基础卡牌可混合构筑", 563, 778, 19, Mist, false);
+        }
         DeckSummary(cards);
         var focus = At(_pointer)?.Card;
         string action = full ? "点击 − 移除一张，再点击卡牌加入" : "点击卡牌加入牌组";

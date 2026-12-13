@@ -5,17 +5,17 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane)
+    private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane, string Label)
     {
         public float End => Begin + Span;
         public float Progress(float time) => Clamp((time - Begin) / Span);
         public bool Impact => Kind is "damaged" or "healed" or "buffed" or "silenced"
-            or "stunned" or "destroyed" or "shield_broken";
+            or "stunned" or "destroyed" or "shield_broken" or "armor_absorbed";
     }
     private readonly List<Cue> _cues = [];
     private readonly PriorityQueue<Sound, float> _sounds = new();
     private float _elapsed, _duration;
-    private bool _combat;
+    private bool _combat, _quick;
     private bool Busy => _elapsed < _duration;
     private bool ResolvingCombat => _combat && Busy && !_cues.Any(c => c.Kind == "round_began" && _elapsed >= c.Begin);
     private JsonNode? Before(int id) => _previous?.View["entities"]?[id.ToString()];
@@ -29,9 +29,9 @@ public partial class Front
         "bolt" => Sound.Bolt,
         "struck" => Sound.Strike,
         "damaged" => (string?)Entity(cue.Id)?["cardId"] == "__base" ? Sound.Base : Sound.Hit,
-        "shield_broken" => Sound.Shield,
+        "shield_broken" or "armor_absorbed" => Sound.Shield,
         "healed" => Sound.Heal,
-        "buffed" => Sound.Buff,
+        "buffed" => cue.Label == "羸弱" ? Sound.Curse : Sound.Buff,
         "silenced" or "stunned" or "destroyed" => Sound.Curse,
         "unit_died" => Sound.Death,
         "hero_died" => Sound.Return,
@@ -64,8 +64,25 @@ public partial class Front
     private JsonNode DisplayUnit(int id)
     {
         if (Busy && Before(id) is { } old && old["slot"] != null)
+        {
+            if (ResolvingCombat)
+            {
+                // The server may already have refreshed armor and removed this
+                // round's buffs. Show each actual deduction before the round sweep.
+                var live = old.DeepClone();
+                foreach (var cue in _cues)
+                {
+                    if (cue.Id != id || cue.Begin > _elapsed) continue;
+                    if (cue.Kind == "armor_absorbed") live["armorLeft"] = (int)live["armorLeft"]! - cue.Amount;
+                    if (cue.Kind == "damaged") live["damage"] = (int)live["damage"]! + cue.Amount;
+                    if (cue.Kind == "healed") live["damage"] = (int)live["damage"]! - cue.Amount;
+                    if (cue.Kind == "shield_broken") live["flags"]!.AsObject().Remove("divine_shield");
+                }
+                return live;
+            }
             foreach (var cue in _cues)
                 if (cue.Id == id && _elapsed < cue.Begin && cue.Impact) return old;
+        }
         return Entity(id);
     }
 
@@ -84,7 +101,9 @@ public partial class Front
         // Keep the public card visible across multi-step target selections.
         static string Played(Card card) => $"打出  ·  {card.Name}    {card.Text}";
         _action = caster > 0 && Entity(caster)?["cardId"] != null ? Played(Face(caster)) : "";
-        bool hitFromStrike = false;
+        _quick = caster > 0 && Entity(caster)?["cardId"] != null && Face(caster).Quick;
+        bool beforeStrikes = false;
+        int attacker = 0, defender = 0;
         foreach (var e in events.OfType<JsonObject>())
         {
             string kind = (string)e["name"]!;
@@ -92,8 +111,11 @@ public partial class Front
             int source = (int?)e["source"] ?? 0;
             Cue Add(float begin, float span, string? effect = null, int? from = null)
             {
+                string label = e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? "穿刺" :
+                    kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.Enchantments.TryGetProperty(ench, out _)
+                        ? BuffLabel(ench) : "";
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
-                    (int?)e["amount"] ?? (int?)e["to"] ?? 0, (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1);
+                    (int?)e["amount"] ?? (int?)e["to"] ?? 0, (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label);
                 _cues.Add(cue);
                 if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
                 _duration = Math.Max(_duration, cue.End);
@@ -103,16 +125,21 @@ public partial class Front
             switch (kind)
             {
                 case "combat_began":
-                    _combat = true;
-                    strike = impact = .12f;
+                    _combat = beforeStrikes = true;
                     break;
                 case "struck":
+                    if (beforeStrikes)
+                    {
+                        strike = Math.Max(.12f, _duration);
+                        beforeStrikes = false;
+                    }
                     Add(strike, .39f);
                     impact = strike + .19f;
                     strike += .085f;
-                    hitFromStrike = true;
+                    (attacker, defender) = (source, id);
                     break;
                 case "shield_broken":
+                case "armor_absorbed":
                 case "damaged":
                 case "healed":
                 case "buffed":
@@ -120,7 +147,9 @@ public partial class Front
                 case "stunned":
                 case "destroyed":
                     float hit = impact;
-                    if (source > 0 && source != id && !hitFromStrike)
+                    if (e["overflowFrom"] is { } via)
+                        hit = Add(impact, .24f, "overflow", (int)via).End;
+                    else if (source > 0 && source != id && (source != attacker || id != defender))
                     {
                         // All reactions fly together after the last strike. A heal
                         // and a buff from the same source share one projectile.
@@ -131,7 +160,8 @@ public partial class Front
                         if (strike == 0) impact = hit;
                     }
                     Add(hit, .58f);
-                    hitFromStrike = false;
+                    // The rest of a partially blocked strike lands at the same instant.
+                    if (kind != "armor_absorbed") attacker = defender = 0;
                     break;
                 case "hero_died":
                 case "unit_died":
@@ -154,7 +184,7 @@ public partial class Front
                     draw += .07f;
                     break;
                 case "round_began":
-                    Add(impact + .31f, .56f);
+                    Add(Math.Max(impact + .31f, _duration - .32f), .56f);
                     break;
                 case "rejected":
                     _action = "缺少同色英雄，出牌被拒绝";
@@ -167,6 +197,7 @@ public partial class Front
                 case "action_taken" when (string?)e["kind"] == "shift": _action = "调遣"; break;
                 case "card_played":
                     Card card = _library.Get((string)e["cardId"]!);
+                    _quick = (bool?)e["quick"] == true;
                     _action = (string?)e["cardId"] == card.Id ? Played(card) : $"打出  ·  {card.Name}";
                     if (card.Spell)
                     {
@@ -262,6 +293,8 @@ public partial class Front
         if (entity?["slot"] == null) entity = Entity(id);
         bool mine = (int?)entity?["owner"] == Seat;
         if (entity?["slot"] is { } slot) return Lane(mine, (int)slot).GetCenter();
+        if (_cues.Find(c => c.Id == id && c.Kind == "unit_summoned") is { } entry)
+            return Lane(mine, entry.Lane).GetCenter();
         return (string?)entity?["cardId"] == "__base" ? Nexus(mine).GetCenter() : new(800, 317);
     }
 
@@ -315,8 +348,11 @@ public partial class Front
                     Trail(Site(cue.Id), Site(cue.Id) + step, 0, Gold, t);
                     break;
                 case "damaged": case "healed": case "buffed": case "silenced":
-                case "stunned": case "destroyed": case "shield_broken":
+                case "stunned": case "destroyed": case "shield_broken": case "armor_absorbed":
                     Impact(cue, t);
+                    break;
+                case "overflow":
+                    Trail(Site(cue.Source), Site(cue.Id), -30, Gold, t);
                     break;
                 case "bolt":
                     SpellBolt(cue, t);
@@ -340,6 +376,10 @@ public partial class Front
                     break;
             }
         }
+        // Keep numbers above every beam, including later hits on the same defender.
+        foreach (var cue in _cues)
+            if (cue.Impact && _elapsed >= cue.Begin && _elapsed < cue.End)
+                ImpactLabel(cue, cue.Progress(_elapsed));
     }
 
     private readonly record struct Flight(Vector2 Start, Vector2 End, float Arch, float Progress)
@@ -363,7 +403,7 @@ public partial class Front
     {
         int id = cue.Id;
         var unit = Entity(id);
-        if (unit?["slot"] == null) return;
+        if (unit == null || unit["slot"] == null && cue.Kind != "unit_summoned") return;
         var face = Face(id);
         bool mine = (int)unit["owner"]! == Seat;
         bool move = cue.Kind == "unit_moved";
@@ -391,7 +431,7 @@ public partial class Front
             at = ArcPoint(start, dest, -26, Ease(t));
         }
         float zoom = (move ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
-        PaintCard(face, Center(at, slot.Size * zoom), DisplayUnit(id), true);
+        PaintCard(face, Center(at, slot.Size * zoom), unit["slot"] == null ? null : DisplayUnit(id), true);
         if (t > .46f)
         {
             float land = (t - .46f) / .54f;
@@ -402,7 +442,15 @@ public partial class Front
 
     private void Departure(Cue cue, float t)
     {
+        // A summoned wolf can arrive, attack and die in a single snapshot.
         var dead = Before(cue.Id);
+        bool spawned = dead?["cardId"] == null;
+        if (spawned)
+        {
+            var arrival = _cues.Find(c => c.Kind == "unit_summoned" && c.Id == cue.Id);
+            if (arrival == null || _elapsed < arrival.End) return;
+            dead = Entity(cue.Id);
+        }
         if (dead?["cardId"] == null) return;
         var card = _library.Get((string)dead["cardId"]!);
         bool mine = (int)dead["owner"]! == Seat;
@@ -411,7 +459,7 @@ public partial class Front
         if (fade < .84f)
         {
             var collapse = Offset(ScaleAt(rect, 1 - fade * fade), 0, -47 * fade);
-            PaintCard(card, collapse, dead);
+            PaintCard(card, collapse, spawned ? null : DisplayUnit(cue.Id));
             Panel(collapse, Alpha(card.Tint, fade), default, 7);
         }
         if (t <= 0) return;
@@ -489,16 +537,33 @@ public partial class Front
         else Diamond(core, 14, face.Tint, Ivory, 1.6f);
     }
 
+    private static Color ImpactColor(Cue cue) => cue switch
+    {
+        { Label: "溢伤" } or { Kind: "shield_broken" } => Gold,
+        { Kind: "armor_absorbed" } => Steel,
+        { Label: "羸弱" } or { Kind: "damaged" } => Coral,
+        { Kind: "buffed" or "healed" } => new("83ffb8"),
+        _ => new("97deff")
+    };
+
     private void Impact(Cue cue, float t)
     {
         Vector2 p = Site(cue.Id);
         bool damage = cue.Kind == "damaged";
         bool shield = cue.Kind == "shield_broken";
-        bool aid = cue.Kind is "buffed" or "healed";
+        bool armor = cue.Kind == "armor_absorbed";
+        bool aid = cue.Kind is "buffed" or "healed" && cue.Label != "羸弱";
         bool withHeal = cue.Kind == "buffed" && _cues.Exists(c => c.Id == cue.Id && c.Kind == "healed");
-        Color hue = damage ? Coral : shield ? Gold : aid ? new("83ffb8") : new("97deff");
+        Color hue = ImpactColor(cue);
         float radius = 60 * Ease(t);
-        if (damage || shield)
+        if (armor)
+        {
+            Glow(p, 184, 184, Alpha(Steel, 1 - t));
+            float r = 29 + radius;
+            Vector2[] rim = [new(0, -1), new(.9f, -.65f), new(.8f, .41f), new(0, 1), new(-.8f, .41f), new(-.9f, -.65f), new(0, -1)];
+            DrawPolyline(rim.Select(v => p + v * r).ToArray(), Alpha(Steel, 1 - t), 4, true);
+        }
+        else if (damage || shield)
         {
             Shards(p, hue, t);
             DrawCircle(p, radius + 9, Alpha(Ivory, .72f * (1 - t)), false, 5 - 4 * t, true);
@@ -531,29 +596,45 @@ public partial class Front
                 Spark(p + Vector2.FromAngle(angle) * ring, 10 * (1 - t), Ivory);
             }
         }
+    }
 
+    private void ImpactLabel(Cue cue, float t)
+    {
+        Vector2 p = Site(cue.Id);
         string value = cue.Kind switch
         {
-            "buffed" => "强化",
+            "buffed" => cue.Label.Length > 0 ? cue.Label : "强化",
+            "armor_absorbed" => $"甲−{cue.Amount}",
             "silenced" => "沉默",
             "stunned" => "眩晕",
             "shield_broken" => "抵挡",
             "destroyed" => "消灭",
             "healed" => $"+{cue.Amount}",
-            _ => $"−{cue.Amount}"
+            _ => $"{cue.Label}−{cue.Amount}"
         };
-        // Fan out overlapping hits on the same base or unit.
+        // Give armor loss and status changes their own row above health damage.
+        static bool Upper(Cue c) => c.Kind is "armor_absorbed" or "stunned" or "buffed";
+        bool nexus = (string?)Entity(cue.Id)?["cardId"] == "__base";
         int stack = 0;
         foreach (var other in _cues)
         {
             if (ReferenceEquals(other, cue)) break;
-            if (other.Id == cue.Id && other.End > cue.Begin && other.Impact) stack++;
+            if (other.Id == cue.Id && other.End > cue.Begin && other.Impact && Upper(cue) == Upper(other)) stack++;
         }
-        if (withHeal) p.Y += 41;
-        else p.X += ((stack + 1) / 2) * (stack % 2 == 1 ? 55 : -55);
-        p.Y += (p.Y > 90 ? -55 : 45) * Ease(t);
-        Glow(p, 150, 100, Alpha(Ink, 1 - t));
-        Text(value, p.X, p.Y, (int)((damage ? 47 : 36) - 10 * t), Alpha(hue, Clamp((1 - t) * 3)));
+        if (nexus)
+        {
+            p.X += stack == 0 ? 0 : stack == 1 ? -114 : (stack - 1) * 114;
+            p.Y += (p.Y > 90 ? -51 : 51) * Ease(t);
+        }
+        else
+        {
+            p.X += ((stack + 1) / 2) * (stack % 2 == 1 ? 58 : -58);
+            p.Y += (Upper(cue) ? -33 : 16) - 48 * Ease(t);
+        }
+        float alpha = Clamp((1 - t) * 3);
+        int size = (int)((cue.Kind == "damaged" ? 43 : 34) - 9 * t);
+        Glow(p, 153, 90, Alpha(Shadow, alpha));
+        Text(value, p.X, p.Y, size, Alpha(ImpactColor(cue), alpha), width: nexus ? 108 : 124);
     }
 
     private void Shards(Vector2 p, Color color, float t)

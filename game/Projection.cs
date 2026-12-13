@@ -43,8 +43,11 @@ public sealed partial class GameMatch
                     ["slot"] = e.Slot,
                     ["tags"] = Json(e.Tags),
                     ["damage"] = e.Damage,
+                    ["armorLeft"] = e.ArmorLeft,
                     ["respawnAt"] = e.RespawnAt,
                     ["enchants"] = e.Slot != null && e.Enchantments.Count > 0 ? Json(e.Enchantments.Select(a => a.Ench)) : null,
+                    // Preserve which flags survive if a temporary grant expires in a planning copy.
+                    ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags),
                     ["flags"] = Json(e.Flags.ToDictionary(flag => flag, _ => true))
                 };
             }

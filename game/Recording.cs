@@ -3,12 +3,29 @@ using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
-public sealed record ReplayFrame(JsonObject View, JsonObject Legal, JsonArray Events);
+public sealed record ReplayFrame(JsonObject View, JsonObject Legal, JsonArray Events, string? Caption = null);
 
 /// <summary>One perspective on a recording. Events describe the transition into that frame.</summary>
 public sealed record Recording(string Name, string Scenario, List<ReplayFrame> Frames)
 {
     private const string Archive = "res://replays/golden";
+
+    // The lesson plays two rounds of the real preset. The perspective, combat
+    // events and forecasts stay in sync with the rules without stored snapshots.
+    public static Recording Breakthrough(int seat)
+    {
+        if (seat is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(seat));
+        var lesson = JsonNode.Parse(Godot.FileAccess.GetFileAsString("res://data/breakthrough-demo.json"))!;
+        var game = new GameMatch((string)lesson["preset"]!, (int)lesson["seed"]!);
+        var frames = new List<ReplayFrame>();
+        foreach (var step in lesson["steps"]!.AsArray().OfType<JsonObject>())
+        {
+            var result = game.Submit((int)step["player"]!, step);
+            if (!result.Ok) throw new InvalidDataException($"破阵战例第 {game.Seq + 1} 步 · {result.Reason}");
+            frames.Add(new(game.View(seat), game.Legal(seat), game.ProjectEvents(seat, result.Events), (string)step["caption"]!));
+        }
+        return new("breakthrough", (string)lesson["title"]!, frames);
+    }
 
     public static Recording FromMatch(JsonObject record, int seat)
     {

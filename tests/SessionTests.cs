@@ -53,11 +53,11 @@ internal static class SessionTests
         }
     }
 
-    private static void Local(string mode)
+    private static void Local(string mode, string preset = "mixed")
     {
         using var peer = new Peer();
         var bot = new MatchBot();
-        peer.Session.Start(mode, "mixed", 7001);
+        peer.Session.Start(mode, preset, 7001);
         Check(peer.Seat == 0 && peer.MyTurn, "initial seat");
         peer.Session.Tick(long.MaxValue);
         peer.Session.Submit(new() { ["t"] = "deploy", ["picks"] = new JsonArray("bad") });
@@ -228,9 +228,12 @@ internal static class SessionTests
     {
         Local("pve");
         Local("hotseat");
+        Local("pve", "breakthrough");
+        Local("hotseat", "breakthrough");
         int port = Random.Shared.Next(22000, 48000);
         Hosted(port);
         Online("spread", 7401, port + 1);
+        Online("breakthrough", 7001, port + 4);
         Reconnect(port + 2);
         ClientRetries(port + 3);
         GD.Print("SESSION_TESTS_OK");

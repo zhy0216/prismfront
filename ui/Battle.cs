@@ -17,6 +17,9 @@ public partial class Front
     private JsonNode? Option(int id) => Legal["playCard"]!.AsArray().FirstOrDefault(m => (int?)m?["card"] == id);
     private int Required => (int)Legal["deploy"]!["required"]!;
     private bool Watching => _mode == "watch";
+    private string? LessonCaption => _recording?.Frames[_index].Caption;
+    private bool LastReplayFrame => _recording != null && _index == _recording.Frames.Count - 1;
+    private bool LessonEnded => LastReplayFrame && LessonCaption != null && !Busy;
     private bool MyPrompt => (int?)View["pendingInput"]?["player"] == Seat;
     private bool Deploying => (string?)View["phase"] == "deploy" && Required > 0;
     private bool CanPass => (bool?)Legal["pass"]?["legal"] == true;
@@ -104,7 +107,7 @@ public partial class Front
             {
                 "color_locked" => "需要同色承光者在场",
                 "not_enough_crystals" => "本轮光晶不足",
-                "no_target" => "当前没有合法目标",
+                "no_target" => Face(id).Id == "PF1_G17" ? "战线已满，无法召唤" : "当前没有合法目标",
                 "slot_occupied" => "战线已满",
                 _ => Deploying ? "请先完成英雄部署" : "当前无法打出这张牌"
             });
@@ -157,7 +160,7 @@ public partial class Front
         if (Busy) return;
         if (Watching)
         {
-            if (_index == _recording!.Frames.Count - 1) NextStep();
+            if (LastReplayFrame) NextStep();
             _paused = !_paused;
             return;
         }
@@ -187,10 +190,12 @@ public partial class Front
             return;
         }
 
-        UpdateForecast();
         DrawRect(new(0, 619, 1600, 281), Alpha(Shadow, .74f));
         DrawLine(new(0, 619), new(1600, 619), Alpha(Gold, .65f));
         DrawLine(new(110, 317), new(1490, 317), Alpha(Gold, .65f));
+        // Rebuild the hand hit boxes before checking for a hovered spell.
+        Rack();
+        UpdateForecast();
         for (int i = 0; i < 9; i++)
         {
             int x = 200 + 150 * i;
@@ -203,17 +208,14 @@ public partial class Front
         StatusRow(false);
         StatusRow(true);
         var round = ResolvingCombat ? _previous?.View["round"] : View["round"];
-        Text($"第 {round} 回合", 800, 38, 28, Ivory);
+        Text(LessonEnded ? "战例结束" : $"第 {round} 回合", 800, 38, 28, Ivory);
         Text(PhaseLabel(), 800, 76, 20, Aqua);
         Button(new(1410, 31, 131, 48), Watching ? "退出回放" : "菜单", Back, size: 18);
-        Rack();
         Controls();
         EffectsLayer();
 
         if (_drag && _selected > 0 && _previewSlot < 0)
             PaintCard(Face(_selected), Center(_pointer, new(131, 191)), Entity(_selected), true);
-        else if (_hoverTime > .22f && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
-                 At(_pointer) is { Card: { } card } hit) Tooltip(card, hit.Box);
         if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
     }
 
@@ -224,6 +226,7 @@ public partial class Front
         if (View["winner"] != null) return "战局结束";
         if (MyPrompt) return "选择效果";
         if (Deploying) return "秘密部署";
+        if (CanPass && _quick) return "迅捷   ·   继续行动";
         return CanPass ? "我方行动" : "等待对手";
     }
 
@@ -273,13 +276,16 @@ public partial class Front
         }
         else
         {
-            Text(Hint(), 900, y - 1, 22, Ivory, true, 674);
+            if (LessonCaption == null && _hoverTime > .22f && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
+                At(_pointer) is { Card: { } card } hit) Tooltip(card, hit.Unit, y);
+            else Text(Hint(), 900, y - 1, 22, Ivory, true, 674);
             Text($"牌库  {count}", 1416, y - 1, 20, Mist, false);
         }
     }
 
     private string Hint()
     {
+        if (LessonCaption is { } caption) return caption;
         if (Busy && _combat) return ResolvingCombat ? "双方同时出击" : "补充手牌与光晶";
         if (Busy && !MyPrompt && _action.Length > 0) return _action;
         if (Watching)
@@ -346,8 +352,8 @@ public partial class Front
         {
             _selected = _selected == id ? 0 : id;
             _selectMover = false;
-        }, card, id));
-        else _hits.Add(new(box, target ? () => Respond(id) : () => _detail = card, card));
+        }, card, id, Unit: id));
+        else _hits.Add(new(box, target ? () => Respond(id) : () => _detail = card, card, Unit: id));
     }
 
     private void StatusFlags(Rect2 b, JsonNode entity)
@@ -357,13 +363,15 @@ public partial class Front
         float y = b.Position.Y + 6;
         void Flag(string state, Color color)
         {
-            Panel(new(b.End.X - 51, y, 51, 28), Ink, color, 5);
-            Text(state, b.End.X - 26, y + 14, 16, color);
-            y += 30;
+            Panel(new(b.End.X - 51, y, 51, 25), Ink, color, 5);
+            Text(state, b.End.X - 26, y + 12, 16, color);
+            y += 27;
         }
         if ((bool?)flags["stunned"] == true) Flag("眩晕", Aqua);
         if ((bool?)flags["divine_shield"] == true) Flag("圣盾", Gold);
         if ((bool?)flags["silenced"] == true) Flag("沉默", Mist);
+        if ((bool?)flags["taunt"] == true) Flag("嘲讽", Steel);
+        if ((bool?)flags["feeble"] == true) Flag("羸弱", Coral);
         if (direction != 0) Flag(direction == 1 ? "右斜" : "左斜", Aqua);
     }
 }

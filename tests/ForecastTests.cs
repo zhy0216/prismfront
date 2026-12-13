@@ -42,9 +42,18 @@ internal static class ForecastTests
                 if (preview == null) throw new InvalidDataException($"Missing forecast {step}");
                 covered.Add(kind);
                 if (view["pendingInput"]?["firstTarget"] != null) covered.Add("second");
-                if ((string?)view["pendingInput"]?["kind"] == "choose_one") covered.Add("direction");
+                if ((string?)view["pendingInput"]?["kind"] == "choose_one")
+                    covered.Add((string?)action["chosen"] is "left" or "right" ? "direction" : "spell branch");
 
                 var actual = result.Events.OfType<JsonObject>().TakeWhile(e => (string?)e["name"] != "combat_ended").ToArray();
+                var summons = actual.Where(e => (string?)e["name"] == "unit_summoned" && e["source"] != null)
+                    .ToDictionary(e => (int)e["target"]!, e => (int)e["slot"]!);
+                if (combat)
+                {
+                    int overflow = actual.Where(e => e["overflowFrom"] != null).Sum(e => (int)e["amount"]!);
+                    if (overflow != preview.Attacks.Sum(a => a.Overflow)) throw new InvalidDataException($"Overflow mismatch {step}");
+                    if (overflow > 0) covered.Add("overflow");
+                }
                 var fallen = actual.Where(e => (string?)e["name"] is "unit_died" or "hero_died")
                     .Select(e => (int)e["target"]!).ToHashSet();
                 int[] loss = game.Players.Select(p => actual
@@ -53,15 +62,22 @@ internal static class ForecastTests
                 if (!combat && game.Winner == null)
                 {
                     var after = GameMatch.Predict(game.View(1 - seat))!;
+                    foreach (var (id, token) in after.Summons) summons.Add(id, token.Slot);
                     fallen.UnionWith(after.Fallen);
                     for (int side = 0; side < 2; side++) loss[side] += after.BaseDamage[side];
                     if (!after.Attacks.SequenceEqual(preview.Attacks)) throw new InvalidDataException($"Attack mismatch {step}");
                 }
+                if (summons.Count > 0) covered.Add("summon");
+                if (summons.Count != preview.Summons.Count ||
+                    summons.Any(p => !preview.Summons.TryGetValue(p.Key, out var token) || token.Slot != p.Value))
+                    throw new InvalidDataException($"Summon mismatch {step}");
                 if (!preview.Fallen.SetEquals(fallen) || !preview.BaseDamage.SequenceEqual(loss))
                     throw new InvalidDataException($"Outcome mismatch {step}");
             }
+            if (game.Winner == null) throw new InvalidDataException($"Unfinished forecast game {deck.Name} seed {seed}");
         }
-        if (!covered.IsSupersetOf(["shift", "play_card", "pass", "respond", "direction", "second"]))
-            throw new InvalidDataException("Missing forecast cases");
+        string[] required = ["shift", "play_card", "pass", "respond", "direction", "second", "spell branch", "summon", "overflow"];
+        if (!covered.IsSupersetOf(required))
+            throw new InvalidDataException("Missing forecast cases " + string.Join(", ", required.Except(covered)));
     }
 }

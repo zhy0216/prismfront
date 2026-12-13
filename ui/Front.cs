@@ -13,9 +13,9 @@ public partial class Front : Control
     private LineEdit _address = null!;
     private string _mode = "", _notice = "";
     private int _deckIndex, _seed, _faction;
-    private static readonly string[] Presets = ["concentrated", "spread", "mixed"];
-    private static readonly string[] DeckNames = ["疾袭", "万象", "均衡"];
-    private static readonly string[] DeckNotes = ["低费快攻", "广域铺场", "攻守兼备"];
+    private static readonly string[] Presets = ["concentrated", "spread", "mixed", "breakthrough"];
+    private static readonly string[] DeckNames = ["疾袭", "万象", "均衡", "破阵"];
+    private static readonly string[] DeckNotes = ["低费快攻", "广域铺场", "攻守兼备", "新卡体验"];
     private static readonly string[] Factions = ["red", "green", "blue"];
     private static readonly string[] FactionNames = ["燎火汗庭", "翠冠议会", "折光学府"];
     private float _clock, _entered, _noticeUntil;
@@ -23,7 +23,7 @@ public partial class Front : Control
     private Card? _detail;
     private bool _confirm, _handover;
     private Vector2 _pointer;
-    private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1);
+    private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0);
     private readonly List<Hit> _hits = [];
     private Hit? _pressed;
     private Vector2 _pressPoint;
@@ -136,6 +136,7 @@ public partial class Front : Control
         _detail = null;
         _notice = "";
         _address.Visible = page == Page.Online;
+        if (page == Page.Gallery) _showExpansion = CurrentDeck.Cards.Any(id => _library.Get(id).Breakthrough);
         if (page == Page.Replays)
         {
             string folder = ProjectSettings.GlobalizePath("user://matches");
@@ -173,6 +174,8 @@ public partial class Front : Control
         if (_page == Page.Match) Advance(dt);
         _audio.Update(dt, _page == Page.Match, _page == Page.Match && !Busy && View["winner"] != null);
         if (_testing) RunUiTest();
+        if (LastReplayFrame && !Busy && _clock >= _nextFrame + 1.8f && _args.Contains("--quit-on-end"))
+            QuitGame();
         QueueRedraw();
     }
 

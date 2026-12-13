@@ -17,6 +17,9 @@ public sealed class Entity(int id, string cardId, int owner, string zone, Dictio
     public int PlayOrder { get; set; }
     public int? RespawnAt { get; set; }
     public int Damage { get; set; }
+    // Spending armor survives Refresh(), including movement and changes to buffs.
+    public int ArmorSpent { get; set; }
+    public int ArmorLeft => Math.Max(0, Tags["armor"] - ArmorSpent);
     public Dictionary<string, int> Base { get; set; } = tags;
     public Dictionary<string, int> Tags { get; set; } = new(tags);
     public HashSet<string> BaseFlags { get; set; } = [];
@@ -69,6 +72,7 @@ public sealed partial class GameMatch
         """)!.AsObject();
 
     private readonly MatchRandom _rng;
+    private int _nextId = 1;
     private int _nextOrder = 3; // The two bases have play orders 1 and 2.
     public Effects Effects { get; } = new();
     public Player[] Players { get; } = new Player[2];
@@ -154,13 +158,18 @@ public sealed partial class GameMatch
 
     internal Entity Create(int seat, string key, string zone)
     {
-        var unit = new Entity(Entities.Count + 1, key, seat, $"p{seat}:{zone}", Tags(key));
+        var unit = new Entity(_nextId++, key, seat, $"p{seat}:{zone}", Tags(key));
+        if (key != "__base" && Data(unit).TryGetProperty("flags", out var flags))
+        {
+            foreach (var flag in flags.EnumerateArray()) unit.BaseFlags.Add(flag.GetString()!);
+            unit.Flags.UnionWith(unit.BaseFlags);
+        }
         Entities.Add(unit.Id, unit);
         Zones[unit.Zone].Add(unit.Id);
         return unit;
     }
 
-    internal bool Move(int id, string zone, int slot = -1)
+    internal bool Move(int id, string zone, int slot = -1, int? source = null)
     {
         var unit = Entities[id];
         int seat = unit.Owner;
@@ -200,13 +209,20 @@ public sealed partial class GameMatch
             ["cardId"] = unit.CardId,
             ["slot"] = slot
         };
-        if (!hero) entry["source"] = null;
+        if (!hero) entry["source"] = source;
         EventLog.Add(entry);
         return true;
     }
 
     internal bool Draw(int seat)
     {
+        // Public planning copies can count potential draws, never see their faces.
+        if (ProjectedDeckCounts != null)
+        {
+            if (ProjectedDeckCounts[seat] == 0) return false;
+            ProjectedDeckCounts[seat]--;
+            return true;
+        }
         var deck = Zones[$"p{seat}:deck"];
         if (deck.Count == 0) return false;
         int id = deck[0];
@@ -221,19 +237,22 @@ public sealed partial class GameMatch
         return true;
     }
 
-    internal int Damage(int source, int target, int amount)
+    internal int Damage(int source, int target, int amount, bool piercing = false, int? overflowFrom = null)
     {
         var unit = Entities[target];
         if (unit.CardId == "__base") amount = Math.Min(amount, unit.Tags["health"] - unit.Damage);
         if (amount <= 0) return 0;
         unit.Damage += amount;
-        EventLog.Add(new JsonObject
+        var entry = new JsonObject
         {
             ["name"] = "damaged",
             ["source"] = source == 0 ? null : source,
             ["target"] = target,
             ["amount"] = amount
-        });
+        };
+        if (piercing) entry["piercing"] = true;
+        if (overflowFrom != null) entry["overflowFrom"] = overflowFrom;
+        EventLog.Add(entry);
         return amount;
     }
 

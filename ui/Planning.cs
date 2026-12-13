@@ -8,9 +8,22 @@ public partial class Front
     private bool _selectMover;
     private bool Moving => _selected > 0 && Entity(_selected)?["slot"] != null;
     private Forecast? _forecast;
+    private readonly Dictionary<int, int> _previewRows = [];
     private int _previewSlot = -1;
     private (int Mover, int Slot, string? Choice)? _prediction;
-    private static readonly Rect2 LeftChoice = new(1321, 696, 248, 60), RightChoice = new(1321, 779, 248, 60);
+    private IEnumerable<(Rect2 Box, string Key, string Label)> BranchChoices()
+    {
+        var prompt = View["pendingInput"]!;
+        var source = Face((int)prompt["source"]!);
+        var branches = GameMatch.Cards.GetProperty(source.Id).GetProperty("script").GetProperty("chooseOne");
+        int index = 0;
+        foreach (var option in prompt["options"]!.AsArray())
+        {
+            string key = (string)option!;
+            var branch = branches.EnumerateArray().Single(b => b.GetProperty("id").ValueEquals(key));
+            yield return (new(1321, 696 + 83 * index++, 248, 60), key, branch.GetProperty("text").GetProperty("zh").GetString()!);
+        }
+    }
 
     private void ResetPlanning()
     {
@@ -34,6 +47,7 @@ public partial class Front
             "PF1_B01" => second ? "选择另一名友军交换位置" : "选择第一名友军",
             "PF1_G11" => second ? "选择要攻击的敌军" : "选择出击的友军",
             "PF1_R04" => "悬停预览，点击选择斜攻方向",
+            "PF1_B15" => "悬停预览，选择抽牌或护甲",
             _ => spell.Text + "   点击目标"
         };
         return spell.Name + "   ·   " + hint;
@@ -42,7 +56,8 @@ public partial class Front
     // Recalculate only on a new snapshot or a change of hovered destination.
     private void UpdateForecast()
     {
-        if (Busy || Watching || (string?)View["phase"] != "actions" || _confirm || _detail != null)
+        if (Busy || Watching && (LessonCaption == null || LastReplayFrame) ||
+            (string?)View["phase"] != "actions" || _confirm || _detail != null)
         {
             _forecast = null;
             _prediction = null;
@@ -56,8 +71,8 @@ public partial class Front
         {
             if ((string?)View["pendingInput"]!["kind"] == "choose_one")
             {
-                if (LeftChoice.HasPoint(_pointer)) choice = "left";
-                if (RightChoice.HasPoint(_pointer)) choice = "right";
+                foreach (var branch in BranchChoices())
+                    if (branch.Box.HasPoint(_pointer)) choice = branch.Key;
             }
             else
             {
@@ -79,10 +94,13 @@ public partial class Front
                     mover = _selected;
                 }
         }
+        else if (CanPass && !_selectMover && At(_pointer) is { Source: > 0, Card.Spell: true } hand)
+            mover = hand.Source;
         var key = (mover, _previewSlot, choice?.ToString());
         if (_prediction == key) return;
         _prediction = key;
         _forecast = GameMatch.Predict(View, mover, _previewSlot, choice);
+        if (_forecast == null && mover != 0 && _previewSlot < 0) _forecast = GameMatch.Predict(View);
     }
 
     private void ShiftMarker(Rect2 box, int lane)
@@ -113,6 +131,16 @@ public partial class Front
             Panel(slot, Alpha(Aqua, .12f), Aqua, 10, 2);
         }
         if (_forecast == null) return;
+        foreach (var spawn in _forecast.Summons.Values)
+        {
+            var box = Lane(spawn.Seat == Seat, spawn.Slot);
+            PaintCard(_library.Get(spawn.Card), box, faded: true, attack: spawn.Attack);
+            Panel(box, Alpha(Aqua, .08f), Aqua, 10, 2);
+            var label = box.GetCenter() + Vector2.Up * 20;
+            Panel(Center(label, new(85, 28)), Ink, Aqua);
+            Text("将召唤", label.X, label.Y, 17, Aqua);
+        }
+        _previewRows.Clear();
         foreach (var effect in _forecast.BeforeCombat) PreviewEffect(effect);
         foreach (var line in _forecast.Attacks)
         {
@@ -130,20 +158,18 @@ public partial class Front
             DrawLine(start, root, color, 4, true);
             DrawColoredPolygon([end + 2 * vector, root + normal * 9, root - normal * 9], Ink);
             DrawColoredPolygon([end, root + normal * 7, root - normal * 7], color);
-            if (!line.Open) continue;
+            if (!line.Open && line.Overflow == 0) continue;
+            if (line.Overflow > 0) color = Gold;
             Vector2 badge = start.Lerp(end, .28f);
             Glow(badge, 74, 66, Alpha(color, .42f + .12f * Mathf.Sin(4 * _clock)));
             DrawCircle(badge, 12, Ink);
             DrawCircle(badge, 12, color, false, 1.5f, true);
-            Text(line.Amount.ToString(), badge.X, badge.Y - 1, 16, Ivory);
+            Text((line.Open ? line.Amount : line.Overflow).ToString(), badge.X, badge.Y - 1, 16, line.Open ? Ivory : Gold);
         }
         foreach (int id in _forecast.Fallen)
         {
-            var unit = Entity(id);
-            int? pos = id == _selected && _previewSlot >= 0 ? _forecast.Landing : (int?)unit["slot"];
-            if (pos == null) continue;
-            var card = Lane((int)unit["owner"]! == Seat, pos.Value);
-            var p = new Vector2(card.End.X - 14, card.End.Y - 73);
+            if (ForecastSlot(id) is not Rect2 card) continue;
+            var p = new Vector2(card.Position.X + 15, card.End.Y - 73);
             float radius = 14 + Mathf.Sin(_clock * 4);
             Diamond(p, radius + 3, new("7b1a25"), Coral);
             foreach (int s in new[] { 1, -1 })
@@ -154,21 +180,31 @@ public partial class Front
         }
     }
 
+    private Rect2? ForecastSlot(int id)
+    {
+        if (_forecast!.Summons.TryGetValue(id, out var spawn)) return Lane(spawn.Seat == Seat, spawn.Slot);
+        var unit = Entity(id);
+        if (unit == null) return null;
+        int? pos = id == _selected && _previewSlot >= 0 ? _forecast.Landing : (int?)unit["slot"];
+        return pos == null ? null : Lane((int)unit["owner"]! == Seat, pos.Value);
+    }
+
     private void PreviewEffect(JsonObject effect)
     {
-        if ((int?)effect["target"] is not int id || (int?)Entity(id)["slot"] is not int slot) return;
-        bool mine = (int)Entity(id)["owner"]! == Seat;
-        var p = Lane(mine, slot).GetCenter();
+        if ((int?)effect["target"] is not int id || ForecastSlot(id) is not Rect2 slot) return;
+        var p = slot.GetCenter();
         string? kind = (string?)effect["name"];
         if (kind == "unit_moved" && id != _selected)
         {
-            var target = Lane(mine, (int)effect["toSlot"]!).GetCenter();
+            var target = Lane((int)Entity(id)["owner"]! == Seat, (int)effect["toSlot"]!).GetCenter();
             Trail(p, target, Math.Sign(p.X - target.X) * 48, Aqua, _clock % 1);
             return;
         }
         string value = kind switch
         {
+            "damaged" when (bool?)effect["piercing"] == true => $"穿刺−{effect["amount"]}",
             "damaged" => $"−{effect["amount"]}",
+            "armor_absorbed" => $"甲−{effect["amount"]}",
             "healed" => $"+{effect["amount"]}",
             "buffed" => BuffLabel((string)effect["ench"]!),
             "stunned" => "眩晕",
@@ -178,17 +214,28 @@ public partial class Front
             _ => ""
         };
         if (value == "") return;
-        p.Y += kind == "healed" ? -22 : 16;
-        var hue = kind is "healed" or "buffed" ? Aqua : Coral;
-        Panel(Center(p, new(77, 32)), Alpha(Ink, .93f), hue, 8);
-        Text(value, p.X, p.Y - 1, 19, hue);
+        // A played spell and a combat-start trigger may hit the same card.
+        int row = _previewRows.GetValueOrDefault(id);
+        _previewRows[id] = row + 1;
+        p.Y += 16 - 35 * row;
+        if (_forecast!.Fallen.Contains(id)) p.X += 10;
+        var hue = kind == "armor_absorbed" ? Steel : kind is "healed" or "buffed" && value != "羸弱" ? Aqua : Coral;
+        Panel(Center(p, new(97, 32)), Alpha(Ink, .93f), hue, 8);
+        Text(value, p.X, p.Y - 1, 19, hue, width: 88);
     }
 
     private static string BuffLabel(string key)
     {
         var ench = GameMatch.Enchantments.GetProperty(key);
+        if (ench.TryGetProperty("flags", out var flags))
+        {
+            if (flags.EnumerateArray().Any(f => f.ValueEquals("feeble"))) return "羸弱";
+            if (flags.EnumerateArray().Any(f => f.ValueEquals("taunt"))) return $"嘲讽 +{ench.GetProperty("mods").GetProperty("armor")}甲";
+        }
         if (!ench.TryGetProperty("mods", out var mods)) return "圣盾";
-        return mods.TryGetProperty("atk", out var atk) ? $"+{atk}/+{mods.GetProperty("health")}" : $"+{mods.GetProperty("health")} 上限";
+        if (mods.TryGetProperty("armor", out var armor)) return $"+{armor} 护甲";
+        if (!mods.TryGetProperty("atk", out var atk)) return $"+{mods.GetProperty("health")} 上限";
+        return mods.TryGetProperty("health", out var hp) ? $"+{atk}/+{hp}" : $"+{atk} 攻击";
     }
 
     private void Aim(Vector2 point, float size)

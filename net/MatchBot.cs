@@ -40,6 +40,8 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             {
                 int enemy = 1 - (int)legal["player"]!;
                 var options = prompt["options"]!.AsArray();
+                if ((string?)prompt["kind"] == "choose_one")
+                    return new() { ["t"] = "respond", ["chosen"] = options[_random.Next(options.Count)]!.DeepClone() };
                 var target = options.FirstOrDefault(x => x?.ToString() == view["players"]![enemy]!["baseId"]!.ToString())
                     ?? options.FirstOrDefault(x => x != null && (int?)view["entities"]![x.ToString()]?["owner"] == enemy)
                     ?? options.FirstOrDefault();
@@ -53,251 +55,121 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
         return new Tactics(view, (int)legal["player"]!, _random).Choose(legal);
     }
 
-    // Estimate the next exchange on the two visible rows only. This is a heuristic:
-    // no opponent hand, unrevealed picks, deck order or speculative opponent replies.
-    private sealed record Unit(int Id, string Key, int Attack, int Health, int Damage,
-        int Direction, bool Shield, bool Stunned)
+    // Use the same public board and effect interpreter as hover previews. Evaluate
+    // a single exchange, without looking at any hidden cards or guessing replies.
+    private sealed class Tactics(JsonObject view, int seat, Random random)
     {
-        public Unit? Hit(int amount) => Shield ? this with { Shield = false } :
-            amount >= Health ? null : this with { Health = Health - amount, Damage = Damage + amount };
-        public Unit Buff(int attack, int hp) => this with { Attack = Attack + attack, Health = Health + hp };
-    }
-
-    private sealed class Tactics
-    {
-        private readonly JsonObject _view;
-        private readonly int _seat, _enemyBase, _enemyHp, _hp;
-        private readonly Random _random;
-        private readonly Unit?[] _ours, _theirs;
-
-        public Tactics(JsonObject view, int seat, Random random)
+        private JsonNode Entity(int id) => view["entities"]![id.ToString()]!;
+        private string Key(int id) => (string)Entity(id)["cardId"]!;
+        private int BaseHealth(int side)
         {
-            _view = view;
-            _seat = seat;
-            _random = random;
-            _enemyBase = (int)view["players"]![1 - seat]!["baseId"]!;
-            _enemyHp = Read(_enemyBase).Health;
-            _hp = Read((int)view["players"]![seat]!["baseId"]!).Health;
-            Unit?[] Row(int side) => view["slots"]![side]!.AsArray().Select(id => id == null ? null : Read((int)id)).ToArray();
-            _ours = Row(seat);
-            _theirs = Row(1 - seat);
+            var nexus = Entity((int)view["players"]![side]!["baseId"]!);
+            return (int)nexus["tags"]!["health"]! - (int)nexus["damage"]!;
         }
 
-        private JsonNode Entity(int id) => _view["entities"]![id.ToString()]!;
-        private Unit Read(int id)
+        private double Score(GameMatch trial)
         {
-            var e = Entity(id);
-            var tags = e["tags"]!;
-            var flags = e["flags"]!;
-            int damage = (int)e["damage"]!;
-            return new(id, (string)e["cardId"]!, (int)tags["atk"]!, (int)tags["health"]! - damage, damage,
-                (int)tags["direction"]!, (bool?)flags["divine_shield"] == true, (bool?)flags["stunned"] == true);
-        }
+            // Instant lethal beats a forecast win, which still allows a reply.
+            bool immediate = trial.Winner != null;
+            if (!immediate) trial.ResolveRound();
+            if (trial.Winner is int winner)
+                return (winner == seat ? 1 : -1) * (immediate ? 2000 : 1000);
+            if (trial.Winner != null) return 0;
 
-        // Credit open lanes and units likely to survive simultaneous strikes. Diagonal
-        // attackers can double up, so collect their damage before valuing defenders.
-        private static double Defense(Unit?[] row, Unit?[] attackers, int hp, double hpWeight)
-        {
-            Unit?[] survivors = [.. row];
-            for (int i = 0; i < row.Length; ++i)
+            double Value(int side, double hpWeight)
             {
-                if (attackers[i] is not { Stunned: false } attacker) continue;
-                int slot = i + attacker.Direction;
-                if (row.ElementAtOrDefault(slot) == null) hp -= attacker.Attack;
-                else survivors[slot] = survivors[slot]?.Hit(attacker.Attack);
+                var nexus = trial.Entities[trial.Players[side].BaseId];
+                int drawn = (int)view["zoneCounts"]![$"p{side}:deck"]! - trial.ProjectedDeckCounts![side];
+                double value = hpWeight * (nexus.Tags["health"] - nexus.Damage) + 3 * drawn;
+                foreach (int id in trial.Zones[$"p{side}:board"])
+                {
+                    var unit = trial.Entities[id];
+                    value += unit.Tags["atk"] + .65 * (unit.Tags["health"] - unit.Damage + unit.Tags["armor"])
+                        + (unit.Flags.Contains("divine_shield") ? 2 : 0)
+                        + (unit.CardId.StartsWith("PF1_HERO_", StringComparison.Ordinal) ? 2 : 0);
+                }
+                return value;
             }
-            if (hp <= 0) return -1000;
-            double value = hpWeight * hp;
-            foreach (var unit in survivors)
-                if (unit != null)
-                    value += unit.Attack + .65 * unit.Health + (unit.Shield ? 2 : 0)
-                        + (unit.Key.StartsWith("PF1_HERO_", StringComparison.Ordinal) ? 2 : 0);
-            return value;
+            return Value(seat, BaseHealth(seat) < BaseHealth(1 - seat) ? 1.15 : 1) - Value(1 - seat, 1);
         }
-
-        // Race on equal footing, favor blocks when behind. Instant lethal beats
-        // any combat prediction, since it leaves no action for the opponent.
-        private double Score(Unit?[] us, Unit?[] them, int burn = 0) =>
-            burn >= _enemyHp ? 2000 : Defense(us, them, _hp, _hp < _enemyHp ? 1.15 : 1)
-                - Defense(them, us, _enemyHp - burn, 1);
-
-        private static int Amount(string key) => GameMatch.Cards.GetProperty(key)
-            .GetProperty("script").GetProperty("play")[0].GetProperty("amount").GetInt32();
 
         private JsonObject Deploy(JsonNode deploy)
         {
+            var hand = view["zones"]![$"p{seat}:hand"]!.AsArray().Select(id =>
+                GameMatch.Cards.GetProperty(Key((int)id!)).GetProperty("data")).ToArray();
+            int mana = (int)view["players"]![seat]!["crystals"]!;
+            double Unlock(int hero) => hand.Where(c => c.GetProperty("hero").ValueEquals(Key(hero)))
+                .Sum(c => c.GetProperty("cost").GetInt32() <= mana ? 1 : .2) + random.NextDouble() * .1;
+            var heroes = deploy["heroes"]!.AsArray().Select(id => (int)id!).OrderByDescending(Unlock);
             var picks = new JsonArray();
-            var hand = _view["zones"]![$"p{_seat}:hand"]!.AsArray().Select(id =>
-                GameMatch.Cards.GetProperty(Read((int)id!).Key).GetProperty("data")).ToArray();
-            int mana = (int)_view["players"]![_seat]!["crystals"]!;
-            double Unlock(Unit hero) => hand.Where(c => c.GetProperty("hero").ValueEquals(hero.Key))
-                .Sum(c => c.GetProperty("cost").GetInt32() <= mana ? 1 : .2) + _random.NextDouble() * .1;
-            var heroes = deploy["heroes"]!.AsArray().Select(id => Read((int)id!)).OrderByDescending(Unlock);
-            foreach (var hero in heroes.Take((int)deploy["required"]!))
+            var row = view["slots"]![seat]!.AsArray();
+            var empty = Enumerable.Range(0, row.Count).Where(i => row[i] == null).ToList();
+            foreach (int hero in heroes.Take((int)deploy["required"]!))
             {
-                // A hero at the fountain may still have lethal damage and old enchantments.
-                var tags = GameMatch.Cards.GetProperty(hero.Key).GetProperty("data").GetProperty("tags");
-                var fresh = new Unit(hero.Id, hero.Key, tags.GetProperty("atk").GetInt32(),
-                    tags.GetProperty("health").GetInt32(), 0, 0, false, false);
-                int slot = Enumerable.Range(0, _ours.Length).Where(i => _ours[i] == null).MaxBy(i =>
+                int slot = empty.MaxBy(i =>
                 {
-                    _ours[i] = fresh;
-                    double value = Score(_ours, _theirs) + _random.NextDouble() * .1;
-                    _ours[i] = null;
-                    return value;
+                    var trial = new GameMatch(view);
+                    // Returning heroes use printed stats, never lethal damage or old buffs.
+                    void Place(int id, int at) => trial.Move(trial.Create(seat, Key(id), "fountain").Id, "board", at);
+                    foreach (var pick in picks) Place((int)pick!["hero"]!, (int)pick["slot"]!);
+                    Place(hero, i);
+                    trial.Effects.Refresh(trial);
+                    return Score(trial) + random.NextDouble() * .1;
                 });
-                _ours[slot] = fresh;
-                picks.Add(new JsonObject { ["hero"] = hero.Id, ["slot"] = slot });
+                empty.Remove(slot);
+                picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = slot });
             }
             return new() { ["t"] = "deploy", ["picks"] = picks };
         }
 
-        private double Summon(Unit unit, int slot)
-        {
-            Unit?[] us = [.. _ours], them = [.. _theirs];
-            us[slot] = unit;
-            switch (unit.Key)
-            {
-                case "PF1_B06":
-                    int landing = Array.IndexOf(us, null);
-                    if (landing >= 0) (us[slot], us[landing]) = (null, unit);
-                    break;
-                case "PF1_B08":
-                    if (slot > 0 && them[slot - 1] == null) (them[slot], them[slot - 1]) = (null, them[slot]);
-                    break;
-                case "PF1_B09":
-                    if (them[slot] is { } enemy) them[slot] = enemy with { Stunned = true };
-                    break;
-                case "PF1_G07": us[slot] = unit with { Shield = true }; break;
-                case "PF1_G02" or "PF1_G04" or "PF1_G09":
-                    foreach (int i in new[] { slot - 1, slot + 1 })
-                        if (us.ElementAtOrDefault(i) is { } ally)
-                            us[i] = unit.Key == "PF1_G02" ? ally.Buff(0, Math.Min(Amount(unit.Key), ally.Damage)) :
-                                ally.Buff(1, unit.Key == "PF1_G04" ? 1 : 0);
-                    break;
-                case "PF1_R03": them[slot] = them[slot]?.Hit(Amount(unit.Key)); break;
-                case "PF1_R04":
-                    us[slot] = unit with { Direction = -1 };
-                    double left = Score(us, them);
-                    us[slot] = unit with { Direction = 1 };
-                    return Math.Max(left, Score(us, them));
-            }
-            return Score(us, them) + (unit.Key is "PF1_B07" or "PF1_B09" or "PF1_B10" ? 3 : 0);
-        }
+        private readonly record struct Candidate(double Score, JsonNode? Choice = null);
 
-        private readonly record struct Cast(double Score, int First = 0, int Second = 0);
-
-        private IEnumerable<Cast> Spells(string key)
+        // Follow the actual legal choices, including a second target. Re-entering
+        // from a pending prompt evaluates just its remaining branches.
+        private Candidate Evaluate(int mover = 0, int slot = -1, JsonNode? first = null, JsonNode? second = null)
         {
-            int draw = (int)_view["zoneCounts"]![$"p{_seat}:deck"]! > 0 ? 3 : 0;
-            if (key is "PF1_R08" or "PF1_R09")
-                yield return new(Score(_ours, _theirs, Amount(key)), _enemyBase);
-            if (key == "PF1_B02") yield return new(Score(_ours, _theirs) + 2 * draw);
-            if (key == "PF1_R11") yield return new(Score(_ours, _theirs.Select(u => u?.Hit(Amount(key))).ToArray()));
-            for (int i = 0; i < _ours.Length; ++i)
-            {
-                if (_ours[i] is { } ally && key is "PF1_G10" or "PF1_G12" or "PF1_G11" or "PF1_B01")
-                {
-                    if (key is "PF1_G10" or "PF1_G12")
-                    {
-                        Unit?[] us = [.. _ours];
-                        us[i] = key == "PF1_G10" ? ally.Buff(2, 2) : ally.Buff(0, Math.Min(Amount(key), ally.Damage) + 2);
-                        yield return new(Score(us, _theirs) + (key == "PF1_G12" ? draw : 0), ally.Id);
-                        continue;
-                    }
-                    for (int j = 0; j < _ours.Length; ++j)
-                    {
-                        if (key == "PF1_G11" && !ally.Stunned && _theirs[j] is { } foe)
-                        {
-                            Unit?[] them = [.. _theirs];
-                            them[j] = foe.Hit(ally.Attack);
-                            yield return new(Score(_ours, them), ally.Id, foe.Id);
-                        }
-                        if (key == "PF1_B01" && i != j && _ours[j] is { } other)
-                        {
-                            Unit?[] us = [.. _ours];
-                            (us[i], us[j]) = (other, ally);
-                            yield return new(Score(us, _theirs), ally.Id, other.Id);
-                        }
-                    }
-                }
-                if (_theirs[i] is not { } enemy) continue;
-                Unit?[] targets = [.. _theirs];
-                int bonus = 0;
-                switch (key)
-                {
-                    case "PF1_B03":
-                        if (enemy.Stunned) continue;
-                        targets[i] = enemy with { Shield = false, Direction = 0 };
-                        bonus = draw + (enemy.Key is "PF1_B10" or "PF1_G09" or "PF1_G08" ? 3 : 0);
-                        break;
-                    case "PF1_B04": targets[i] = enemy with { Stunned = true }; break;
-                    case "PF1_B05": targets[i] = null; break;
-                    case "PF1_R07" or "PF1_R08" or "PF1_R09" or "PF1_R10":
-                        targets[i] = enemy.Hit(Amount(key));
-                        break;
-                    default: continue;
-                }
-                if (key is "PF1_B04" or "PF1_R10" && i + 1 < targets.Length && targets[i + 1] == null)
-                    (targets[i + 1], targets[i]) = (targets[i], null);
-                yield return new(Score(_ours, targets) + bonus, enemy.Id);
-            }
-        }
+            var trial = GameMatch.Trial(view, mover, slot)!;
+            if (first != null) trial.Effects.Respond(trial, first);
+            if (second != null) trial.Effects.Respond(trial, second);
+            if (trial.PendingInput == null) return new(Score(trial), first);
 
-        private JsonObject Respond(JsonObject prompt, JsonObject legal)
-        {
-            if ((int?)prompt["source"] is not int id) return Fallback(_view, legal);
-            var unit = Read(id);
-            var options = prompt["options"]!.AsArray();
-            if (unit.Key == "PF1_R04")
+            var best = new Candidate(double.NegativeInfinity);
+            foreach (var option in trial.PendingInput["options"]!.AsArray())
             {
-                int slot = (int)Entity(id)["slot"]!;
-                _ours[slot] = unit with { Direction = -1 };
-                double left = Score(_ours, _theirs);
-                _ours[slot] = unit with { Direction = 1 };
-                return new() { ["t"] = "respond", ["chosen"] = left > Score(_ours, _theirs) ? "left" : "right" };
+                var candidate = first == null ? Evaluate(mover, slot, option) : Evaluate(mover, slot, first, option);
+                if (candidate.Score > best.Score) best = candidate;
             }
-            int? first = (int?)prompt["firstTarget"];
-            foreach (var cast in Spells(unit.Key).OrderByDescending(c => c.Score))
-            {
-                if (first != null && first != cast.First) continue;
-                int choice = first == null ? cast.First : cast.Second;
-                if (options.Any(n => (int?)n == choice)) return new() { ["t"] = "respond", ["chosen"] = choice };
-            }
-            return Fallback(_view, legal);
+            return best;
         }
 
         public JsonObject Choose(JsonObject legal)
         {
-            if (_view["pendingInput"] is JsonObject prompt) return Respond(prompt, legal);
-            if (_view["phase"]!.ToString() == "deploy") return Deploy(legal["deploy"]!);
+            if (view["pendingInput"] != null)
+                return new() { ["t"] = "respond", ["chosen"] = Evaluate().Choice!.DeepClone() };
+            if (view["phase"]!.ToString() == "deploy") return Deploy(legal["deploy"]!);
             JsonObject action = new() { ["t"] = "pass" };
-            double best = Score(_ours, _theirs);
-            if (best > 500 && (int)_view["consecutivePasses"]! > 0) return action;
-            if (legal["shift"] is JsonArray shifts)
-                foreach (var move in shifts.OfType<JsonObject>())
-                {
-                    Unit?[] us = [.. _ours];
-                    int from = (int)Entity((int)move["unit"]!)["slot"]!, to = (int)move["slot"]!;
-                    (us[from], us[to]) = (null, us[from]);
-                    double score = Score(us, _theirs) - 1;
-                    if (score <= best) continue;
-                    best = score;
-                    action = move.DeepClone().AsObject();
-                }
+            double best = Evaluate().Score;
+            if (best > 500 && (int)view["consecutivePasses"]! > 0) return action;
+            foreach (var move in legal["shift"]!.AsArray().OfType<JsonObject>())
+            {
+                double score = Evaluate((int)move["unit"]!, (int)move["slot"]!).Score - 1;
+                if (score <= best) continue;
+                best = score;
+                action = move.DeepClone().AsObject();
+            }
             foreach (var play in legal["playCard"]!.AsArray().OfType<JsonObject>())
             {
                 if (!(bool)play["legal"]!) continue;
-                var unit = Read((int)play["card"]!);
-                bool spell = GameMatch.Cards.GetProperty(unit.Key).GetProperty("data").GetProperty("kind").ValueEquals("spell");
-                var choices = spell ? Spells(unit.Key).Select(c => (c.Score, Slot: 0)) :
-                    play["slots"]!.AsArray().Select(i => (Score: Summon(unit, (int)i!), Slot: (int)i!));
-                foreach (var (value, slot) in choices)
+                int card = (int)play["card"]!;
+                var data = GameMatch.Cards.GetProperty(Key(card)).GetProperty("data");
+                IEnumerable<int> slots = data.GetProperty("kind").ValueEquals("spell") ? [0] :
+                    play["slots"]!.AsArray().Select(i => (int)i!);
+                foreach (int slot in slots)
                 {
-                    double score = value - .5 + .1 * _random.NextDouble();
+                    double score = Evaluate(card, slot).Score - .5 + .1 * random.NextDouble();
                     if (score <= best) continue;
                     best = score;
-                    action = new() { ["t"] = "play_card", ["card"] = unit.Id, ["slot"] = slot };
+                    action = new() { ["t"] = "play_card", ["card"] = card, ["slot"] = slot };
                 }
             }
             return action;

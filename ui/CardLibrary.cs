@@ -4,11 +4,12 @@ using System.Text.Json;
 namespace Prismfront;
 
 internal record Card(string Id, string Name, string English, string Kind, string Faction, int Cost,
-    int Attack, int Health, string Text, Texture2D Art, Rect2 Region)
+    int Attack, int Health, int Armor, bool Collectible, bool Quick, bool Breakthrough,
+    string Text, Texture2D Art, Rect2 Region)
 {
     public bool Hero => Kind == "hero";
     public bool Spell => Kind == "spell";
-    public string Type => Hero ? "承光者" : Spell ? "法术" : "随从";
+    public string Type => Hero ? "承光者" : Spell ? "法术" : Collectible ? "随从" : "衍生随从";
     public Color Tint => new(Faction switch { "red" => "ff805d", "green" => "67ebb1", _ => "7cbdff" });
 }
 
@@ -25,7 +26,11 @@ internal sealed class CardLibrary
         ["bloom"] = ["G08", "G09", "G10", "G11"],
         ["tide"] = ["HERO_BLUE", "B01", "B02", "B03"],
         ["void"] = ["B04", "B05", "B06", "B07"],
-        ["frost"] = ["B08", "B09", "B10", "G12"]
+        ["frost"] = ["B08", "B09", "B10", "G12"],
+        ["stampede"] = ["R12", "R13", "R14", "R15"],
+        ["moonwood"] = ["G13", "G14", "G15", "WOLF"],
+        ["reflections"] = ["B11", "B12", "B13", "B14"],
+        ["rally"] = ["R16", "G16", "G17", "B15"]
     };
 
     public Dictionary<string, Card> All { get; } = new();
@@ -42,7 +47,8 @@ internal sealed class CardLibrary
             for (int i = 0; i < quadrants.Length; i++)
             {
                 var id = "PF1_" + quadrants[i];
-                var data = GameMatch.Cards.GetProperty(id).GetProperty("data");
+                var card = GameMatch.Cards.GetProperty(id);
+                var data = card.GetProperty("data");
                 var name = data.GetProperty("name");
                 int Stat(string key) => data.TryGetProperty("tags", out var tags) && tags.TryGetProperty(key, out var stat)
                     ? stat.GetInt32() : 0;
@@ -50,7 +56,9 @@ internal sealed class CardLibrary
                 All.Add(id, new(id, name.GetProperty("zh").GetString()!, name.GetProperty("en").GetString()!,
                     data.GetProperty("kind").GetString()!, data.GetProperty("colors")[0].GetString()!,
                     data.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,
-                    Stat("atk"), Stat("health"), text[id], image, crop));
+                    Stat("atk"), Stat("health"), Stat("armor"), data.GetProperty("collectible").GetBoolean(),
+                    data.TryGetProperty("quick", out var quick) && quick.GetBoolean(),
+                    card.GetProperty("set").ValueEquals("breakthrough"), text[id], image, crop));
             }
         }
         if (GameMatch.Cards.EnumerateObject().Count() != All.Count) throw new InvalidDataException("卡图数量与卡表不符");

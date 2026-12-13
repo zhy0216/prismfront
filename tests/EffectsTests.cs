@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Prismfront;
 
 /// <summary>PF1 script regression cases. Played cards come from the production bundle.</summary>
-public static class EffectsTests
+public static partial class EffectsTests
 {
     public static void Run()
     {
@@ -16,6 +16,7 @@ public static class EffectsTests
         StrikesUseOneCombatSnapshot();
         DrawAndGrowthUseTheirDeclaredTiming();
         DiagonalAttackCanBeSilenced();
+        Breakthrough();
     }
 
     private static void Check(bool ok, string reason)

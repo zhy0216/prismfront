@@ -1,0 +1,303 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public static partial class EffectsTests
+{
+    private static void Breakthrough()
+    {
+        var deck = GameMatch.Presets.GetProperty("breakthrough").EnumerateArray().Select(c => c.GetString()!).ToArray();
+        var expansion = GameMatch.Cards.EnumerateObject().Where(c => c.Value.GetProperty("set").ValueEquals("breakthrough")
+            && c.Value.GetProperty("data").GetProperty("collectible").GetBoolean()).Select(c => c.Name).ToHashSet();
+        Check(expansion.Count == 15 && expansion.SetEquals(deck) && deck.GroupBy(c => c).All(g => g.Count() == 2),
+            "new preset contains each new collectible twice");
+        ArmorAndPiercing();
+        QuickRetainsPriority();
+        TauntAndOverflow();
+        TauntDoesNotRewriteDirection();
+        PackDeployment();
+        BeforeAndAfterCombat();
+        DividedTidesBranches();
+        Lesson();
+    }
+
+    private static void Lesson()
+    {
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var frames = Recording.Breakthrough(seat).Frames;
+            Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
+                "every lesson step is explained and projected for the viewer");
+            var battles = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "combat_began")).ToList();
+            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 11,
+                "demo first combat matches the caption");
+            var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
+            Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([2, 5]),
+                "demo shows both overflow numbers");
+            var pack = GameMatch.Predict(frames[frames.IndexOf(battles[1]) - 1].View)!;
+            Check(pack.Fallen.Contains(pack.Summons.Single().Key) &&
+                pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }),
+                "demo previews an open lane after the wolf is killed");
+        }
+    }
+
+    private static JsonArray Step(GameMatch game, int seat, JsonObject intent)
+    {
+        var result = game.Submit(seat, intent);
+        Check(result.Ok, $"{intent} · {result.Reason}");
+        return result.Events;
+    }
+
+    // Mirrored heroes leave the interior seven slots free for the effect under test.
+    private static GameMatch Field(int first = 0, int secondHero = 2)
+    {
+        var game = new GameMatch("breakthrough", firstPlayer: first);
+        for (int side = 0; side < 2; side++)
+        {
+            var heroes = game.Zones[$"p{side}:fountain"];
+            Step(game, side, new()
+            {
+                ["t"] = "deploy", ["picks"] = new JsonArray(
+                    new JsonObject { ["hero"] = heroes[0], ["slot"] = 0 },
+                    new JsonObject { ["hero"] = heroes[secondHero], ["slot"] = 8 })
+            });
+        }
+        return game;
+    }
+
+    private static JsonArray Play(GameMatch game, string code, int slot = 0) =>
+        Step(game, 0, new() { ["t"] = "play_card", ["card"] = game.Create(0, $"PF1_{code}", "hand").Id, ["slot"] = slot });
+
+    private static JsonArray Pass(GameMatch game) => Step(game, game.Priority, new() { ["t"] = "pass" });
+
+    private static void ArmorAndPiercing()
+    {
+        var game = new GameMatch();
+        var guard = Place(game, "R13", 1, 3);
+        Cast(game, "R07", guard.Id);
+        Check(guard.ArmorLeft == 0 && guard.Damage == 1, "first hit uses the two points of armor");
+        game.Move(guard.Id, "board", 4);
+        game.Effects.Refresh(game);
+        Cast(game, "R07", guard.Id);
+        Check(guard.Damage == 4 && guard.ArmorLeft == 0, "moving and refreshing never refill armor");
+        Place(game, "G15", 1, 3);
+        Check(guard.ArmorLeft == 1 && guard.Tags["armor"] == 3, "new armor granted on top of spent armor");
+        var snapshot = game.View(0);
+        Check((int)snapshot["entities"]![guard.Id.ToString()]!["armorLeft"]! == 1 &&
+            new GameMatch(snapshot).Entities[guard.Id].ArmorLeft == 1, "remaining armor projected exactly");
+        Cast(game, "B03", guard.Id);
+        Check(guard.Tags["armor"] == 2 && guard.ArmorLeft == 0 && !guard.Flags.Contains("taunt"),
+            "silence removes effects and grants but keeps spent printed armor");
+
+        var tortoise = Place(game, "G13", 1, 5);
+        Cast(game, "R15", tortoise.Id);
+        Check(tortoise.ArmorLeft == 3 && tortoise.Damage == 4, "piercing bypasses but does not spend armor");
+        Cast(game, "B14", tortoise.Id);
+        Check(tortoise.Slot == null && tortoise.Flags.Contains("stunned") && tortoise.ArmorLeft == 3,
+            "tidal prison stuns and pierces");
+        var ward = Place(game, "G07", 1, 5);
+        Place(game, "G15", 1, 6);
+        Cast(game, "B14", ward.Id);
+        Check(ward.ArmorLeft == 1 && ward.Damage == 0 && !ward.Flags.Contains("divine_shield")
+            && ward.Flags.Contains("stunned"), "shield intercepts even piercing damage, not the stun");
+        Cast(game, "B05", ward.Id);
+        Check(ward.Slot == null && ward.ArmorLeft == 1, "destroy ignores armor");
+
+        var ally = Place(game, "G07", 0, 2);
+        Cast(game, "G16", ally.Id);
+        Cast(game, "R07", ally.Id);
+        Check(ally.ArmorLeft == 3 && ally.Flags.Contains("taunt") && !ally.Flags.Contains("divine_shield"),
+            "shield breaks before armor");
+        var pup = Place(game, "WOLF", 1, 2);
+        Cast(game, "B13", pup.Id);
+        var publicBoard = new GameMatch(game.View(0));
+        publicBoard.Effects.Expire(publicBoard, "end_of_round");
+        Check(!publicBoard.Entities[ally.Id].Flags.Contains("taunt") && publicBoard.Entities[pup.Id].Flags.Contains("feeble"),
+            "public copy distinguishes temporary grants from printed flags, even if they overlap");
+        game.Effects.Expire(game, "end_of_round");
+        Check(ally.ArmorLeft == 0 && !ally.Flags.Contains("taunt"), "temporary taunt and armor both expire");
+    }
+
+    private static void QuickRetainsPriority()
+    {
+        var game = Field(first: 1);
+        Pass(game);
+        int count = game.Zones["p0:hand"].Count;
+        var batch = Play(game, "B11", 6);
+        Check(game.Priority == 0 && game.FirstPasser == 1 && game.ConsecutivePasses == 0 &&
+            game.Zones["p0:hand"].Count == count + 1 && game.Players[0].Crystals == 3, "quick draw clears pass streak");
+        var draw = game.ProjectEvents(1, batch).Single(e => (string?)e!["name"] == "card_drawn")!;
+        Check(draw["cardId"] == null && (int)draw["target"]! < 0, "quick draw stays hidden");
+        Play(game, "B13");
+        int enemy = game.Slots[1][8]!.Value;
+        Check(game.Priority == 0 && Options(game).Contains(enemy) && !Options(game).Contains(game.Slots[0][8]!.Value)
+            && game.Submit(0, new() { ["t"] = "pass" }).Reason == "awaiting_input", "targeted quick still requires a choice");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = enemy });
+        Check(game.Entities[enemy].Flags.Contains("feeble") && game.Priority == 0, "quick after a prompt");
+        Play(game, "R12", 5);
+        Check(game.Priority == 0 && game.Players[0].Crystals == 0 && (bool)game.Legal(0)["pass"]!["legal"]!,
+            "zero crystals after quick still leaves the player in control");
+        Pass(game);
+        Check(game.Phase == "actions" && game.Priority == 1, "first new pass does not start combat");
+        Pass(game);
+        Check(game.Initiative == 1 && !game.Entities[enemy].Flags.Contains("feeble"), "first passer and temporary feeble");
+    }
+
+    private static void TauntAndOverflow()
+    {
+        var game = Field();
+        var guard = Place(game, "R13", 1, 4);
+        foreach (int slot in new[] { 3, 4, 5 }) Place(game, "R12", 0, slot);
+        game.EventLog.Clear();
+        Play(game, "B13");
+        var prediction = GameMatch.Predict(game.View(0), choice: guard.Id)!;
+        var attackers = prediction.Attacks.Where(a => a.Seat == 0 && a.Slot is >= 3 and <= 5).ToArray();
+        Check(attackers.Select(a => a.Direction).SequenceEqual([1, 0, -1]) &&
+            attackers.Select(a => a.Overflow).SequenceEqual([0, 3, 5]), "all three arrows share defender's armor and life");
+        Check(prediction.BaseDamage.SequenceEqual([2, 8]) && prediction.Fallen.Contains(guard.Id),
+            "lethal defender still returns damage through feeble");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = guard.Id });
+        Check(GameMatch.Predict(game.View(1))!.Attacks.SequenceEqual(prediction.Attacks), "taunt forecast from both seats");
+        game.Entities[1].Damage = 34;
+        game.Entities[2].Damage = 28;
+        Pass(game);
+        var hits = Pass(game).Where(e => e!["overflowFrom"] != null).ToArray();
+        Check(game.Winner is "draw" && hits.Length == 3 && guard.Damage == 5, "simultaneous overflow lethal");
+        Check(hits.Where(e => (int)e!["overflowFrom"]! == guard.Id).Sum(e => (int)e!["amount"]!) == 8,
+            "overflow is reported exactly once per attacker");
+
+        game = new GameMatch();
+        var enemy = Place(game, "G01", 1, 1);
+        Place(game, "R14", 0, 1);
+        Check(enemy.Flags.Contains("feeble"), "breach herald marks its opposite");
+        Cast(game, "R15", enemy.Id);
+        Check(enemy.Slot == null && game.Entities[2].Damage == 0, "spell overkill never spills");
+        var pup = Place(game, "WOLF", 1, 2);
+        Place(game, "R13", 1, 3);
+        var duelist = Place(game, "R12", 0, 3);
+        Cast(game, "G11", duelist.Id, pup.Id);
+        Check(game.Entities[2].Damage == 3 && pup.Slot == null, "duel bypasses taunt and still overflows");
+    }
+
+    private static void TauntDoesNotRewriteDirection()
+    {
+        var game = Field();
+        var unit = Place(game, "R04", 0, 4);
+        game.Effects.Respond(game, "right");
+        var left = Place(game, "R13", 1, 3);
+        var right = Place(game, "R13", 1, 5);
+        int Direction() => GameMatch.Predict(game.View(0))!.Attacks.Single(a => a.Seat == 0 && a.Slot == 4).Direction;
+        Check(Direction() == -1 && unit.Tags["direction"] == 1, "equal taunts prefer left without rewriting aim");
+        var center = Place(game, "R13", 1, 4);
+        Check(Direction() == 0, "opposite taunt wins");
+        Cast(game, "B03", center.Id);
+        Cast(game, "B03", left.Id);
+        Check(Direction() == 1, "right taunt is still active");
+        game.Move(right.Id, "graveyard");
+        Check(GameMatch.Predict(game.View(0))!.Attacks.Single(a => a.Seat == 0 && a.Slot == 4)
+            is { Direction: 1, Open: true }, "without taunt, aim returns to the original open diagonal");
+    }
+
+    private static void PackDeployment()
+    {
+        var game = Field(secondHero: 1);
+        Place(game, "G09", 0, 2);
+        var spell = game.Create(0, "PF1_G17", "hand");
+        game.EventLog.Clear();
+        var preview = GameMatch.Predict(game.View(0), spell.Id, 0)!;
+        var batch = Step(game, 0, new() { ["t"] = "play_card", ["card"] = spell.Id, ["slot"] = 0 });
+        int[] pups = batch.Where(e => (string?)e!["cardId"] == "PF1_WOLF").Select(e => (int)e!["target"]!).ToArray();
+        Check(preview.Summons.Keys.SequenceEqual(pups) && pups.Length == 2 &&
+            pups.Select(id => game.Entities[id].Slot).SequenceEqual([1, 3]), "sparse public copy predicts exact summon IDs and slots");
+        Check(pups.All(id => preview.Summons[id].Attack == 3 && game.Entities[id].Tags["atk"] == 3 &&
+            game.Entities[id].Flags.Contains("feeble")),
+            "summoned wolves gain the adjacent aura and printed feeble");
+        Cast(game, "R16");
+        Check(pups.All(id => game.Entities[id].Tags["atk"] == 5) && game.PendingInput == null, "team buff covers tokens");
+        game.Effects.Expire(game, "end_of_round");
+        Check(pups.All(id => game.Entities[id].Tags["atk"] == 3), "team buff expires independently of aura");
+
+        game = Field(secondHero: 1);
+        foreach (int i in Enumerable.Range(1, 6)) Place(game, "G13", 0, i);
+        var pack = Play(game, "G17");
+        Check(pack.Count(e => (string?)e!["cardId"] == "PF1_WOLF") == 1 && !game.Slots[0].Contains(null),
+            "only summon as many as fit");
+        Pass(game);
+        game.Players[0].Crystals = 5;
+        var full = game.Create(0, "PF1_G17", "hand");
+        var offer = game.Legal(0)["playCard"]!.AsArray().Single(p => (int)p!["card"]! == full.Id)!;
+        Check(!(bool)offer["legal"]! && game.Submit(0, offer["intent"]!.AsObject()).Reason == "no_target" &&
+            game.Players[0].Crystals == 5 && full.Zone == "p0:hand", "full row cannot pay for a pure summon spell");
+        game.Move(game.Slots[1][0]!.Value, "board", 2);
+        Check(game.ConsecutivePasses == 1, "failed summon leaves the earlier pass intact");
+        Pass(game);
+        Check(game.Deployed[0] && !game.Deployed[1], "full board defers last hero");
+        Step(game, 1, MatchBot.Fallback(game.View(1), game.Legal(1)));
+        game.Move(game.Slots[0][7]!.Value, "graveyard");
+        Pass(game);
+        Pass(game);
+        var deploy = game.Legal(0)["deploy"]!;
+        Check(!game.Deployed[0] && (int)deploy["required"]! == 1 && (int)deploy["heroes"]![0]! == 65,
+            "deferred hero can deploy next round");
+        Step(game, 0, MatchBot.Fallback(game.View(0), game.Legal(0)));
+        Check(game.Deployed[0], "deferred hero accepted");
+    }
+
+    private static void BeforeAndAfterCombat()
+    {
+        var game = Field();
+        var mother = Place(game, "G14", 0, 4);
+        var mage = Place(game, "B12", 1, 1);
+        var tortoise = Place(game, "G13", 0, 2);
+        Place(game, "R12", 1, 2);
+        game.EventLog.Clear();
+        var prediction = GameMatch.Predict(game.View(0))!;
+        int wolf = prediction.Summons.Single().Key;
+        Check(prediction.Fallen.Contains(wolf) && prediction.Attacks.Any(a => a.Seat == 1 && a.Slot == 1 && a.Open),
+            "pre-combat piercing removes the summoned defender before locking attacks");
+        Pass(game);
+        var events = Pass(game);
+        var spawned = events.Single(e => (string?)e!["cardId"] == "PF1_WOLF")!;
+        Check((int)spawned["source"]! == mother.Id && (int)spawned["target"]! == wolf && game.Entities[wolf].Slot == null &&
+            !events.Any(e => (string?)e!["name"] == "struck" && (int)e["source"]! == wolf), "wolf dies before attacking");
+        Check(events.Any(e => (bool?)e!["piercing"] == true && (int)e["source"]! == mage.Id) &&
+            tortoise.Damage == 0 && tortoise.ArmorLeft == 3, "battle heal and next round armor refresh");
+        Check(events.Any(e => (string?)e!["name"] == "armor_absorbed" && (int)e["amount"]! == 3) &&
+            events.Any(e => (string?)e!["name"] == "healed" && (int)e["amount"]! == 2), "absorption and healing cues");
+        for (int side = 0; side < 2; side++)
+            if (!game.Deployed[side]) Step(game, side, MatchBot.Fallback(game.View(side), game.Legal(side)));
+        Check(game.Phase == "actions" && GameMatch.Predict(game.View(0))!.Summons.Count == 1,
+            "matriarch triggers again next combat");
+
+        game = Field(first: 1);
+        mother = Place(game, "G14", 0, 3);
+        mother.Damage = 2;
+        Place(game, "B12", 1, 3);
+        var early = GameMatch.Predict(game.View(0))!;
+        Pass(game);
+        events = Pass(game);
+        Check(early.Summons.Count == 0 && early.Fallen.Contains(mother.Id) && mother.Slot == null &&
+            !events.Any(e => (string?)e!["cardId"] == "PF1_WOLF"),
+            "a combat-start trigger cannot fire if its source died to an earlier trigger");
+    }
+
+    private static void DividedTidesBranches()
+    {
+        foreach (string branch in new[] { "draw", "guard" })
+        {
+            var game = Field();
+            int before = game.Zones["p0:hand"].Count;
+            Play(game, "B15");
+            Check(game.View(1)["pendingInput"]!["options"]!.AsArray().All(o => o == null), "branch list stays private");
+            Check(game.Submit(0, new() { ["t"] = "respond", ["chosen"] = "right" }).Reason == "invalid_choice",
+                "cannot submit another card's branch");
+            var preview = GameMatch.Predict(game.View(0), choice: branch)!;
+            Step(game, 0, new() { ["t"] = "respond", ["chosen"] = branch });
+            Check(game.Zones["p0:hand"].Count == before + (branch == "draw" ? 2 : 0) &&
+                game.Zones["p0:board"].All(id => game.Entities[id].ArmorLeft == (branch == "guard" ? 2 : 0)),
+                "resolve only the chosen spell branch");
+            Check(preview.Fallen.SetEquals(GameMatch.Predict(game.View(0))!.Fallen) &&
+                preview.Fallen.Contains(game.Slots[0][0]!.Value) == (branch == "draw"), "branch changes predicted casualties");
+        }
+    }
+}

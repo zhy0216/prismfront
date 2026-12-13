@@ -152,8 +152,10 @@ public sealed class Effects
     public bool HasTargets(GameMatch game, int id)
     {
         var unit = game.Entities[id];
-        return !HasScript(unit, "target", out var target) || !HasScript(unit, "play", out var actions)
-            || Targets(game, new Context(id), target, actions).Length > 0;
+        if (!HasScript(unit, "play", out var actions)) return true;
+        if (actions.GetArrayLength() == 1 && Text(actions[0], "op") == "act.summon" &&
+            !game.Slots[unit.Owner].Contains(null)) return false;
+        return !HasScript(unit, "target", out var target) || Targets(game, new Context(id), target, actions).Length > 0;
     }
 
     private void Ask(GameMatch game, Continuation state, JsonArray options)
@@ -247,6 +249,17 @@ public sealed class Effects
         var op = Text(action, "op");
         switch (op)
         {
+            case "act.summon":
+                int side = game.Entities[Select(game, ctx, action.GetProperty("player")).Single()].Owner;
+                int copies = action.GetProperty("count").GetInt32();
+                for (int i = 0; i < copies; ++i)
+                {
+                    int slot = Array.IndexOf(game.Slots[side], null);
+                    if (slot < 0) break;
+                    var token = game.Create(side, Text(action, "card"), "board");
+                    game.Move(token.Id, "board", slot, ctx.Source);
+                }
+                return;
             case "act.draw":
                 var count = action.TryGetProperty("count", out var n) ? Number(ctx, n) : 1;
                 foreach (var player in Select(game, ctx, action.GetProperty("player")))
@@ -272,7 +285,8 @@ public sealed class Effects
             switch (op)
             {
                 case "act.hit":
-                    Hit(game, new Strike(ctx.Source, id, Number(ctx, action.GetProperty("amount"))));
+                    Hit(game, new Strike(ctx.Source, id, Number(ctx, action.GetProperty("amount"))),
+                        piercing: action.TryGetProperty("piercing", out var pierce) && pierce.GetBoolean());
                     break;
                 case "act.heal":
                     var amount = Math.Min(unit.Damage, Number(ctx, action.GetProperty("amount")));
@@ -396,7 +410,7 @@ public sealed class Effects
             && flags.EnumerateArray().Any(f => f.ValueEquals(flag)));
     }
 
-    private void Hit(GameMatch game, Strike hit)
+    private void Hit(GameMatch game, Strike hit, bool strike = false, bool piercing = false)
     {
         var target = game.Entities[hit.Target];
         if (HasScript(target, "intercepts", out var intercepts))
@@ -412,7 +426,25 @@ public sealed class Effects
                 return;
             }
         }
-        game.Damage(hit.Attacker, hit.Target, hit.Amount);
+        // Shields cancel the entire hit first. A pierced unit keeps its armor.
+        int blocked = piercing ? 0 : Math.Min(target.ArmorLeft, hit.Amount);
+        if (blocked > 0)
+        {
+            target.ArmorSpent += blocked;
+            game.EventLog.Add(new JsonObject
+            {
+                ["name"] = "armor_absorbed", ["source"] = hit.Attacker,
+                ["target"] = hit.Target, ["amount"] = blocked
+            });
+        }
+        int amount = hit.Amount - blocked;
+        // Multiple attackers share a single defender's remaining life, even if
+        // a previous strike in the simultaneous wave has already exhausted it.
+        int overflow = strike && target.Flags.Contains("feeble")
+            ? Math.Max(0, amount - Math.Max(0, target.Tags["health"] - target.Damage)) : 0;
+        game.Damage(hit.Attacker, hit.Target, amount - overflow, piercing);
+        if (overflow > 0)
+            game.Damage(hit.Attacker, game.Players[target.Owner].BaseId, overflow, overflowFrom: target.Id);
     }
 
     private static IEnumerable<Reaction> Triggers(GameMatch game, string name, Strike? hit = null)
@@ -450,7 +482,7 @@ public sealed class Effects
                 ["amount"] = strike.Amount
             });
             queue.AddRange(Triggers(game, "struck", strike));
-            Hit(game, strike);
+            Hit(game, strike, strike: true);
         }
         game.Deaths();
         foreach (var reaction in queue)
@@ -464,6 +496,8 @@ public sealed class Effects
     {
         foreach (var reaction in Triggers(game, name).ToArray())
         {
+            // A faster combat-start effect can remove a later trigger's source.
+            if (game.Entities[reaction.Context.Source].Slot == null) continue;
             Run(game, reaction.Context, reaction.Actions);
             if (game.Winner != null) return;
         }
@@ -496,6 +530,9 @@ public sealed class Effects
                     foreach (var target in Select(game, new Context(source), aura.GetProperty("affects")))
                         Grant(game.Entities[target], aura);
             }
+        // Removing an armor grant must not consume a future grant in advance.
+        foreach (var unit in game.Entities.Values)
+            unit.ArmorSpent = Math.Min(unit.ArmorSpent, unit.Tags["armor"]);
     }
 
     public void Expire(GameMatch game, string duration)

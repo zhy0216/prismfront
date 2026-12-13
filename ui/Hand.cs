@@ -81,15 +81,15 @@ public partial class Front
     {
         if (Watching)
         {
-            bool end = _index == _recording!.Frames.Count - 1;
+            bool end = LastReplayFrame;
             Button(new(1321, 688, 248, 66), end ? "重新播放" : _paused ? "继续" : "暂停", PrimaryAction, true, !Busy);
             Button(new(1321, 780, 248, 54), "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
             return;
         }
         if (MyPrompt && (string?)View["pendingInput"]!["kind"] == "choose_one")
         {
-            Button(LeftChoice, "向左斜攻", () => Respond("left"), true, Active);
-            Button(RightChoice, "向右斜攻", () => Respond("right"), true, Active);
+            foreach (var branch in BranchChoices())
+                Button(branch.Box, branch.Label, () => Respond(branch.Key), true, Active);
             return;
         }
         bool ready = Deploying ? _draft.Count == Required : CanPass;
@@ -122,14 +122,27 @@ public partial class Front
         }
     }
 
-    private void Tooltip(Card card, Rect2 box)
+    // Keep arrows, targets and the two damage forecasts clear while reading a card.
+    private void Tooltip(Card card, int id, float y)
     {
-        float x = Mathf.Clamp(box.GetCenter().X, 207, 1393);
-        float y = box.GetCenter().Y > 380 ? box.Position.Y - 69 : box.End.Y + 69;
-        var panel = Center(new(x, y), new(396, 110));
-        Panel(panel, Alpha(Shadow, .97f), card.Tint, 12);
-        Text(card.Name + "   ·   " + card.Type, x, y - 22, 22, card.Tint);
-        Text(card.Text, x, y + 20, 20, Ivory, false, 370);
+        string title = card.Name + "   ·   " + card.Type;
+        string note = CardNote(card);
+        if (id > 0)
+        {
+            var unit = Entity(id);
+            var flags = unit["flags"]!;
+            if ((int?)unit["tags"]?["armor"] is > 0)
+                title += $"   ·   护甲 {unit["armorLeft"]} / {unit["tags"]!["armor"]}";
+            if ((bool?)flags["silenced"] == true) note = "已沉默，原有能力失效。";
+            if ((bool?)flags["taunt"] == true) note = "嘲讽会吸引正面和相邻两格的敌军。";
+            if ((bool?)flags["feeble"] == true)
+                note = (bool?)flags["taunt"] == true ? "嘲讽会吸引三格敌军，羸弱会让基地承受攻击溢伤。" :
+                    "羸弱使基地承受超过剩余护甲与生命的攻击伤害。";
+        }
+        Panel(Center(new(910, y - 2), new(710, 88)), Alpha(Shadow, .88f), card.Tint, 12);
+        Text(title, 910, y - (note.Length > 0 ? 28 : 20), 20, card.Tint);
+        Text(card.Text, 910, y + (note.Length > 0 ? -2 : 14), 20, Ivory, false, 670);
+        if (note.Length > 0) Text(note, 910, y + 24, 18, Mist, false, 670);
     }
 
     private void EndDialog()

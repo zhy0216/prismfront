@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 36 && bundle["enchantments"]!.AsObject().Count == 4,
+        Check(bundle["cards"]!.AsObject().Count == 52 && bundle["enchantments"]!.AsObject().Count == 9,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -46,11 +46,24 @@ public static class CardToolsTests
         Reject("专属卡", (_, p, _) => p["concentrated"]![3] = "PF1_B05");
         Reject("可构筑", (_, p, _) => p["spread"]![0] = "UNKNOWN");
         Reject("预构筑", (_, p, _) => p["mixed"]!.AsArray().RemoveAt(0));
+        Reject("可构筑", (_, p, _) => p["breakthrough"]![10] = "PF1_WOLF");
+        Reject("护甲", (b, _, _) => b["cards"]!["PF1_R13"]!["data"]!["tags"]!["armor"] = -1);
+        Reject("护甲", (b, _, _) => b["enchantments"]!["PF1_G15_ENCH"]!["mods"]!["armor"] = -1);
+        Reject("初始状态", (b, _, _) => b["cards"]!["PF1_R12"]!["data"]!["flags"]![0] = "fake");
+        Reject("迅捷", (b, _, _) => b["cards"]!["PF1_B13"]!["data"]!["quick"] = "true");
+        Reject("穿刺", (b, _, _) => b["cards"]!["PF1_B12"]!["script"]!["triggers"]![0]!["do"]![0]!["piercing"] = 1);
+        Reject("召唤数量", (b, _, _) => b["cards"]!["PF1_G17"]!["script"]!["play"]![0]!["count"] = 0);
+        foreach (string key in new[] { "PF1_G14", "PF1_HERO_GREEN", "missing" })
+            Reject("衍生随从", (b, _, _) => b["cards"]!["PF1_G17"]!["script"]!["play"]![0]!["card"] = key);
+        Reject("衍生随从", (b, _, _) => b["cards"]!["PF1_WOLF"]!["data"]!["hero"] = "PF1_HERO_GREEN");
 
         var extract = CardTools.Select(bundle, descriptions, ["PF1_G07", "PF1_G07", "PF1_G10_ENCH"]);
         Check(extract["cards"]!.AsObject().Count == 1 && extract["enchantments"]!.AsObject().Count == 2
             && extract["enchantments"]!["PF1_G07_ENCH"] != null && extract["descriptions"]!["PF1_G07"] != null,
             "printed dependencies");
+        var pack = CardTools.Select(bundle, descriptions, ["PF1_G14", "PF1_G17"]);
+        Check(pack["cards"]!.AsObject().Count == 3 && pack["descriptions"]!["PF1_WOLF"] != null,
+            "print shared summon dependency once");
 
         var next = bundle.DeepClone().AsObject();
         next["createdAt"] = "changed metadata";

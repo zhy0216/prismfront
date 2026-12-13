@@ -9,7 +9,8 @@ public partial class Front
 {
     private static readonly Rect2 ScreenRect = new(0, 0, 1600, 900);
     private static readonly Color Ink = new("061320"), Gold = new("e0b775"), Ivory = new("fff0cc"),
-        Mist = new("b4c6ca"), Aqua = new("7dece6"), Shadow = new("020814"), Coral = new("ff947d");
+        Mist = new("b4c6ca"), Aqua = new("7dece6"), Shadow = new("020814"), Coral = new("ff947d"),
+        Steel = new("aedfff");
     private Font _serif = null!, _sans = null!;
     private Texture2D _world = null!, _arena = null!, _glow = null!;
     private static Color Alpha(Color color, float a) => new(color, Mathf.Clamp(a, 0, 1));
@@ -155,7 +156,7 @@ public partial class Front
         }
     }
 
-    private void PaintCard(Card c, Rect2 b, JsonNode? entity = null, bool lit = false, bool faded = false)
+    private void PaintCard(Card c, Rect2 b, JsonNode? entity = null, bool lit = false, bool faded = false, int? attack = null)
     {
         Color hue = c.Tint;
         float w = b.Size.X, x = b.GetCenter().X;
@@ -188,24 +189,48 @@ public partial class Front
             Diamond(new(x, b.Position.Y + 3), 8 * k, hue, Gold, 1.35f);
             Spark(new(x, b.Position.Y + 3), 4 * k, Ivory);
         }
-        else
+        else if (c.Collectible)
         {
             var cost = tl + new Vector2(11, 15) * k;
             Diamond(cost, 20 * k, hue.Darkened(.63f), Ivory, 1.13f);
             Text(c.Cost.ToString(), cost.X, cost.Y - 1, (int)(22 * k), Colors.White);
         }
+        if (c.Quick && entity?["slot"] == null)
+        {
+            var tag = tr + new Vector2(-23, 14) * k;
+            Panel(Center(tag, new Vector2(54, 27) * k), Ink, Gold, 5 * k);
+            Text("迅捷", tag.X, tag.Y, Math.Max(1, (int)(16 * k)), Gold);
+        }
+        if (!c.Hero && !c.Collectible)
+        {
+            var tag = tl + new Vector2(23, 14) * k;
+            Panel(Center(tag, new Vector2(54, 27) * k), Ink, hue, 5 * k);
+            Text("衍生", tag.X, tag.Y, Math.Max(1, (int)(16 * k)), hue);
+        }
         if (!c.Spell)
         {
             DrawLine(new(x - w * .22f, statsY), new(x + w * .22f, statsY), Alpha(hue, .6f), 1);
-            Diamond(new(x, statsY), 3 * k, hue, hue);
+            int armor = (int?)entity?["tags"]?["armor"] ?? c.Armor;
+            if (armor > 0) ArmorBadge(new(x, statsY), (int?)entity?["armorLeft"] ?? armor, k);
+            else Diamond(new(x, statsY), 3 * k, hue, hue);
             int damage = (int?)entity?["damage"] ?? 0;
-            int atk = (int?)entity?["tags"]?["atk"] ?? c.Attack;
-            int hp = ((int?)entity?["tags"]?["health"] ?? c.Health) - damage;
+            int atk = attack ?? (int?)entity?["tags"]?["atk"] ?? c.Attack;
+            int hp = Math.Max(0, ((int?)entity?["tags"]?["health"] ?? c.Health) - damage);
             Badge(new(b.Position.X + 14 * k, statsY), atk, k, new("844919"), atk > c.Attack ? Aqua : Ivory);
             Badge(new(b.End.X - 14 * k, statsY), hp, k, new("882f3c"), damage > 0 ? new("ffd1bd") : Ivory);
         }
         else Text("法术", x, statsY, (int)(13 * k), hue, false);
         if (faded) Panel(b, Alpha(Shadow, .36f), default, cut);
+    }
+
+    private void ArmorBadge(Vector2 p, int armor, float k)
+    {
+        Vector2 Corner(int x, int y) => p + new Vector2(x, y) * k;
+        Vector2[] shield = [Corner(0, -16), Corner(15, -12), Corner(13, 6),
+            Corner(0, 17), Corner(-13, 6), Corner(-15, -12)];
+        DrawColoredPolygon(shield, armor > 0 ? new("20557c") : Ink);
+        DrawPolyline([.. shield, shield[0]], armor > 0 ? Steel : Mist, 1.6f * k, true);
+        Text(armor.ToString(), p.X, p.Y - k, Math.Max(1, (int)(19 * k)), armor > 0 ? Colors.White : Mist);
     }
 
     private void Badge(Vector2 p, int value, float k, Color fill, Color text)

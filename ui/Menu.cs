@@ -26,7 +26,20 @@ public partial class Front
         MenuLink(187, "卡牌图鉴", Page.Gallery);
         MenuLink(center, "战例回放", Page.Replays);
         MenuLink(517, "玩法指引", Page.Guide);
-        if (_clock < _noticeUntil) Text(_notice, center, 837, 19, Aqua, false, 495);
+        if (_notice.Length > 0 && _clock < _noticeUntil) Text(_notice, center, 837, 19, Aqua, false, 495);
+        else
+        {
+            int index = Array.IndexOf(Presets, "breakthrough");
+            var link = new Rect2(189, 812, 326, 48);
+            bool selected = _deckIndex == index;
+            Color hue = link.HasPoint(_pointer) ? Ivory : Aqua;
+            Text(selected ? "查看破阵新卡   ›" : "选用新牌组   ·   破阵   ›", center, 836, 20, hue);
+            _hits.Add(new(link, () =>
+            {
+                if (selected) Go(Page.Gallery);
+                else _deckIndex = index;
+            }));
+        }
     }
 
     private void CycleDeck(int delta)
@@ -72,11 +85,25 @@ public partial class Front
         Button(new(713, 610, 174, 51), "返回", Back);
     }
 
+    private bool _keywordGuide;
+
     private void Guide()
     {
         Header("玩法指引");
-        string[] headings = ["秘密部署", "调遣友军", "争夺先手", "战斗预览", "攻破基地"];
-        string[] lines =
+        Button(new(222, 48, 149, 51), "基本规则", () => _keywordGuide = false, !_keywordGuide, size: 20);
+        Button(new(383, 48, 149, 51), "破阵机制", () => _keywordGuide = true, _keywordGuide, size: 20);
+        if (_keywordGuide)
+            Button(new(1248, 48, 292, 51), "观看破阵战例   ›", () => Watch("breakthrough", 0), true, size: 21);
+        string[] headings = _keywordGuide ? ["护甲与穿刺", "嘲讽", "羸弱", "迅捷", "战前与召唤"]
+            : ["秘密部署", "调遣友军", "争夺先手", "战斗预览", "攻破基地"];
+        string[] lines = _keywordGuide ?
+        [
+            "蓝盾数字为剩余护甲。每点抵挡1点伤害，用完下轮回满。穿刺绕过护甲，圣盾仍能抵挡。",
+            "嘲讽吸引正面和左右各一格的敌军出击，覆盖斜攻。多个目标优先正面，再左后右。决斗不受影响。",
+            "攻击羸弱单位时，超过其剩余护甲和生命的伤害打到基地。法术伤害不溢出。金色数字标出预计溢伤。",
+            "打出迅捷牌后仍由你行动，可接着出牌、调遣或让过。首次让过的人仍会获得下轮先手。",
+            "战前效果先于双方出击。幼狼从最左空格入场，当轮就能攻击。幼狼只有2点生命且羸弱，小心被打穿。"
+        ] :
         [
             "首轮部署两名英雄，解锁同色手牌。第二轮补上第三名。阵亡英雄休整一轮后归队。左下为攻击，右下为生命。",
             "每轮一次，花 1 光晶将友军拖到相邻空位，挡住来袭的敌军，或闪开直攻基地。眩晕时无法调遣或出击。",
@@ -96,29 +123,58 @@ public partial class Front
         Text("右键查看卡牌或取消选择     ·     空格确认部署或让过     ·     Esc 返回     ·     F11 全屏", 800, 808, 20, Mist, false);
     }
 
+    private bool _showExpansion;
+
+    private void CollectionTabs()
+    {
+        Button(new(222, 48, 149, 51), "基础卡牌", () => _showExpansion = false, !_showExpansion, size: 20);
+        Button(new(383, 48, 149, 51), "破阵新卡", () => _showExpansion = true, _showExpansion, size: 20);
+    }
+
     private void Gallery()
     {
         Header("卡牌图鉴");
+        CollectionTabs();
         for (int i = 0; i < Factions.Length; i++)
         {
             int index = i;
             Button(new(475 + i * 225, 137, 200, 50), FactionNames[i], () => _faction = index, i == _faction);
         }
-        var cards = _library.All.Values.Where(c => c.Faction == Factions[_faction]).ToArray();
-        int columns = (cards.Length + 1) / 2;
+        var cards = _library.All.Values.Where(c => c.Faction == Factions[_faction] && c.Breakthrough == _showExpansion)
+            .OrderBy(c => !c.Hero && !c.Collectible).ToArray();
+        int columns = _showExpansion ? cards.Length : (cards.Length + 1) / 2;
         for (int i = 0; i < cards.Length; i++)
         {
             int row = i / columns, count = row == 0 ? columns : cards.Length - columns;
-            var cell = Center(new(800 + (i % columns - (count - 1) * .5f) * 190, 364 + 300 * row), new(160, 241));
+            float spacing = _showExpansion ? Math.Min(270, 1460f / columns) : 190;
+            float x = 800 + (i % columns - (count - 1) * .5f) * spacing;
+            var cell = _showExpansion ? Center(new(x, 432), new(205, 305))
+                : Center(new(x, 364 + 300 * row), new(160, 241));
             var card = cards[i];
             bool hover = cell.HasPoint(_pointer) && _detail == null;
             float offset = 52 * (1 - Ease((Age - i * .025f) / .42f));
             PaintCard(card, Offset(ScaleAt(cell, hover ? 1.08f : 1), 0, offset), lit: hover);
+            if (_showExpansion) CardCaption(card, x, 648 + offset);
             _hits.Add(new(cell, () => _detail = card, card));
         }
         var focus = At(_pointer)?.Card;
         Text(focus == null ? $"{cards.Length} 张   ·   点击卡牌查看原画与能力" : $"{focus.Name}   ·   {focus.Text}",
             800, 854, 21, focus?.Tint ?? Mist, false);
+    }
+
+    // Split short rules at punctuation when possible, keeping words and numbers together.
+    private void CardCaption(Card card, float x, float y)
+    {
+        string text = card.Text.TrimEnd('。');
+        if (text.Length <= 10)
+        {
+            Text(text, x, y, 19, Ivory, false, 190);
+            return;
+        }
+        int split = text.IndexOfAny(['。', '，', '或']) + 1;
+        if (split <= 0 || split > 10 || text.Length - split > 10) split = (text.Length + 1) / 2;
+        Text(text[..split].TrimEnd('。', '，'), x, y - 15, 19, Ivory, false, 190);
+        Text(text[split..], x, y + 15, 19, Ivory, false, 190);
     }
 
     private void Detail(Card card)
@@ -134,22 +190,35 @@ public partial class Front
         Text(card.Name, 1139, 315, 54, Ivory);
         Text(card.English, 1139, 386, 24, Gold);
         Rule(1139, 441, 391);
-        string stats = (card.Hero ? "" : $"光晶 {card.Cost}    ") + (card.Spell ? "" : $"攻击 {card.Attack}    生命 {card.Health}");
+        string stats = (card.Collectible ? $"光晶 {card.Cost}    " : "") + (card.Spell ? "" : $"攻击 {card.Attack}    生命 {card.Health}")
+            + (card.Armor > 0 ? $"    护甲 {card.Armor}" : "");
         Text(stats.Trim(), 1139, 495, 24, Ivory, false);
         Paragraph(card.Text, 1139, 564, 22, 18);
-        string note = card.Id switch
-        {
-            "PF1_B03" => "沉默会移除能力、状态和附魔，斜攻改为正面出击。",
-            "PF1_B04" or "PF1_B09" => "眩晕期间无法调遣或出击，战斗结束时解除。",
-            "PF1_G04" => "强化会保留，离开相邻位置也不会消失。",
-            "PF1_G09" => "只有紧挨长老的友军才享受光环。",
-            "PF1_R04" => "目标格为空或超出战线时，直攻敌方基地。",
-            "PF1_G06" => "受到致命攻击时也会反击。",
-            _ => ""
-        };
+        string note = CardNote(card);
         if (note.Length > 0) Text(note, 1139, 616, 18, Mist, false, 515);
         Button(new(1039, 704, 200, 56), "关闭", () => _detail = null, true);
     }
+
+    private static string CardNote(Card card) => card.Id switch
+    {
+        "PF1_B03" => "沉默会移除能力、状态和附魔，斜攻改为正面出击。",
+        "PF1_B04" or "PF1_B09" => "眩晕期间无法调遣或出击，战斗结束时解除。",
+        "PF1_G04" => "强化会保留，离开相邻位置也不会消失。",
+        "PF1_G09" => "只有紧挨长老的友军才享受光环。",
+        "PF1_R04" => "目标格为空或超出战线时，直攻敌方基地。",
+        "PF1_G06" => "受到致命攻击时也会反击。",
+        "PF1_R12" => "打出后继续行动。遭到攻击时，溢伤由我方基地承受。",
+        "PF1_R13" or "PF1_G16" => "吸引正面及两侧敌军出击。护甲每点抵挡1点伤害。",
+        "PF1_R14" or "PF1_B13" => "攻击羸弱单位时，超过护甲与剩余生命的伤害转给其基地。",
+        "PF1_R15" or "PF1_B12" or "PF1_B14" => "穿刺绕过护甲，仍会被圣盾抵挡。",
+        "PF1_R16" => "只强化施放时在场的友军。可以先召唤幼狼再施放。",
+        "PF1_G13" or "PF1_G15" => "护甲消耗后下轮回满。治疗只恢复生命。",
+        "PF1_G14" or "PF1_G17" => "幼狼为2攻2血的羸弱随从，入场当轮即可攻击。满场时停止召唤。",
+        "PF1_WOLF" => "受到攻击时，超过剩余护甲与生命的伤害转给我方基地。",
+        "PF1_B11" => "迅捷牌结算后，行动权仍在你手中。",
+        "PF1_B15" => "两种效果只能选一种。悬停按钮可预览本轮战斗。",
+        _ => ""
+    };
 
     private void Paragraph(string text, float x, float y, int size, int length)
     {
@@ -164,7 +233,12 @@ public partial class Front
     private float _nextFrame;
     private bool _paused;
 
-    private void LoadReplays() => _replays = [Recording.Load(0), Recording.Load(1)];
+    private void LoadReplays()
+    {
+        _replays = [Recording.Load(0), Recording.Load(1)];
+        for (int seat = 0; seat < 2; seat++)
+            _replays[seat].Insert(0, Recording.Breakthrough(seat));
+    }
 
     private void ReplayList()
     {
@@ -172,7 +246,8 @@ public partial class Front
         for (int i = 0; i < _replays[_replaySeat].Count; i++)
         {
             var replay = _replays[_replaySeat][i];
-            Button(new(398, 149 + 76 * i, 804, 57), replay.Scenario, () => Watch(replay.Name, _replaySeat));
+            Button(new(398, 141 + 70 * i, 804, 55), replay.Scenario, () => Watch(replay.Name, _replaySeat),
+                replay.Name == "breakthrough");
         }
         Button(new(398, 788, 383, 55), $"切换视角   ·   玩家 {_replaySeat + 1}", () => _replaySeat = 1 - _replaySeat);
         Button(new(820, 788, 382, 55), "最近一局", () =>
@@ -214,7 +289,7 @@ public partial class Front
         }
         var frame = _recording.Frames[_index];
         Receive(frame.View, frame.Legal, _replaySeat, frame.Events);
-        _nextFrame = _clock + 1.6f;
-        if (_index == _recording.Frames.Count - 1) _paused = true;
+        _nextFrame = _clock + (frame.Caption != null ? 3f : 1.6f);
+        if (LastReplayFrame) _paused = true;
     }
 }

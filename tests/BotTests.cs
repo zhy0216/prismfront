@@ -68,5 +68,26 @@ internal static class BotTests
         Check((int)Choose(game)["chosen"]! == attacker && game.Submit(0, Choose(game)).Ok, "duel attacker");
         Check((int)Choose(game)["chosen"]! == enemy && game.Submit(0, Choose(game)).Ok
             && game.Entities[enemy].Slot == null, "duel removes a threat");
+
+        game = Position("R15");
+        foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
+        var tortoise = game.Create(1, "PF1_G13", "hand");
+        game.Move(tortoise.Id, "board", 6);
+        tortoise.Damage = 2;
+        Check(game.Submit(0, Choose(game)).Ok && game.PendingInput != null &&
+            game.Submit(0, Choose(game)).Ok && tortoise.Slot == null && tortoise.ArmorLeft == 3,
+            "piercing can remove an armored unit");
+
+        game = Position("G17");
+        Check(game.Submit(0, Choose(game)).Ok && game.Zones["p0:board"].Count(id =>
+            game.Entities[id].CardId == "PF1_WOLF") == 2, "summon into open lanes");
+
+        game = Position("B15");
+        game.Move(65, "board", 4);
+        Check(game.Submit(0, Choose(game)).Ok && (string?)game.PendingInput?["kind"] == "choose_one" &&
+            (string?)Choose(game)["chosen"] == "guard", "choose armor to save the exposed red hero");
+        var branches = Enumerable.Range(1, 12).Select(seed =>
+            (string)new MatchBot("random", seed).Choose(game.View(0), game.Legal(0))["chosen"]!).ToHashSet();
+        Check(branches.SetEquals(["draw", "guard"]), "random games exercise both spell branches");
     }
 }

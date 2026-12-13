@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Prismfront;
 
 /// <summary>Checks the PF1 subset supported by Effects, including the scope of selector bindings.</summary>
-internal sealed class CardValidator(JsonObject enchantments)
+internal sealed class CardValidator(JsonObject cards, JsonObject enchantments)
 {
     [Flags]
     private enum Scope { None = 0, Target = 1, Chosen = 2, Hit = 4, Play = 8 }
@@ -48,7 +48,7 @@ internal sealed class CardValidator(JsonObject enchantments)
     {
         var cards = Object(bundle, "cards");
         var enchantments = Object(bundle, "enchantments");
-        var validator = new CardValidator(enchantments);
+        var validator = new CardValidator(cards, enchantments);
         Require(Text(bundle, "irVersion") == "2.3.0", bundle, "仅支持 PF1 的 IR 2.3.0");
         foreach (var (id, _) in enchantments)
         {
@@ -64,9 +64,10 @@ internal sealed class CardValidator(JsonObject enchantments)
         {
             var card = Object(cards, id);
             Only(card, "id", "set", "data", "script");
-            Require(Text(card, "id") == id && Text(card, "set") == "pf1", card, "卡牌 ID 或卡集错误");
+            Require(Text(card, "id") == id && Text(card, "set") is "pf1" or "breakthrough", card, "卡牌 ID 或卡集错误");
             var data = Object(card, "data");
-            Only(data, "name", "text", "kind", "colors", "rarity", "art", "collectible", "tags", "cost", "hero");
+            Only(data, "name", "text", "kind", "colors", "rarity", "art", "collectible", "tags", "cost", "hero",
+                "quick", "flags");
             Text(Object(data, "name"), "zh");
             Text(Object(data, "name"), "en");
             if (data.ContainsKey("text")) Text(Object(data, "text"), "zh");
@@ -78,18 +79,29 @@ internal sealed class CardValidator(JsonObject enchantments)
             var colors = Items(data, "colors");
             Require(colors.Count == 1 && (string?)colors[0] is "red" or "green" or "blue", data, "PF1 要求单色");
             var hero = $"PF1_HERO_{colors[0]!.ToString().ToUpperInvariant()}";
-            Require((bool?)data["collectible"] == (kind != "hero"), data, "仅英雄不可收藏");
+            Require(data["collectible"] is JsonValue value && value.TryGetValue<bool>(out _), data, "collectible 应为布尔值");
+            bool collectible = (bool)data["collectible"]!;
             if (kind == "hero")
-                Require(id == hero && data["cost"] == null && data["hero"] == null, data, "英雄颜色或属性错误");
+                Require(!collectible && id == hero && data["cost"] == null && data["hero"] == null, data, "英雄颜色或属性错误");
+            else if (!collectible)
+                Require(kind == "minion" && data["cost"] == null && data["hero"] == null &&
+                    Object(card, "script").Count == 0, data, "衍生随从不能有费用、所属英雄或脚本");
             else
                 Require(Text(data, "hero") == hero && Int(data, "cost") >= 0, data, "所属英雄与颜色不匹配或费用为负");
+            if (data.ContainsKey("quick"))
+                Require(collectible && Int(data, "cost") > 0 && data["quick"] is JsonValue quick &&
+                    quick.TryGetValue<bool>(out _), data, "迅捷须为有费用卡牌的布尔字段");
+            if (data.ContainsKey("flags"))
+                Require(kind == "minion" && Items(data, "flags").All(f => (string?)f is "taunt" or "feeble"),
+                    data, "随从初始状态错误");
             if (kind == "spell") Require(!data.ContainsKey("tags"), data, "法术不使用单位属性");
             else
             {
                 var tags = Object(data, "tags");
-                Only(tags, "atk", "health", "direction");
+                Only(tags, "atk", "health", "direction", "armor");
                 Require(Int(tags, "atk") >= 0 && Int(tags, "health") > 0, tags, "单位攻血无效");
                 if (tags.ContainsKey("direction")) Int(tags, "direction");
+                if (tags.ContainsKey("armor")) Require(Int(tags, "armor") >= 0, tags, "护甲不能为负");
             }
             validator.Script(Object(card, "script"), kind);
         }
@@ -109,7 +121,7 @@ internal sealed class CardValidator(JsonObject enchantments)
             int pool = cards.Count(p => (string?)p.Value?["data"]?["hero"] == hero);
             Require(pool * GameMatch.MaxCopies >= GameMatch.CardsPerHero, cards, $"{hero} 专属卡种类不足");
         }
-        foreach (var name in new[] { "concentrated", "spread", "mixed" }) Items(presets, name);
+        foreach (var name in new[] { "concentrated", "spread", "mixed", "breakthrough" }) Items(presets, name);
         foreach (var (name, _) in presets)
         {
             var deck = Items(presets, name);
@@ -147,12 +159,13 @@ internal sealed class CardValidator(JsonObject enchantments)
         if (node["mods"] != null)
         {
             var mods = Object(node, "mods");
-            Only(mods, "atk", "health", "direction");
+            Only(mods, "atk", "health", "direction", "armor");
             foreach (var pair in mods) Int(mods, pair.Key);
+            if (mods.ContainsKey("armor")) Require(Int(mods, "armor") > 0, mods, "护甲加成须为正");
         }
         if (node["flags"] != null)
             foreach (var flag in Items(node, "flags"))
-                Require((string?)flag is "stunned" or "divine_shield", node, "未知状态");
+                Require((string?)flag is "stunned" or "divine_shield" or "taunt" or "feeble", node, "未知状态");
     }
 
     private void Script(JsonObject script, string kind)
@@ -264,7 +277,8 @@ internal sealed class CardValidator(JsonObject enchantments)
                     else Int(node, key);
                 return;
             case "cond.has_flag":
-                Require(Text(node, "flag") is "stunned" or "divine_shield" or "silenced", node, "未知状态");
+                Require(Text(node, "flag") is "stunned" or "divine_shield" or "silenced" or "taunt" or "feeble",
+                    node, "未知状态");
                 break;
             case "cond.is_kind":
                 Require(Text(node, "kind") is "minion" or "hero", node, "未知单位类型");
@@ -282,6 +296,16 @@ internal sealed class CardValidator(JsonObject enchantments)
             var op = Op(node);
             switch (op)
             {
+                case "act.summon":
+                    Only(node, "op", "player", "card", "count");
+                    var player = Object(node, "player");
+                    Selector(player, scope);
+                    Require(Text(player, "op") == "sel.controller", node, "只能在己方战线召唤");
+                    var token = cards[Text(node, "card")]?["data"];
+                    Require((string?)token?["kind"] == "minion" && (bool?)token["collectible"] == false,
+                        node, "只能召唤衍生随从");
+                    Require(Int(node, "count") > 0, node, "召唤数量须为正");
+                    continue;
                 case "act.draw":
                     Selector(Object(node, "player"), scope);
                     if (node.ContainsKey("count")) Require(Int(node, "count") > 0, node, "抽牌数量须为正");
@@ -305,6 +329,9 @@ internal sealed class CardValidator(JsonObject enchantments)
                     break;
                 case "act.hit" or "act.heal":
                     Require(Int(node, "amount") > 0, node, "伤害或治疗量须为正");
+                    if (node.ContainsKey("piercing"))
+                        Require(op == "act.hit" && node["piercing"] is JsonValue p && p.TryGetValue<bool>(out _),
+                            node, "穿刺须为伤害动作的布尔字段");
                     break;
                 case "act.destroy" or "act.silence": break;
                 case "act.shift":

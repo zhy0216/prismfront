@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@bf78921ffa6a095e",
+  "bundleId": "pf1@b973503692424c3a",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.buff",
@@ -15,6 +15,7 @@
     "act.shift",
     "act.silence",
     "act.strike",
+    "act.summon",
     "act.swap",
     "act.when",
     "cond.and",
@@ -437,6 +438,235 @@
                 "player": {
                   "op": "sel.controller"
                 }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B11": {
+      "id": "PF1_B11",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "逐光信使",
+          "en": "Lightfoot Courier"
+        },
+        "text": {
+          "zh": "迅捷。入场时抽1张牌。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b11-lightfoot-courier",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "quick": true
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B12": {
+      "id": "PF1_B12",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "碎镜术士",
+          "en": "Shard Adept"
+        },
+        "text": {
+          "zh": "每次战前对正面敌军造成2点穿刺伤害。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "epic",
+        "art": "pf1/b12-shard-adept",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 2,
+                "piercing": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B13": {
+      "id": "PF1_B13",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "脆化棱镜",
+          "en": "Brittle Prism"
+        },
+        "text": {
+          "zh": "迅捷。使一名敌军本轮羸弱。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b13-brittle-prism",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "quick": true
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_FEEBLE_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_B14": {
+      "id": "PF1_B14",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "深潮禁锢",
+          "en": "Tidal Prison"
+        },
+        "text": {
+          "zh": "眩晕一名敌军，造成2点穿刺伤害。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b14-tidal-prison",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.target"
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_B15": {
+      "id": "PF1_B15",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "镜海双相",
+          "en": "Divided Tides"
+        },
+        "text": {
+          "zh": "抽2张牌或全体友军本轮护甲+2。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "art": "pf1/b15-divided-tides",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "chooseOne": [
+          {
+            "id": "draw",
+            "text": {
+              "zh": "抽2张牌"
+            },
+            "play": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 2
+              }
+            ]
+          },
+          {
+            "id": "guard",
+            "text": {
+              "zh": "全体友军本轮护甲+2"
+            },
+            "play": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "ench": "PF1_B15_ENCH"
               }
             ]
           }
@@ -928,6 +1158,206 @@
             "player": {
               "op": "sel.controller"
             }
+          }
+        ]
+      }
+    },
+    "PF1_G13": {
+      "id": "PF1_G13",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "岩苔巨龟",
+          "en": "Mossback Tortoise"
+        },
+        "text": {
+          "zh": "护甲3。每次战后恢复2点生命。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g13-mossback-tortoise",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 2,
+          "health": 6,
+          "armor": 3
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.heal",
+                "target": {
+                  "op": "sel.self"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G14": {
+      "id": "PF1_G14",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "月林狼母",
+          "en": "Moonwood Matriarch"
+        },
+        "text": {
+          "zh": "每次战前，在最左空格召唤幼狼。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "epic",
+        "art": "pf1/g14-moonwood-matriarch",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        }
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.summon",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "card": "PF1_WOLF",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G15": {
+      "id": "PF1_G15",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "树皮歌者",
+          "en": "Bark Singer"
+        },
+        "text": {
+          "zh": "入场时，相邻友军永久护甲+1。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g15-bark-singer",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "ench": "PF1_G15_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G16": {
+      "id": "PF1_G16",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "荆棘壁垒",
+          "en": "Briar Bastion"
+        },
+        "text": {
+          "zh": "一名友军本轮获得3点护甲和嘲讽。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g16-briar-bastion",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G16_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G17": {
+      "id": "PF1_G17",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "群狼呼唤",
+          "en": "Call of the Pack"
+        },
+        "text": {
+          "zh": "从最左空格起召唤两只2/2幼狼。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "art": "pf1/g17-call-of-the-pack",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.summon",
+            "player": {
+              "op": "sel.controller"
+            },
+            "card": "PF1_WOLF",
+            "count": 2
           }
         ]
       }
@@ -1455,6 +1885,215 @@
           }
         ]
       }
+    },
+    "PF1_R12": {
+      "id": "PF1_R12",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "烬蹄先锋",
+          "en": "Emberhoof Vanguard"
+        },
+        "text": {
+          "zh": "迅捷。自身羸弱。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r12-emberhoof-vanguard",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 5,
+          "health": 2
+        },
+        "quick": true,
+        "flags": [
+          "feeble"
+        ]
+      },
+      "script": {}
+    },
+    "PF1_R13": {
+      "id": "PF1_R13",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "铁鬃战魁",
+          "en": "Ironmane Champion"
+        },
+        "text": {
+          "zh": "护甲2。嘲讽。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "red"
+        ],
+        "rarity": "epic",
+        "art": "pf1/r13-ironmane-champion",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 4,
+          "health": 5,
+          "armor": 2
+        },
+        "flags": [
+          "taunt"
+        ]
+      },
+      "script": {}
+    },
+    "PF1_R14": {
+      "id": "PF1_R14",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "裂阵号手",
+          "en": "Breach Herald"
+        },
+        "text": {
+          "zh": "入场时，正面敌军本轮羸弱。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r14-breach-herald",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 4,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "ench": "PF1_FEEBLE_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R15": {
+      "id": "PF1_R15",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "灼心烈光",
+          "en": "Searing Heart"
+        },
+        "text": {
+          "zh": "对一名敌军造成4点穿刺伤害。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r15-searing-heart",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 4,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_R16": {
+      "id": "PF1_R16",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "赤原战歌",
+          "en": "Anthem of the Steppes"
+        },
+        "text": {
+          "zh": "本轮全体友军攻击力+2。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "art": "pf1/r16-anthem-of-the-steppes",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "ench": "PF1_R16_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_WOLF": {
+      "id": "PF1_WOLF",
+      "set": "breakthrough",
+      "data": {
+        "name": {
+          "zh": "月林幼狼",
+          "en": "Moonwood Pup"
+        },
+        "text": {
+          "zh": "羸弱。只能通过召唤入场。"
+        },
+        "kind": "minion",
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/wolf-moonwood-pup",
+        "collectible": false,
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "flags": [
+          "feeble"
+        ]
+      },
+      "script": {}
     }
   },
   "enchantments": {
@@ -1491,6 +2130,49 @@
         "health": 2
       },
       "duration": "permanent"
+    },
+    "PF1_FEEBLE_ENCH": {
+      "id": "PF1_FEEBLE_ENCH",
+      "attachesTo": "minion",
+      "flags": [
+        "feeble"
+      ],
+      "duration": "end_of_round"
+    },
+    "PF1_R16_ENCH": {
+      "id": "PF1_R16_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "atk": 2
+      },
+      "duration": "end_of_round"
+    },
+    "PF1_G15_ENCH": {
+      "id": "PF1_G15_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "armor": 1
+      },
+      "duration": "permanent"
+    },
+    "PF1_G16_ENCH": {
+      "id": "PF1_G16_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "armor": 3
+      },
+      "flags": [
+        "taunt"
+      ],
+      "duration": "end_of_round"
+    },
+    "PF1_B15_ENCH": {
+      "id": "PF1_B15_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "armor": 2
+      },
+      "duration": "end_of_round"
     }
   }
 }
