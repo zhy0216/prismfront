@@ -29,10 +29,7 @@ public partial class Front
                 int id = row[i];
                 if (hero && Returning(id)) continue;
                 Card card = Face(id);
-                bool placed = _draft.ContainsValue(id);
-                bool enabled = Active && (hero
-                    ? !placed && _draft.Count < Required && Legal["deploy"]!["heroes"]!.AsArray().Any(n => (int)n! == id)
-                    : (bool?)Option(id)?["legal"] == true);
+                bool enabled = Active && !hero && (bool?)Option(id)?["legal"] == true;
                 Rect2 rect = RackBox(hero, i, row.Length);
                 bool hover = rect.HasPoint(_pointer) && (i == row.Length - 1 || !RackBox(hero, i + 1, row.Length).HasPoint(_pointer));
                 bool selected = id == _selected;
@@ -50,12 +47,10 @@ public partial class Front
                     // Heroes return at printed stats. Historical scenarios have
                     // their own stats and use PF1 illustrations only as stand-ins.
                     bool fresh = hero && (string?)Entity(id)["cardId"] == card.Id;
-                    PaintCard(card, b, fresh ? null : Entity(id), selected || enabled && hover,
-                        placed || !enabled && !Watching && !Deploying);
+                    PaintCard(card, b, fresh ? null : Entity(id), selected || enabled && hover, !enabled && !Watching && !Deploying);
                 }
                 string label = "";
-                if (placed) label = "已部署";
-                else if (hero && (int?)Entity(id)["respawnAt"] is { } round && round > (int)View["round"]!) label = $"第 {round} 轮归队";
+                if (hero && (int?)Entity(id)["respawnAt"] is { } round && round > (int)View["round"]!) label = $"第 {round} 轮归队";
                 else if (!hero && CanPass && (string?)Option(id)?["reason"] == "color_locked")
                     label = card.Faction switch { "red" => "缺红色英雄", "blue" => "缺蓝色英雄", _ => "缺绿色英雄" };
                 if (label != "")
@@ -65,12 +60,7 @@ public partial class Front
                 }
                 _hits.Add(new(rect.Merge(b), () =>
                 {
-                    if (placed)
-                    {
-                        _draft.Remove(_draft.First(p => p.Value == id).Key);
-                        _audio.Play(Sound.Back);
-                    }
-                    else if (Watching || hero && !enabled) _detail = card;
+                    if (Watching || hero) _detail = card;
                     else SelectCard(id, enabled);
                 }, card, enabled ? id : 0));
             }
@@ -92,8 +82,12 @@ public partial class Front
                 Button(branch.Box, branch.Label, () => Respond(branch.Key), true, Active);
             return;
         }
-        bool ready = Deploying ? _draft.Count == Required : CanPass;
-        string action = Deploying ? "确认部署" : MyPrompt ? "选择目标" :
+        if (DeploymentStage)
+        {
+            DeploymentControls();
+            return;
+        }
+        string action = MyPrompt ? "选择目标" :
             CanPass ? (int?)View["consecutivePasses"] > 0 ? "让过并战斗" : "让 过" : "等待对手";
         if ((string?)View["phase"] == "actions" && !MyPrompt)
         {
@@ -106,12 +100,12 @@ public partial class Front
                 _selectMover = !choosing;
             }, choosing, Active && Legal["shift"]!.AsArray().Count > 0, 20);
         }
-        Button(new(1320, 710, 248, 77), action, PrimaryAction, true, ready && Active, 25);
-        if (Deploying || MyPrompt)
+        Button(new(1320, 710, 248, 77), action, PrimaryAction, true, CanPass && Active, 25);
+        if (MyPrompt)
         {
             bool firstTarget = MyPrompt && View["pendingInput"]!["firstTarget"] == null &&
                 Face((int)View["pendingInput"]!["source"]!).Id is "PF1_B01" or "PF1_G11";
-            Text(Deploying ? "点击或拖动英雄" : firstTarget ? "第一目标  ·  1 / 2" : "悬停预览结算", 1444, 824, 18, Mist, false);
+            Text(firstTarget ? "第一目标  ·  1 / 2" : "悬停预览结算", 1444, 824, 18, Mist, false);
         }
         else
         {

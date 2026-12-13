@@ -4,6 +4,7 @@ internal static class DeckStoreTests
 {
     public static void Run()
     {
+        EditCopies();
         var root = Directory.CreateTempSubdirectory("prismfront-");
         try
         {
@@ -30,9 +31,13 @@ internal static class DeckStoreTests
             store.Save(edited, true);
             Check(store.Load(out _).Single(d => d.Name == first.Name).Cards.SequenceEqual(edited.Cards), "overwrite");
 
-            // A legacy deck could have three copies of one card and one of another.
+            // A 3/1 split is legal even in files from an older release. Four is not.
             var legacy = (string[])cards.Clone();
             legacy[2] = legacy[0];
+            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy }));
+            Check(store.Load(out skipped).Single(d => d.Name == first.Name).Cards.SequenceEqual(legacy) && skipped == 0,
+                "read an existing split without redistributing it");
+            legacy[3] = legacy[0];
             string legacyFile = System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy });
             File.WriteAllText(path, legacyFile);
             Check(store.Load(out skipped).Single().Name == second.Name && skipped == 1, "skip incompatible deck");
@@ -50,6 +55,43 @@ internal static class DeckStoreTests
             Check(Directory.GetFiles(folder).Single() == path && File.ReadAllText(path) == "{", "delete and temp cleanup");
         }
         finally { root.Delete(true); }
+    }
+
+    private static void EditCopies()
+    {
+        const string red = "PF1_HERO_RED", blue = "PF1_HERO_BLUE", green = "PF1_HERO_GREEN", falcon = "PF1_HERO_FALCON";
+        var draft = new DeckDraft();
+        Check(!draft.Changed && !draft.Ready && draft.ChangeHero(0, red) && !draft.ChangeHero(1, red),
+            "start empty and prevent duplicates");
+        Check(draft.ChangeHero(1, green) && draft.ChangeHero(2, blue) && draft.Ready &&
+            !draft.ChangeHero(3, falcon) && draft.Build().SequenceEqual(GameMatch.BuildDeck(red, green, blue)),
+            "adding heroes fills all thirty cards");
+        Check(GameMatch.ExclusiveCards(red).SequenceEqual(["PF1_R01", "PF1_R07", "PF1_R02", "PF1_R17", "PF1_R03"]),
+            "default order is cost then ID");
+        draft.Adjust(red, "PF1_R03", -1);
+        draft.Adjust(red, "PF1_R03", 1);
+        draft.Exchange(red, "PF1_R03", "PF1_B01");
+        draft.Exchange(red, "PF1_R01", "PF1_R17");
+        Check(draft.Ready && draft.Copies("PF1_R03") == 0 && draft.Copies("PF1_R01") == 3,
+            "guard zero, quota, other owners and fourth copies");
+        draft.Adjust(red, "PF1_R17", -1);
+        Check(!draft.Ready && draft.Total(red) == 9 && !draft.CanAdjust(blue, "PF1_B04", 1),
+            "a vacancy belongs to its hero");
+        Reject<InvalidDataException>(() => draft.Build());
+        draft.Adjust(red, "PF1_R03", 1);
+        draft.Exchange(red, "PF1_R03", "PF1_R07");
+        Check(draft.Ready && draft.Copies("PF1_R03") == 2 && draft.Copies("PF1_R07") == 2, "manual and direct exchange");
+        var custom = draft.Build().Reverse().ToArray();
+        draft = new DeckDraft(custom);
+        draft.Adjust(red, "PF1_R07", -1);
+        draft.ChangeHero(0, falcon);
+        Check(draft.Changed && !draft.Ready && draft.Total(red) == 9 && draft.Total(falcon) == 10,
+            "replace only the chosen member");
+        draft.ChangeHero(0, blue);
+        draft.Adjust(red, "PF1_R07", 1);
+        Check(!draft.Changed && draft.Build().SequenceEqual(custom), "undo restores original order and custom counts");
+        draft.Reset(red);
+        Check(draft.Changed && draft.Ready && draft.Copies("PF1_R03") == 0, "reset one hero");
     }
 
     private static void Reject<T>(Action action) where T : Exception

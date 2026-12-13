@@ -105,13 +105,15 @@ public static class RulesTests
         }
         InvalidDeck(deck[..^1]);
         InvalidDeck([.. deck, "PF1_R11"]);
-        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R02", "PF1_B01", "PF1_BUD" })
+        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R02", "PF1_B01", "PF1_BUD", "PF1_G01" })
         {
             deck[9] = id!;
             InvalidDeck(deck);
         }
-        deck[8] = deck[9] = "PF1_R04";
-        InvalidDeck(deck); // Same color and two copies, but a fourth owner.
+        deck[9] = "PF1_R04";
+        InvalidDeck(deck); // Same color, but a fourth owner.
+        deck[9] = "PF1_G18";
+        InvalidDeck(deck); // All card counts are legal, but two heroes now have 9 and 11.
     }
 
     private static void HeroRosters()
@@ -122,8 +124,7 @@ public static class RulesTests
             p.Value.EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
         Check(heroes.Length == 15 && presets.SelectMany(GameMatch.DeckHeroes).Order().SequenceEqual(heroes.Order()),
             "the five starter decks feature every hero once");
-        Check(presets.All(d => GameMatch.BuildDeck(GameMatch.DeckHeroes(d)).SequenceEqual(d)),
-            "selecting preset heroes recreates the exact preset order");
+        Check(presets.All(d => new DeckDraft(d).Build().SequenceEqual(d)), "editing preserves curated preset order");
         int tested = 0;
         for (int a = 0; a < heroes.Length; a++)
         for (int b = a + 1; b < heroes.Length; b++)
@@ -136,9 +137,9 @@ public static class RulesTests
             Check(Fountain(0).SequenceEqual(roster) &&
                 Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_SPRING", "PF1_HERO_FROST"]),
                 "each seat deploys only its own heroes");
-            Check(deck.Length == 30 && deck.Distinct().Count() == 15 && deck.GroupBy(id => id).All(g => g.Count() == 2)
-                && roster.All(hero => deck.Count(id => GameMatch.Cards.GetProperty(id).GetProperty("data")
-                    .GetProperty("hero").ValueEquals(hero)) == 10), "five unique pairs per hero");
+            Check(deck.Length == 30 && deck.Distinct().Count() == 12 && roster.All(hero =>
+                GameMatch.ExclusiveCards(hero).Select(id => deck.Count(c => c == id)).SequenceEqual([3, 3, 3, 1, 0])),
+                "fill the first displayed cards, never exceeding three copies");
         }
         Check(tested == 455, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],

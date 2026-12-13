@@ -100,7 +100,7 @@ internal sealed class CardLibrary
         foreach (var hero in All.Values.Where(c => c.Hero))
         {
             var data = GameMatch.Cards.GetProperty(hero.Id).GetProperty("data");
-            var pool = All.Values.Where(c => c.HeroId == hero.Id).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal).ToArray();
+            var pool = GameMatch.ExclusiveCards(hero.Id).Select(Get).ToArray();
             var tokens = pool.SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
                     .GetProperty("script").Deserialize<JsonObject>()))
                 .Where(n => (string?)n["op"] == "act.summon").Select(n => Get((string)n["card"]!)).Distinct().ToArray();

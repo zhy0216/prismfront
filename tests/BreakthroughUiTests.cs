@@ -57,9 +57,9 @@ public partial class Front
         Check(!_hits.Any(h => h.Card?.Id == "PF1_WOLF"), "tokens cannot be added");
         Click(156, 316);
         yield return 0;
-        Click(1450, 409);
+        Click(1450, 417);
         yield return 0;
-        var deck = GameMatch.BuildDeck([.. _roster]);
+        var deck = _composition.Build();
         Check(deck.Contains("PF1_G01") && !deck.Contains("PF1_G14") && deck.Contains("PF1_B15") &&
             _hits.Any(h => h.Card?.Id == "PF1_HERO_MIRROR" && h.Box.Position.X > 1100),
             "replace the whole green package without affecting the other two");

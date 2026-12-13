@@ -166,9 +166,9 @@ internal sealed class CardValidator(JsonObject cards, JsonObject enchantments)
         {
             if (group.Count() != GameMatch.CardsPerHero)
                 throw new InvalidDataException($"{label} · {group.Key} 需要 {GameMatch.CardsPerHero} 张专属卡");
-            foreach (var pair in group.GroupBy(id => id))
-                if (pair.Count() != GameMatch.MaxCopies)
-                    throw new InvalidDataException($"{label} · 专属卡 {pair.Key} 需要 {GameMatch.MaxCopies} 张");
+            foreach (var card in group.GroupBy(id => id))
+                if (card.Count() > GameMatch.MaxCopies)
+                    throw new InvalidDataException($"{label} · 专属卡 {card.Key} 最多 {GameMatch.MaxCopies} 张");
         }
         return groups.Select(g => g.Key).ToArray();
     }

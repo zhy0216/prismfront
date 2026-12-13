@@ -7,6 +7,11 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
 {
     private readonly Random _random = new(seed);
 
+    // Fill only the missing picks with the same public information a bot can use.
+    internal static JsonArray CompleteDeployment(JsonObject view, JsonObject legal, IReadOnlyDictionary<int, int> placed) =>
+        new Tactics(view, (int)legal["player"]!, new Random((int)view["round"]!))
+            .Deploy(legal["deploy"]!, placed)["picks"]!.AsArray();
+
     public static int Actor(GameMatch game) => game.Winner != null ? -1 :
         game.PendingInput?["player"]?.GetValue<int>() ??
         (game.Phase == "deploy" ? Array.IndexOf(game.Deployed, false) : game.Priority);
@@ -93,7 +98,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             return Value(seat, BaseHealth(seat) < BaseHealth(1 - seat) ? 1.15 : 1) - Value(1 - seat, 1);
         }
 
-        private JsonObject Deploy(JsonNode deploy)
+        public JsonObject Deploy(JsonNode deploy, IReadOnlyDictionary<int, int>? placed = null)
         {
             var hand = view["zones"]![$"p{seat}:hand"]!.AsArray().Select(id =>
                 GameMatch.Cards.GetProperty(Key((int)id!)).GetProperty("data")).ToArray();
@@ -114,6 +119,14 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             var picks = new JsonArray();
             var row = view["slots"]![seat]!.AsArray();
             var empty = Enumerable.Range(0, row.Count).Where(i => row[i] == null).ToList();
+            if (placed != null)
+                foreach (var (slot, hero) in placed)
+                {
+                    heroes.Remove(hero);
+                    empty.Remove(slot);
+                    unlocked.Add(Color(hero));
+                    picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = slot });
+                }
             while (picks.Count < (int)deploy["required"]!)
             {
                 int hero = heroes.MaxBy(Unlock);

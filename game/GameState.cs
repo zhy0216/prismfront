@@ -47,14 +47,19 @@ public sealed partial class GameMatch
     public static JsonElement Enchantments { get; } = Bundle.GetProperty("enchantments");
     public static JsonElement Presets { get; } = LoadData("presets");
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
-    public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 5, MaxCopies = 2;
-    public const int CardsPerHero = KindsPerHero * MaxCopies, DeckSize = HeroesPerDeck * CardsPerHero;
+    public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 5, MaxCopies = 3;
+    public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
     internal static readonly IReadOnlyDictionary<string, string> HeroColors = Cards.EnumerateObject()
         .Where(c => c.Value.GetProperty("data").GetProperty("kind").ValueEquals("hero"))
         .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("colors")[0].GetString()!);
     private static readonly Dictionary<string, string> CardOwners = Cards.EnumerateObject()
         .Where(c => c.Value.GetProperty("data").GetProperty("collectible").GetBoolean())
         .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("hero").GetString()!);
+    // The editor, gallery and default deck all use the same left-to-right order.
+    private static readonly Dictionary<string, string[]> HeroPools = CardOwners.GroupBy(p => p.Value)
+        .ToDictionary(g => g.Key, g => g.Select(p => p.Key)
+            .OrderBy(id => Cards.GetProperty(id).GetProperty("data").GetProperty("cost").GetInt32())
+            .ThenBy(id => id, StringComparer.Ordinal).ToArray());
     private static readonly string[] ZoneTypes = ["board", "hand", "deck", "graveyard", "secret", "weapon", "base", "fountain"];
 
     public JsonObject Rules { get; } = DefaultRules();
@@ -105,14 +110,17 @@ public sealed partial class GameMatch
 
     public static void ValidateDeck(IReadOnlyList<string> deck) => DeckHeroes(deck);
 
+    internal static IReadOnlyList<string> ExclusiveCards(string hero) => HeroPools[hero];
+
+    internal static IEnumerable<string> DefaultHeroCards(string hero) =>
+        ExclusiveCards(hero).SelectMany(id => Enumerable.Repeat(id, MaxCopies)).Take(CardsPerHero);
+
     public static string[] BuildDeck(params string[] heroes)
     {
         if (heroes == null || heroes.Length != HeroesPerDeck || heroes.Distinct().Count() != HeroesPerDeck ||
             heroes.Any(id => string.IsNullOrWhiteSpace(id) || !HeroColors.ContainsKey(id)))
             throw new InvalidDataException($"请选择 {HeroesPerDeck} 名不同的英雄");
-        var deck = heroes.SelectMany(hero => CardOwners.Where(p => p.Value == hero)
-                .Select(p => p.Key).Order(StringComparer.Ordinal))
-            .SelectMany(id => Enumerable.Repeat(id, MaxCopies)).ToArray();
+        var deck = heroes.SelectMany(DefaultHeroCards).ToArray();
         ValidateDeck(deck);
         return deck;
     }

@@ -1,0 +1,201 @@
+using Godot;
+
+namespace Prismfront;
+
+public partial class Front
+{
+    private Card? _pendingCopy;
+    private static Rect2 EditorCardBox(int index) => Center(new(156 + 204 * index, 645), new(130, 184));
+    private static Rect2 HeroGroupBox(int index) => new(1121, 216 + index * 180, 400, 173);
+    private static Rect2 CopyRowBox(int index, int row) => new(1125, 257 + index * 180 + row * 26, 392, 26);
+
+    private void DeckSummary(bool replacing)
+    {
+        const int x = 1321;
+        Text(_sourceDeck?.Name ?? "新牌组", x, 164, 25, Ivory, width: 384);
+        int total = _roster.Sum(_composition.Total);
+        int spells = _roster.SelectMany(id => _library.Heroes[id].Cards)
+            .Where(c => c.Spell).Sum(c => _composition.Copies(c.Id));
+        bool ready = _composition.Ready;
+        Text($"{total} / {GameMatch.DeckSize} 张     ·     随从 {total - spells}     法术 {spells}", x, 195, 18, ready ? Aqua : Mist, false);
+        for (int i = 0; i < GameMatch.HeroesPerDeck; i++) DeckGroup(i, replacing);
+
+        var shortHero = _roster.FirstOrDefault(h => _composition.Total(h) < GameMatch.CardsPerHero);
+        string hint = shortHero != null
+            ? $"{_library.Get(shortHero).Name}还缺 {GameMatch.CardsPerHero - _composition.Total(shortHero)} 张专属卡"
+            : replacing ? $"选择一位英雄换成{_profile.Hero.Name}" : ready ? "每位英雄 10 张   ·   同名最多 3 张" :
+                $"还需选择 {GameMatch.HeroesPerDeck - _roster.Count} 位英雄";
+        if (_pendingCopy != null) hint = $"换入{_pendingCopy.Name}   ·   请选择换出的牌";
+        Text(hint, x, 771, 18, _pendingCopy != null ? Aqua : shortHero != null ? Coral : Mist, false, 388);
+        Button(new(1141, 795, 360, 53), "保存并使用", OpenDeckName, true, ready && _pendingCopy == null, 23);
+    }
+
+    private void DeckGroup(int index, bool replacing)
+    {
+        var box = HeroGroupBox(index);
+        bool dropping = _drag && _pressed?.Card?.Hero == true && box.HasPoint(_pointer);
+        if (index >= _roster.Count)
+        {
+            bool canAdd = !_roster.Contains(_profile.Hero.Id);
+            bool light = dropping || canAdd && !_drag && box.HasPoint(_pointer);
+            Panel(box, Alpha(Aqua, light ? .15f : .025f), light ? Aqua : Alpha(Mist, .36f));
+            var p = box.GetCenter();
+            Diamond(p + Vector2.Up * 22, 21, Ink, light ? Aqua : Gold);
+            Text("+", p.X, p.Y - 23, 26, Ivory);
+            string title = dropping ? $"加入{_pressed!.Card!.Name}" : light ? $"加入{_profile.Hero.Name}" : "拖入英雄";
+            Text(title, p.X, p.Y + 25, 20, light ? Aqua : Mist);
+            if (canAdd) _hits.Add(new(box, () => ChangeHero(_roster.Count, _profile.Hero.Id)));
+            return;
+        }
+
+        var member = _library.Heroes[_roster[index]];
+        var hero = member.Hero;
+        bool active = member == _profile;
+        float y = box.Position.Y + 21;
+        int total = _composition.Total(hero.Id);
+        Color edge = dropping ? Aqua : Alpha(hero.Tint, active ? .95f : .45f);
+        Panel(box, Alpha(dropping ? Aqua : hero.Tint, dropping ? .18f : active ? .1f : .035f), edge, 9, dropping ? 3 : 1);
+        var header = new Rect2(box.Position, new(box.Size.X, 40));
+        Panel(header, Alpha(hero.Tint, active ? .14f : .08f), default, 7);
+        DrawTextureRectRegion(hero.Art, new(1131, y - 16, 32, 32), hero.Region);
+        Text(hero.Name, 1241, y - 1, 20, Ivory, width: 138);
+        Text($"{total} / {GameMatch.CardsPerHero}", 1365, y - 1, 18, total == GameMatch.CardsPerHero ? hero.Tint : Coral, false);
+        _hits.Add(new(header, () => _profile = member, hero));
+        string? candidate = replacing ? _profile.Hero.Id : null;
+        Button(new(1421, y - 17, 89, 33), replacing ? "替换" : "移除",
+            () => ChangeHero(index, candidate), replacing, size: 17);
+
+        for (int row = 0; row < member.Cards.Length; row++)
+        {
+            var card = member.Cards[row];
+            var line = CopyRowBox(index, row);
+            float cy = line.GetCenter().Y;
+            bool target = ExchangeTarget(card);
+            bool hover = line.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
+            if (hover || target) Panel(line, Alpha(target ? Aqua : Ivory, .14f), target ? Aqua : default, 3);
+            bool unused = _composition.Copies(card.Id) == 0;
+            DrawTextureRectRegion(card.Art, new(1141, cy - 11, 22, 22), card.Region, unused ? Alpha(Mist, .4f) : Colors.White);
+            Diamond(new(1187, cy), 10, hero.Tint.Darkened(.7f), Alpha(hero.Tint, unused ? .35f : .9f), 1.12f);
+            Text(card.Cost.ToString(), 1187, cy - 1, 15, unused ? Mist : Ivory);
+            Text(card.Name, 1281, cy - 1, 17, unused ? Alpha(Mist, .62f) : Ivory, false);
+            _hits.Add(new(line, () => _profile = member, card));
+            CopyControls(card, new(1381, cy - 13, 128, 26), line);
+        }
+    }
+
+    private void CopyControls(Card card, Rect2 box, Rect2 area)
+    {
+        string hero = card.HeroId!;
+        int count = _composition.Copies(card.Id);
+        bool small = box.Size.Y < 30;
+        var mid = box.GetCenter();
+        int size = small ? 17 : 22;
+        if (_pendingCopy is { } incoming && incoming.HeroId == hero)
+        {
+            bool cancel = incoming == card;
+            bool canSwap = _composition.CanExchange(hero, incoming.Id, card.Id);
+            var hue = cancel ? Gold : canSwap ? Aqua : Mist;
+            bool hover = (cancel || canSwap) && area.HasPoint(_pointer);
+            string label = cancel ? $"×{count}   取消" : canSwap ? $"×{count}   换出" : "×0";
+            if (canSwap || cancel)
+            {
+                Panel(box.Grow(-1), Alpha(hue, hover ? .3f : .1f), hue, 5);
+                _hits.Add(new(area, () =>
+                {
+                    if (canSwap) _composition.Exchange(hero, incoming.Id, card.Id);
+                }, card));
+            }
+            Text(label, mid.X, mid.Y - 1, size, hue);
+            return;
+        }
+        Text(count.ToString(), mid.X, mid.Y - 1, size, count == 0 ? Mist : count == GameMatch.MaxCopies ? Gold : Ivory);
+        foreach (int delta in new[] { -1, 1 })
+        {
+            var center = mid + Vector2.Right * delta * (small ? 44 : 51);
+            var hit = Center(center, new(small ? 40 : 48, box.Size.Y));
+            bool exchange = delta > 0 && count < GameMatch.MaxCopies && _composition.Total(hero) == GameMatch.CardsPerHero;
+            bool enabled = exchange || _composition.CanAdjust(hero, card.Id, delta);
+            bool hover = enabled && hit.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
+            var hue = hover ? Ivory : exchange ? Gold : enabled ? Aqua : Alpha(Mist, .39f);
+            var tile = hit.Grow(-2);
+            Panel(tile, Alpha(hue, hover ? .27f : .08f), Alpha(hue, hue.A * .65f), small ? 4 : 7);
+            int radius = small ? 6 : 8;
+            DrawLine(center - Vector2.Right * radius, center + Vector2.Right * radius, hue, 2, true);
+            if (delta > 0) DrawLine(center - Vector2.Down * radius, center + Vector2.Down * radius, hue, 2, true);
+            if (enabled) _hits.Add(new(hit, () =>
+            {
+                _profile = _library.Heroes[hero];
+                if (exchange)
+                {
+                    _pendingCopy = card;
+                    _hits.Clear();
+                }
+                else _composition.Adjust(hero, card.Id, delta);
+            }));
+        }
+    }
+
+    // Compute both previews and drops from geometry. A fast drag can finish
+    // before the next draw, and the pointer can be over a row's +/- controls.
+    private int HeroDropIndex()
+    {
+        for (int i = 0; i < GameMatch.HeroesPerDeck; i++)
+            if (HeroGroupBox(i).HasPoint(_pointer)) return Math.Min(i, _roster.Count);
+        return -1;
+    }
+
+    private Card? ExchangeCard(Card incoming)
+    {
+        string hero = incoming.HeroId!;
+        int index = _roster.IndexOf(hero);
+        if (index < 0) return null;
+        var pool = _library.Heroes[hero].Cards;
+        for (int i = 0; i < pool.Length; i++)
+        {
+            if (!CopyRowBox(index, i).HasPoint(_pointer) &&
+                !(_profile.Hero.Id == hero && EditorCardBox(i).HasPoint(_pointer))) continue;
+            return _composition.CanExchange(hero, incoming.Id, pool[i].Id) ? pool[i] : null;
+        }
+        return null;
+    }
+
+    private bool ExchangeTarget(Card card) =>
+        _drag && _pressed?.Card is { Collectible: true } incoming && ExchangeCard(incoming) == card;
+
+    private void DropDeckCard(Card card)
+    {
+        if (card.Hero && HeroDropIndex() is int index and >= 0)
+            ChangeHero(index, card.Id);
+        else if (!card.Hero && ExchangeCard(card) is { } outgoing)
+            _composition.Exchange(card.HeroId!, card.Id, outgoing.Id);
+        else
+        {
+            _audio.Play(Sound.Back);
+            return;
+        }
+        _audio.Play(Sound.Place);
+    }
+
+    private string DeckDragHint()
+    {
+        var card = _pressed!.Card!;
+        if (card.Hero)
+        {
+            int index = HeroDropIndex();
+            return index < 0 ? "拖至右侧空位加入，拖至已有英雄直接替换" :
+                index < _roster.Count ? $"用{card.Name}替换{_library.Get(_roster[index]).Name}" : $"加入{card.Name}";
+        }
+        return ExchangeCard(card) is { } outgoing ? $"用 1 张{card.Name}替换 1 张{outgoing.Name}" :
+            $"拖到{_profile.Hero.Name}的另一种专属卡上，换入 1 张{card.Name}";
+    }
+
+    private void DrawDeckDrag()
+    {
+        var card = _pressed!.Card!;
+        // Offset the drag proxy so the receiving row stays legible.
+        var p = new Vector2(Math.Clamp(_pointer.X - 101, 101, 998), Math.Clamp(_pointer.Y - 43, 31, 869));
+        Panel(Center(p, new(190, 55)), Ink, card.Tint, 9, 2);
+        DrawTextureRectRegion(card.Art, Center(p - Vector2.Right * 65, new(42, 42)), card.Region);
+        Text(card.Name, p.X + 24, p.Y - 1, 19, Ivory, width: 124);
+    }
+}

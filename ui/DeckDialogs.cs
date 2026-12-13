@@ -110,6 +110,7 @@ public partial class Front
 
     private void OpenDeckName()
     {
+        if (!_composition.Ready) return;
         _deckName.Text = _sourceDeck != null && !DeckNames.Contains(_sourceDeck.Name) ? _sourceDeck.Name : "";
         ShowDeckDialog(DeckDialog.Name);
     }
@@ -122,8 +123,7 @@ public partial class Front
             _deckError = name.Length == 0 ? "请输入牌组名称" : "此名称已用于预构筑，请换一个名称";
             return;
         }
-        var deck = new SavedDeck(name, !DeckChanged && _sourceDeck != null
-            ? _sourceDeck.Cards : GameMatch.BuildDeck([.. _roster]));
+        var deck = new SavedDeck(name, _composition.Build());
         int existing = _decks.FindIndex(d => d.Name == name);
         if (existing >= 0) ConfirmDeckAction($"覆盖牌组「{name}」？", "确认覆盖", Save);
         else Save();

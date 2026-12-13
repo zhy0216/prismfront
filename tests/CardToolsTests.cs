@@ -56,7 +56,14 @@ public static class CardToolsTests
         Reject("未知动作", (b, _, _) => b["cards"]!["PF1_B02"]!["script"]!["play"]![0]!["op"] = "act.missing");
         Reject("opsUsed", (b, _, _) => b["opsUsed"]!.AsArray().RemoveAt(0));
         Reject("PF1_G01", (_, _, d) => d.Remove("PF1_G01"));
-        Reject("需要 2 张", (_, p, _) => p["concentrated"]![3] = "PF1_R01");
+        var tuned = presets.DeepClone().AsObject();
+        tuned["concentrated"]![3] = "PF1_R01";
+        CardValidator.Validate(bundle, tuned, descriptions);
+        Reject("最多 3 张", (_, p, _) =>
+        {
+            p["concentrated"]![2] = "PF1_R01";
+            p["concentrated"]![3] = "PF1_R01";
+        });
         Reject("3 名不同英雄", (_, p, _) =>
         {
             p["concentrated"]![2] = "PF1_R04";

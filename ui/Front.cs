@@ -23,7 +23,8 @@ public partial class Front : Control
     private Card? _detail;
     private bool _confirm, _handover;
     private Vector2 _pointer;
-    private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0);
+    private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
+        bool DeckDrag = false);
     private readonly List<Hit> _hits = [];
     private Hit? _pressed;
     private Vector2 _pressPoint;
@@ -188,18 +189,21 @@ public partial class Front : Control
             if (At(mouse.Position)?.Card != At(_pointer)?.Card) _hoverTime = 0;
             _pointer = mouse.Position;
         }
-        if (ev is InputEventMouseMotion && !_drag && _pressed?.Source > 0 && _pointer.DistanceTo(_pressPoint) > 9)
+        if (ev is InputEventMouseMotion && !_drag && _pressed is { Source: > 0 } or { DeckDrag: true }
+            && _pointer.DistanceTo(_pressPoint) > 9)
         {
             _audio.Play(Sound.Pick);
             _drag = true;
             _selectMover = false;
+            _pendingCopy = null;
+            _chosenLane = -1;
             _selected = _pressed.Source;
         }
         if (ev is not InputEventMouseButton b) return;
         var hit = At(_pointer);
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
-            if (_selected != 0 || _detail != null || _selectMover) Back();
+            if (_drag || _pendingCopy != null || _chosenLane >= 0 || _selected != 0 || _detail != null || _selectMover) Back();
             else if (hit?.Card is { } card)
             {
                 _detail = card;
@@ -217,10 +221,18 @@ public partial class Front : Control
         }
         var pressed = _pressed;
         _pressed = null;
+        // A swap choice applies to exactly one click, including a click outside the group.
+        if (_pendingCopy != null && pressed?.Click != Back)
+        {
+            _pendingCopy = null;
+            _hits.Clear();
+        }
         if (_drag)
         {
             _drag = false;
-            if (hit?.Slot >= 0 && _selected > 0 && !Face(_selected).Spell) Place(hit.Slot);
+            if (pressed is { DeckDrag: true, Card: { } card }) DropDeckCard(card);
+            else if (_page == Page.Match && Deploying) DropHero();
+            else if (hit?.Slot >= 0 && _selected > 0 && !Face(_selected).Spell) Place(hit.Slot);
             else if (_selected > 0 && Face(_selected).Spell && _pointer.Y < 625) Play(_selected, 0);
             else
             {
@@ -249,7 +261,7 @@ public partial class Front : Control
             _audio.Play(Sound.Click);
         }
         if (k.Keycode == Key.Escape) Back();
-        if (k.Keycode == Key.Space && _page == Page.Match && !_confirm && !_handover && _detail == null)
+        if (k.Keycode == Key.Space && _page == Page.Match && !_confirm && !_handover && !_drag && _detail == null)
             PrimaryAction();
         if (k.Keycode == Key.F11)
             DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen
@@ -260,8 +272,15 @@ public partial class Front : Control
     {
         if (_detail != null) _detail = null;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
+        else if (_pendingCopy != null) { _pendingCopy = null; _pressed = null; _hits.Clear(); }
+        else if (_drag || _selected != 0 || _selectMover || _chosenLane >= 0)
+        {
+            _selected = 0;
+            _chosenLane = -1;
+            _selectMover = _drag = false;
+            _pressed = null;
+        }
         else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
-        else if (_selected != 0 || _selectMover) { _selected = 0; _selectMover = _drag = false; _pressed = null; }
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = !_confirm;
         else Go(Page.Home);
         _audio.Play(Sound.Back);

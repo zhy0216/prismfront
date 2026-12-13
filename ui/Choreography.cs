@@ -251,14 +251,18 @@ public partial class Front
 
     private Rect2 RackMotion(int id, bool hero, Rect2 dest)
     {
-        if (!Busy || _previous?.Seat != Seat || _elapsed >= .27f) return dest;
+        if (!Busy || _previous?.Seat != Seat) return dest;
+        float elapsed = DeploymentStage ? _elapsed - (_cues.Find(c => c.Kind == "round_began")?.Begin ?? 0) : _elapsed;
+        if (elapsed >= .27f) return dest;
         string name = hero ? "fountain" : "hand";
         var row = _previous.View["zones"]![$"p{Seat}:{name}"]!.AsArray();
         for (int i = 0; i < row.Count; i++)
             if ((int)row[i]! == id)
             {
-                float dx = RackBox(hero, i, row.Count).Position.X - dest.Position.X;
-                return Offset(dest, dx * (1 - Ease(_elapsed / .27f)), 0);
+                var origin = !Watching && (string?)_previous.View["phase"] == "deploy"
+                    ? DeploymentCardBox(hero, i, row.Count) : RackBox(hero, i, row.Count);
+                float t = Ease(elapsed / .27f);
+                return Center(origin.GetCenter().Lerp(dest.GetCenter(), t), origin.Size.Lerp(dest.Size, t));
             }
         return dest;
     }
@@ -426,7 +430,9 @@ public partial class Front
         {
             // Never infer an opponent's old hand position from hidden identifiers.
             var start = dest + new Vector2(0, mine ? 171 : -171);
-            if (mine && _previous?.Seat == Seat)
+            if (mine && face.Hero && !Watching)
+                start = dest + Vector2.Down * 34;
+            else if (mine && _previous?.Seat == Seat)
             {
                 string zone = face.Hero ? "fountain" : "hand";
                 var row = _previous.View["zones"]![$"p{Seat}:{zone}"]!.AsArray();
@@ -435,7 +441,7 @@ public partial class Front
             }
             at = ArcPoint(start, dest, -26, Ease(t));
         }
-        float zoom = (move ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
+        float zoom = (move || face.Hero && mine && !Watching ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
         PaintCard(face, Center(at, slot.Size * zoom), unit["slot"] == null ? null : DisplayUnit(id), true);
         if (t > .46f)
         {

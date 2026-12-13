@@ -24,7 +24,6 @@ public partial class Front
     private bool Deploying => (string?)View["phase"] == "deploy" && Required > 0;
     private bool CanPass => (bool?)Legal["pass"]?["legal"] == true;
     private bool Active => !Busy && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover;
-    private readonly Dictionary<int, int> _draft = new();
     private int _selected;
     private string _action = "";
     private bool Target(int id) => Active && MyPrompt && View["pendingInput"]!["options"]!.AsArray().Any(v => v?.ToString() == id.ToString());
@@ -38,7 +37,7 @@ public partial class Front
         _selected = 0;
         _recording = null;
         _action = "";
-        _draft.Clear();
+        ResetDeployment();
         _cues.Clear();
         _sounds.Clear();
         _audio.StopEffects();
@@ -72,7 +71,11 @@ public partial class Front
             _detail = null;
             _confirm = false;
         }
-        _draft.Clear();
+        // Keep only this seat's private plan while waiting for the other player.
+        bool sameDeployment = !Watching && _previous?.Seat == Seat &&
+            (string?)_previous.View["phase"] == "deploy" && (string?)View["phase"] == "deploy" &&
+            (int?)_previous.View["round"] == (int?)View["round"];
+        ResetDeployment(keepDraft: sameDeployment);
         _selected = 0;
         _pressed = null;
         _drag = false;
@@ -120,7 +123,6 @@ public partial class Front
     private bool Accepts(int slot)
     {
         if (!Active || View["slots"]![Seat]![slot] != null) return false;
-        if (Deploying) return _draft.ContainsKey(slot) || _draft.Count < Required;
         if (_selected <= 0 || Face(_selected).Spell) return false;
         return Moving ? CanShift(_selected, slot) : (bool?)Option(_selected)?["legal"] == true;
     }
@@ -136,21 +138,8 @@ public partial class Front
             }
             return;
         }
-        if (_draft.Remove(slot))
-        {
-            _selected = 0;
-            _audio.Play(Sound.Back);
-            return;
-        }
         if (_selected == 0) return;
-        if (Deploying)
-        {
-            if (_draft.Count >= Required || _draft.ContainsValue(_selected)) return;
-            _draft[slot] = _selected;
-            _audio.Play(Sound.Place);
-            _selected = 0;
-        }
-        else if (Moving)
+        if (Moving)
             Send(new() { ["t"] = "shift", ["unit"] = _selected, ["slot"] = slot });
         else Play(_selected, slot);
     }
@@ -165,7 +154,7 @@ public partial class Front
             return;
         }
         if (!Active) return;
-        if (Deploying && _draft.Count == Required)
+        if (Deploying && _draft.Count == Required && !_drag && _selected == 0)
         {
             var picks = new JsonArray();
             foreach (var (slot, hero) in _draft)
@@ -194,14 +183,17 @@ public partial class Front
         DrawLine(new(0, 619), new(1600, 619), Alpha(Gold, .65f));
         DrawLine(new(110, 317), new(1490, 317), Alpha(Gold, .65f));
         // Rebuild the hand hit boxes before checking for a hovered spell.
-        Rack();
+        if (DeploymentStage) DeploymentRack();
+        else Rack();
         UpdateForecast();
+        bool opening = DeploymentStage && (int)View["round"]! == 1;
+        if (opening) OpponentLineup();
         for (int i = 0; i < 9; i++)
         {
             int x = 200 + 150 * i;
             Diamond(new(x, 317), 14, Ink, Gold);
             Text((i + 1).ToString(), x, 316, 15, Ivory);
-            Slot(false, i);
+            if (!opening) Slot(false, i);
             Slot(true, i);
         }
         ForecastLayer();
@@ -214,8 +206,8 @@ public partial class Front
         Controls();
         EffectsLayer();
 
-        if (_drag && _selected > 0 && _previewSlot < 0)
-            PaintCard(Face(_selected), Center(_pointer, new(131, 191)), Entity(_selected), true);
+        if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null)
+            PaintCard(Face(_selected), Center(_pointer, new(131, 191)), Deploying ? null : Entity(_selected), true);
         if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
     }
 
@@ -225,7 +217,7 @@ public partial class Front
         if (Watching) return $"战例回放   ·   {_index + 1} / {_recording!.Frames.Count}";
         if (View["winner"] != null) return "战局结束";
         if (MyPrompt) return "选择效果";
-        if (Deploying) return "秘密部署";
+        if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
         if (CanPass && _quick) return "迅捷   ·   继续行动";
         return CanPass ? "我方行动" : "等待对手";
     }
@@ -276,7 +268,7 @@ public partial class Front
         }
         else
         {
-            if (LessonCaption == null && _hoverTime > .22f && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
+            if (LessonCaption == null && _hoverTime > .22f && !_confirm && _selected == 0 && _chosenLane < 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
                 At(_pointer) is { Card: { } card } hit) Tooltip(card, hit.Unit, y);
             else Text(Hint(), 900, y - 1, 22, Ivory, true, 674);
             Text($"牌库  {count}", 1416, y - 1, 20, Mist, false);
@@ -295,7 +287,7 @@ public partial class Front
                 return (string?)request["kind"] == "discover" ? "等待玩家发现卡牌" : "等待玩家选择目标";
             return _action.Length > 0 ? _action : _recording!.Scenario;
         }
-        if (Deploying) return _draft.Count == Required ? "点击已放置的英雄可撤回" : $"部署英雄，解锁同色手牌    {_draft.Count} / {Required}";
+        if (DeploymentStage) return DeploymentHint();
         if (MyPrompt) return PromptHint();
         if (!CanPass) return _action.Length > 0 ? _action : "等待对手完成行动";
         if (Moving) return "调遣至相邻空位   ·   消耗 1 光晶   ·   右键取消";
@@ -311,11 +303,14 @@ public partial class Front
     {
         Rect2 box = Lane(mine, lane);
         int id = (int?)View["slots"]![mine ? Seat : 1 - Seat]![lane] ?? 0;
-        bool draft = mine && _draft.ContainsKey(lane);
-        if (draft) id = _draft[lane];
+        if (DeploymentStage && mine && id == 0)
+        {
+            DeploymentSlot(lane, box);
+            return;
+        }
         bool accepts = mine && id == 0 && Accepts(lane);
         bool target = id != 0 && Target(id);
-        bool movable = mine && Active && !draft && id != 0 && CanShift(id);
+        bool movable = mine && Active && id != 0 && CanShift(id);
         bool picked = id != 0 && (id == _selected || id == (int?)View["pendingInput"]?["firstTarget"]);
         bool hover = box.HasPoint(_pointer);
         float pulse = .5f + .5f * Mathf.Sin(4.2f * _clock + lane * .36f);
@@ -336,19 +331,18 @@ public partial class Front
             return;
         }
         var card = Face(id);
-        if (draft || !Animating(id))
+        if (!Animating(id))
         {
             box = Motion(id, box);
             var visible = DisplayUnit(id);
-            PaintCard(card, box, draft ? null : visible, draft || target || picked || movable && _selectMover);
+            PaintCard(card, box, visible, target || picked || movable && _selectMover);
             if (picked && Moving && _previewSlot >= 0) Panel(box, Alpha(Shadow, .73f), default, 10);
             if (target && hover) Aim(box.GetCenter() + Vector2.Up * 27, 46);
-            if (!draft) StatusFlags(box, visible);
+            StatusFlags(box, visible);
             if (card.Hero)
                 Spark(new(box.GetCenter().X, box.Position.Y + 3), 7 * pulse, Alpha(Ivory, pulse));
         }
-        if (draft) _hits.Add(new(box, () => Place(lane), card));
-        else if (movable) _hits.Add(new(box, () =>
+        if (movable) _hits.Add(new(box, () =>
         {
             _selected = _selected == id ? 0 : id;
             _selectMover = false;

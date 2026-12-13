@@ -85,6 +85,15 @@ public partial class Front
         _GuiInput(new InputEventMouseButton { Position = pos, Pressed = false, ButtonIndex = MouseButton.Left });
     }
 
+    private void BeginDrag(Vector2 source, Vector2 to)
+    {
+        _GuiInput(new InputEventMouseButton { Position = source, Pressed = true, ButtonIndex = MouseButton.Left });
+        _GuiInput(new InputEventMouseMotion { Position = to });
+    }
+
+    private void Release() =>
+        _GuiInput(new InputEventMouseButton { Position = _pointer, Pressed = false, ButtonIndex = MouseButton.Left });
+
     private static void Check(bool valid, string label)
     {
         if (!valid) throw new InvalidOperationException("UI " + label);
@@ -126,14 +135,14 @@ public partial class Front
         Check(_page == Page.DeckEditor && !DeckChanged && _roster.SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
             "edit selected heroes");
         Capture("deck-editor");
-        Click(1450, 316);
-        Click(1450, 316);
+        Click(1450, 237);
+        Click(1450, 237);
         yield return 0;
         Check(_roster.Count == 2, "a rapid click cannot remove the next row");
         Click(974, 508);
         yield return 0;
         Check(!DeckChanged, "restoring the first hero keeps the original order");
-        Click(1450, 503);
+        Click(1450, 597);
         yield return 0;
         Click(1317, 814);
         Check(_roster.Count == 2 && _deckDialog == DeckDialog.None, "incomplete deck cannot be saved");
@@ -144,14 +153,69 @@ public partial class Front
         Check(!DeckChanged, "adding back the same hero restores the draft");
         Click(220, 160);
         yield return 0;
+        Check(_hits.Count(h => h.Card is { Collectible: true } && h.Box.Position.X > 1100) == 15,
+            "each roster member lists five exclusive cards");
+        Click(105, 818);
+        yield return 0;
+        Check(DeckChanged && !_composition.Ready && _composition.Copies("PF1_R01") == 1 &&
+            _composition.Total("PF1_HERO_RED") == 9, "remove one copy under the card");
+        Click(1317, 814);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None, "incomplete ten-card allocation disables save");
+        Capture("deck-short");
+        Click(1489, CopyRowBox(0, 4).GetCenter().Y);
+        yield return 0;
+        Check(_composition.Ready && _composition.Copies("PF1_R03") == 3 && DeckChanged, "add third copy in the list");
+        Back();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Confirm, "changing only copies needs discard confirmation");
+        Back();
+        yield return 0;
+        Click(156, 646, CopyRowBox(0, 4).GetCenter());
+        yield return 0;
+        Check(!DeckChanged && _composition.Build().SequenceEqual(CurrentDeck.Cards), "undo a count change by dragging");
+        Click(1023, 818);
+        yield return 0;
+        Check(_pendingCopy?.Id == "PF1_R03" && !DeckChanged, "plus at capacity asks for a card to trade out");
+        Capture("deck-swap-choice");
+        Click(974, 508);
+        yield return 0;
+        Check(_pendingCopy == null && !DeckChanged && _page == Page.DeckEditor, "cancel exchange");
+        Click(1489, CopyRowBox(0, 4).GetCenter().Y);
+        yield return 0;
+        Click(156, 646);
+        yield return 0;
+        Check(_pendingCopy == null && _composition.Copies("PF1_R01") == 1 && _composition.Copies("PF1_R03") == 3 &&
+            _composition.Ready, "exchange one without dragging");
+        Click(207, 818);
+        yield return 0;
+        Click(1401, CopyRowBox(0, 4).GetCenter().Y);
+        yield return 0;
+        Check(!DeckChanged, "undo via row exchange");
         Click(360, 316);
         yield return 0;
         Check(!DeckChanged && _profile.Hero.Id == "PF1_HERO_FALCON", "inspect before replacing");
         Capture("deck-replace");
-        Click(1450, 409);
+        BeginDrag(new(360, 316), HeroGroupBox(1).GetCenter());
+        yield return 0;
+        Capture("deck-drag-hero");
+        Release();
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_BLUE"]) &&
             !CurrentDeck.Cards.Contains("PF1_R18"), "two red heroes, draft isolated");
+        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([3, 3, 3, 1, 0]),
+            "new hero defaults follow the five displayed cards");
+        var beforeInvalid = _composition.Build();
+        Click(972, 646, CopyRowBox(0, 0).GetCenter());
+        yield return 0;
+        Check(beforeInvalid.SequenceEqual(_composition.Build()), "a drop cannot take a card from another hero");
+        BeginDrag(new(972, 646), CopyRowBox(1, 0).GetCenter());
+        yield return 0;
+        Capture("deck-exchange");
+        Release();
+        yield return 0;
+        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 3, 3, 1, 1]) &&
+            _composition.Copies("PF1_R01") == 2, "direct swap within a full group preserves other heroes");
         Back();
         yield return 0;
         Check(_deckDialog == DeckDialog.Confirm, "discard confirmation");
@@ -176,8 +240,9 @@ public partial class Front
         yield return 0;
         Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == "烈焰前线", "saved and selected");
         var saved = CurrentDeck.Cards;
-        Check(saved.SequenceEqual(GameMatch.BuildDeck([.. _roster])) && saved.Count(id => id == "PF1_R18") == 2,
-            "save expands the three heroes into the correct thirty cards");
+        Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R18") == 1 &&
+            saved.Count(id => id == "PF1_R19") == 1 && saved.Count(id => id == "PF1_R04") == 3,
+            "save uses the custom quantities for all thirty cards");
         Click(540, 594);
         yield return 0;
         Check(IsPreset, "cycle back to presets");
@@ -203,6 +268,7 @@ public partial class Front
         yield return 0;
         Click(230, 664);
         yield return 0;
+        Check(!DeckChanged && _composition.Build().SequenceEqual(saved), "load the exact saved allocation");
         Click(1317, 814);
         yield return 0;
         Click(940, 570);
@@ -223,9 +289,14 @@ public partial class Front
         Click(230, 664);
         yield return 0;
         Click(1287, 74);
+        while (Age < .5f) yield return 0;
         yield return 0;
         Check(_roster.Count == 0, "new empty deck");
-        for (int i = 0; i < 3; i++)
+        Capture("deck-empty");
+        Click(156, 316, HeroGroupBox(0).GetCenter());
+        yield return 0;
+        Check(_roster.Count == 1 && _composition.Total(_roster[0]) == 10, "drag from collection into empty deck");
+        for (int i = 1; i < 3; i++)
         {
             Click(156 + 204 * i, 316);
             yield return 0;
@@ -244,22 +315,108 @@ public partial class Front
 
     private Vector2 Held(string key) => _hits.Single(h => h.Source > 0 && h.Card?.Id == key).Box.GetCenter();
 
+    private IEnumerable<int> ExerciseDeployment()
+    {
+        int[] heroes = Zone(Seat, "fountain");
+        var initial = View.DeepClone();
+        void Cancel() => _GuiInput(new InputEventMouseButton { Position = _pointer, ButtonIndex = MouseButton.Right, Pressed = true });
+        Check(DeploymentStage && _draft.Count == 0 && heroes.Length == 3, "deployment tray");
+        _GuiInput(new InputEventMouseMotion { Position = new(966, 774) });
+        yield return 0;
+        Check(DeploymentColors(ReserveHover(heroes)).SetEquals(["blue"]) && _projected.Count == 0,
+            "preview a hero's color before choosing a lane");
+        Capture("deploy-color");
+        Click(950, 429);
+        yield return 0;
+        Check(_chosenLane == 5, "choose a lane first");
+        _GuiInput(new InputEventMouseMotion { Position = new(966, 774) });
+        yield return 0;
+        Check(_projected[5] == heroes[2] && _draft.Count == 0, "lane-first hover is private and reversible");
+        Capture("deploy-pick");
+        Click(966, 774);
+        yield return 0;
+        Check(_draft[5] == heroes[2] && _chosenLane == -1, "choose hero after lane");
+        PrimaryAction();
+        yield return 0;
+        Check(Required == 2 && _draft.Count == 1, "cannot confirm too early");
+        Click(1228, 711);
+        yield return 0;
+        Check(_draft.Count == 2 && _draft[5] == heroes[2] && _draft.Values.Distinct().Count() == 2,
+            "auto-complete respects manual placement");
+        Capture("deploy-filled");
+        Click(1420, 711);
+        yield return 0;
+        Check(_draft.Count == 0, "clear placements");
+        BeginDrag(new(634, 774), new(424, 429));
+        yield return 0;
+        Check(_projected[1] == heroes[0] && _draft.Count == 0, "drag snaps in the gap");
+        Capture("deploy-preview");
+        Release();
+        yield return 0;
+        Check(_draft.Count == 1 && _draft[1] == heroes[0], "drop first hero");
+        Click(800, 774);
+        yield return 0;
+        Click(800, 430);
+        yield return 0;
+        Check(_draft.Count == 2 && _draft[4] == heroes[1], "click hero before lane");
+        BeginDrag(new(350, 429), Lane(true, 4).GetCenter());
+        yield return 0;
+        Check(_draft[1] == heroes[0] && _projected[1] == heroes[1] && _projected[4] == heroes[0],
+            "preview both ends of a swap");
+        Capture("deploy-swap");
+        Cancel();
+        Release();
+        yield return 0;
+        Check(_draft[1] == heroes[0] && _draft[4] == heroes[1] && !_drag, "right-click cancels drag");
+        Click(350, 429, Lane(true, 4).GetCenter());
+        yield return 0;
+        Check(_draft[1] == heroes[1] && _draft[4] == heroes[0], "swap at capacity");
+        Click(350, 429, Lane(true, 8).GetCenter());
+        yield return 0;
+        Check(!_draft.ContainsKey(1) && _draft[8] == heroes[1], "move a drafted hero");
+        Click(966, 774, Lane(true, 8).GetCenter());
+        yield return 0;
+        Check(_draft.Count == 2 && _draft[8] == heroes[2] && _draft[4] == heroes[0], "replace from reserve");
+        Check(DeploymentColors(0).SetEquals(["red", "blue"]), "remove the previous color after replacement");
+        Click(1400, 429, Lane(false, 4).GetCenter());
+        yield return 0;
+        Check(_draft[8] == heroes[2], "dropping outside never loses a placement");
+        BeginDrag(new(1400, 429), new(820, 724));
+        yield return 0;
+        Check(_draft.Count == 2 && _projected.Count == 1 && DeploymentColors(0).SetEquals(["red"]),
+            "preview color loss on withdrawal");
+        Release();
+        yield return 0;
+        Check(_draft.Count == 1 && _draft[4] == heroes[0], "drag back into reserve");
+        Click(800, 429);
+        yield return 0;
+        Check(_draft.Count == 0 && JsonNode.DeepEquals(View, initial), "withdraw by click without changing match state");
+        Click(634, 774, Lane(true, 1).GetCenter());
+        yield return 0;
+        Click(800, 774, Lane(true, 4).GetCenter());
+        yield return 0;
+        Check(_draft.Count == 2, "ready to submit");
+        _GuiInput(new InputEventMouseMotion { Position = new(1327, 787) });
+        for (int i = 0; i < 12; i++) yield return 0;
+        Capture("deploy-ready");
+    }
+
     private IEnumerable<int> DeployHotseatCorners()
     {
         Click(242, 510);
         while (Age < .8f) yield return 0;
         Check(_mode == "hotseat" && Required == 2, "start three-hero hotseat");
-        Click(101, 766, Lane(true, 0).GetCenter());
+        Click(634, 774, Lane(true, 0).GetCenter());
         yield return 0;
-        Click(389, 766, Lane(true, 8).GetCenter());
+        Click(966, 774, Lane(true, 8).GetCenter());
         yield return 0;
         PrimaryAction();
         yield return 0;
         Click(800, 575);
         yield return 0;
-        Click(101, 766, Lane(true, 0).GetCenter());
+        Click(634, 774, Lane(true, 0).GetCenter());
         yield return 0;
-        Click(245, 766, Lane(true, 8).GetCenter());
+        Click(800, 774, Lane(true, 8).GetCenter());
         yield return 0;
         PrimaryAction();
         yield return 0;
@@ -425,17 +582,12 @@ public partial class Front
         Check(GetNode<AudioStreamPlayer>("Arena").Playing && !GetNode<AudioStreamPlayer>("Citadel").Playing,
             "match music after crossfade");
         Capture("deploy");
-        Click(101, 766, Lane(true, 1).GetCenter());
-        yield return 0;
-        Check(_draft.Count == 1, "drag");
-        Click(245, 766);
-        yield return 0;
-        Click(800, 430);
-        yield return 0;
-        Check(_draft.Count == 2, "click to place");
-        Click(1440, 742);
+        foreach (int step in ExerciseDeployment()) yield return step;
+        Click(1328, 793);
+        Check(!Deploying && _draft.Count == 2 && DeploymentStage, "keep own committed plan until reveal");
         while (Busy || !CanPass) yield return 0;
         yield return 0;
+        Check(_draft.Count == 0 && !DeploymentStage, "clear plan when revealed");
         Capture("match");
         Check(_forecast != null && _forecast.Attacks.Count == 4, "preview deployed heroes");
         var firstPlay = _hits.FirstOrDefault(h => h.Box.Position.Y > 620 && h.Source > 0 && h.Card is { Spell: false });
@@ -473,6 +625,17 @@ public partial class Front
         }
         yield return 0;
         Capture("round2");
+        Check(Required == 1, "third hero joins on the next round");
+        var readyHero = (int)Legal["deploy"]!["heroes"]![0]!;
+        var bench = Zone(Seat, "fountain");
+        var tray = DeploymentCardBox(true, Array.IndexOf(bench, readyHero), bench.Length).GetCenter();
+        int occupied = View["slots"]![Seat]!.AsArray().ToList().FindIndex(id => id != null);
+        Check(occupied >= 0 && !CanStage(readyHero, occupied), "deployed allies cannot be replaced");
+        Click(tray.X, tray.Y, Lane(true, occupied).GetCenter());
+        yield return 0;
+        Check(_draft.Count == 0 && _selected == 0, "occupied slot rejects deployment");
+        foreach (var id in bench.Where(id => id != readyHero))
+            Check(!Eligible(id) && _hits.All(h => h.Source != id), "resting heroes are not interactive deployment sources");
         // Run through the result dialog with both bot turns and queued animation batches.
         var bot = new MatchBot();
         for (int i = 0; i < 512 && (View["winner"] == null || Busy); i++)
@@ -504,13 +667,13 @@ public partial class Front
         Go(Page.Home);
         Start("hotseat");
         yield return 0;
-        Click(101, 766, Lane(true, 1).GetCenter());
+        Click(634, 774, Lane(true, 1).GetCenter());
         yield return 0;
-        Click(245, 766, Lane(true, 4).GetCenter());
+        Click(800, 774, Lane(true, 4).GetCenter());
         yield return 0;
         PrimaryAction();
         yield return 0;
-        Check(_handover && _hits.Count == 1 && Seat == 1, "hotseat privacy");
+        Check(_handover && _hits.Count == 1 && Seat == 1 && _draft.Count == 0 && _projected.Count == 0, "hotseat privacy");
         Click(800, 575);
         yield return 0;
         Check(!_handover && _hits.Count > 1, "next seat");
