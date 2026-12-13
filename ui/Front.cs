@@ -115,12 +115,15 @@ public partial class Front : Control
 
     private string Arg(string key) => _args.FirstOrDefault(x => x.StartsWith($"--{key}="))?[(key.Length + 3)..] ?? "";
 
-    private void QuitGame()
+    private async void QuitGame()
     {
-        // Give the audio thread a mixing cycle to release active streams before teardown.
+        if (ProcessMode == ProcessModeEnum.Disabled) return;
+        var tree = GetTree();
         _audio.Stop();
         ProcessMode = ProcessModeEnum.Disabled;
-        GetTree().CreateTimer(.12).Timeout += () => GetTree().Quit();
+        // The mixer runs in real time even when fixed-fps playback accelerates the game clock.
+        await Task.Delay(120);
+        if (IsInstanceValid(tree)) tree.Quit();
     }
 
     private void Go(Page page)

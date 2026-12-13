@@ -77,7 +77,7 @@ godot --headless --export-release Windows
 | [data](data) | [PF1 卡表、文案和预构筑](docs/卡表.md)。当前执行器实现 PF1 实际使用的 29 个 IR 操作，历史 DSL 文档中的其他操作属于设计资料 |
 | [net](net) | 会话管理、联机同步、重连、机器人与批量模拟 |
 | [ui](ui) | [主场景](ui/main.tscn)、菜单、图鉴、战场、输入与[按事件播放的动画](ui/Choreography.cs) |
-| [assets/audio](assets/audio) | 浮空城和战场各有一首原创循环配乐，另有 25 个合成音效。由[音频播放器](ui/GameAudio.cs)混音，实战和回放共用动画时间轴 |
+| [assets/audio](assets/audio) | 主菜单和战场各有一首循环配乐，另有 22 个操作与战斗音效及胜、负、平三段结算曲。素材通过 GenMedia 调用 `elevenlabs/music/v2.5` 生成，经过剪辑、分层混音和响度调整。实战与回放共用[动画时间轴](ui/Choreography.cs) |
 | [assets](assets) | 古典油画风格的 [36 张卡图](assets/cards)、[浮空城](assets/citadel.png)和[暮色战场](assets/arena.png)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
