@@ -1,0 +1,186 @@
+using Godot;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+/// <summary>Polled on the game thread. A re-login restores an existing seat but
+/// never silently requeues a player after a lost lobby connection.</summary>
+internal sealed class RankedClient : IDisposable
+{
+    public event Action<JsonObject>? Received;
+    public event Action? MatchExpired;
+    public Ranking? Board { get; private set; }
+    public bool Connected { get; private set; }
+    public bool Connecting => !Connected && (_socket != null || _retryAt != 0);
+    public bool Pending { get; private set; }
+
+    private WebSocketPeer? _socket;
+    private string _endpoint = "", _hello = "";
+    private bool _sentHello, _playing;
+    private int _grace = 90;
+    private long _attemptUntil, _retryAt, _reconnectUntil, _lastPacket, _nextPing;
+    private static long Now => System.Environment.TickCount64;
+
+    public void Connect(RankedProfile profile, string directory)
+    {
+        try
+        {
+            _endpoint = profile.Endpoint();
+            _hello = new JsonObject
+            {
+                ["name"] = profile.Name, ["key"] = profile.Key(directory),
+                ["version"] = RankedProtocol.Version, ["bundle"] = GameMatch.BundleId
+            }.ToJsonString();
+            profile.Remember(directory);
+            Open();
+        }
+        catch (InvalidDataException error) { Fail(error.Message); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Fail("无法读写本机登录凭据，请检查文件权限");
+        }
+    }
+
+    private void Open()
+    {
+        _retryAt = 0;
+        _sentHello = false;
+        _attemptUntil = Now + 8000;
+        _socket = new WebSocketPeer { InboundBufferSize = 1048576 };
+        if (_socket.ConnectToUrl(_endpoint) != Error.Ok) Dropped();
+    }
+
+    public void Queue(string[] deck) => Request(new() { ["cmd"] = "queue", ["deck"] = RankedProtocol.Node(deck) });
+    public void Cancel() => Request(new() { ["cmd"] = "cancel" });
+    public void Refresh() => Request(new() { ["cmd"] = "board" });
+
+    private void Request(JsonObject message)
+    {
+        if (!Connected || _playing || Pending) return;
+        Pending = true;
+        Send(message);
+    }
+
+    public void Send(JsonObject message)
+    {
+        if (Connected && _socket?.SendText(message.ToJsonString()) != Error.Ok) Dropped();
+    }
+
+    private void CloseSocket()
+    {
+        if (_socket != null)
+        {
+            _socket.Close(-1);
+            _socket.Dispose();
+            _socket = null;
+        }
+        Board = null;
+        Connected = Pending = false;
+    }
+
+    public void Dispose()
+    {
+        CloseSocket();
+        _retryAt = _reconnectUntil = 0;
+        _playing = false;
+        _hello = "";
+    }
+
+    private void Fail(string text)
+    {
+        Dispose();
+        Received?.Invoke(new() { ["status"] = text, ["paused"] = true });
+    }
+
+    private void Dropped()
+    {
+        CloseSocket();
+        if (!_playing)
+        {
+            Fail("连接已断开，请检查服务器地址后重新连接");
+            return;
+        }
+        if (_reconnectUntil == 0)
+        {
+            _reconnectUntil = Now + _grace * 1000;
+            Received?.Invoke(new() { ["status"] = "与服务器失去连接，正在重连…", ["paused"] = true });
+        }
+        _retryAt = Now + 1000;
+    }
+
+    public void Poll()
+    {
+        long now = Now;
+        if (_reconnectUntil != 0 && now >= _reconnectUntil)
+        {
+            Fail("重连超时，请返回排位大厅查看战绩");
+            return;
+        }
+        if (_retryAt != 0 && now >= _retryAt) Open();
+        if (_socket is not { } socket) return;
+        socket.Poll();
+        if (!_sentHello && socket.GetReadyState() == WebSocketPeer.State.Open)
+        {
+            _sentHello = true;
+            if (socket.SendText(_hello) != Error.Ok) { Dropped(); return; }
+        }
+        while (_socket != null && socket.GetAvailablePacketCount() > 0)
+        {
+            _lastPacket = now;
+            _nextPing = now + 8000;
+            try { Read(RankedProtocol.Parse(socket.GetPacket())); }
+            catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException)
+            {
+                Fail("服务器响应无效，请检查游戏版本");
+            }
+        }
+        if (_socket == null) return;
+        if (socket.GetReadyState() == WebSocketPeer.State.Closed ||
+            (Connected ? now - _lastPacket > 20000 : now >= _attemptUntil)) Dropped();
+        else if (Connected && now >= _nextPing)
+        {
+            _nextPing = now + 8000;
+            Send(new() { ["cmd"] = "ping" });
+        }
+    }
+
+    private void Read(JsonObject packet)
+    {
+        if (RankedProtocol.Text(packet["error"]) is string error)
+        {
+            if (_playing && (bool?)packet["retry"] == true) Dropped();
+            else Fail(error);
+            return;
+        }
+        if (packet["pong"] != null) return;
+        Pending = false;
+        if (packet["lobby"] is JsonObject lobby)
+        {
+            var board = lobby.Deserialize<Ranking>(JsonSerializerOptions.Web);
+            if (board?.Me?.Name == null || board.Top == null || board.Top.Any(row => row?.Name == null))
+                throw new JsonException();
+            Board = board;
+            Connected = true;
+            _reconnectUntil = 0;
+            if (_playing)
+            {
+                _playing = false;
+                MatchExpired?.Invoke();
+            }
+            return;
+        }
+        if (packet["view"] is JsonObject view)
+        {
+            if (RankedProtocol.Text(view["bundleId"]) != GameMatch.BundleId || view["ranked"] is not JsonObject
+                || view["rules"]?["reconnectSeconds"] is not JsonValue grace || !grace.TryGetValue<int>(out _grace))
+                throw new JsonException();
+            Board = null;
+            Connected = true;
+            _reconnectUntil = 0;
+            _playing = view["winner"] == null;
+            if (!_playing) Refresh();
+        }
+        Received?.Invoke(packet);
+    }
+}

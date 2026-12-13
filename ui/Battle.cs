@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Prismfront;
@@ -8,6 +9,7 @@ public partial class Front
     private record PositionFrame(JsonObject View, JsonObject Legal, int Seat, JsonArray Events, float Received);
     private readonly Queue<PositionFrame> _pending = [];
     private PositionFrame? _current, _previous;
+    private RankedMatchInfo? _rankedInfo;
     private JsonObject View => _current!.View;
     private JsonObject Legal => _current!.Legal;
     private int Seat => _current!.Seat;
@@ -33,6 +35,7 @@ public partial class Front
     {
         _pending.Clear();
         _current = _previous = null;
+        _rankedInfo = null;
         ResetPlanning();
         _selected = 0;
         _recording = null;
@@ -64,6 +67,7 @@ public partial class Front
         }
         _previous = _current;
         _current = next;
+        _rankedInfo = _mode == "ranked" ? View["ranked"]?.Deserialize<RankedMatchInfo>(JsonSerializerOptions.Web) : null;
         ResetPlanning();
         _handover = _mode == "hotseat" && _previous != null && _previous.Seat != Seat && View["winner"] == null;
         if (_handover || View["winner"] != null)
@@ -80,7 +84,7 @@ public partial class Front
         _pressed = null;
         _drag = false;
         _hits.Clear();
-        _notice = "";
+        if (View["winner"] != null || _session.CanSubmit || Watching) _notice = "";
         Schedule(next.Events);
     }
 
@@ -243,9 +247,18 @@ public partial class Front
         }
         if (selectable) Glow(nexus.GetCenter(), 381, 149, Alpha(Gold, .6f));
         Panel(nexus, Alpha(Ink, .91f), selectable ? Ivory : hue, 14, selectable ? 3 : 1.5f);
-        Diamond(new(148, y), 11, hue.Darkened(.45f), Ivory, 1.65f);
-        string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : mine ? "我方基地" : "敌方基地";
-        Text(label, 214, y - 2, 21, Ivory);
+        if (_rankedInfo != null)
+        {
+            var player = mine ? _rankedInfo.Me : _rankedInfo.Opponent;
+            Text(player.Name, 202, y - 12, 18, Ivory, false, 142);
+            Text($"{(mine ? "我方" : "对手")}  ·  {player.Rating}", 202, y + 12, 15, hue, false);
+        }
+        else
+        {
+            Diamond(new(148, y), 11, hue.Darkened(.45f), Ivory, 1.65f);
+            string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : mine ? "我方基地" : "敌方基地";
+            Text(label, 214, y - 2, 21, Ivory);
+        }
         Text(hp.ToString(), 300, y - 2, 33, hp < 10 ? Coral : hue);
         if (_forecast != null) LossBadge(y, hp, _forecast.BaseDamage[side]);
         if (selectable)
@@ -264,7 +277,8 @@ public partial class Front
                 Text(used ? "已调遣" : "未调遣", 977, y, 18, used ? Mist : Gold, false);
             }
             if (View["actionSecondsLeft"] is { } seconds && View["winner"] == null)
-                Text($"{Math.Max(0, (int)seconds - (int)(_clock - _current!.Received))} 秒", 1330, y, 18, Gold);
+                Text(_session.CanSubmit ? $"{Math.Max(0, (int)seconds - (int)(_clock - _current!.Received))} 秒" : "暂停",
+                    1330, y, 18, Gold);
         }
         else
         {

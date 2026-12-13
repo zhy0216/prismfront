@@ -65,6 +65,9 @@ public partial class SessionCli : Node
                 case "online":
                     SessionTests.Online(preset, seed, Number("port", RoomTransport.DefaultPort));
                     break;
+                case "test-ranked":
+                    SessionTests.Ranked(Number("port", RankedProtocol.Port), Option("profiles", ""), _args.Contains("--restart"));
+                    break;
                 case "test-session":
                     SessionTests.Run();
                     break;

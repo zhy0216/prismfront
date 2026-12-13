@@ -39,8 +39,15 @@ public sealed class Player(int baseId)
 
 public sealed partial class GameMatch
 {
-    private static JsonElement LoadData(string name) =>
-        JsonSerializer.Deserialize<JsonElement>(Godot.FileAccess.GetFileAsString($"res://data/{name}.json"));
+    private static JsonElement LoadData(string name)
+    {
+#if GODOT
+        return JsonSerializer.Deserialize<JsonElement>(Godot.FileAccess.GetFileAsString($"res://data/{name}.json"));
+#else
+        using var stream = typeof(GameMatch).Assembly.GetManifestResourceStream($"data/{name}.json")!;
+        return JsonSerializer.Deserialize<JsonElement>(stream);
+#endif
+    }
 
     private static readonly JsonElement Bundle = LoadData("cards");
     public static JsonElement Cards { get; } = Bundle.GetProperty("cards");
@@ -126,14 +133,15 @@ public sealed partial class GameMatch
     }
 
     public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
-        string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null)
+        string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null, string[]? opponentDeck = null)
     {
         _rng = new(seedValue);
         Initiative = firstPlayer is 0 or 1 ? firstPlayer : _rng.Next(2);
         Rules["initiative"] = initiativeMode;
         deck ??= (Presets.TryGetProperty(preset, out var found) ? found : Presets.GetProperty("concentrated"))
             .Deserialize<string[]>()!;
-        var opponent = Presets.TryGetProperty(opponentPreset, out var other) ? other.Deserialize<string[]>()! : deck;
+        var opponent = opponentDeck ?? (Presets.TryGetProperty(opponentPreset, out var other)
+            ? other.Deserialize<string[]>()! : deck);
         var roster = DeckHeroes(deck);
         var rivals = opponent == deck ? roster : DeckHeroes(opponent);
 

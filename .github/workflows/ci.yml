@@ -34,9 +34,11 @@ jobs:
           godot --headless -- test
           godot --headless -- test-session
           godot --headless -- sim --games=600 --preset-all
-      - name: Exercise the rendered UI
+      - name: Exercise the ranked server, restart and rendered UI
         run: |
           set -o pipefail
-          xvfb-run -a godot --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 -- ui-test 2>&1 | tee "$RUNNER_TEMP/ui.log"
+          xvfb-run -a tests/ranked.sh --ui 2>&1 | tee "$RUNNER_TEMP/ui.log"
+          grep -q RANKED_TESTS_OK "$RUNNER_TEMP/ui.log"
+          grep -q RANKED_RESTART_OK "$RUNNER_TEMP/ui.log"
           grep -q UI_TESTS_OK "$RUNNER_TEMP/ui.log"
           ! grep -q 'ERROR:' "$RUNNER_TEMP/ui.log"

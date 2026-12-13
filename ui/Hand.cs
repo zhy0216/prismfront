@@ -150,7 +150,14 @@ public partial class Front
         {
             Text("暂离战线", 800, 333, 38, Ivory);
             Rule(800, 399, 364);
-            Text(_mode is "join" or "host" ? "联机对战中的倒计时仍会继续" : "认输将结束当前对局", 800, 446, 20, Mist, false);
+            string warning = _mode switch
+            {
+                "ranked" when !_session.CanSubmit => "对局暂停中，掉线超时会被判负",
+                "ranked" => "认输将计为一场负局，倒计时仍会继续",
+                "join" or "host" => "联机对战中的倒计时仍会继续",
+                _ => "认输将结束当前对局"
+            };
+            Text(warning, 800, 446, 20, Mist, false);
             Button(new(520, 516, 258, 64), "继续对局", () => _confirm = false, true);
             Button(new(822, 516, 258, 64), _session.CanSubmit ? "确认认输" : "退出对局", () =>
             {
@@ -170,6 +177,22 @@ public partial class Front
             Spark(new(800 + sign * (125 + 127 * t), 353), 12 + 9 * (1 - t), Gold);
         Text(result, 800, 360, 56, Ivory);
         Rule(800, 425, 396);
+        if (_rankedInfo is { } ranked)
+        {
+            string reason = ranked.Reason switch
+            {
+                "concede" => winner == Seat.ToString() ? "对手认输" : "我方认输",
+                "disconnect_timeout" => "掉线超时",
+                _ => "对局结束"
+            };
+            Text($"第 {View["round"]} 回合   ·   {reason}", 800, 454, 19, Mist, false);
+            string score = ranked.Reason == "storage_error" ? "积分更新异常，请稍后查看战绩" :
+                $"积分  {ranked.Me.Rating}  ({ranked.Change:+0;-0;0})     ·     {RankText(ranked.Me)}";
+            Text(score, 800, 496, 25, ranked.Change < 0 ? Coral : Aqua);
+            Button(new(520, 548, 258, 60), "返回排位大厅", ReturnToLobby, true);
+            Button(new(822, 548, 258, 60), "返回主菜单", () => Go(Page.Home));
+            return;
+        }
         Text($"第 {View["round"]} 回合   ·   对局结束", 800, 476, 22, Mist, false);
         if (_mode is "hotseat" or "pve")
         {

@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front : Control
 {
-    private enum Page { Home, Guide, Gallery, DeckEditor, Replays, Online, Waiting, Match }
+    private enum Page { Home, Guide, Gallery, DeckEditor, Replays, Ranked, Online, Waiting, Match }
     private Page _page;
     private CardLibrary _library = null!;
     private GameAudio _audio = null!;
@@ -37,7 +37,7 @@ public partial class Front : Control
         try
         {
             string? command = _args.FirstOrDefault();
-            if (command is "sim" or "online" or "replay" or "play" or "test-session" or "server")
+            if (command is "sim" or "online" or "replay" or "play" or "test-session" or "test-ranked" or "server")
             {
                 AddChild(new SessionCli());
                 return;
@@ -67,22 +67,11 @@ public partial class Front : Control
             AddChild(_session);
             _session.Snapshot += Receive;
             _session.Status += message => Notify(message, 90);
-            _address = new LineEdit
-            {
-                Position = new(552, 409),
-                Size = new(496, 52),
-                Visible = false,
-                Text = "127.0.0.1",
-                PlaceholderText = "主机地址",
-                MaxLength = 255,
-                Alignment = HorizontalAlignment.Center,
-                SelectAllOnFocus = true
-            };
-            _address.AddThemeFontOverride("font", _sans);
-            _address.AddThemeFontSizeOverride("font_size", 23);
-            AddChild(_address);
+            _address = TextField(new(552, 409, 496, 52), "主机地址", 255);
+            _address.Text = "127.0.0.1";
             _deckIndex = Math.Max(0, Array.IndexOf(Presets, Arg("preset")));
             SetupDecks(command == "ui-test" ? TestDeckDirectory() : ProjectSettings.GlobalizePath("user://decks"));
+            SetupRanked(_testFolder == null ? ProjectSettings.GlobalizePath("user://ranked") : Path.Combine(_testFolder.FullName, "ranked"));
             _audio = new(this, _testFolder == null ? "user://audio.cfg" : Path.Combine(_testFolder.FullName, "audio.cfg"));
             GetTree().AutoAcceptQuit = false;
             GetWindow().CloseRequested += QuitGame;
@@ -96,6 +85,12 @@ public partial class Front : Control
                 case "join":
                     if (Arg("address") != "") _address.Text = Arg("address");
                     Start(command);
+                    break;
+                case "ranked":
+                    if (Arg("address") != "") _rankedAddress.Text = Arg("address");
+                    if (Arg("name") != "") _nickname.Text = Arg("name");
+                    Go(Page.Ranked);
+                    ConnectRanked();
                     break;
                 case "gallery": Go(Page.Gallery); break;
                 case "decks": EditDeck(CurrentDeck); break;
@@ -137,6 +132,7 @@ public partial class Front : Control
         _detail = null;
         _notice = "";
         _address.Visible = page == Page.Online;
+        _rankedAddress.Visible = _nickname.Visible = page == Page.Ranked && _session.Ranked?.Connected != true;
         if (page == Page.Gallery) BrowseHeroes(CurrentDeck);
         if (page == Page.Replays)
         {
@@ -280,8 +276,12 @@ public partial class Front : Control
             _selectMover = _drag = false;
             _pressed = null;
         }
+        else if (_page == Page.Ranked && _session.Ranked?.Board?.Queued == true) _session.Ranked.Cancel();
+        else if (_page == Page.Online) Go(Page.Ranked);
+        else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = !_confirm;
+        else if (_page == Page.Match && _mode == "ranked") ReturnToLobby();
         else Go(Page.Home);
         _audio.Play(Sound.Back);
     }
@@ -294,6 +294,7 @@ public partial class Front : Control
         switch (_page)
         {
             case Page.Home: Home(); break;
+            case Page.Ranked: RankedLobby(); break;
             case Page.Online: case Page.Waiting: Online(); break;
             case Page.Guide: Guide(); break;
             case Page.Gallery: case Page.DeckEditor: HeroBrowser(); break;

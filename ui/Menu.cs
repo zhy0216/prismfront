@@ -8,6 +8,16 @@ public partial class Front
     private SavedDeck? _shownDeck;
     private Card[] _homeHeroes = [];
 
+    private Card[] SelectedHeroes()
+    {
+        if (_shownDeck != CurrentDeck)
+        {
+            _shownDeck = CurrentDeck;
+            _homeHeroes = GameMatch.DeckHeroes(CurrentDeck.Cards).Select(_library.Get).ToArray();
+        }
+        return _homeHeroes;
+    }
+
     private void Home()
     {
         AudioControls(1290, 830);
@@ -18,21 +28,17 @@ public partial class Front
         Text("P R I S M F R O N T", center, 306 + rise, 29, Gold);
         Button(new(139, 381, 426, 78), "人 机 对 战", () => Start("pve"), true, size: 28);
         Button(new(139, 478, 205, 62), "同屏双人", () => Start("hotseat"));
-        Button(new(360, 478, 205, 62), "联机对战", () => Go(Page.Online));
+        Button(new(360, 478, 205, 62), "联机对战", () => Go(Page.Ranked));
         Button(new(139, 573, 49, 43), "‹", () => CycleDeck(-1), size: 30);
         Button(new(516, 573, 49, 43), "›", () => CycleDeck(1), size: 30);
         string label = IsPreset ? $"牌组   {CurrentDeck.Name}   ·   {DeckNotes[_deckIndex]}" : CurrentDeck.Name;
         Text(label, center, 594, 21, IsPreset ? Ivory : Aqua, false, 301);
         Button(new(139, 637, 205, 55), "编辑牌组", () => EditDeck(CurrentDeck));
         Button(new(360, 637, 205, 55), "载入牌组", OpenDeckList);
-        if (_shownDeck != CurrentDeck)
+        var heroes = SelectedHeroes();
+        for (int i = 0; i < heroes.Length; i++)
         {
-            _shownDeck = CurrentDeck;
-            _homeHeroes = GameMatch.DeckHeroes(CurrentDeck.Cards).Select(_library.Get).ToArray();
-        }
-        for (int i = 0; i < _homeHeroes.Length; i++)
-        {
-            var hero = _homeHeroes[i];
+            var hero = heroes[i];
             int x = center + (i - 1) * 142;
             var box = new Rect2(x - 69, 700, 138, 40);
             Text(hero.Name, x, 720, 19, box.HasPoint(_pointer) ? Ivory : hero.Tint, false, 130);
@@ -87,7 +93,7 @@ public partial class Front
     private void Online()
     {
         Panel(new(399, 211, 802, 485), Alpha(Ink, .95f), Gold, 23);
-        Text("联机对战", 800, 281, 41, Ivory);
+        Text("局域网对战", 800, 281, 41, Ivory);
         Rule(800, 343, 340);
         bool waiting = _page == Page.Waiting;
         if (!waiting)

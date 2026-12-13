@@ -1,0 +1,20 @@
+[Unit]
+Description=Prismfront ranked PvP
+After=network.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+StateDirectory=prismfront
+WorkingDirectory=/opt/prismfront
+ExecStart=/opt/prismfront/Prismfront.Server --urls=http://127.0.0.1:27356 --db=/var/lib/prismfront/rankings.db
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

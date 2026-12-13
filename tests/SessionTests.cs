@@ -4,7 +4,7 @@ using Godot;
 
 namespace Prismfront;
 
-internal static class SessionTests
+internal static partial class SessionTests
 {
     private static void Check(bool ok, string message)
     {
@@ -41,6 +41,7 @@ internal static class SessionTests
             Session.Finished += record => Record = record;
         }
 
+        public RankedClient Client => Session.Ranked!;
         public bool MyTurn => Seat >= 0 && View["winner"] == null &&
             (View["pendingInput"] is JsonObject input ? input["player"]!.GetValue<int>() == Seat :
             View["phase"]!.ToString() == "deploy" ? !View["deployed"]![Seat]!.GetValue<bool>() :

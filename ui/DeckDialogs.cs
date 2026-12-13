@@ -17,29 +17,35 @@ public partial class Front
     private SavedDeck CurrentDeck => _decks[_deckIndex];
     private bool IsPreset => _deckIndex < Presets.Length;
 
-    private void SetupDecks(string directory)
+    private LineEdit TextField(Rect2 box, string placeholder, int limit)
     {
-        _deckName = new LineEdit
+        var field = new LineEdit
         {
-            Position = new(550, 405), Size = new(500, 54), Visible = false,
-            PlaceholderText = "输入牌组名称", MaxLength = DeckStore.MaxNameLength,
+            Position = box.Position, Size = box.Size, Visible = false,
+            PlaceholderText = placeholder, MaxLength = limit,
             Alignment = HorizontalAlignment.Center, SelectAllOnFocus = true
         };
-        _deckName.AddThemeFontOverride("font", _sans);
-        _deckName.AddThemeFontSizeOverride("font_size", 23);
-        _deckName.AddThemeColorOverride("font_color", Ivory);
-        _deckName.AddThemeColorOverride("caret_color", Gold);
-        _deckName.AddThemeColorOverride("selection_color", new("146571"));
+        field.AddThemeFontOverride("font", _sans);
+        field.AddThemeFontSizeOverride("font_size", 23);
+        field.AddThemeColorOverride("font_color", Ivory);
+        field.AddThemeColorOverride("caret_color", Gold);
+        field.AddThemeColorOverride("selection_color", new("146571"));
         foreach (var state in new[] { "normal", "focus" })
         {
             var style = new StyleBoxFlat { BgColor = Shadow, BorderColor = state == "focus" ? Gold : Mist };
             style.SetBorderWidthAll(state == "focus" ? 2 : 1);
             style.SetCornerRadiusAll(6);
-            _deckName.AddThemeStyleboxOverride(state, style);
+            field.AddThemeStyleboxOverride(state, style);
         }
+        AddChild(field);
+        return field;
+    }
+
+    private void SetupDecks(string directory)
+    {
+        _deckName = TextField(new(550, 405, 500, 54), "输入牌组名称", DeckStore.MaxNameLength);
         _deckName.TextSubmitted += _ => SaveDeck();
         _deckName.TextChanged += _ => _deckError = "";
-        AddChild(_deckName);
         for (int i = 0; i < Presets.Length; i++)
             _decks.Add(new(DeckNames[i], GameMatch.Presets.GetProperty(Presets[i]).Deserialize<string[]>()!));
         _deckStore = new(directory);

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Prismfront</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <Compile Include="../game/GameMatch.cs;../game/GameState.cs;../game/MatchRandom.cs;../game/Effects.cs;../game/Projection.cs;../game/BattleForecast.cs;../game/DeckValidation.cs" />
+    <Compile Include="../net/MatchAuthority.cs;../net/MatchBot.cs;../net/RankedProtocol.cs" />
+    <EmbeddedResource Include="../data/cards.json;../data/presets.json" LogicalName="data/%(Filename)%(Extension)" />
+    <Content Remove="storage/**" />
+  </ItemGroup>
+</Project>

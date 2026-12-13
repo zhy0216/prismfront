@@ -526,6 +526,7 @@ public partial class Front
         while (Age < 1.1f) yield return 0;
         Capture("home");
         foreach (int step in ExerciseAudio()) yield return step;
+        foreach (int step in ExerciseRanked()) yield return step;
         Click(517, 772);
         while (Age < .5f) yield return 0;
         Check(_page == Page.Guide, "guide");

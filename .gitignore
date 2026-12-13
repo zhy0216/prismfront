@@ -10,3 +10,5 @@ build/
 *.tmp
 .env
 .DS_Store
+server/storage/
+/storage/
