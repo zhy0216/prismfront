@@ -28,7 +28,7 @@ public partial class Front
             int id = hand[i];
             Card card = Face(id);
             var option = Option(id);
-            bool enabled = Active && (bool?)option?["legal"] == true;
+            bool enabled = Active && !MyPrompt && (bool?)option?["legal"] == true;
             var rect = HandBox(i, hand.Length);
             bool hover = !_drag && _detail == null && rect.HasPoint(_pointer) &&
                 (i == hand.Length - 1 || !HandBox(i + 1, hand.Length).HasPoint(_pointer));
@@ -78,7 +78,24 @@ public partial class Front
             Button(new(1321, 780, 248, 54), "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
             return;
         }
-        if (MyPrompt && (string?)View["pendingInput"]!["kind"] == "choose_one")
+        if (_skillPrompt != null)
+        {
+            var skill = _library.Heroes[Face((int)_skillPrompt["source"]!).Id].Active;
+            Text($"{skill.Name}   ·   {skill.Cost} 光晶", 1444, 657, 22, Gold);
+            if ((string?)_skillPrompt["kind"] == "choose_one")
+            {
+                foreach (var branch in BranchChoices())
+                    Button(branch.Box, branch.Label, () => Respond(branch.Key), true, Active);
+            }
+            else
+            {
+                Text("点击高亮目标", 1444, 724, 22, Ivory);
+                Text("悬停预览结算", 1444, 771, 19, Mist, false);
+            }
+            Button(new(1321, 813, 248, 50), "取消技能", Back, size: 19);
+            return;
+        }
+        if (MyPrompt && (string?)Prompt!["kind"] == "choose_one")
         {
             foreach (var branch in BranchChoices())
                 Button(branch.Box, branch.Label, () => Respond(branch.Key), true, Active);
@@ -122,6 +139,11 @@ public partial class Front
     private void Tooltip(Hit hit, float y)
     {
         var card = hit.Card!;
+        if (card.Hero && Legal["useSkill"] != null)
+        {
+            SkillTooltip(hit, y);
+            return;
+        }
         int id = hit.Unit;
         string title = card.Name + "   ·   " + (card.Hero ? _library.Heroes[card.Id].Theme : card.Type);
         if (card.HeroId is string owner) title += $"   ·   {_library.Get(owner).Name}专属";

@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@b20f832a3ac51fd9",
+  "bundleId": "pf1@372abf63781fe65d",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.buff",
@@ -19,6 +19,7 @@
     "act.swap",
     "act.when",
     "cond.and",
+    "cond.exists",
     "cond.gt",
     "cond.has_flag",
     "cond.is_kind",
@@ -27,6 +28,7 @@
     "sel.chosen",
     "sel.controller",
     "sel.event",
+    "sel.filter",
     "sel.minus",
     "sel.opposite",
     "sel.self",
@@ -1385,7 +1387,62 @@
         "partner": "PF1_HERO_RED",
         "combo": "用强制折射推开守军，让焰鬃斗士直攻基地。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "折光幕",
+          "text": "友军移动后，该友军本轮护甲+1。",
+          "triggers": [
+            {
+              "on": "unit_moved",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.event",
+                    "field": "target"
+                  },
+                  "ench": "PF1_GUARD_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "移形",
+          "text": "与另一名友军交换位置。",
+          "cost": 1,
+          "target": {
+            "op": "sel.minus",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "exclude": {
+              "op": "sel.self"
+            }
+          },
+          "play": [
+            {
+              "op": "act.swap",
+              "a": {
+                "op": "sel.self"
+              },
+              "b": {
+                "op": "sel.target"
+              }
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_GREEN": {
       "id": "PF1_HERO_GREEN",
@@ -1410,7 +1467,53 @@
         "partner": "PF1_HERO_BLUE",
         "combo": "用换位术在两名伤员间留一格，再把巡林木灵放在中间。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "同根",
+          "text": "战后为相邻友军各恢复1点生命。",
+          "triggers": [
+            {
+              "on": "combat_ended",
+              "zone": "board",
+              "do": [
+                {
+                  "op": "act.heal",
+                  "target": {
+                    "op": "sel.adjacent",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "连枝",
+          "text": "相邻友军各永久获得+1/+1。",
+          "cost": 1,
+          "target": {
+            "op": "sel.adjacent",
+            "of": {
+              "op": "sel.self"
+            }
+          },
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "ench": "PF1_G08_ENCH"
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_RED": {
       "id": "PF1_HERO_RED",
@@ -1435,7 +1538,55 @@
         "partner": "PF1_HERO_GREEN",
         "combo": "让苔背巨鹿站在两名斥候中间，再敲响烈鬃战鼓。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "轻骑",
+          "text": "相邻的1至2费友方随从攻击+1。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "kind": "minion",
+                "maxCost": 2
+              },
+              "mods": {
+                "atk": 1
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "催锋",
+          "text": "迅捷。一名友方随从本轮攻击+2。",
+          "cost": 1,
+          "quick": true,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_R16_ENCH"
+            }
+          ]
+        }
+      }
     },
     "PF1_R01": {
       "id": "PF1_R01",
@@ -2128,7 +2279,66 @@
         "partner": "PF1_HERO_BLUE",
         "combo": "用换位术把左翼猎隼送到最左格，越界直攻基地。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "鹰阵",
+          "text": "斜攻的友军攻击+1。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "diagonal": true
+              },
+              "mods": {
+                "atk": 1
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "掠翼",
+          "text": "自身本轮向左或向右斜攻一格。",
+          "cost": 1,
+          "chooseOne": [
+            {
+              "id": "left",
+              "text": {
+                "zh": "向左斜攻"
+              },
+              "play": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_LEFT_ENCH"
+                }
+              ]
+            },
+            {
+              "id": "right",
+              "text": {
+                "zh": "向右斜攻"
+              },
+              "play": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_RIGHT_ENCH"
+                }
+              ]
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_FORGE": {
       "id": "PF1_HERO_FORGE",
@@ -2154,7 +2364,71 @@
         "partner": "PF1_HERO_DUEL",
         "combo": "让攻城巨兽与随从决斗，提前触发一次攻城。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "攻城",
+          "text": "自身攻击随从时，敌方基地受2伤。",
+          "triggers": [
+            {
+              "on": "struck",
+              "zone": "board",
+              "filter": {
+                "source": {
+                  "op": "sel.self"
+                }
+              },
+              "cond": {
+                "op": "cond.is_kind",
+                "of": {
+                  "op": "sel.event",
+                  "field": "target"
+                },
+                "kind": "minion"
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.zone",
+                    "side": "enemy",
+                    "zone": "base"
+                  },
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "熔浪",
+          "text": "目标两侧敌军各受1伤，目标受2伤。",
+          "cost": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.target"
+                }
+              },
+              "amount": 1
+            },
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_BREACH": {
       "id": "PF1_HERO_BREACH",
@@ -2179,7 +2453,49 @@
         "partner": "PF1_HERO_MIRROR",
         "combo": "用脆化棱镜标记敌方嘲讽，再唱响赤原战歌。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "冲阵",
+          "text": "正面敌军羸弱。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "flags": [
+                "feeble"
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "合围",
+          "text": "使一名敌军本轮获得嘲讽。",
+          "cost": 1,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "withoutFlag": "taunt"
+          },
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_TAUNT_ENCH"
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_SUN": {
       "id": "PF1_HERO_SUN",
@@ -2204,7 +2520,64 @@
         "partner": "PF1_HERO_FROST",
         "combo": "先用寒星眩晕敌军，再用焚心烙印灼伤敌方基地。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "余烬",
+          "text": "战前若正面敌军已受伤，敌方基地受2伤。",
+          "triggers": [
+            {
+              "on": "combat_began",
+              "zone": "board",
+              "cond": {
+                "op": "cond.exists",
+                "of": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.opposite",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "damaged": true
+                }
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.zone",
+                    "side": "enemy",
+                    "zone": "base"
+                  },
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "日灼",
+          "text": "对一名敌军或敌方基地造成2伤。",
+          "cost": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": [
+              "board",
+              "base"
+            ]
+          },
+          "play": [
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_DUEL": {
       "id": "PF1_HERO_DUEL",
@@ -2229,7 +2602,65 @@
         "partner": "PF1_HERO_BREACH",
         "combo": "派烬蹄先锋决斗羸弱敌军，让溢伤直达基地。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "战意",
+          "text": "攻击随从后若存活，永久获得+1/+1。",
+          "triggers": [
+            {
+              "on": "struck",
+              "zone": "board",
+              "filter": {
+                "source": {
+                  "op": "sel.self"
+                }
+              },
+              "cond": {
+                "op": "cond.is_kind",
+                "of": {
+                  "op": "sel.event",
+                  "field": "target"
+                },
+                "kind": "minion"
+              },
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_G08_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "邀斗",
+          "text": "自身立即攻击一名敌方随从。",
+          "cost": 4,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "play": [
+            {
+              "op": "act.strike",
+              "attacker": {
+                "op": "sel.self"
+              },
+              "target": {
+                "op": "sel.target"
+              }
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_BRIAR": {
       "id": "PF1_HERO_BRIAR",
@@ -2255,7 +2686,47 @@
         "partner": "PF1_HERO_STAR",
         "combo": "给星纸鸢施加引战藤蔓，每次受攻击都能抽牌。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "棘刺",
+          "text": "每次受攻击时，对攻击者反击1伤。",
+          "triggers": [
+            {
+              "on": "struck",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.self"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.event",
+                    "field": "source"
+                  },
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "荆棘甲",
+          "text": "自身本轮获得嘲讽和3点护甲。",
+          "cost": 2,
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.self"
+              },
+              "ench": "PF1_G16_ENCH"
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_MOON": {
       "id": "PF1_HERO_MOON",
@@ -2281,7 +2752,44 @@
         "partner": "PF1_HERO_BREACH",
         "combo": "先用群狼呼唤召唤幼狼，再用赤原战歌全军加攻。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "月铠",
+          "text": "己方月林幼狼护甲+1。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "card": "PF1_WOLF"
+              },
+              "mods": {
+                "armor": 1
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "唤狼",
+          "text": "在最左空格召唤一只2/2羸弱幼狼。",
+          "cost": 2,
+          "play": [
+            {
+              "op": "act.summon",
+              "player": {
+                "op": "sel.controller"
+              },
+              "card": "PF1_WOLF",
+              "count": 1
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_SPRING": {
       "id": "PF1_HERO_SPRING",
@@ -2306,7 +2814,57 @@
         "partner": "PF1_HERO_FROST",
         "combo": "用霜环术冻住敌军，给播春树精留出结果的时间。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "繁花",
+          "text": "战后，相邻友方随从各永久获得+1/+1。",
+          "triggers": [
+            {
+              "on": "combat_ended",
+              "zone": "board",
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.adjacent",
+                      "of": {
+                        "op": "sel.self"
+                      }
+                    },
+                    "kind": "minion"
+                  },
+                  "ench": "PF1_G08_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "甘露",
+          "text": "为一名受伤的友军恢复3点生命。",
+          "cost": 1,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "damaged": true
+          },
+          "play": [
+            {
+              "op": "act.heal",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 3
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_STAR": {
       "id": "PF1_HERO_STAR",
@@ -2331,7 +2889,56 @@
         "partner": "PF1_HERO_BRIAR",
         "combo": "把棘背豪猪放在战术记录员旁，替她吸引火力。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "星录",
+          "text": "每次受攻击时，抽1张牌。",
+          "triggers": [
+            {
+              "on": "struck",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.self"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.draw",
+                  "player": {
+                    "op": "sel.controller"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "星辉",
+          "text": "一名友军永久护甲+1。抽1张牌。",
+          "cost": 1,
+          "target": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_G15_ENCH"
+            },
+            {
+              "op": "act.draw",
+              "player": {
+                "op": "sel.controller"
+              }
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_VOID": {
       "id": "PF1_HERO_VOID",
@@ -2356,7 +2963,58 @@
         "partner": "PF1_HERO_FALCON",
         "combo": "用回旋风左拉已沉默的敌军，送到寂灭行者面前。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "定罪",
+          "text": "战前对正面已沉默的敌军造成3伤。",
+          "triggers": [
+            {
+              "on": "combat_began",
+              "zone": "board",
+              "cond": {
+                "op": "cond.has_flag",
+                "of": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "flag": "silenced"
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.opposite",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "amount": 3
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "封印",
+          "text": "沉默一名敌军并清除其附魔。",
+          "cost": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.silence",
+              "target": {
+                "op": "sel.target"
+              }
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_MIRROR": {
       "id": "PF1_HERO_MIRROR",
@@ -2381,7 +3039,68 @@
         "partner": "PF1_HERO_DUEL",
         "combo": "脆化棱镜后立刻发起林间决斗，打出溢伤。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "碎镜",
+          "text": "战前对正面羸弱的敌军造成2点穿刺伤害。",
+          "triggers": [
+            {
+              "on": "combat_began",
+              "zone": "board",
+              "cond": {
+                "op": "cond.has_flag",
+                "of": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "flag": "feeble"
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.opposite",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "amount": 2,
+                  "piercing": true
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "镜裂",
+          "text": "一名敌军本轮羸弱并受2点穿刺伤害。",
+          "cost": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_FEEBLE_ENCH"
+            },
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 2,
+              "piercing": true
+            }
+          ]
+        }
+      }
     },
     "PF1_HERO_FROST": {
       "id": "PF1_HERO_FROST",
@@ -2407,7 +3126,58 @@
         "partner": "PF1_HERO_SUN",
         "combo": "霜环术眩晕三格敌军，为焚心烙印提供目标。"
       },
-      "script": {}
+      "script": {
+        "passive": {
+          "name": "冰甲",
+          "text": "每有一名敌军陷入眩晕，自身本轮护甲+1。",
+          "triggers": [
+            {
+              "on": "stunned",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_GUARD_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "霜封",
+          "text": "使一名敌军本轮眩晕。",
+          "cost": 2,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "withoutFlag": "stunned"
+          },
+          "play": [
+            {
+              "op": "act.set_flag",
+              "target": {
+                "op": "sel.target"
+              },
+              "flag": "stunned",
+              "value": true
+            }
+          ]
+        }
+      }
     },
     "PF1_R17": {
       "id": "PF1_R17",
@@ -3766,6 +4536,38 @@
         "taunt"
       ],
       "duration": "permanent"
+    },
+    "PF1_TAUNT_ENCH": {
+      "id": "PF1_TAUNT_ENCH",
+      "attachesTo": "minion",
+      "flags": [
+        "taunt"
+      ],
+      "duration": "end_of_round"
+    },
+    "PF1_GUARD_ENCH": {
+      "id": "PF1_GUARD_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "armor": 1
+      },
+      "duration": "end_of_round"
+    },
+    "PF1_LEFT_ENCH": {
+      "id": "PF1_LEFT_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "direction": -1
+      },
+      "duration": "end_of_round"
+    },
+    "PF1_RIGHT_ENCH": {
+      "id": "PF1_RIGHT_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "direction": 1
+      },
+      "duration": "end_of_round"
     }
   }
 }

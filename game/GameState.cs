@@ -16,6 +16,7 @@ public sealed class Entity(int id, string cardId, int owner, string zone, Dictio
     public int? Slot { get; set; }
     public int PlayOrder { get; set; }
     public int? RespawnAt { get; set; }
+    public bool SkillUsed { get; set; }
     public int Damage { get; set; }
     // Spending armor survives Refresh(), including movement and changes to buffs.
     public int ArmorSpent { get; set; }
@@ -54,12 +55,14 @@ public sealed partial class GameMatch
     public static JsonElement Enchantments { get; } = Bundle.GetProperty("enchantments");
     public static JsonElement Presets { get; } = LoadData("presets");
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
-    public const int RulesVersion = 2;
+    public const int RulesVersion = 3;
     public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 5, MaxCopies = 3;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
     internal static readonly IReadOnlyDictionary<string, string> HeroColors = Cards.EnumerateObject()
         .Where(c => c.Value.GetProperty("data").GetProperty("kind").ValueEquals("hero"))
         .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("colors")[0].GetString()!);
+    internal static readonly IReadOnlyDictionary<string, JsonElement> ActiveSkills = HeroColors.Keys
+        .ToDictionary(id => id, id => Cards.GetProperty(id).GetProperty("script").GetProperty("active"));
     private static readonly Dictionary<string, string> CardOwners = Cards.EnumerateObject()
         .Where(c => c.Value.GetProperty("data").GetProperty("collectible").GetBoolean())
         .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("hero").GetString()!);
@@ -80,7 +83,7 @@ public sealed partial class GameMatch
           "initiative": "first_passer",
           "baseHp": 36,
           "deck": {"size": {{DeckSize}}, "maxCopies": {{MaxCopies}}, "startingHand": 3, "drawPerRound": 2, "fatigue": true},
-          "playerActions": ["play_card", "shift"],
+          "playerActions": ["play_card", "shift", "use_skill"],
           "actionSeconds": 30,
           "reconnectSeconds": 90,
           "heroes": {
@@ -235,13 +238,7 @@ public sealed partial class GameMatch
         Slots[seat][slot] = id;
         if (previous.HasValue)
         {
-            EventLog.Add(new JsonObject
-            {
-                ["name"] = "unit_moved",
-                ["target"] = id,
-                ["fromSlot"] = previous,
-                ["toSlot"] = slot
-            });
+            Moved(unit, previous.Value);
             return true;
         }
         unit.PlayOrder = _nextOrder++;
@@ -255,8 +252,24 @@ public sealed partial class GameMatch
             ["slot"] = slot
         };
         if (!hero) entry["source"] = source;
+        if (source != null)
+        {
+            // A token may die and lose its auras before the next visible frame.
+            Effects.Refresh(this);
+            entry["attack"] = unit.Tags["atk"];
+            entry["armor"] = unit.ArmorLeft;
+        }
         EventLog.Add(entry);
         return true;
+    }
+
+    internal void Moved(Entity unit, int from)
+    {
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "unit_moved", ["target"] = unit.Id, ["fromSlot"] = from, ["toSlot"] = unit.Slot
+        });
+        Effects.Event(this, "unit_moved", unit.Id);
     }
 
     internal bool Draw(int seat)

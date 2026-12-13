@@ -52,13 +52,20 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                     ?? options.FirstOrDefault();
                 return new() { ["t"] = "respond", ["chosen"] = target?.DeepClone() };
             }
-            var moves = legal["playCard"]!.AsArray().OfType<JsonObject>().Where(m => (bool)m["legal"]!).ToList();
+            var moves = legal["playCard"]!.AsArray().OfType<JsonObject>().Where(m => (bool)m["legal"]!)
+                .Select(m => m["intent"]!.AsObject()).ToList();
+            // Sample one option per hero so a skill with many targets does not dominate.
+            foreach (var group in Skills(legal).GroupBy(intent => (int)intent["hero"]!))
+                moves.Add(group.ElementAt(_random.Next(group.Count())));
             if (moves.Count == 0) return new() { ["t"] = "pass" };
             int index = _random.Next(moves.Count + 1);
-            return index == moves.Count ? new() { ["t"] = "pass" } : moves[index]["intent"]!.AsObject();
+            return index == moves.Count ? new() { ["t"] = "pass" } : moves[index].DeepClone().AsObject();
         }
         return new Tactics(view, (int)legal["player"]!, _random).Choose(legal);
     }
+
+    private static IEnumerable<JsonObject> Skills(JsonObject legal) => legal["actions"]!.AsArray()
+        .Where(row => (string?)row!["t"] == "use_skill").Select(row => row!["intent"]!.AsObject());
 
     // Use the same public board and effect interpreter as hover previews. Evaluate
     // a single exchange, without looking at any hidden cards or guessing replies.
@@ -163,6 +170,16 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                 if (score <= best) continue;
                 best = score;
                 action = move.DeepClone().AsObject();
+            }
+            foreach (var skill in Skills(legal))
+            {
+                int hero = (int)skill["hero"]!;
+                var trial = GameMatch.Trial(view, skill: hero, choice: skill["chosen"])!;
+                int cost = (int)view["players"]![seat]!["crystals"]! - trial.Players[seat].Crystals;
+                double score = Score(trial) - .65 * cost;
+                if (score <= best) continue;
+                best = score;
+                action = skill.DeepClone().AsObject();
             }
             foreach (var play in legal["playCard"]!.AsArray().OfType<JsonObject>())
             {

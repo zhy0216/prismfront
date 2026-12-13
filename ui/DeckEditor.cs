@@ -62,7 +62,7 @@ public partial class Front
         }
         else
         {
-            Text("15 位英雄   ·   75 种专属卡", 369, 73, 20, Mist, false);
+            Text("15 位英雄   ·   30 项技能   ·   75 种专属卡", 438, 73, 20, Mist, false);
             Button(new(1385, 48, 155, 51), "编辑牌组", () => Go(Page.DeckEditor));
         }
 
@@ -91,10 +91,20 @@ public partial class Front
             _hits.Add(new(hit, () => _profile = profile, profile.Hero, DeckDrag: edit));
         }
 
-        Panel(new(60, 479, 1008, 57), Alpha(Ink, .84f), Alpha(hero.Tint, .54f), 9);
-        Text(hero.Name, 168, 507, 25, hero.Tint);
-        Text(_pendingCopy == null ? hero.Text : $"换入 1 张{_pendingCopy.Name}，选择要换出的牌",
-            504, 508, 20, _pendingCopy == null ? Ivory : Aqua, false, 430);
+        Panel(new(60, 471, 1008, 69), Alpha(Ink, .88f), Alpha(hero.Tint, .54f), 9);
+        var heroLink = new Rect2(66, 475, 136, 61);
+        Text(hero.Name, 134, 505, 23, heroLink.HasPoint(_pointer) ? Ivory : hero.Tint, width: 128);
+        _hits.Add(new(heroLink, () => _detail = hero, hero));
+        if (_pendingCopy == null)
+        {
+            Text($"被动  ·  {_profile.Passive.Name}", 267, 490, 17, Gold);
+            Text(_profile.Passive.Text, 509, 490, 17, Ivory, false, 359);
+            Diamond(new(220, 520), 12, new("146571"), Aqua, 1.13f);
+            Text(_profile.Active.Cost.ToString(), 220, 519, 16, Ivory);
+            Text($"主动  {_profile.Active.Name}", 281, 519, 17, Aqua);
+            Text(_profile.Active.Text, 509, 519, 17, Ivory, false, 359);
+        }
+        else Text($"换入 1 张{_pendingCopy.Name}，选择要换出的牌", 460, 506, 20, Aqua, false, 462);
         bool joined = _roster.Contains(hero.Id);
         bool full = _roster.Count == GameMatch.HeroesPerDeck;
         int total = _composition.Total(hero.Id);
@@ -158,7 +168,7 @@ public partial class Front
         DrawTextureRectRegion(hero.Art, portrait, hero.Region);
         _hits.Add(new(portrait, () => _detail = hero, hero));
         if (_profile.Tokens.Length == 0)
-            Text("在场时解锁同色牌，阵亡后休整一轮。", 1321, 636, 18, Mist, false);
+            Text(hero.Text, 1321, 636, 19, Mist, false);
         foreach (var token in _profile.Tokens)
         {
             var row = new Rect2(1141, 609, 360, 56);

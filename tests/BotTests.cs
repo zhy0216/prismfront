@@ -68,6 +68,11 @@ internal static class BotTests
 
         game = Position("R07");
         foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
+        var growth = Choose(game);
+        Check((string?)growth["t"] == "use_skill" && (int)growth["hero"]! == 64,
+            "strengthen the adjacent khan with the sage's skill");
+        Check(game.Submit(0, growth).Ok && game.Submit(1, new() { ["t"] = "pass" }).Ok,
+            "opponent passes after the sage's skill");
         Check((string?)Choose(game)["t"] == "pass", "avoid burning friendly units");
 
         game = Position("G11");

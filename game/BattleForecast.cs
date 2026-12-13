@@ -3,7 +3,11 @@ using System.Text.Json.Nodes;
 namespace Prismfront;
 
 internal record AttackLine(int Seat, int Slot, int Direction, int Amount, bool Open, int Overflow = 0);
-internal record Reinforcement(int Seat, int Slot, string Card, int Attack);
+internal record Reinforcement(int Seat, int Slot, string Card, int Attack, int Armor)
+{
+    internal static Reinforcement FromSpawn(int owner, JsonObject spawn) => new(owner, (int)spawn["slot"]!,
+        (string)spawn["cardId"]!, (int)spawn["attack"]!, (int)spawn["armor"]!);
+}
 internal record Forecast(List<AttackLine> Attacks, int[] BaseDamage, HashSet<int> Fallen, int? Landing,
     JsonObject[] BeforeCombat, Dictionary<int, Reinforcement> Summons);
 
@@ -48,10 +52,11 @@ public sealed partial class GameMatch
         {
             Damage = (int)visible["damage"]!,
             ArmorSpent = (int)visible["tags"]!["armor"]! - (int)visible["armorLeft"]!,
+            SkillUsed = (bool?)visible["skillUsed"] == true,
             Slot = (int?)visible["slot"],
             PlayOrder = _nextOrder++
         };
-        unit.Base["direction"] = (int)visible["tags"]!["direction"]!;
+        unit.Base["direction"] = (int?)visible["baseDirection"] ?? (int)visible["tags"]!["direction"]!;
         if (visible["baseFlags"] is JsonArray innate)
             foreach (var flag in innate) unit.BaseFlags.Add((string)flag!);
         else
@@ -67,10 +72,16 @@ public sealed partial class GameMatch
 
     // Start a candidate move or reconstruct an unfinished choice. Only the
     // selected hand card is copied, and its cost/entry effect happens once.
-    internal static GameMatch? Trial(JsonObject view, int mover = 0, int slot = -1)
+    internal static GameMatch? Trial(JsonObject view, int mover = 0, int slot = -1, int skill = 0, JsonNode? choice = null)
     {
         var copy = new GameMatch(view);
-        if (mover != 0)
+        if (skill != 0)
+        {
+            if ((string?)view["phase"] != "actions" || view["pendingInput"] != null ||
+                !copy.Entities.TryGetValue(skill, out var hero) ||
+                copy.UseSkill(copy.Priority, hero, choice) != null) return null;
+        }
+        else if (mover != 0)
         {
             if (copy.Entities.ContainsKey(mover))
             {
@@ -97,9 +108,9 @@ public sealed partial class GameMatch
 
     // Assume both sides pass. Resolve combat-start effects before locking arrows,
     // and stop after the strike wave and its reactions, before next-round fatigue.
-    internal static Forecast? Predict(JsonObject view, int mover = 0, int slot = -1, JsonNode? choice = null)
+    internal static Forecast? Predict(JsonObject view, int mover = 0, int slot = -1, JsonNode? choice = null, int skill = 0)
     {
-        var copy = Trial(view, mover, slot);
+        var copy = Trial(view, mover, slot, skill, choice);
         if (copy == null) return null;
         if (choice != null && copy.PendingInput != null) copy.Effects.Respond(copy, choice);
         if (copy.PendingInput != null) return null;
@@ -112,8 +123,7 @@ public sealed partial class GameMatch
             if ((string?)e["name"] == "unit_summoned" && e["source"] != null)
             {
                 int id = (int)e["target"]!;
-                var unit = copy.Entities[id];
-                summons[id] = new(unit.Owner, (int)e["slot"]!, unit.CardId, unit.Tags["atk"]);
+                summons[id] = Reinforcement.FromSpawn(copy.Entities[id].Owner, e);
             }
         List<AttackLine> lines = [];
         foreach (var hit in strikes)

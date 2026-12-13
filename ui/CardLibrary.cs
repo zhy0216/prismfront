@@ -35,7 +35,14 @@ internal record Card(string Id, string Name, string English, string Kind, string
     public Color Tint => new(Faction switch { "red" => "ff805d", "green" => "67ebb1", _ => "7cbdff" });
 }
 
-internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string Combo, Card[] Cards, Card[] Tokens);
+internal sealed record HeroSkill(string Name, string Text, int Cost)
+{
+    public static HeroSkill Read(JsonElement skill) => new(skill.GetProperty("name").GetString()!,
+        skill.GetProperty("text").GetString()!, skill.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0);
+}
+
+internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string Combo, Card[] Cards, Card[] Tokens,
+    HeroSkill Passive, HeroSkill Active);
 
 internal sealed class CardLibrary
 {
@@ -101,11 +108,13 @@ internal sealed class CardLibrary
         {
             var data = GameMatch.Cards.GetProperty(hero.Id).GetProperty("data");
             var pool = GameMatch.ExclusiveCards(hero.Id).Select(Get).ToArray();
-            var tokens = pool.SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
+            var tokens = pool.Append(hero).SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
                     .GetProperty("script").Deserialize<JsonObject>()))
                 .Where(n => (string?)n["op"] == "act.summon").Select(n => Get((string)n["card"]!)).Distinct().ToArray();
             Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!,
-                Get(data.GetProperty("partner").GetString()!), data.GetProperty("combo").GetString()!, pool, tokens));
+                Get(data.GetProperty("partner").GetString()!), data.GetProperty("combo").GetString()!, pool, tokens,
+                HeroSkill.Read(GameMatch.Cards.GetProperty(hero.Id).GetProperty("script").GetProperty("passive")),
+                HeroSkill.Read(GameMatch.ActiveSkills[hero.Id])));
         }
     }
 

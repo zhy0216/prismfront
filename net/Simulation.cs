@@ -16,11 +16,19 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
         public int Wins { get; set; }
     }
 
+    private sealed class HeroStats
+    {
+        public int Deployed { get; set; }
+        public int Casts { get; set; }
+        public int Triggers { get; set; }
+    }
+
     private JsonObject RunPair(string first, string second, int count)
     {
         string[][] decks = [.. new[] { first, second }.Select(name =>
             GameMatch.Presets.GetProperty(name).Deserialize<string[]>()!)];
         var stats = decks.SelectMany(deck => deck).Distinct().ToDictionary(id => id, _ => new CardStats());
+        var heroes = decks.SelectMany(GameMatch.DeckHeroes).Distinct().ToDictionary(id => id, _ => new HeroStats());
         var wins = new Dictionary<string, int> { ["0"] = 0, ["1"] = 0, ["draw"] = 0 };
         var rounds = new List<int>();
         for (int index = 0; index < count; ++index)
@@ -44,7 +52,18 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
                 foreach (var entry in result.Events.OfType<JsonObject>())
                 {
                     if (Verbose) GD.Print($"  {entry.ToJsonString()}");
-                    if (!stats.TryGetValue(entry["cardId"]?.ToString() ?? "", out var card)) continue;
+                    if ((string?)entry["cardId"] is not string key) continue;
+                    if (heroes.TryGetValue(key, out var hero))
+                    {
+                        switch ((string?)entry["name"])
+                        {
+                            case "hero_deployed": hero.Deployed++; break;
+                            case "skill_used": hero.Casts++; break;
+                            case "skill_triggered": hero.Triggers++; break;
+                        }
+                        continue;
+                    }
+                    if (!stats.TryGetValue(key, out var card)) continue;
                     switch (entry["name"]!.ToString())
                     {
                         case "card_played": card.Played++; break;
@@ -93,7 +112,13 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
             avgRound = avg,
             p50Round = Percentile(0.5),
             p90Round = Percentile(0.9),
-            perCard
+            perCard,
+            perHero = heroes.ToDictionary(x => x.Key, x => new
+            {
+                deployed = x.Value.Deployed,
+                casts = x.Value.Casts,
+                triggers = x.Value.Triggers
+            })
         })!.AsObject();
     }
 

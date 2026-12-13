@@ -6,7 +6,7 @@ namespace Prismfront;
 internal sealed partial class CardValidator(JsonObject cards, JsonObject enchantments)
 {
     [Flags]
-    private enum Scope { None = 0, Target = 1, Chosen = 2, Hit = 4, Play = 8 }
+    private enum Scope { None = 0, Target = 1, Chosen = 2, Hit = 4, Play = 8, Skill = 16, EventTarget = 32 }
     private readonly SortedSet<string> _ops = new(StringComparer.Ordinal);
 
     private static void Require(bool ok, JsonNode node, string message)
@@ -162,8 +162,35 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
 
     private void Script(JsonObject script, string kind)
     {
+        if (kind == "hero")
+        {
+            Only(script, "active", "passive");
+            var active = Object(script, "active");
+            var passive = Object(script, "passive");
+            Only(active, "name", "text", "cost", "quick", "target", "play", "chooseOne");
+            Only(passive, "name", "text", "triggers", "auras");
+            Require(Text(active, "name") != Text(passive, "name"), script, "两个技能不能同名");
+            Text(active, "text");
+            Text(passive, "text");
+            Require(Int(active, "cost") is >= 1 and <= 10, active, "技能费用须为 1 到 10");
+            if (active.ContainsKey("quick"))
+                Require(active["quick"] is JsonValue quick && quick.TryGetValue<bool>(out _), active, "迅捷须为布尔字段");
+            Require(active.ContainsKey("play") || active.ContainsKey("chooseOne"), active, "主动技能缺少动作");
+            Require(passive.ContainsKey("triggers") != passive.ContainsKey("auras") &&
+                Items(passive, passive.ContainsKey("triggers") ? "triggers" : "auras").Count == 1,
+                passive, "被动技能需要一个触发或光环");
+            Play(active, Scope.Skill);
+            InPlay(passive);
+            return;
+        }
         Only(script, "target", "play", "chooseOne", "triggers", "auras", "intercepts");
-        var scope = Scope.Play;
+        Play(script, Scope.Play);
+        if (kind == "minion") InPlay(script);
+        else Only(script, "target", "play", "chooseOne");
+    }
+
+    private void Play(JsonObject script, Scope scope)
+    {
         if (script["target"] != null)
         {
             Selector(Object(script, "target"), scope);
@@ -179,14 +206,16 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             {
                 Require(ids.Add(Text(branch!, "id")), branch!, "选项 ID 重复");
                 Text(Object(branch!, "text"), "zh");
-                Actions(Items(branch!, "play"), Scope.Play);
+                Actions(Items(branch!, "play"), scope);
             }
         }
-        Require(kind != "hero" || script.Count == 0, script, "PF1 英雄没有技能");
+    }
+
+    private void InPlay(JsonObject script)
+    {
         foreach (var key in new[] { "triggers", "auras", "intercepts" })
         {
             if (!script.ContainsKey(key)) continue;
-            Require(kind == "minion", script, "只有随从能注册在场效果");
             foreach (var entry in Items(script, key))
             {
                 var rule = entry!.AsObject();
@@ -213,14 +242,21 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Only(rule, "on", "zone", "filter", "cond", "do");
                     var when = Text(rule, "on");
                     Require(when is "combat_ended" or "struck" or "combat_began" or "hero_deployed" or
-                        "round_began" or "round_ended", rule, "未知触发时点");
+                        "round_began" or "round_ended" or "unit_moved" or "stunned", rule, "未知触发时点");
                     if (when == "struck") reaction = Scope.Hit;
+                    if (when is "unit_moved" or "stunned")
+                    {
+                        reaction = Scope.EventTarget;
+                        Require(Items(rule, "do").All(a => Text(a!, "op") == "act.buff"), rule,
+                            "位移和眩晕触发只能附魔，避免递归触发");
+                    }
                 }
                 if (rule["filter"] != null)
                 {
-                    Require(reaction == Scope.Hit, rule, "该时点没有命中事件");
+                    Require(reaction is Scope.Hit or Scope.EventTarget, rule, "该时点没有事件目标");
                     var filter = Object(rule, "filter");
-                    Only(filter, "source", "target");
+                    if (reaction == Scope.EventTarget) Only(filter, "target");
+                    else Only(filter, "source", "target");
                     foreach (var field in filter) Selector(Object(filter, field.Key), reaction);
                 }
                 if (rule["cond"] != null) Condition(Object(rule, "cond"), reaction);
@@ -238,7 +274,24 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             case "sel.target": Require(scope.HasFlag(Scope.Target), node, "未声明首个目标"); return;
             case "sel.chosen": Require(scope.HasFlag(Scope.Chosen), node, "尚未选择第二个目标"); return;
             case "sel.event":
-                Require(scope.HasFlag(Scope.Hit) && Text(node, "field") is "source" or "target", node, "事件引用无效");
+                var field = Text(node, "field");
+                Require(scope.HasFlag(Scope.Hit) && field is "source" or "target" ||
+                    scope.HasFlag(Scope.EventTarget) && field == "target", node, "事件引用无效");
+                return;
+            case "sel.filter":
+                Only(node, "op", "of", "kind", "card", "maxCost", "damaged", "diagonal", "withoutFlag");
+                Selector(Object(node, "of"), scope);
+                Require(node.Count > 2, node, "缺少筛选条件");
+                if (node.ContainsKey("kind")) Require(Text(node, "kind") is "minion" or "hero", node, "未知单位类型");
+                if (node.ContainsKey("card"))
+                    Require((string?)cards[Text(node, "card")]?["data"]?["kind"] is "minion" or "hero", node, "未知单位");
+                if (node.ContainsKey("maxCost")) Require(Int(node, "maxCost") >= 0, node, "费用不能为负");
+                foreach (var key in new[] { "damaged", "diagonal" })
+                    if (node.ContainsKey(key))
+                        Require(node[key] is JsonValue v && v.TryGetValue<bool>(out _), node, $"{key} 须为布尔字段");
+                if (node.ContainsKey("withoutFlag"))
+                    Require(Text(node, "withoutFlag") is "stunned" or "divine_shield" or "silenced" or "taunt" or "feeble",
+                        node, "未知状态");
                 return;
             case "sel.zone":
                 Require(Text(node, "side") is "friendly" or "enemy" or "both", node, "非法阵营");
@@ -272,6 +325,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 Require(Text(node, "flag") is "stunned" or "divine_shield" or "silenced" or "taunt" or "feeble",
                     node, "未知状态");
                 break;
+            case "cond.exists": break;
             case "cond.is_kind":
                 Require(Text(node, "kind") is "minion" or "hero", node, "未知单位类型");
                 break;
@@ -313,10 +367,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     continue;
                 case "act.when":
                     Condition(Object(node, "cond"), scope);
-                    Actions(Items(node, "then"), scope & ~Scope.Play);
+                    Actions(Items(node, "then"), scope & ~(Scope.Play | Scope.Skill));
                     continue;
                 case "act.strike":
-                    Require(scope.HasFlag(Scope.Play), node, "触发出手可能形成循环");
+                    Require((scope & (Scope.Play | Scope.Skill)) != 0, node, "触发出手可能形成循环");
                     Selector(Object(node, "attacker"), scope);
                     break;
                 case "act.hit" or "act.heal":

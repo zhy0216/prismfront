@@ -10,23 +10,28 @@ public partial class Front
     private Forecast? _forecast;
     private readonly Dictionary<int, int> _previewRows = [];
     private int _previewSlot = -1;
-    private (int Mover, int Slot, string? Choice)? _prediction;
+    private (int Mover, int Slot, string? Choice, int Skill)? _prediction;
     private IEnumerable<(Rect2 Box, string Key, string Label)> BranchChoices()
     {
-        var prompt = View["pendingInput"]!;
+        var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
-        var branches = GameMatch.Cards.GetProperty(source.Id).GetProperty("script").GetProperty("chooseOne");
+        var script = GameMatch.Cards.GetProperty(source.Id).GetProperty("script");
+        var branches = (_skillPrompt == null ? script : script.GetProperty("active")).GetProperty("chooseOne");
         int index = 0;
         foreach (var option in prompt["options"]!.AsArray())
         {
             string key = (string)option!;
             var branch = branches.EnumerateArray().Single(b => b.GetProperty("id").ValueEquals(key));
-            yield return (new(1321, 696 + 83 * index++, 248, 60), key, branch.GetProperty("text").GetProperty("zh").GetString()!);
+            var box = _skillPrompt == null ? new Rect2(1321, 696 + 83 * index, 248, 60)
+                : new Rect2(1321, 687 + 63 * index, 248, 51);
+            index++;
+            yield return (box, key, branch.GetProperty("text").GetProperty("zh").GetString()!);
         }
     }
 
     private void ResetPlanning()
     {
+        _skillPrompt = null;
         _selectMover = false;
         _forecast = null;
         _previewSlot = -1;
@@ -34,13 +39,18 @@ public partial class Front
     }
 
     private bool CanShift(int unit, int? slot = null) =>
-        Legal["shift"] is JsonArray moves && moves.Any(m => (int)m!["unit"]! == unit &&
+        _skillPrompt == null && Legal["shift"] is JsonArray moves && moves.Any(m => (int)m!["unit"]! == unit &&
             (slot == null || (int)m["slot"]! == slot));
 
     private string PromptHint()
     {
-        var prompt = View["pendingInput"]!;
+        var prompt = Prompt!;
         Card spell = Face((int)prompt["source"]!);
+        if (_skillPrompt != null)
+        {
+            var skill = _library.Heroes[spell.Id].Active;
+            return $"{spell.Name}   ·   {skill.Name}   ·   {skill.Text}   右键取消";
+        }
         bool second = prompt["firstTarget"] != null;
         string hint = spell.Id switch
         {
@@ -64,19 +74,19 @@ public partial class Front
             _previewSlot = -1;
             return;
         }
-        int mover = 0;
+        int mover = 0, skill = (int?)_skillPrompt?["source"] ?? 0;
         _previewSlot = -1;
         JsonNode? choice = null;
         if (MyPrompt)
         {
-            if ((string?)View["pendingInput"]!["kind"] == "choose_one")
+            if ((string?)Prompt!["kind"] == "choose_one")
             {
                 foreach (var branch in BranchChoices())
                     if (branch.Box.HasPoint(_pointer)) choice = branch.Key;
             }
             else
             {
-                foreach (var option in View["pendingInput"]!["options"]!.AsArray())
+                foreach (var option in Prompt["options"]!.AsArray())
                 {
                     var entity = Entity((int)option!);
                     bool mine = (int)entity["owner"]! == Seat;
@@ -96,11 +106,13 @@ public partial class Front
         }
         else if (CanPass && !_selectMover && At(_pointer) is { Source: > 0, Card.Spell: true } hand)
             mover = hand.Source;
-        var key = (mover, _previewSlot, choice?.ToString());
+        else if (CanPass && At(_pointer) is { Skill: true } button && SkillOption(button.Unit)?["options"] == null)
+            skill = button.Unit;
+        var key = (mover, _previewSlot, choice?.ToString(), skill);
         if (_prediction == key) return;
         _prediction = key;
-        _forecast = GameMatch.Predict(View, mover, _previewSlot, choice);
-        if (_forecast == null && mover != 0 && _previewSlot < 0) _forecast = GameMatch.Predict(View);
+        _forecast = GameMatch.Predict(View, mover, _previewSlot, choice, skill);
+        if (_forecast == null && (mover != 0 && _previewSlot < 0 || skill != 0)) _forecast = GameMatch.Predict(View);
     }
 
     private void ShiftMarker(Rect2 box, int lane)
@@ -119,6 +131,7 @@ public partial class Front
     {
         if (_previewSlot >= 0)
         {
+            if (Moving) Panel(Lane(true, (int)Entity(_selected)["slot"]!), Alpha(Shadow, .73f), default, 10);
             int landing = _forecast?.Landing ?? _previewSlot;
             var slot = Lane(true, landing);
             if (landing != _previewSlot)
@@ -134,7 +147,7 @@ public partial class Front
         foreach (var spawn in _forecast.Summons.Values)
         {
             var box = Lane(spawn.Seat == Seat, spawn.Slot);
-            PaintCard(_library.Get(spawn.Card), box, faded: true, attack: spawn.Attack);
+            PaintCard(_library.Get(spawn.Card), box, faded: true, summon: spawn);
             Panel(box, Alpha(Aqua, .08f), Aqua, 10, 2);
             var label = box.GetCenter() + Vector2.Up * 20;
             Panel(Center(label, new(85, 28)), Ink, Aqua);
@@ -169,7 +182,8 @@ public partial class Front
         foreach (int id in _forecast.Fallen)
         {
             if (ForecastSlot(id) is not Rect2 card) continue;
-            var p = new Vector2(card.Position.X + 15, card.End.Y - 73);
+            float y = Entity(id)?["skillUsed"] != null ? card.Position.Y + 20 : card.End.Y - 73;
+            var p = new Vector2(card.Position.X + 15, y);
             float radius = 14 + Mathf.Sin(_clock * 4);
             Diamond(p, radius + 3, new("7b1a25"), Coral);
             foreach (int s in new[] { 1, -1 })
@@ -217,7 +231,7 @@ public partial class Front
         // A played spell and a combat-start trigger may hit the same card.
         int row = _previewRows.GetValueOrDefault(id);
         _previewRows[id] = row + 1;
-        p.Y += 16 - 35 * row;
+        p.Y += (Entity(id)?["skillUsed"] != null ? -16 : 16) - 35 * row;
         if (_forecast!.Fallen.Contains(id)) p.X += 10;
         var hue = kind == "armor_absorbed" ? Steel : kind is "healed" or "buffed" && value != "羸弱" ? Aqua : Coral;
         Panel(Center(p, new(97, 32)), Alpha(Ink, .93f), hue, 8);
@@ -230,9 +244,11 @@ public partial class Front
         if (ench.TryGetProperty("flags", out var flags))
         {
             if (flags.EnumerateArray().Any(f => f.ValueEquals("feeble"))) return "羸弱";
-            if (flags.EnumerateArray().Any(f => f.ValueEquals("taunt"))) return $"嘲讽 +{ench.GetProperty("mods").GetProperty("armor")}甲";
+            if (flags.EnumerateArray().Any(f => f.ValueEquals("taunt")))
+                return ench.TryGetProperty("mods", out var stats) ? $"嘲讽 +{stats.GetProperty("armor")}甲" : "嘲讽";
         }
         if (!ench.TryGetProperty("mods", out var mods)) return "圣盾";
+        if (mods.TryGetProperty("direction", out var direction)) return direction.GetInt32() < 0 ? "左斜攻" : "右斜攻";
         if (mods.TryGetProperty("armor", out var armor)) return $"+{armor} 护甲";
         if (!mods.TryGetProperty("atk", out var atk)) return $"+{mods.GetProperty("health")} 上限";
         return mods.TryGetProperty("health", out var hp) ? $"+{atk}/+{hp}" : $"+{atk} 攻击";

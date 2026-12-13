@@ -475,7 +475,7 @@ public partial class Front
             yield return 0;
             if (key == "PF1_R25")
             {
-                Check(_forecast!.BaseDamage[1] == 2, "preview the extra burn from frost");
+                Check(_forecast!.BaseDamage[1] == 4, "preview two burn damage now and two from the priest before combat");
                 Capture("frostfire");
             }
             Click(enemy.X, enemy.Y);
@@ -710,6 +710,7 @@ public partial class Front
         foreach (int step in ExerciseSpellEffects()) yield return step;
         foreach (int step in ExerciseBreakthrough()) yield return step;
         foreach (int step in ExerciseFrostfire()) yield return step;
+        foreach (int step in ExerciseHeroSkills()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
         foreach (var replay in _replays[0])
         {
@@ -719,11 +720,11 @@ public partial class Front
             while (_index < replay.Frames.Count - 1)
             {
                 Advance(3);
-                if (replay.Name == "breakthrough" && (_index == 6 || _index == 12))
+                if (replay.Name == "breakthrough" && (_index == 6 || _index == 12 || _index == replay.Frames.Count - 2))
                 {
                     yield return 0;
                     Check(_forecast != null && Hint() == LessonCaption, "forecast and caption in lesson");
-                    Capture(_index == 6 ? "lesson-taunt" : "lesson-piercing");
+                    Capture(_index switch { 6 => "lesson-taunt", 12 => "lesson-skills", _ => "lesson-piercing" });
                 }
                 NextStep();
                 yield return 0;

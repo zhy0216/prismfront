@@ -81,6 +81,14 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
                 action["card"] = intent["card"]!.DeepClone();
                 action["slot"] = intent["slot"]!.DeepClone();
                 break;
+            case "use_skill" when IsInt(intent["hero"]):
+                action["hero"] = intent["hero"]!.DeepClone();
+                if (intent["chosen"] is { } option)
+                {
+                    if (!IsInt(option) && option.GetValueKind() != JsonValueKind.String) return null;
+                    action["chosen"] = option.DeepClone();
+                }
+                break;
             case "deploy" when intent["picks"] is JsonArray picks:
                 var sanitized = new JsonArray();
                 foreach (var pick in picks)

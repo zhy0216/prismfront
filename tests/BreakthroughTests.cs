@@ -34,8 +34,14 @@ public static partial class EffectsTests
             var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
             Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([2, 5]),
                 "demo shows both overflow numbers");
+            var casts = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "skill_used")).ToArray();
+            Check(casts.Length == 2 && casts[0].View["entities"]!["68"]!["flags"]!["feeble"] != null &&
+                battles[1].Events.Any(e => (string?)e!["name"] == "skill_triggered" && (int)e["source"]! == 64),
+                "mirror fracture sets up shatter in the demo");
+            int wolf = (int)casts[1].View["slots"]![1]![1]!;
+            Check((int)casts[1].View["entities"]![wolf.ToString()]!["armorLeft"]! == 1, "demo wolf has moon armor");
             var pack = GameMatch.Predict(frames[frames.IndexOf(battles[1]) - 1].View)!;
-            Check(pack.Fallen.Contains(pack.Summons.Single().Key) &&
+            Check(pack.Summons.Single().Value.Armor == 1 && pack.Fallen.Contains(pack.Summons.Single().Key) &&
                 pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }),
                 "demo previews an open lane after the wolf is killed");
         }
@@ -155,15 +161,15 @@ public static partial class EffectsTests
         var attackers = prediction.Attacks.Where(a => a.Seat == 0 && a.Slot is >= 3 and <= 5).ToArray();
         Check(attackers.Select(a => a.Direction).SequenceEqual([1, 0, -1]) &&
             attackers.Select(a => a.Overflow).SequenceEqual([0, 3, 5]), "all three arrows share defender's armor and life");
-        Check(prediction.BaseDamage.SequenceEqual([2, 8]) && prediction.Fallen.Contains(guard.Id),
-            "lethal defender still returns damage through feeble");
+        Check(prediction.BaseDamage.SequenceEqual([3, 9]) && prediction.Fallen.Contains(guard.Id),
+            "lethal defender returns damage through feeble and the two opposing rhinos each overflow by one");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = guard.Id });
         Check(GameMatch.Predict(game.View(1))!.Attacks.SequenceEqual(prediction.Attacks), "taunt forecast from both seats");
-        game.Entities[1].Damage = 34;
-        game.Entities[2].Damage = 28;
+        game.Entities[1].Damage = 33;
+        game.Entities[2].Damage = 27;
         Pass(game);
         var hits = Pass(game).Where(e => e!["overflowFrom"] != null).ToArray();
-        Check(game.Winner is "draw" && hits.Length == 3 && guard.Damage == 5, "simultaneous overflow lethal");
+        Check(game.Winner is "draw" && hits.Length == 5 && guard.Damage == 5, "simultaneous overflow lethal");
         Check(hits.Where(e => (int)e!["overflowFrom"]! == guard.Id).Sum(e => (int)e!["amount"]!) == 8,
             "overflow is reported exactly once per attacker");
 

@@ -22,14 +22,21 @@ public partial class Front
     private string? LessonCaption => _recording?.Frames[_index].Caption;
     private bool LastReplayFrame => _recording != null && _index == _recording.Frames.Count - 1;
     private bool LessonEnded => LastReplayFrame && LessonCaption != null && !Busy;
-    private bool MyPrompt => (int?)View["pendingInput"]?["player"] == Seat;
+    // A skill prompt stays local until the player confirms a legal target or direction.
+    private JsonObject? _skillPrompt;
+    private JsonNode? Prompt => _skillPrompt ?? View["pendingInput"];
+    private bool MyPrompt => (int?)Prompt?["player"] == Seat;
     private bool Deploying => (string?)View["phase"] == "deploy" && Required > 0;
-    private bool CanPass => (bool?)Legal["pass"]?["legal"] == true;
+    private bool CanPass => _skillPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
     private bool Active => !Busy && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover;
     private int _selected;
     private string _action = "";
-    private bool Target(int id) => Active && MyPrompt && View["pendingInput"]!["options"]!.AsArray().Any(v => v?.ToString() == id.ToString());
-    private void Respond(JsonNode chosen) => Send(new() { ["t"] = "respond", ["chosen"] = chosen });
+    private bool Target(int id) => Active && MyPrompt && Prompt!["options"]!.AsArray().Any(v => v?.ToString() == id.ToString());
+    private void Respond(JsonNode chosen)
+    {
+        if (_skillPrompt != null) CastSkill((int)_skillPrompt["source"]!, chosen);
+        else Send(new() { ["t"] = "respond", ["chosen"] = chosen });
+    }
 
     private void ClearBoard()
     {
@@ -104,7 +111,7 @@ public partial class Front
 
     private void SelectCard(int id, bool enabled)
     {
-        if (!Active) return;
+        if (!Active || _skillPrompt != null) return;
         _selectMover = false;
         if (!enabled)
         {
@@ -186,10 +193,9 @@ public partial class Front
         DrawRect(new(0, 619, 1600, 281), Alpha(Shadow, .74f));
         DrawLine(new(0, 619), new(1600, 619), Alpha(Gold, .65f));
         DrawLine(new(110, 317), new(1490, 317), Alpha(Gold, .65f));
-        // Rebuild the hand hit boxes before checking for a hovered spell.
+        // Build both hand and board hit boxes before previewing a spell or skill.
         if (DeploymentStage) PreviewDeployment();
         Rack();
-        UpdateForecast();
         bool opening = DeploymentStage && (int)View["round"]! == 1;
         Reserve(true);
         if (opening) OpponentLineup();
@@ -202,6 +208,7 @@ public partial class Front
             if (!opening) Slot(false, i);
             Slot(true, i);
         }
+        UpdateForecast();
         ForecastLayer();
         StatusRow(false);
         StatusRow(true);
@@ -220,8 +227,10 @@ public partial class Front
     private string PhaseLabel()
     {
         if (Busy && _combat) return ResolvingCombat ? "战 斗 结 算" : "回 合 开 始";
+        if (Busy && _cues.Any(c => c.Kind == "skill_used")) return "技能结算";
         if (Watching) return $"战例回放   ·   {_index + 1} / {_recording!.Frames.Count}";
         if (View["winner"] != null) return "战局结束";
+        if (_skillPrompt != null) return "施放技能";
         if (MyPrompt) return "选择效果";
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
         if (CanPass && _quick) return "迅捷   ·   继续行动";
@@ -284,8 +293,8 @@ public partial class Front
         }
         else
         {
-            if (LessonCaption == null && _hoverTime > .22f && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
-                At(_pointer) is { Card: not null } hit) Tooltip(hit, y);
+            if (LessonCaption == null && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
+                At(_pointer) is { Card: not null } hit && (hit.Skill || _hoverTime > .22f)) Tooltip(hit, y);
             else Text(Hint(), 900, y - 1, 22, Ivory, true, 674);
             Text($"牌库  {count}", 1416, y - 1, 20, Mist, false);
         }
@@ -312,7 +321,7 @@ public partial class Front
         if (CanPass && _forecast is { } outlook && _pointer.Y is >= 710 and <= 787 && _pointer.X is >= 1320 and <= 1568)
             return $"若现在战斗    ·    敌方基地受伤 {outlook.BaseDamage[1 - Seat]}    ·    我方基地受伤 {outlook.BaseDamage[Seat]}";
         if ((int?)View["consecutivePasses"] > 0) return "对手已让过，再次让过将进入战斗";
-        return "拖动随从上场，点击法术施放";
+        return "点击英雄技能或手牌，拖动友军调遣";
     }
 
     private void Slot(bool mine, int lane)
@@ -327,7 +336,7 @@ public partial class Front
         bool accepts = mine && id == 0 && Accepts(lane);
         bool target = id != 0 && Target(id);
         bool movable = mine && Active && id != 0 && CanShift(id);
-        bool picked = id != 0 && (id == _selected || id == (int?)View["pendingInput"]?["firstTarget"]);
+        bool picked = id != 0 && (id == _selected || id == (int?)Prompt?["firstTarget"] || id == (int?)_skillPrompt?["source"]);
         bool hover = box.HasPoint(_pointer);
         float pulse = .5f + .5f * Mathf.Sin(4.2f * _clock + lane * .36f);
         Color edge = target || picked ? Gold : accepts || movable && _selectMover ?
@@ -352,7 +361,6 @@ public partial class Front
             box = Motion(id, box);
             var visible = DisplayUnit(id);
             PaintCard(card, box, visible, target || picked || movable && _selectMover);
-            if (picked && Moving && _previewSlot >= 0) Panel(box, Alpha(Shadow, .73f), default, 10);
             if (target && hover) Aim(box.GetCenter() + Vector2.Up * 27, 46);
             StatusFlags(box, visible);
             if (card.Hero)
@@ -363,7 +371,9 @@ public partial class Front
             _selected = _selected == id ? 0 : id;
             _selectMover = false;
         }, card, id, Unit: id));
-        else _hits.Add(new(box, target ? () => Respond(id) : () => _detail = card, card, Unit: id));
+        else _hits.Add(new(box, target ? () => Respond(id) : _skillPrompt == null ? () => _detail = card : null, card, Unit: id));
+        if (mine && card.Hero && Active && !MyPrompt && !_selectMover && _selected == 0 &&
+            (string?)View["phase"] == "actions") SkillButton(id, box);
     }
 
     private void StatusFlags(Rect2 b, JsonNode entity)

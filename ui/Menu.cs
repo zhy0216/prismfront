@@ -121,25 +121,26 @@ public partial class Front
         if (_keywordGuide)
             Button(new(1248, 48, 292, 51), "观看破阵战例   ›", () => Watch("breakthrough", 0), true, size: 21);
         string[] headings = _keywordGuide ? ["护甲与穿刺", "嘲讽", "羸弱", "迅捷", "战前与召唤"]
-            : ["秘密部署", "调遣友军", "争夺先手", "战斗预览", "攻破基地"];
+            : ["秘密部署", "英雄技能", "调遣友军", "争夺先手", "战斗预览", "攻破基地"];
         string[] lines = _keywordGuide ?
         [
             "蓝盾数字为剩余护甲。每点抵挡1点伤害，用完下轮回满。穿刺绕过护甲，圣盾仍能抵挡。",
             "嘲讽吸引正面和左右各一格的敌军出击，覆盖斜攻。多个目标优先正面，再左后右。决斗不受影响。",
             "攻击羸弱单位时，超过其剩余护甲和生命的伤害打到基地。法术伤害不溢出。金色数字标出预计溢伤。",
-            "打出迅捷牌后仍由你行动，可接着出牌、调遣或让过。首次让过的人仍会获得下轮先手。",
+            "迅捷牌和迅捷技能结算后仍由你行动。可继续出牌、施放技能、调遣或让过。最先让过的人获得下轮先手。",
             "战前效果先于双方出击。幼狼从最左空格入场，当轮就能攻击。幼狼只有2点生命且羸弱，小心被打穿。"
         ] :
         [
             "依次点击下排空位，按牌组顺序首轮上两位英雄，次轮上第三位。英雄解锁同色手牌，阵亡后休整一轮。",
+            "被动自动生效。点击英雄卡上的技能名施放主动，每位英雄每轮限一次。眩晕禁用主动，沉默禁用两项。",
             "每轮一次，花 1 光晶将友军拖到相邻空位，挡住来袭的敌军，或闪开直攻基地。眩晕时无法调遣或出击。",
-            "双方轮流出牌、调遣或让过。最先让过的人获得下轮先手。对手继续行动，你仍可出牌。",
+            "双方轮流出牌、施放技能、调遣或让过。迅捷可继续行动。最先让过的人获得下轮先手。",
             "悬停落点或目标可预览。青色箭头为我方，红色为敌方，数字表示基地伤害，红叉表示预计阵亡。",
             "双方连续让过后同时出击，前方无人就直攻基地。每轮补两张牌并回满光晶。击破敌方基地即获胜。"
         ];
         for (int i = 0; i < headings.Length; i++)
         {
-            float y = 194 + i * 116;
+            float y = _keywordGuide ? 194 + i * 116 : 173 + i * 98;
             Diamond(new(165, y), 29, Ink, Gold, 1.2f);
             Text((i + 1).ToString(), 165, y, 25, Ivory);
             Text(headings[i], 852, y - 24, 26, Gold);
@@ -159,6 +160,11 @@ public partial class Front
         Glow(image.GetCenter(), 1180, 1050, Alpha(card.Tint, .25f));
         Panel(image.Grow(7), Ink, Gold, 4, 2);
         DrawTextureRectRegion(card.Art, image, card.Region);
+        if (card.Hero && (_page != Page.Match || !Watching || Legal["useSkill"] != null))
+        {
+            HeroDetail(_library.Heroes[card.Id]);
+            return;
+        }
         string affiliation = card.Hero ? _library.Heroes[card.Id].Theme :
             card.HeroId is string owner ? _library.Get(owner).Name + "专属" : "无法加入牌组";
         Text($"{card.Type}   ·   {affiliation}   ·   {card.Id}", 1139, 238, 20, card.Tint, false, 500);
@@ -174,10 +180,32 @@ public partial class Front
         Button(new(1039, 704, 200, 56), "关闭", () => _detail = null, true);
     }
 
+    private void HeroDetail(HeroProfile profile)
+    {
+        var hero = profile.Hero;
+        const int x = 1222;
+        Text($"承光者   ·   {profile.Theme}   ·   {hero.Id}", x, 123, 19, hero.Tint, false, 550);
+        Text(hero.Name, x, 192, 52, Ivory);
+        Text(hero.English, x, 253, 24, Gold);
+        Rule(x, 294, 375);
+        Text($"攻击 {hero.Attack}      护甲 {hero.Armor}      生命 {hero.Health}", x, 339, 23, Ivory, false);
+        void Skill(HeroSkill skill, int y, string title, Color color)
+        {
+            Panel(new(x - 275, y - 53, 550, 106), Alpha(color, .06f), Alpha(color, .56f), 11);
+            Text($"{skill.Name}    ·    {title}", x, y - 20, 22, color);
+            Text(skill.Text, x, y + 20, 21, Ivory, false, 514);
+        }
+        Skill(profile.Passive, 438, "被动", Gold);
+        Skill(profile.Active, 566, $"主动    {profile.Active.Cost} 光晶    每轮一次", Aqua);
+        Text("眩晕时不能使用主动技能，沉默时两项技能都失效。", x, 666, 18, Mist, false, 555);
+        Text(CardNote(hero), x, 700, 18, Mist, false);
+        Button(new(x - 100, 754, 200, 56), "关闭", () => _detail = null, true);
+    }
+
     private static string CardNote(Card card) => card.Hero ? "在场时解锁所有同色牌。阵亡后休整一轮再归队。" : card.Id switch
     {
         "PF1_B03" or "PF1_B19" or "PF1_B21" => "沉默会移除能力、状态和附魔，斜攻改为正面出击。",
-        "PF1_B04" or "PF1_B09" or "PF1_B22" or "PF1_B24" or "PF1_B25" => "眩晕期间无法调遣或出击，战斗结束时解除。",
+        "PF1_B04" or "PF1_B09" or "PF1_B22" or "PF1_B24" or "PF1_B25" => "眩晕期间无法调遣、出击或使用主动技能，战斗结束时解除。",
         "PF1_G04" => "强化会保留，离开相邻位置也不会消失。",
         "PF1_G09" => "只有紧挨长老的友军才享受光环。",
         "PF1_R04" or "PF1_R18" => "目标格为空或超出战线时，直攻敌方基地。",

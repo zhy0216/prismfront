@@ -25,6 +25,7 @@ internal static class ForecastTests
                 {
                     "play_card" => GameMatch.Predict(view, (int)action["card"]!, (int)action["slot"]!),
                     "shift" => GameMatch.Predict(view, (int)action["unit"]!, (int)action["slot"]!),
+                    "use_skill" => GameMatch.Predict(view, skill: (int)action["hero"]!, choice: action["chosen"]),
                     "respond" => GameMatch.Predict(view, choice: action["chosen"]),
                     "pass" when combat => GameMatch.Predict(view),
                     _ => null
@@ -76,7 +77,7 @@ internal static class ForecastTests
             }
             if (game.Winner == null) throw new InvalidDataException($"Unfinished forecast game {deck.Name} seed {seed}");
         }
-        string[] required = ["shift", "play_card", "pass", "respond", "direction", "second", "spell branch", "summon", "overflow"];
+        string[] required = ["shift", "play_card", "use_skill", "pass", "respond", "direction", "second", "spell branch", "summon", "overflow"];
         if (!covered.IsSupersetOf(required))
             throw new InvalidDataException("Missing forecast cases " + string.Join(", ", required.Except(covered)));
     }

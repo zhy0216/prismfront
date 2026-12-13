@@ -53,6 +53,9 @@ public sealed partial class GameMatch
                     ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags),
                     ["flags"] = Json(e.Flags.ToDictionary(flag => flag, _ => true))
                 };
+                if (HeroColors.ContainsKey(e.CardId)) entities[id.ToString()]!["skillUsed"] = e.SkillUsed;
+                if (e.Base["direction"] != e.Tags["direction"])
+                    entities[id.ToString()]!["baseDirection"] = e.Base["direction"];
             }
         }
         var input = PendingInput?.DeepClone();
@@ -138,6 +141,27 @@ public sealed partial class GameMatch
         };
         var actions = plays.DeepClone().AsArray();
         actions.Add(pass.DeepClone());
+        var skills = new JsonArray();
+        foreach (int id in Slots[seat].OfType<int>())
+        {
+            var hero = Entities[id];
+            if (!ActiveSkills.TryGetValue(hero.CardId, out var skill)) continue;
+            JsonArray? options = null;
+            string? reason = gate ?? SkillError(seat, hero, out options);
+            skills.Add(new JsonObject
+            {
+                ["hero"] = id, ["cost"] = skill.GetProperty("cost").GetInt32(),
+                ["legal"] = reason == null, ["reason"] = reason, ["options"] = options
+            });
+            if (reason != null) continue;
+            // Each listed intent is complete, including its target or direction.
+            for (int i = 0; i < (options?.Count ?? 1); ++i)
+            {
+                var intent = new JsonObject { ["t"] = "use_skill", ["hero"] = id };
+                if (options != null) intent["chosen"] = options[i]!.DeepClone();
+                actions.Add(new JsonObject { ["t"] = "use_skill", ["legal"] = true, ["intent"] = intent });
+            }
+        }
         var shifts = new JsonArray();
         if (gate == null)
         {
@@ -157,6 +181,7 @@ public sealed partial class GameMatch
         {
             ["player"] = seat,
             ["playCard"] = plays,
+            ["useSkill"] = skills,
             ["shift"] = shifts,
             ["pass"] = pass,
             ["actions"] = actions,

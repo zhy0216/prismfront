@@ -10,7 +10,7 @@ namespace Prismfront;
 public sealed class Effects
 {
     private readonly record struct Context(int Source, int? Target = null, int? Chosen = null,
-        Strike? Hit = null, int? HitSlot = null);
+        Strike? Hit = null, int? HitSlot = null, int? EventTarget = null);
     private readonly record struct Reaction(Context Context, JsonElement Actions);
     private enum Input { Target, Chosen, Branch }
     private sealed record Continuation(Context Context, Input Binding, JsonElement Actions, int Next);
@@ -18,19 +18,41 @@ public sealed class Effects
 
     private static string Text(JsonElement node, string field) => node.GetProperty(field).GetString()!;
 
+    // Combat, bot trials and hover previews repeatedly query these same scripts.
+    // A deployed hero contributes its passive, never its paid play effect.
+    private static readonly IReadOnlyDictionary<string, JsonElement> InPlayScripts =
+        GameMatch.Cards.EnumerateObject().ToDictionary(card => card.Name, card =>
+        {
+            var script = card.Value.GetProperty("script");
+            return script.TryGetProperty("passive", out var passive) ? passive : script;
+        });
+
     private static bool HasScript(Entity unit, string key, out JsonElement value)
     {
         value = default;
-        return !unit.Flags.Contains("silenced") && GameMatch.Cards.TryGetProperty(unit.CardId, out var card)
-            && card.GetProperty("script").TryGetProperty(key, out value);
+        return !unit.Flags.Contains("silenced") && InPlayScripts.TryGetValue(unit.CardId, out var script)
+            && script.TryGetProperty(key, out value);
     }
 
     private static int? EventId(Context ctx, string field) => field switch
     {
         "source" => ctx.Hit?.Attacker,
-        "target" => ctx.Hit?.Target,
+        "target" => ctx.Hit?.Target ?? ctx.EventTarget,
         _ => throw new InvalidDataException($"Unknown PF1 event field {field}")
     };
+
+    private static bool MatchesUnit(Entity unit, JsonElement filter)
+    {
+        if (!GameMatch.Cards.TryGetProperty(unit.CardId, out var card)) return false;
+        var data = card.GetProperty("data");
+        return (!filter.TryGetProperty("kind", out var kind) || kind.ValueEquals(Text(data, "kind")))
+            && (!filter.TryGetProperty("card", out var key) || key.ValueEquals(unit.CardId))
+            && (!filter.TryGetProperty("maxCost", out var max) ||
+                data.TryGetProperty("cost", out var cost) && cost.GetInt32() <= max.GetInt32())
+            && (!filter.TryGetProperty("diagonal", out var diagonal) || (unit.Tags["direction"] != 0) == diagonal.GetBoolean())
+            && (!filter.TryGetProperty("damaged", out var damaged) || (unit.Damage > 0) == damaged.GetBoolean())
+            && (!filter.TryGetProperty("withoutFlag", out var absent) || !unit.Flags.Contains(absent.GetString()!));
+    }
 
     private static int[] Select(GameMatch game, Context ctx, JsonElement selector)
     {
@@ -70,6 +92,9 @@ public sealed class Effects
             case "sel.minus":
                 return Select(game, ctx, selector.GetProperty("of"))
                     .Except(Select(game, ctx, selector.GetProperty("exclude"))).ToArray();
+            case "sel.filter":
+                return Select(game, ctx, selector.GetProperty("of"))
+                    .Where(id => MatchesUnit(game.Entities[id], selector)).ToArray();
             case "sel.adjacent":
             case "sel.opposite":
                 foreach (var origin in Select(game, ctx, selector.GetProperty("of")))
@@ -111,6 +136,8 @@ public sealed class Effects
                 return condition.GetProperty("of").EnumerateArray().All(part => Condition(game, ctx, part));
             case "cond.gt":
                 return Number(ctx, condition.GetProperty("l")) > Number(ctx, condition.GetProperty("r"));
+            case "cond.exists":
+                return Select(game, ctx, condition.GetProperty("of")).Length != 0;
             case "cond.has_flag":
             case "cond.is_kind":
                 var selected = Select(game, ctx, condition.GetProperty("of"));
@@ -153,9 +180,36 @@ public sealed class Effects
     {
         var unit = game.Entities[id];
         if (!HasScript(unit, "play", out var actions)) return true;
-        if (actions.GetArrayLength() == 1 && Text(actions[0], "op") == "act.summon" &&
-            !game.Slots[unit.Owner].Contains(null)) return false;
+        if (SummonBlocked(game, unit, actions)) return false;
         return !HasScript(unit, "target", out var target) || Targets(game, new Context(id), target, actions).Length > 0;
+    }
+
+    private static bool SummonBlocked(GameMatch game, Entity unit, JsonElement actions) =>
+        actions.GetArrayLength() == 1 && Text(actions[0], "op") == "act.summon" &&
+        !game.Slots[unit.Owner].Contains(null);
+
+    // A group hit declares its entire domain directly as its action target.
+    private static bool GroupTarget(JsonElement actions, JsonElement target) =>
+        actions[0].TryGetProperty("target", out var group) && JsonElement.DeepEquals(group, target);
+
+    private static JsonArray Branches(JsonElement branches) =>
+        new(branches.EnumerateArray().Select(branch => (JsonNode?)Text(branch, "id")).ToArray());
+
+    internal static JsonArray? SkillOptions(GameMatch game, Entity hero, JsonElement skill)
+    {
+        if (skill.TryGetProperty("chooseOne", out var branches)) return Branches(branches);
+        var actions = skill.GetProperty("play");
+        if (SummonBlocked(game, hero, actions)) return [];
+        if (!skill.TryGetProperty("target", out var target)) return null;
+        var choices = Targets(game, new Context(hero.Id), target, actions);
+        return choices.Length > 0 && GroupTarget(actions, target) ? null : Choices(choices);
+    }
+
+    internal void UseSkill(GameMatch game, Entity hero, JsonElement skill, JsonNode? choice)
+    {
+        if (skill.TryGetProperty("chooseOne", out var branches))
+            skill = branches.EnumerateArray().Single(b => Text(b, "id") == choice!.GetValue<string>());
+        Run(game, new Context(hero.Id, skill.TryGetProperty("target", out _) ? (int?)choice : null), skill.GetProperty("play"));
     }
 
     private void Ask(GameMatch game, Continuation state, JsonArray options)
@@ -181,9 +235,7 @@ public sealed class Effects
         var ctx = new Context(id);
         if (HasScript(unit, "chooseOne", out var branches))
         {
-            var options = new JsonArray();
-            foreach (var branch in branches.EnumerateArray()) options.Add(Text(branch, "id"));
-            Ask(game, new(ctx, Input.Branch, branches, 0), options);
+            Ask(game, new(ctx, Input.Branch, branches, 0), Branches(branches));
             return;
         }
         if (!HasScript(unit, "play", out var actions)) return;
@@ -191,8 +243,7 @@ public sealed class Effects
         {
             var choices = Targets(game, ctx, target, actions);
             if (choices.Length == 0) return;
-            // A group hit declares its entire domain directly as its action target.
-            if (!actions[0].TryGetProperty("target", out var group) || !JsonElement.DeepEquals(group, target))
+            if (!GroupTarget(actions, target))
             {
                 Ask(game, new(ctx, Input.Target, actions, 0), Choices(choices));
                 return;
@@ -305,6 +356,8 @@ public sealed class Effects
                     game.EventLog.Add(new JsonObject { ["name"] = "destroyed", ["source"] = ctx.Source, ["target"] = id });
                     break;
                 case "act.buff":
+                    // A queued reaction cannot grant a fallen attacker a growth bonus.
+                    if (unit.Slot == null) break;
                     var key = Text(action, "ench");
                     var duration = Text(GameMatch.Enchantments.GetProperty(key), "duration");
                     unit.Enchantments.Add(new Attached(key, ctx.Source, duration));
@@ -324,9 +377,14 @@ public sealed class Effects
                     game.EventLog.Add(new JsonObject { ["name"] = "silenced", ["source"] = ctx.Source, ["target"] = id });
                     break;
                 case "act.set_flag":
-                    SetFlag(unit, Text(action, "flag"), action.GetProperty("value").GetBoolean());
-                    if (Text(action, "flag") == "stunned" && unit.Flags.Contains("stunned"))
+                    string flag = Text(action, "flag");
+                    bool hadFlag = unit.Flags.Contains(flag);
+                    SetFlag(unit, flag, action.GetProperty("value").GetBoolean());
+                    if (flag == "stunned" && !hadFlag && unit.Flags.Contains(flag))
+                    {
                         game.EventLog.Add(new JsonObject { ["name"] = "stunned", ["source"] = ctx.Source, ["target"] = id });
+                        Event(game, "stunned", id);
+                    }
                     break;
                 case "act.set_tag":
                     var tag = Text(action, "tag");
@@ -378,20 +436,8 @@ public sealed class Effects
         game.Slots[b.Owner][fromA] = b.Id;
         a.Slot = fromB;
         b.Slot = fromA;
-        game.EventLog.Add(new JsonObject
-        {
-            ["name"] = "unit_moved",
-            ["target"] = a.Id,
-            ["fromSlot"] = fromA,
-            ["toSlot"] = fromB
-        });
-        game.EventLog.Add(new JsonObject
-        {
-            ["name"] = "unit_moved",
-            ["target"] = b.Id,
-            ["fromSlot"] = fromB,
-            ["toSlot"] = fromA
-        });
+        game.Moved(a, fromA);
+        game.Moved(b, fromB);
     }
 
     private static void SetFlag(Entity unit, string flag, bool value)
@@ -447,7 +493,7 @@ public sealed class Effects
             game.Damage(hit.Attacker, game.Players[target.Owner].BaseId, overflow, overflowFrom: target.Id);
     }
 
-    private static IEnumerable<Reaction> Triggers(GameMatch game, string name, Strike? hit = null)
+    private static IEnumerable<Reaction> Triggers(GameMatch game, string name, Strike? hit = null, int? target = null)
     {
         var active = game.Phase == "actions" ? game.Priority : game.Initiative;
         foreach (var side in new[] { active, 1 - active })
@@ -459,7 +505,8 @@ public sealed class Effects
                 foreach (var trigger in triggers.EnumerateArray())
                 {
                     if (Text(trigger, "on") != name) continue;
-                    var ctx = new Context(id, Hit: hit, HitSlot: hit == null ? null : game.Entities[hit.Target].Slot);
+                    var ctx = new Context(id, Hit: hit, HitSlot: hit == null ? null : game.Entities[hit.Target].Slot,
+                        EventTarget: target);
                     if (Matches(game, ctx, trigger))
                         yield return new Reaction(ctx, trigger.GetProperty("do"));
                 }
@@ -488,17 +535,30 @@ public sealed class Effects
         foreach (var reaction in queue)
         {
             if (game.Winner != null) break;
-            Run(game, reaction.Context, reaction.Actions);
+            React(game, reaction);
         }
     }
 
-    public void Event(GameMatch game, string name)
+    private void React(GameMatch game, Reaction reaction)
     {
-        foreach (var reaction in Triggers(game, name).ToArray())
+        var source = game.Entities[reaction.Context.Source];
+        int start = game.EventLog.Count;
+        Run(game, reaction.Context, reaction.Actions);
+        // Do not announce a passive when there was nothing to heal, buff or draw.
+        if (game.EventLog.Count > start && GameMatch.HeroColors.ContainsKey(source.CardId))
+            game.EventLog.Insert(start, new JsonObject
+            {
+                ["name"] = "skill_triggered", ["source"] = source.Id, ["cardId"] = source.CardId
+            });
+    }
+
+    public void Event(GameMatch game, string name, int? target = null)
+    {
+        foreach (var reaction in Triggers(game, name, target: target).ToArray())
         {
             // A faster combat-start effect can remove a later trigger's source.
             if (game.Entities[reaction.Context.Source].Slot == null) continue;
-            Run(game, reaction.Context, reaction.Actions);
+            React(game, reaction);
             if (game.Winner != null) return;
         }
     }

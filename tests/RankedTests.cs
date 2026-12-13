@@ -97,13 +97,22 @@ internal static partial class SessionTests
         a.Session.ConnectRanked(sun, directory);
         Wait(() => a.Count > 2 && b.Session.CanSubmit);
         Check((bool)a.View["deployed"]![a.Seat]! && a.Session.CanSubmit, "resume by saved identity");
+        b.Session.Submit(MatchBot.Fallback(b.View, b.Legal));
+        Wait(() => (string?)a.View["phase"] == "actions" && (string?)b.View["phase"] == "actions");
+        var first = a.MyTurn ? a : b;
+        var skill = first.Legal["actions"]!.AsArray().First(row => (string?)row!["t"] == "use_skill")!["intent"]!;
+        string hero = skill["hero"]!.ToString();
+        first.Session.Submit(skill.AsObject());
+        Wait(() => (bool?)a.View["entities"]![hero]!["skillUsed"] == true &&
+            (bool?)b.View["entities"]![hero]!["skillUsed"] == true);
         // The server closes only this socket for an oversized frame. Keep the
         // game client alive to exercise its actual automatic reconnect loop.
         int beforeDrop = b.Count;
         b.Client.Send(new() { ["padding"] = new string('x', 4096) });
         Wait(() => !a.Session.CanSubmit && !b.Session.CanSubmit);
         Wait(() => a.Session.CanSubmit && b.Session.CanSubmit && b.Count > beforeDrop);
-        Check((bool)a.View["deployed"]![a.Seat]!, "automatic reconnect retained the submitted deployment");
+        Check((bool)a.View["deployed"]![a.Seat]! && (bool)b.View["entities"]![hero]!["skillUsed"]!,
+            "automatic reconnect retained deployment and the used skill");
         var bot = new MatchBot();
         for (int i = 0; i < 512 && a.View["winner"] == null; i++)
         {

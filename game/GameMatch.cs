@@ -45,6 +45,12 @@ public sealed partial class GameMatch
                 if (ShiftError(seat, ally, dest) is string invalid) return Fail(invalid);
                 Shift(ally, dest);
                 break;
+            case "use_skill":
+                if (ActionError(seat) is string skillError) return Fail(skillError);
+                if (Number(intent["hero"]) is not int hero || !Entities.TryGetValue(hero, out var caster))
+                    return Fail("unknown_entity");
+                if (UseSkill(seat, caster, intent["chosen"]) is string failure) return Fail(failure);
+                break;
             case "pass":
                 if (ActionError(seat) is string passError) return Fail(passError);
                 Pass(seat);
@@ -105,6 +111,39 @@ public sealed partial class GameMatch
         Deaths(); // Recompute positional auras before handing over.
     }
 
+    // Null options mean an immediate effect. An empty list means there is no legal use.
+    private string? SkillError(int seat, Entity hero, out JsonArray? options)
+    {
+        options = null;
+        if (hero.Owner != seat || hero.Slot == null || hero.IsDead) return "wrong_zone";
+        if (!ActiveSkills.TryGetValue(hero.CardId, out var skill)) return "not_hero";
+        if (hero.Flags.Contains("silenced")) return "silenced";
+        if (hero.Flags.Contains("stunned")) return "stunned";
+        if (hero.SkillUsed) return "skill_used";
+        if (Players[seat].Crystals < skill.GetProperty("cost").GetInt32()) return "not_enough_crystals";
+        options = Effects.SkillOptions(this, hero, skill);
+        return options is { Count: 0 } ? "no_target" : null;
+    }
+
+    // Aiming is local. Validate the entire choice before spending crystals or passing priority.
+    private string? UseSkill(int seat, Entity hero, JsonNode? choice)
+    {
+        if (SkillError(seat, hero, out var options) is string reason) return reason;
+        var selected = options?.FirstOrDefault(option => JsonNode.DeepEquals(option, choice));
+        if (options == null ? choice != null : selected == null) return "invalid_choice";
+        var skill = ActiveSkills[hero.CardId];
+        bool quick = skill.TryGetProperty("quick", out var speed) && speed.GetBoolean();
+        TakeAction(seat, "use_skill", skill.GetProperty("cost").GetInt32(), quick);
+        hero.SkillUsed = true;
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "skill_used", ["player"] = Players[seat].BaseId, ["source"] = hero.Id,
+            ["cardId"] = hero.CardId, ["chosen"] = selected?.DeepClone(), ["quick"] = quick
+        });
+        Effects.UseSkill(this, hero, skill, selected);
+        return null;
+    }
+
     // Both Legal() and Submit() use the effective cost and the colors of living heroes.
     private string? CardError(Entity unit, int slot, out string[] missing)
     {
@@ -151,7 +190,10 @@ public sealed partial class GameMatch
         ConsecutivePasses = 0;
         Priority = Initiative;
         foreach (var unit in Entities.Values)
+        {
+            unit.SkillUsed = false;
             if (unit.Slot != null) unit.ArmorSpent = 0;
+        }
 
         int[] order = [Initiative, 1 - Initiative];
         var c = Rules["crystals"]!;

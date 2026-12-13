@@ -5,7 +5,8 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane, string Label)
+    private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane, string Label,
+        Reinforcement? Summon = null)
     {
         public float End => Begin + Span;
         public float Progress(float time) => Clamp((time - Begin) / Span);
@@ -25,7 +26,7 @@ public partial class Front
         "hero_deployed" => Sound.Deploy,
         "unit_summoned" => Sound.Summon,
         "unit_moved" or "direction_changed" => Sound.Move,
-        "card_played" => Sound.Cast,
+        "card_played" or "skill_used" => Sound.Cast,
         "bolt" => Sound.Bolt,
         "struck" => Sound.Strike,
         "damaged" => (string?)Entity(cue.Id)?["cardId"] == "__base" ? Sound.Base : Sound.Hit,
@@ -114,8 +115,10 @@ public partial class Front
                 string label = e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? "穿刺" :
                     kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.Enchantments.TryGetProperty(ench, out _)
                         ? BuffLabel(ench) : "";
+                var summon = kind == "unit_summoned" && e["attack"] != null
+                    ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
-                    (int?)e["amount"] ?? (int?)e["to"] ?? 0, (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label);
+                    (int?)e["amount"] ?? (int?)e["to"] ?? 0, (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label, summon);
                 _cues.Add(cue);
                 if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
                 _duration = Math.Max(_duration, cue.End);
@@ -131,12 +134,27 @@ public partial class Front
                     // A post-combat summon can occupy a slot just vacated by a casualty.
                     afterCombat = _duration;
                     break;
+                case "skill_used":
+                    var owner = _library.Heroes[(string)e["cardId"]!];
+                    _quick = (bool?)e["quick"] == true;
+                    _action = $"{owner.Hero.Name}   ·   {owner.Active.Name}    {owner.Active.Text}";
+                    caster = source;
+                    Add(0, .68f);
+                    reveal = impact = .14f;
+                    break;
+                case "skill_triggered":
+                    // Simultaneous hits can invoke the same passive several times.
+                    float begin = Math.Max(afterCombat, Math.Max(impact, reveal));
+                    if (!_cues.Any(c => c.Kind == kind && c.Source == source && c.End > begin))
+                        Add(begin, .58f);
+                    break;
                 case "struck":
                     if (beforeStrikes)
                     {
                         strike = Math.Max(.12f, _duration);
                         beforeStrikes = false;
                     }
+                    else if (strike == 0) strike = reveal;
                     Add(strike, .39f);
                     impact = strike + .19f;
                     strike += .085f;
@@ -339,6 +357,10 @@ public partial class Front
             float t = cue.Progress(_elapsed);
             switch (cue.Kind)
             {
+                case "skill_used":
+                case "skill_triggered":
+                    SkillFlash(cue, t);
+                    break;
                 case "struck":
                     var from = Site(cue.Source);
                     var to = Site(cue.Id);
@@ -387,6 +409,23 @@ public partial class Front
         foreach (var cue in _cues)
             if (cue.Impact && _elapsed >= cue.Begin && _elapsed < cue.End)
                 ImpactLabel(cue, cue.Progress(_elapsed));
+    }
+
+    private void SkillFlash(Cue cue, float t)
+    {
+        var profile = _library.Heroes[Face(cue.Source).Id];
+        bool active = cue.Kind == "skill_used";
+        var name = active ? profile.Active.Name : profile.Passive.Name;
+        var p = Site(cue.Source);
+        var hue = active ? Aqua : Gold;
+        float a = Math.Min(Clamp(t * 9), Clamp((1 - t) * 4));
+        Glow(p, 211, 238, Alpha(profile.Hero.Tint, .4f * a));
+        Panel(Center(p, new(126, 177)).Grow(12 * Ease(t)), default, Alpha(hue, a), 14, 2);
+        bool sameCaster = !active && _cues.Any(c => c.Kind == "skill_used" && c.Source == cue.Source && c.End > cue.Begin);
+        var label = p + Vector2.Down * ((sameCaster ? 15 : 51) - 12 * Ease(t));
+        Panel(Center(label, new(105, 33)), Alpha(Ink, .96f * a), Alpha(hue, a));
+        Text(name, label.X, label.Y - 1, 20, Alpha(hue, a));
+        Spark(label + Vector2.Left * 51, 7 * a, Ivory);
     }
 
     private readonly record struct Flight(Vector2 Start, Vector2 End, float Arch, float Progress)
@@ -441,7 +480,8 @@ public partial class Front
             at = ArcPoint(start, dest, -26, Ease(t));
         }
         float zoom = (move || face.Hero && mine && !Watching ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
-        PaintCard(face, Center(at, slot.Size * zoom), unit["slot"] == null ? null : DisplayUnit(id), true);
+        PaintCard(face, Center(at, slot.Size * zoom), unit["slot"] == null ? null : DisplayUnit(id), true,
+            summon: cue.Summon);
         if (t > .46f)
         {
             float land = (t - .46f) / .54f;
@@ -455,10 +495,12 @@ public partial class Front
         // A summoned wolf can arrive, attack and die in a single snapshot.
         var dead = Before(cue.Id);
         bool spawned = dead?["cardId"] == null;
+        Reinforcement? summon = null;
         if (spawned)
         {
             var arrival = _cues.Find(c => c.Kind == "unit_summoned" && c.Id == cue.Id);
             if (arrival == null || _elapsed < arrival.End) return;
+            summon = arrival.Summon;
             dead = Entity(cue.Id);
         }
         if (dead?["cardId"] == null) return;
@@ -469,7 +511,7 @@ public partial class Front
         if (fade < .84f)
         {
             var collapse = Offset(ScaleAt(rect, 1 - fade * fade), 0, -47 * fade);
-            PaintCard(card, collapse, spawned ? null : DisplayUnit(cue.Id));
+            PaintCard(card, collapse, spawned ? null : DisplayUnit(cue.Id), summon: summon);
             Panel(collapse, Alpha(card.Tint, fade), default, 7);
         }
         if (t <= 0) return;

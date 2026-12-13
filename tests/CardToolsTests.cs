@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 92 && bundle["enchantments"]!.AsObject().Count == 10,
+        Check(bundle["cards"]!.AsObject().Count == 92 && bundle["enchantments"]!.AsObject().Count == 14,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -41,6 +41,22 @@ public static class CardToolsTests
             b["cards"]!["PF1_HERO_FROST"]!["data"]!["theme"]!.DeepClone());
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_HERO_RED");
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_R03");
+        static JsonObject Skills(JsonObject b, string hero) => b["cards"]!["PF1_HERO_" + hero]!["script"]!.AsObject();
+        Reject("active", (b, _, _) => Skills(b, "SUN").Remove("active"));
+        Reject("passive", (b, _, _) => Skills(b, "SUN").Remove("passive"));
+        Reject("不支持字段", (b, _, _) => Skills(b, "SUN")["third"] = new JsonObject());
+        Reject("不能同名", (b, _, _) => Skills(b, "SUN")["active"]!["name"] = "余烬");
+        Reject("技能费用", (b, _, _) => Skills(b, "FROST")["active"]!["cost"] = 0);
+        Reject("主动技能缺少动作", (b, _, _) => Skills(b, "MOON")["active"]!.AsObject().Remove("play"));
+        Reject("被动技能", (b, _, _) => Skills(b, "RED")["passive"]!["auras"]!.AsArray().Add(
+            Skills(b, "RED")["passive"]!["auras"]![0]!.DeepClone()));
+        Reject("未知单位", (b, _, _) => Skills(b, "MOON")["passive"]!["auras"]![0]!["affects"]!["card"] = "UNKNOWN");
+        Reject("递归触发", (b, _, _) =>
+            Skills(b, "BLUE")["passive"]!["triggers"]![0]!["do"]![0]!["op"] = "act.shift");
+        Reject("事件引用", (b, _, _) =>
+            Skills(b, "BLUE")["passive"]!["triggers"]![0]!["do"]![0]!["target"]!["field"] = "source");
+        Reject("二次选目标", (b, _, _) =>
+            Skills(b, "BLUE")["active"]!["play"]![0] = b["cards"]!["PF1_B01"]!["script"]!["play"]![0]!.DeepClone());
         Reject("5 位英雄", (b, _, d) =>
         {
             var cards = b["cards"]!.AsObject();

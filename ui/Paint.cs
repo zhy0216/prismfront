@@ -156,7 +156,8 @@ public partial class Front
         }
     }
 
-    private void PaintCard(Card c, Rect2 b, JsonNode? entity = null, bool lit = false, bool faded = false, int? attack = null)
+    private void PaintCard(Card c, Rect2 b, JsonNode? entity = null, bool lit = false, bool faded = false,
+        Reinforcement? summon = null)
     {
         Color hue = c.Tint;
         float w = b.Size.X, x = b.GetCenter().X;
@@ -210,11 +211,11 @@ public partial class Front
         if (!c.Spell)
         {
             DrawLine(new(x - w * .22f, statsY), new(x + w * .22f, statsY), Alpha(hue, .6f), 1);
-            int armor = (int?)entity?["tags"]?["armor"] ?? c.Armor;
+            int armor = summon?.Armor ?? (int?)entity?["tags"]?["armor"] ?? c.Armor;
             if (armor > 0) ArmorBadge(new(x, statsY), (int?)entity?["armorLeft"] ?? armor, k);
             else Diamond(new(x, statsY), 3 * k, hue, hue);
             int damage = (int?)entity?["damage"] ?? 0;
-            int atk = attack ?? (int?)entity?["tags"]?["atk"] ?? c.Attack;
+            int atk = summon?.Attack ?? (int?)entity?["tags"]?["atk"] ?? c.Attack;
             int hp = Math.Max(0, ((int?)entity?["tags"]?["health"] ?? c.Health) - damage);
             Badge(new(b.Position.X + 14 * k, statsY), atk, k, new("844919"), atk > c.Attack ? Aqua : Ivory);
             Badge(new(b.End.X - 14 * k, statsY), hp, k, new("882f3c"), damage > 0 ? new("ffd1bd") : Ivory);

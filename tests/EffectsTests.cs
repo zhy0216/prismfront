@@ -18,6 +18,7 @@ public static partial class EffectsTests
         DiagonalAttackCanBeSilenced();
         Breakthrough();
         HeroCards();
+        HeroSkills();
     }
 
     private static void Check(bool ok, string reason)
@@ -68,8 +69,8 @@ public static partial class EffectsTests
         game.Effects.Respond(game, b.Id);
         Check(a.Slot == 4 && b.Slot == 0 && b.PlayOrder == order, "swap preserves play order");
         Check(game.Slots[0][4] == a.Id && game.Slots[0][0] == b.Id, "swap updates both slots");
-        Check(game.EventLog.Count == 2 && game.EventLog.All(e => (string?)e?["name"] == "unit_moved"),
-            "swap emits two movement events");
+        Check(game.EventLog.Count(e => (string?)e?["name"] == "unit_moved") == 2 &&
+            a.ArmorLeft == 1 && b.ArmorLeft == 1, "swap moves and protects both allies exactly once");
     }
 
     private static void SpellsUseTheirActualTargetDomains()
@@ -129,8 +130,8 @@ public static partial class EffectsTests
         var other = Place(game, "G01", 0, 5);
         var stag = Place(game, "G04", 0, 4);
         Check(stag.Tags["atk"] == 4 && hero.Tags["atk"] == 6 && hero.Tags["health"] == 5
-            && other.Tags["atk"] == 3 && other.Tags["health"] == 3 && healer.Tags["atk"] == 3,
-            "adjacent permanent buff covers allied heroes and minions only");
+            && other.Tags["atk"] == 3 && other.Tags["health"] == 3 && healer.Tags["atk"] == 4 &&
+            healer.Enchantments.Count == 0, "the distant healer has only the khan's cheap minion aura");
         Cast(game, "B01", brute.Id, hero.Id);
         game.Effects.Expire(game, "end_of_round");
         Check(hero.Tags["health"] == 5 && hero.Damage == 1 && brute.Tags["atk"] == 4,

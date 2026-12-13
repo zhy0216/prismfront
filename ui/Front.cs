@@ -24,7 +24,7 @@ public partial class Front : Control
     private bool _confirm, _handover;
     private Vector2 _pointer;
     private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
-        bool DeckDrag = false, bool ColorLocked = false);
+        bool DeckDrag = false, bool ColorLocked = false, bool Skill = false);
     private readonly List<Hit> _hits = [];
     private Hit? _pressed;
     private Vector2 _pressPoint;
@@ -198,7 +198,7 @@ public partial class Front : Control
         var hit = At(_pointer);
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
-            if (_drag || _pendingCopy != null || _selected != 0 || _detail != null || _selectMover) Back();
+            if (_drag || _pendingCopy != null || _selected != 0 || _detail != null || _selectMover || _skillPrompt != null) Back();
             else if (hit?.Card is { } card)
             {
                 _detail = card;
@@ -240,7 +240,7 @@ public partial class Front : Control
             pressed.Click();
             if (pressed.Card != null)
             {
-                if (_page != Page.Match || pressed.Source > 0 || _detail != null) _audio.Play(Sound.Pick);
+                if (!pressed.Skill && (_page != Page.Match || pressed.Source > 0 || _detail != null)) _audio.Play(Sound.Pick);
             }
             else if (pressed.Click != Back && pressed.Slot < 0) _audio.Play(Sound.Click);
         }
@@ -268,6 +268,7 @@ public partial class Front : Control
         if (_detail != null) _detail = null;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
         else if (_pendingCopy != null) { _pendingCopy = null; _pressed = null; _hits.Clear(); }
+        else if (_skillPrompt != null) { _skillPrompt = null; _pressed = null; _hits.Clear(); }
         else if (_drag || _selected != 0 || _selectMover)
         {
             _selected = 0;
