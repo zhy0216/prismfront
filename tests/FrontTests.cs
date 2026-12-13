@@ -17,6 +17,16 @@ public partial class Front
 
     private static void VerifyAssets()
     {
+        foreach (string name in new[] { "citadel", "arena" })
+        {
+            var music = GD.Load<AudioStreamOggVorbis>($"res://assets/audio/{name}.ogg");
+            Check(music.Loop && music.GetLength() > 0, $"looping music {name}");
+        }
+        foreach (string name in Enum.GetNames<Sound>())
+        {
+            var clip = GD.Load<AudioStreamWav>($"res://assets/audio/sfx/{name.ToLowerInvariant()}.wav");
+            Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
+        }
         var cards = new CardLibrary();
         foreach (var card in cards.All.Values)
             if (card.Region.Size.X != card.Region.Size.Y || card.Region.Size.X <= 0)
@@ -44,7 +54,7 @@ public partial class Front
             if (_steps!.MoveNext()) return;
             GD.Print("UI_TESTS_OK");
             _testing = false;
-            GetTree().Quit();
+            QuitGame();
         }
         catch (Exception ex)
         {
@@ -78,6 +88,35 @@ public partial class Front
     private static void Check(bool valid, string label)
     {
         if (!valid) throw new InvalidOperationException("UI " + label);
+    }
+
+    private IEnumerable<int> ExerciseAudio()
+    {
+        var music = GetNode<AudioStreamPlayer>("Citadel");
+        var effects = GetNode<AudioStreamPlayer>("Effects");
+        Check(music.Playing && !GetNode<AudioStreamPlayer>("Arena").Playing, "home music");
+        Click(1192, 830);
+        Click(1440, 830);
+        Check(_audio.MusicLevel == 4 && _audio.EffectsLevel == 6 && effects.Playing, "volume bars");
+        Click(1098, 830);
+        for (int i = 0; i < 8; i++) yield return 0;
+        Check(!music.Playing && effects.Playing, "mute music only");
+        _Input(new InputEventKey { Keycode = Key.F8, Pressed = true });
+        Check(!effects.Playing, "stop active effects on mute");
+        var parent = new Node();
+        AddChild(parent);
+        var restored = new GameAudio(parent, Path.Combine(_testFolder!.FullName, "audio.cfg"));
+        Check(restored.MusicLevel == 0 && restored.EffectsLevel == 0, "persist mute");
+        restored.ToggleMusic();
+        restored.ToggleEffects();
+        Check(restored.MusicLevel == 4 && restored.EffectsLevel == 6, "persist levels");
+        parent.QueueFree();
+        _Input(new InputEventKey { Keycode = Key.F7, Pressed = true });
+        Click(1322, 830);
+        yield return 0;
+        Check(music.Playing && effects.Playing && _audio.MusicLevel == 4 && _audio.EffectsLevel == 6, "unmute");
+        Click(1216, 830);
+        Click(1464, 830);
     }
 
     private IEnumerable<int> ExerciseDeckEditor()
@@ -208,10 +247,13 @@ public partial class Front
             "storm projects at each enemy, ward prevents one hit");
         Advance(shield.Begin - .09f);
         yield return 0;
+        Check(_sounds.UnorderedItems.Any(s => s.Element == Sound.Shield && s.Priority == shield.Begin),
+            "shield sound waits for impact");
         Check(DisplayUnit(ward.Id)["flags"]!["divine_shield"] != null, "shield stays until impact");
         Capture("storm");
         Advance(.22f);
         yield return 0;
+        Check(!_sounds.UnorderedItems.Any(s => s.Element == Sound.Shield), "shield sound consumed at impact");
         Check(DisplayUnit(ward.Id)["flags"]!["divine_shield"] == null, "shield breaks at impact");
         Capture("shield");
         Advance(3);
@@ -239,6 +281,7 @@ public partial class Front
     {
         while (Age < 1.1f) yield return 0;
         Capture("home");
+        foreach (int step in ExerciseAudio()) yield return step;
         Click(517, 772);
         while (Age < .5f) yield return 0;
         Check(_page == Page.Guide, "guide");
@@ -269,6 +312,8 @@ public partial class Front
         Click(320, 441);
         while (Age < 1) yield return 0;
         Check(_page == Page.Match && Required == 2, "initial deployment");
+        Check(GetNode<AudioStreamPlayer>("Arena").Playing && !GetNode<AudioStreamPlayer>("Citadel").Playing,
+            "match music after crossfade");
         Capture("deploy");
         Click(101, 766, Lane(true, 1).GetCenter());
         yield return 0;

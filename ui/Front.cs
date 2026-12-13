@@ -8,6 +8,7 @@ public partial class Front : Control
     private enum Page { Home, Guide, Gallery, DeckEditor, Replays, Online, Waiting, Match }
     private Page _page;
     private CardLibrary _library = null!;
+    private GameAudio _audio = null!;
     private MatchSession _session = null!;
     private LineEdit _address = null!;
     private string _mode = "", _notice = "";
@@ -81,6 +82,9 @@ public partial class Front : Control
             AddChild(_address);
             _deckIndex = Math.Max(0, Array.IndexOf(Presets, Arg("preset")));
             SetupDecks(command == "ui-test" ? TestDeckDirectory() : ProjectSettings.GlobalizePath("user://decks"));
+            _audio = new(this, _testFolder == null ? "user://audio.cfg" : Path.Combine(_testFolder.FullName, "audio.cfg"));
+            GetTree().AutoAcceptQuit = false;
+            GetWindow().CloseRequested += QuitGame;
             int.TryParse(Arg("seed"), out _seed);
             LoadReplays();
             switch (command)
@@ -110,6 +114,14 @@ public partial class Front : Control
     }
 
     private string Arg(string key) => _args.FirstOrDefault(x => x.StartsWith($"--{key}="))?[(key.Length + 3)..] ?? "";
+
+    private void QuitGame()
+    {
+        // Give the audio thread a mixing cycle to release active streams before teardown.
+        _audio.Stop();
+        ProcessMode = ProcessModeEnum.Disabled;
+        GetTree().CreateTimer(.12).Timeout += () => GetTree().Quit();
+    }
 
     private void Go(Page page)
     {
@@ -156,6 +168,7 @@ public partial class Front : Control
         _clock += dt;
         _hoverTime += dt;
         if (_page == Page.Match) Advance(dt);
+        _audio.Update(dt, _page == Page.Match, _page == Page.Match && !Busy && View["winner"] != null);
         if (_testing) RunUiTest();
         QueueRedraw();
     }
@@ -169,8 +182,9 @@ public partial class Front : Control
             if (At(mouse.Position)?.Card != At(_pointer)?.Card) _hoverTime = 0;
             _pointer = mouse.Position;
         }
-        if (ev is InputEventMouseMotion && _pressed?.Source > 0 && _pointer.DistanceTo(_pressPoint) > 9)
+        if (ev is InputEventMouseMotion && !_drag && _pressed?.Source > 0 && _pointer.DistanceTo(_pressPoint) > 9)
         {
+            _audio.Play(Sound.Pick);
             _drag = true;
             _selectMover = false;
             _selected = _pressed.Source;
@@ -180,7 +194,11 @@ public partial class Front : Control
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
             if (_selected != 0 || _detail != null || _selectMover) Back();
-            else if (hit?.Card is { } card) _detail = card;
+            else if (hit?.Card is { } card)
+            {
+                _detail = card;
+                _audio.Play(Sound.Pick);
+            }
             return;
         }
         if (b.ButtonIndex != MouseButton.Left) return;
@@ -198,14 +216,32 @@ public partial class Front : Control
             _drag = false;
             if (hit?.Slot >= 0 && _selected > 0 && !Face(_selected).Spell) Place(hit.Slot);
             else if (_selected > 0 && Face(_selected).Spell && _pointer.Y < 625) Play(_selected, 0);
-            else _selected = 0;
+            else
+            {
+                _selected = 0;
+                _audio.Play(Sound.Back);
+            }
         }
-        else if (pressed != null && pressed.Box.HasPoint(_pointer)) pressed.Click?.Invoke();
+        else if (pressed?.Click != null && pressed.Box.HasPoint(_pointer))
+        {
+            pressed.Click();
+            if (pressed.Card != null)
+            {
+                if (_page != Page.Match || pressed.Source > 0 || _detail != null) _audio.Play(Sound.Pick);
+            }
+            else if (pressed.Click != Back && pressed.Slot < 0) _audio.Play(Sound.Click);
+        }
     }
 
     public override void _Input(InputEvent ev)
     {
-        if (ev is not InputEventKey { Pressed: true, Echo: false } k) return;
+        if (_audio == null || ev is not InputEventKey { Pressed: true, Echo: false } k) return;
+        if (k.Keycode == Key.F7) _audio.ToggleMusic();
+        if (k.Keycode == Key.F8)
+        {
+            _audio.ToggleEffects();
+            _audio.Play(Sound.Click);
+        }
         if (k.Keycode == Key.Escape) Back();
         if (k.Keycode == Key.Space && _page == Page.Match && !_confirm && !_handover && _detail == null)
             PrimaryAction();
@@ -222,6 +258,7 @@ public partial class Front : Control
         else if (_selected != 0 || _selectMover) { _selected = 0; _selectMover = _drag = false; _pressed = null; }
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = !_confirm;
         else Go(Page.Home);
+        _audio.Play(Sound.Back);
     }
 
     public override void _Draw()

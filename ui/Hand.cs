@@ -65,7 +65,11 @@ public partial class Front
                 }
                 _hits.Add(new(rect.Merge(b), () =>
                 {
-                    if (placed) _draft.Remove(_draft.First(p => p.Value == id).Key);
+                    if (placed)
+                    {
+                        _draft.Remove(_draft.First(p => p.Value == id).Key);
+                        _audio.Play(Sound.Back);
+                    }
                     else if (Watching || hero && !enabled) _detail = card;
                     else SelectCard(id, enabled);
                 }, card, enabled ? id : 0));
@@ -133,6 +137,7 @@ public partial class Front
         _hits.Clear();
         DrawRect(ScreenRect, Alpha(Shadow, .81f));
         Panel(new(421, 251, 758, 396), Ink, Gold, 25, 2);
+        AudioControls(800, 700);
         if (_confirm)
         {
             Text("暂离战线", 800, 333, 38, Ivory);

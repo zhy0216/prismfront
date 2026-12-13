@@ -37,6 +37,8 @@ public partial class Front
         _action = "";
         _draft.Clear();
         _cues.Clear();
+        _sounds.Clear();
+        _audio.StopEffects();
         _duration = 0;
     }
 
@@ -51,6 +53,7 @@ public partial class Front
     {
         if (_handover) return;
         _elapsed += dt;
+        PlayDueSounds();
         if (Busy) return;
         if (!_pending.TryDequeue(out var next))
         {
@@ -95,6 +98,7 @@ public partial class Front
         _selectMover = false;
         if (!enabled)
         {
+            _audio.Play(Sound.Invalid);
             string? reason = (string?)Option(id)?["reason"];
             Notify(reason switch
             {
@@ -122,15 +126,25 @@ public partial class Front
     {
         if (!Accepts(slot))
         {
-            if (Moving) Notify("只能调遣至相邻空位");
+            if (Moving)
+            {
+                _audio.Play(Sound.Invalid);
+                Notify("只能调遣至相邻空位");
+            }
             return;
         }
-        if (_draft.Remove(slot)) { _selected = 0; return; }
+        if (_draft.Remove(slot))
+        {
+            _selected = 0;
+            _audio.Play(Sound.Back);
+            return;
+        }
         if (_selected == 0) return;
         if (Deploying)
         {
             if (_draft.Count >= Required || _draft.ContainsValue(_selected)) return;
             _draft[slot] = _selected;
+            _audio.Play(Sound.Place);
             _selected = 0;
         }
         else if (Moving)

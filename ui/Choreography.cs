@@ -13,11 +13,42 @@ public partial class Front
             or "stunned" or "destroyed" or "shield_broken";
     }
     private readonly List<Cue> _cues = [];
+    private readonly PriorityQueue<Sound, float> _sounds = new();
     private float _elapsed, _duration;
     private bool _combat;
     private bool Busy => _elapsed < _duration;
     private bool ResolvingCombat => _combat && Busy && !_cues.Any(c => c.Kind == "round_began" && _elapsed >= c.Begin);
     private JsonNode? Before(int id) => _previous?.View["entities"]?[id.ToString()];
+
+    private Sound? CueSound(Cue cue) => cue.Kind switch
+    {
+        "hero_deployed" => Sound.Deploy,
+        "unit_summoned" => Sound.Summon,
+        "unit_moved" or "direction_changed" => Sound.Move,
+        "card_played" => Sound.Cast,
+        "bolt" => Sound.Bolt,
+        "struck" => Sound.Strike,
+        "damaged" => (string?)Entity(cue.Id)?["cardId"] == "__base" ? Sound.Base : Sound.Hit,
+        "shield_broken" => Sound.Shield,
+        "healed" => Sound.Heal,
+        "buffed" => Sound.Buff,
+        "silenced" or "stunned" or "destroyed" => Sound.Curse,
+        "unit_died" => Sound.Death,
+        "hero_died" => Sound.Return,
+        "card_drawn" => Sound.Deal,
+        "round_began" => Sound.Round,
+        _ => null
+    };
+
+    // Drain even on the last frame of a batch. A handover freezes the same clock as the animation.
+    private void PlayDueSounds()
+    {
+        while (_sounds.TryPeek(out var sound, out float begin) && begin <= _elapsed)
+        {
+            _sounds.Dequeue();
+            _audio.Play(sound);
+        }
+    }
 
     // A snapshot already contains all damage. Reveal each hit when the beam lands.
     private int DisplayHealth(int id)
@@ -47,6 +78,7 @@ public partial class Front
         _cues.Clear();
         _elapsed = _duration = 0;
         _combat = false;
+        if (_previous == null && !Watching) _sounds.Enqueue(Sound.Deal, 0);
         float strike = 0, impact = 0, reveal = 0, draw = 0;
         int caster = (int?)_previous?.View["pendingInput"]?["source"] ?? 0;
         // Keep the public card visible across multi-step target selections.
@@ -63,6 +95,7 @@ public partial class Front
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
                     (int?)e["amount"] ?? (int?)e["to"] ?? 0, (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1);
                 _cues.Add(cue);
+                if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
                 _duration = Math.Max(_duration, cue.End);
                 return cue;
             }
@@ -123,8 +156,14 @@ public partial class Front
                 case "round_began":
                     Add(impact + .31f, .56f);
                     break;
-                case "rejected": _action = "缺少同色英雄，出牌被拒绝"; break;
-                case "player_passed": _action = "已让过"; break;
+                case "rejected":
+                    _action = "缺少同色英雄，出牌被拒绝";
+                    _sounds.Enqueue(Sound.Invalid, 0);
+                    break;
+                case "player_passed":
+                    _action = "已让过";
+                    _sounds.Enqueue(Sound.Pass, 0);
+                    break;
                 case "action_taken" when (string?)e["kind"] == "shift": _action = "调遣"; break;
                 case "card_played":
                     Card card = _library.Get((string)e["cardId"]!);
@@ -137,6 +176,13 @@ public partial class Front
                     break;
             }
         }
+        if (View["winner"] is { } winner && _previous?.View["winner"] == null)
+        {
+            var result = winner.ToString() == "draw" ? Sound.Draw :
+                _mode == "hotseat" || (int)winner == Seat ? Sound.Victory : Sound.Defeat;
+            _sounds.Enqueue(result, _duration);
+        }
+        if (!_handover) PlayDueSounds();
     }
 
     private Rect2 Motion(int id, Rect2 box)

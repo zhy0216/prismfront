@@ -7,6 +7,7 @@ public partial class Front
 {
     private void Home()
     {
+        AudioControls(1290, 830);
         const int center = 352;
         float rise = 26 * (1 - Ease(Age / .9f));
         Rule(center, 145 + rise, 318);
@@ -207,6 +208,7 @@ public partial class Front
         if (_recording == null || Busy) return;
         if (++_index == _recording.Frames.Count)
         {
+            _audio.StopEffects();
             _index = 0;
             _current = null;
         }
