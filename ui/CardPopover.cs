@@ -1,0 +1,216 @@
+using Godot;
+
+namespace Prismfront;
+
+public partial class Front
+{
+    private sealed record CardPopover(Vector2 Origin, Rect2 Box)
+    {
+        // Include the gap between the card and its popover, even at low mouse speeds.
+        public bool Contains(Vector2 point) => Box.Grow(10).HasPoint(point);
+
+        // A diagonal path to the far end of the text can cross another card or a skill.
+        public bool OnPath(Vector2 point)
+        {
+            float edge = Origin.Y > Box.End.Y ? Box.End.Y : Box.Position.Y;
+            return Geometry2D.PointIsInsideTriangle(point, Origin, new(Box.Position.X, edge), new(Box.End.X, edge));
+        }
+    }
+
+    private sealed record Keyword(Rect2 Box, string Word, string Rule);
+    private static readonly Color KeywordColor = new("ffda91");
+    private readonly List<Keyword> _keywords = [];
+    private CardPopover? _popover;
+    private float _approachUntil;
+    private Keyword? _keyword;
+    private Vector2 _cursor;
+
+    // Keep the lifted hand and its forecast on the source while reading.
+    private Vector2 _pointer => _popover is { } panel && (panel.Contains(_cursor) || _clock < _approachUntil)
+        ? panel.Origin : _cursor;
+
+    private bool CardHoverInput(InputEventMouse mouse)
+    {
+        var previous = At(_pointer);
+        _cursor = mouse.Position;
+        if (_popover?.Contains(_cursor) == true) return true;
+        if (mouse is InputEventMouseMotion && _popover?.OnPath(_cursor) == true)
+        {
+            _approachUntil = _clock + .18f;
+            return true;
+        }
+        _approachUntil = 0;
+        if (mouse is InputEventMouseButton { Pressed: true })
+        {
+            _popover = null;
+            _hoverTime = 0;
+        }
+        else if (At(_cursor)?.Card != previous?.Card) _hoverTime = 0;
+        return false;
+    }
+
+    // Measure and paint the same runs so a fitted line still has exact hover targets.
+    private void RulesText(string text, float x, float y, int size, Color color, float width, bool centered = true)
+    {
+        if (text.Length == 0) return;
+        float Measure(string s) => _sans.GetStringSize(s, fontSize: size).X;
+        float length = Measure(text);
+        if (length > width) size = Math.Max(1, (int)(size * width / length));
+        if (centered) x -= Measure(text) / 2;
+        float baseline = Mathf.Round(y + (_sans.GetAscent(size) - _sans.GetDescent(size)) / 2);
+        void Run(string value, Color tint)
+        {
+            if (value.Length == 0) return;
+            DrawString(_sans, new(Mathf.Round(x), baseline), value, fontSize: size, modulate: tint);
+            x += Measure(value);
+        }
+
+        int start = 0;
+        foreach (var (index, word, rule) in CardKeywords.Find(text))
+        {
+            Run(text[start..index], color);
+            float span = Measure(word);
+            var box = new Rect2(x, y - size * .5f - 2, span, size + 5);
+            _keywords.Add(new(box, word, rule));
+            bool hover = box.HasPoint(_cursor);
+            if (hover) DrawRect(box, Alpha(Gold, .22f));
+            DrawRect(new(x + 1, Mathf.Round(box.End.Y + 1), span - 2, 1), Alpha(Gold, hover ? 1 : .7f));
+            Run(word, hover ? Colors.White : KeywordColor);
+            start = index + word.Length;
+        }
+        Run(text[start..], color);
+    }
+
+    private bool CanReadCard => !_drag && _pressed == null && _deckDialog == DeckDialog.None &&
+        _pendingCopy == null && _heroGrab == null && _deckScrollGrab == null && _page switch
+        {
+            Page.Match => !_handover && !_confirm && !_historyOpen && !Choosing && !MyPrompt && !Busy &&
+                (Watching || View["winner"] == null),
+            Page.Gallery => true,
+            Page.DeckEditor => _detail != null || !DeckPanel.HasPoint(_pointer),
+            _ => false
+        };
+
+    private void DrawCardHelp()
+    {
+        if (CanReadCard && At(_pointer) is { Card: not null } hit && (hit.Skill || _hoverTime > .22f))
+        {
+            _keywords.Clear();
+            _popover = DrawCardPopover(hit);
+        }
+        else _popover = null;
+
+        _keyword = _keywords.FindLast(k => k.Box.HasPoint(_cursor));
+        if (_keyword == null) return;
+        if (_popover == null) _hits.Add(new(_keyword.Box, null));
+        DrawKeyword(_keyword);
+    }
+
+    private Rect2 PopoverBox(Hit hit, float height)
+    {
+        const float width = 414, gap = 10;
+        var anchor = hit.Extension ?? hit.Box;
+        if (hit.Card == _detail)
+        {
+            // Leave the detail text visible. The gallery has room for both panels
+            // inside the artwork, opposite the end where the cursor entered.
+            if (_page == Page.Match)
+                return new(anchor.Position.X - width - gap, anchor.GetCenter().Y - height / 2, width, height);
+            float top = _popover?.Box.Position.Y ?? (_pointer.Y < anchor.GetCenter().Y
+                ? anchor.End.Y - height - 14 : anchor.Position.Y + 14);
+            return new(anchor.Position.X + 14, top, width, height);
+        }
+        float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
+        float y = anchor.Position.Y >= height + gap + 14 ? anchor.Position.Y - height - gap : anchor.End.Y + gap;
+        return new(x, Math.Clamp(y, 14, ScreenRect.End.Y - 14 - height), width, height);
+    }
+
+    private CardPopover DrawCardPopover(Hit hit)
+    {
+        var card = hit.Card!;
+        var unit = hit.Unit == 0 ? null : Entity(hit.Unit);
+        var flags = unit?["flags"];
+        var lines = new List<(string Text, Color Tint, int Size)>();
+        void Line(string text, Color tint, int size = 18)
+        {
+            if (text.Length > 0) lines.Add((text, tint, size));
+        }
+
+        if (!card.Spell)
+        {
+            int attack = (int?)unit?["tags"]?["atk"] ?? card.Attack;
+            int health = ((int?)unit?["tags"]?["health"] ?? card.Health) - ((int?)unit?["damage"] ?? 0);
+            int armor = (int?)unit?["tags"]?["armor"] ?? card.Armor;
+            string shield = unit == null ? $"{armor}" : $"{unit["armorLeft"]} / {armor}";
+            Line($"攻击 {attack}      生命 {health}" + (armor > 0 ? $"      护甲 {shield}" : ""), Steel, 16);
+        }
+        if (card.Hero && (_page != Page.Match || Legal["useSkill"] != null))
+        {
+            var profile = _library.Heroes[card.Id];
+            Line($"被动 · {profile.Passive.Name}", Cyan, 16);
+            Line(profile.Passive.Text, Bright);
+            Line($"主动 · {profile.Active.Name}    {profile.Active.Cost} 光晶    {profile.Active.Timing}", Cyan, 16);
+            Line(profile.Active.Text, Bright);
+            Line($"招牌卡 · {profile.Signature.Name}", Gold, 16);
+            if ((int?)unit?["skillCooldown"] is > 0 and int remaining)
+                Line(CooldownStatus(remaining), Gold, 16);
+            else if (hit.Skill) Line(SkillReason(SkillOption(hit.Unit)), Coral, 16);
+        }
+        else
+        {
+            Line(card.Text, Bright, 19);
+            string note = CardNote(card);
+            if (note.Length > 23 && note.IndexOfAny(['。', '，']) is > 0 and int split)
+            {
+                Line(note[..(split + 1)], Muted, 16);
+                Line(note[(split + 1)..], Muted, 16);
+            }
+            else Line(note, Muted, 16);
+            if (card.Support is { } support) Line(support.Rule, support.Tint, 16);
+        }
+        if ((bool?)flags?["silenced"] == true) Line("已沉默，原有能力失效。", Coral, 16);
+        if ((bool?)flags?["stunned"] == true) Line("已眩晕，无法出击、调遣或施放主动技能。", Coral, 16);
+        if ((bool?)flags?["divine_shield"] == true) Line("圣盾可抵挡一次伤害。", Steel, 16);
+        if ((bool?)flags?["taunt"] == true) Line("嘲讽会吸引正面和相邻两格的敌军。", Steel, 16);
+        if ((bool?)flags?["feeble"] == true) Line("羸弱使基地承受攻击溢伤。", Coral, 16);
+
+        var box = PopoverBox(hit, 68 + 29 * lines.Count);
+        float x = box.Position.X, y = box.Position.Y + 25, width = box.Size.X;
+        DrawStyleBox(_cardShadow, box);
+        Plate(box, new("102234"), new("568485"));
+        var hue = Tone(card);
+        DrawRect(new(x, box.Position.Y, 4, 49), hue);
+        Hud(card.Name, x + 20, y, 21, Bright, 191, true, HorizontalAlignment.Left);
+        string type = (card.Signature ? "招牌卡 · " : "") + card.Type;
+        if (card.Collectible) type += $"   {card.Cost} 光晶";
+        RulesText(type, x + width - 20 - _sans.GetStringSize(type, fontSize: 16).X, y, 16, hue, 185, false);
+        DrawLine(new(x + 20, y + 24), new(x + width - 20, y + 24), SlateEdge);
+        y += 17;
+        foreach (var line in lines)
+        {
+            y += 29;
+            RulesText(line.Text, x + 20, y, line.Size, line.Tint, width - 40, false);
+        }
+        return new(_pointer, box);
+    }
+
+    private void DrawKeyword(Keyword keyword)
+    {
+        const float width = 350;
+        var lines = keyword.Rule.Split('\n');
+        float height = 56 + 26 * lines.Length;
+        float x = _popover is { Box: var panel }
+            ? panel.GetCenter().X < 800 ? panel.End.X + 12 : panel.Position.X - width - 12
+            : _page == Page.Match ? 1084 : 869 - width;
+        float y = Math.Clamp(keyword.Box.GetCenter().Y - 25, 14, 886 - height);
+        var box = new Rect2(x, y, width, height);
+        DrawStyleBox(_cardShadow, box);
+        Plate(box, new("112232"), Gold);
+        Hud(keyword.Word, x + 18, y + 25, 20, Gold, width - 36, true, HorizontalAlignment.Left);
+        foreach (var line in lines)
+        {
+            y += 26;
+            Hud(line, x + 18, y + 28, 17, Bright, width - 36, alignment: HorizontalAlignment.Left);
+        }
+    }
+}

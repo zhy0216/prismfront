@@ -91,12 +91,45 @@ public partial class Front
         Hover(skill);
         yield return 0;
         Check(_hoveredCard == 0 && At(skill) is { Skill: true }, "hand folds away over the skill bar");
-        var cold = Held("PF1_B25");
+        Check(_popover != null && _keywords.Any(k => k.Word == "冷却"), "skill hover exposes cooldown rules");
+        Hover(Vector2.Zero);
+        yield return 0;
         var enemy = Lane(false, 2).GetCenter();
+        Hover(enemy);
+        for (int i = 0; i < 9; i++) yield return 0;
+        var heroPanel = _popover!.Box;
+        Hover(new(enemy.X, heroPanel.Position.Y - 5));
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover?.Box == heroPanel, "cross the gap to a unit popover slowly");
+        Hover(_keywords.First(k => k.Word == "反击").Box.GetCenter());
+        yield return 0;
+        Check(_keyword?.Word == "反击" && _popover?.Box == heroPanel, "read a passive in the unit popover");
+        Capture("unit-keyword");
+        var cold = Held("PF1_B25");
         Hover(cold);
-        for (int i = 0; i < 7; i++) yield return 0;
+        for (int i = 0; i < 9; i++) yield return 0;
         Check(_hoveredCard == At(cold)?.Source && !ShowPrediction, "focus the edge of the fan");
         Capture("twilight-hand");
+        var handPanel = _popover!.Box;
+        var quick = _keywords.Single(k => k.Word == "迅捷").Box.GetCenter();
+        for (int i = 1; i <= 12; i++)
+        {
+            Hover(cold.Lerp(quick, i / 12f));
+            yield return 0;
+            Check(_popover?.Box == handPanel, "move diagonally from the fan across a unit to the popover");
+        }
+        Check(_keyword?.Word == "迅捷" && _hoveredCard == At(cold)?.Source, "read a keyword without folding the fan");
+        var stun = _keywords.First(k => k.Word == "眩晕").Box.GetCenter();
+        Hover(stun);
+        yield return 0;
+        Check(_keyword?.Word == "眩晕", "switch keyword in the same panel");
+        Capture("hand-keyword");
+        Tap(stun);
+        yield return 0;
+        Check(!Choosing && _detail == null && _popover?.Box == handPanel, "reading does not select the unit below");
+        Hover(Vector2.Zero);
+        yield return 0;
+        Check(_popover == null && _keyword == null, "leaving closes both panels");
         Tap(cold);
         Hover(enemy);
         yield return 0;

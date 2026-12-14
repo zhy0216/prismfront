@@ -22,6 +22,10 @@ public partial class Front
         yield return 0;
         Check(_detail?.Id == "PF1_R26" && _detail.Support?.Faction == "green", "inspect green support on a red minion");
         Capture("alliance-detail");
+        _GuiInput(new InputEventMouseMotion { Position = _keywords.First(k => k.Word == "绿援").Box.GetCenter() });
+        yield return 0;
+        Check(_keyword?.Rule.Contains("绿色英雄") == true, "inspect a support keyword in battle details");
+        Capture("battle-detail-keyword");
         Back();
         yield return 0;
         var slot = Lane(true, 1).GetCenter();
@@ -65,6 +69,13 @@ public partial class Front
         yield return 0;
         Check(_detail?.Id == "PF1_HERO_FROST" && !MyPrompt, "right-click a skill to inspect the hero");
         Capture("skill-detail");
+        _GuiInput(new InputEventMouseMotion { Position = new(800, 351) });
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && ScreenRect.Encloses(_popover.Box), "hero detail popover fits beside the artwork");
+        _GuiInput(new InputEventMouseMotion { Position = _keywords.First(k => k.Word == "冷却").Box.GetCenter() });
+        yield return 0;
+        Check(_keyword?.Word == "冷却" && _popover != null, "read cooldown rules on the enlarged hero");
+        Capture("skill-detail-keyword");
         var signature = _hits.Single(hit => hit.Card?.Id == "PF1_B25").Box.GetCenter();
         Click(signature.X, signature.Y);
         yield return 0;

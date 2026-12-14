@@ -28,6 +28,11 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
+        var keywords = CardKeywords.Find("迅捷。绿援入场获得+1/+1，再抽2张牌。").ToArray();
+        Check(keywords.Select(k => k.Word).SequenceEqual(["迅捷", "绿援", "入场", "+1/+1", "抽2张牌"]),
+            "adjacent keywords and numeric effects have distinct hit regions");
+        Check(CardKeywords.Find("护甲和+2甲").Select(k => k.Rule).Distinct().Count() == 1,
+            "abbreviated armor shares its explanation");
         Check(cards.All.Values.Count(c => c.Collectible) == 210 &&
             cards.Heroes.Values.All(h => h.Cards.Length == GameMatch.KindsPerHero &&
                 h.Cards.Count(c => c.Support != null && c.Spell) == 1 &&

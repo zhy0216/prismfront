@@ -27,7 +27,6 @@ public partial class Front : Control
     private float Age => _clock - _entered;
     private Card? _detail;
     private bool _confirm, _handover;
-    private Vector2 _pointer;
     private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
         bool DeckDrag = false, bool ColorLocked = false, bool Skill = false, bool Hand = false, float Rotation = 0,
         Rect2? Extension = null)
@@ -139,6 +138,7 @@ public partial class Front : Control
     {
         _hits.Clear();
         _heroGrab = null;
+        _popover = null;
         _pressed = null;
         _confirm = _handover = _drag = false;
         _page = page;
@@ -212,11 +212,7 @@ public partial class Front : Control
 
     public override void _GuiInput(InputEvent ev)
     {
-        if (ev is InputEventMouse mouse)
-        {
-            if (At(mouse.Position)?.Card != At(_pointer)?.Card) _hoverTime = 0;
-            _pointer = mouse.Position;
-        }
+        if (ev is InputEventMouse mouse && CardHoverInput(mouse)) return;
         if (_page is Page.DeckEditor or Page.Gallery && HeroScrollInput(ev)) return;
         if (_page == Page.DeckEditor && DeckScrollInput(ev)) return;
         if (ev is InputEventMouseMotion && !_drag && _pressed is { Source: > 0 } or { DeckDrag: true }
@@ -315,6 +311,8 @@ public partial class Front : Control
 
     private void Back()
     {
+        _popover = null;
+        _hoverTime = 0;
         if (_page == Page.Match)
         {
             _hits.Clear();
@@ -348,6 +346,7 @@ public partial class Front : Control
     {
         if (_library == null) return;
         _hits.Clear();
+        _keywords.Clear();
         Backdrop();
         switch (_page)
         {
@@ -368,6 +367,7 @@ public partial class Front : Control
             else Detail(_detail);
         }
         if (_deckDialog != DeckDialog.None) DrawDeckDialog();
+        DrawCardHelp();
         if (Age < 0.35f) DrawRect(ScreenRect, Alpha(Ink, 1 - Age / .35f));
     }
 }

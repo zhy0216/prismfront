@@ -172,6 +172,7 @@ public partial class Front
         Glow(image.GetCenter(), 1180, 1050, Alpha(card.Tint, .25f));
         Panel(image.Grow(7), Ink, Gold, 4, 2);
         DrawTextureRectRegion(card.Art, image, card.Region);
+        _hits.Add(new(image, () => _detail = null, card));
         if (card.Hero && (_page != Page.Match || !Watching || Legal["useSkill"] != null))
         {
             HeroDetail(_library.Heroes[card.Id]);
@@ -179,17 +180,17 @@ public partial class Front
         }
         string affiliation = card.Hero ? _library.Heroes[card.Id].Theme :
             card.HeroId is string owner ? _library.Get(owner).Name + (card.Signature ? "招牌卡" : "专属") : "无法加入牌组";
-        Text($"{card.Type}   ·   {affiliation}   ·   {card.Id}", 1139, 238, 20, card.Tint, false, 500);
+        RulesText($"{card.Type}   ·   {affiliation}   ·   {card.Id}", 1139, 238, 20, card.Tint, 500);
         Text(card.Name, 1139, 315, 54, Ivory);
         Text(card.English, 1139, 386, 24, Gold);
         Rule(1139, 441, 391);
         string stats = (card.Collectible ? $"光晶 {card.Cost}    " : "") + (card.Spell ? "" : $"攻击 {card.Attack}    生命 {card.Health}")
             + (card.Armor > 0 ? $"    护甲 {card.Armor}" : "");
-        Text(stats.Trim(), 1139, 495, 24, Ivory, false);
-        Paragraph(card.Text, 1139, 564, 22, 18);
+        RulesText(stats.Trim(), 1139, 495, 24, Ivory, 510);
+        RulesText(card.Text, 1139, 564, 22, Ivory, 515);
         string note = CardNote(card);
-        if (note.Length > 0) Text(note, 1139, 616, 18, Mist, false, 515);
-        if (card.Support is { } support) Text(support.Rule, 1139, 661, 18, support.Tint, false, 515);
+        if (note.Length > 0) RulesText(note, 1139, 616, 18, Mist, 515);
+        if (card.Support is { } support) RulesText(support.Rule, 1139, 661, 18, support.Tint, 515);
         Button(new(1039, 704, 200, 56), "关闭", () => _detail = null, true);
     }
 
@@ -201,19 +202,19 @@ public partial class Front
         Text(hero.Name, x, 192, 52, Ivory);
         Text(hero.English, x, 253, 24, Gold);
         Rule(x, 294, 375);
-        Text($"攻击 {hero.Attack}      护甲 {hero.Armor}      生命 {hero.Health}", x, 339, 23, Ivory, false);
+        RulesText($"攻击 {hero.Attack}      护甲 {hero.Armor}      生命 {hero.Health}", x, 339, 23, Ivory, 514);
         void Skill(HeroSkill skill, int y, string title, Color color)
         {
             Panel(new(x - 275, y - 53, 550, 106), Alpha(color, .06f), Alpha(color, .56f), 11);
-            Text($"{skill.Name}    ·    {title}", x, y - 20, 22, color);
-            Text(skill.Text, x, y + 20, 21, Ivory, false, 514);
+            RulesText($"{skill.Name}    ·    {title}", x, y - 20, 22, color, 514);
+            RulesText(skill.Text, x, y + 20, 21, Ivory, 514);
         }
         Skill(profile.Passive, 438, "被动", Gold);
         Skill(profile.Active, 566, $"主动    {profile.Active.Cost} 光晶    {profile.Active.Timing}", Aqua);
         var link = Center(new(x, 659), new(376, 48));
         Text($"招牌卡    ·    {profile.Signature.Name}   ›", x, 659, 22, link.HasPoint(_pointer) ? Ivory : Gold);
         _hits.Add(new(link, () => _detail = profile.Signature, profile.Signature));
-        Text(hero.Text, x, 704, 19, Mist, false, 555);
+        RulesText(hero.Text, x, 704, 19, Mist, 555);
         Button(new(x - 100, 754, 200, 56), "关闭", () => _detail = null, true);
     }
 
@@ -291,12 +292,6 @@ public partial class Front
         "PF1_B68" => "弹回的英雄下轮可重新部署。该英雄的技能冷却保留。",
         _ => ""
     };
-
-    private void Paragraph(string text, float x, float y, int size, int length)
-    {
-        for (int i = 0; i < text.Length; i += length)
-            Text(text.Substring(i, Math.Min(length, text.Length - i)), x, y + (i / length) * size * 1.53f, size, Ivory, false);
-    }
 
     private List<Recording>[] _replays = [];
     private Recording? _recording;

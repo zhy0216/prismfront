@@ -35,10 +35,24 @@ public partial class Front
             if (i == 1)
             {
                 var wolf = _hits.Single(h => h.Card?.Id == "PF1_WOLF").Box.GetCenter();
+                _GuiInput(new InputEventMouseMotion { Position = wolf });
+                for (int j = 0; j < 9; j++) yield return 0;
+                Check(_popover != null && _keywords.Any(k => k.Word == "羸弱"), "gallery popover includes token rules");
                 Click(wolf.X, wolf.Y);
                 yield return 0;
                 Check(_detail is { Hero: false, Collectible: false }, "inspect summoned token");
                 Capture("pup-detail");
+                _GuiInput(new InputEventMouseMotion { Position = _keywords.First(k => k.Word == "羸弱").Box.GetCenter() });
+                yield return 0;
+                Check(_keyword?.Rule.Contains("基地") == true && _popover == null, "inspect an inline gallery keyword");
+                Capture("gallery-detail-keyword");
+                _GuiInput(new InputEventMouseMotion { Position = new(476, 450) });
+                for (int j = 0; j < 9; j++) yield return 0;
+                Check(_popover != null && _keywords.All(k => _popover.Box.Encloses(k.Box)), "inspect the enlarged card");
+                _GuiInput(new InputEventMouseMotion { Position = _keywords.First(k => k.Word == "召唤").Box.GetCenter() });
+                yield return 0;
+                Check(_keyword?.Word == "召唤" && _detail?.Id == "PF1_WOLF", "nested help on a gallery illustration");
+                Capture("gallery-card-popover");
                 Back();
                 yield return 0;
             }

@@ -84,6 +84,7 @@ public partial class Front
         }
         _previous = _current;
         _current = next;
+        _popover = null;
         _rankedInfo = _mode == "ranked" ? View["ranked"]?.Deserialize<RankedMatchInfo>(JsonSerializerOptions.Web) : null;
         ResetPlanning();
         _handover = _mode == "hotseat" && _previous != null && _previous.Seat != Seat && View["winner"] == null;
@@ -240,8 +241,6 @@ public partial class Front
         }
         if (_historyOpen) HistoryDialog();
         else if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
-        else if (_detail == null && !_drag && !_selectMover && _selected == 0 && !MyPrompt && !Busy &&
-            At(_pointer) is { Card: not null, Hand: false } hit && (hit.Skill || _hoverTime > .22f)) Tooltip(hit);
     }
 
     private string PhaseLabel()
