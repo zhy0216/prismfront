@@ -38,7 +38,7 @@ public partial class Front
         var box = Center(new(800, 450), new(544, skills ? 738 : 672));
         BattleDialog(box, card.Name, Back);
         var art = Center(new(800, box.Position.Y + 270), new(380, 380));
-        DrawTextureRectRegion(card.Art, art, card.Region);
+        DrawIllustration(card, art);
         Plate(art, default, Tone(card));
         _hits.Add(new(art, null, card, Unit: unit == null ? 0 : _detailUnit));
         float y = art.End.Y + 35;

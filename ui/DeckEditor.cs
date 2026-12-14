@@ -106,7 +106,7 @@ public partial class Front
         else
         {
             Panel(new(1102, 135, 438, 730), Alpha(Ink, .92f), Alpha(Gold, .8f), 18);
-            GalleryPortrait();
+            GalleryIllustration();
             PartnerGuide();
         }
         var focus = At(_pointer)?.Card;
@@ -133,7 +133,7 @@ public partial class Front
         var portrait = Center(new(x, 252), new(188, 188));
         var link = portrait.GrowSide(Side.Bottom, 50);
         Panel(portrait.Grow(4), Ink, link.HasPoint(_pointer) ? Ivory : hero.Tint, 4);
-        DrawTextureRectRegion(hero.Art, portrait, hero.Region);
+        DrawIllustration(hero, portrait);
         Text(hero.Name, x, 375, 26, hero.Tint);
         _hits.Add(new(link, () => _detail = hero, hero));
         Rule(x, 408, 182);
@@ -182,14 +182,14 @@ public partial class Front
         Button(new(893, 484, 165, 46), "英雄详情", () => _detail = hero, size: 20);
     }
 
-    private void GalleryPortrait()
+    private void GalleryIllustration()
     {
         var hero = _profile.Hero;
         Text(hero.Name, 1321, 177, 31, Ivory);
         Text(hero.English, 1321, 219, 19, Gold, false);
         var portrait = Center(new(1321, 421), new(336, 336));
         Panel(portrait.Grow(4), Ink, hero.Tint, 3);
-        DrawTextureRectRegion(hero.Art, portrait, hero.Region);
+        DrawIllustration(hero, portrait);
         _hits.Add(new(portrait, () => _detail = hero, hero));
         if (_profile.Tokens.Length == 0)
             Text(hero.Text, 1321, 636, 19, Mist, false);

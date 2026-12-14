@@ -86,7 +86,7 @@ input::placeholder { color: #818d9c }
 .item:hover { background: #ffffff07 }
 .item[aria-current] { border-color: #978058; background: linear-gradient(100deg, #52422e69, #493e3050) }
 .thumb, #painting, #glow { position: relative; overflow: hidden; aspect-ratio: 1; background: #222730 }
-.crop { display: block; position: absolute; width: 202.8%; height: auto; max-width: none; user-select: none }
+.crop { display: block; position: absolute; width: 100%; height: auto; max-width: none; user-select: none }
 .thumb { width: 46px; border-radius: 6px; flex: none }
 .thumb::after { content: ""; position: absolute; inset: 0; border: 1px solid #ffffff1a; border-radius: inherit }
 .label { flex: 1; min-width: 0 }
@@ -99,16 +99,16 @@ input::placeholder { color: #818d9c }
 #empty { text-align: center; color: var(--muted); padding-top: 40px }
 #clear { margin: 10px auto; display: block; color: var(--gold) }
 
-/* The preview keeps the full square atlas painting and the game's hand proportions. */
+/* The preview keeps the full square painting and the game's hand proportions. */
 #preview {
   position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-rows: 64px minmax(0,1fr) 76px;
   container-type: size; background: #0c0f14;
 }
 #glow {
-  z-index: -2; position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(66px) saturate(.76);
+  z-index: -2; position: absolute; left: 50%; top: 50%; width: max(100cqw, 100cqh);
+  transform: translate(-50%, -50%); filter: blur(66px) saturate(.76);
   opacity: .48; pointer-events: none;
 }
-#glow img { width: 202.8%; height: auto }
 #preview::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
   background: radial-gradient(ellipse at 50% 46%, transparent 16%, #0c101565 65%, #0c0f14d6 97%);

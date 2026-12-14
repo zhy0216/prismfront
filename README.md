@@ -206,7 +206,7 @@ godot --headless --export-release Windows
 | [ui](ui) | [主场景](ui/main.tscn)、菜单、图鉴、战场、输入与[按事件播放的动画](ui/Choreography.cs) |
 | [web](web) | 2dog WebAssembly 启动程序、网页加载界面与 [Cloudflare Workers 发布脚本](scripts/deploy-web.sh) |
 | [assets/audio](assets/audio) | 主菜单和战场各有一首循环配乐，另有 22 个操作与战斗音效及胜、负、平三段结算曲。素材通过 GenMedia 调用 `elevenlabs/music/v2.5` 生成，经过剪辑、分层混音和响度调整。实战与回放共用[动画时间轴](ui/Choreography.cs) |
-| [assets](assets) | 古典油画风格的 [242 张卡图](assets/cards)、[浮空城](assets/citadel.png)和[暮色战场](assets/arena.png)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
+| [assets](assets) | 古典油画风格的 [242 张卡图](assets/cards)、[30 幅英雄场景插画](assets/heroes)、[浮空城](assets/citadel.png)和[暮色战场](assets/arena.png)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 

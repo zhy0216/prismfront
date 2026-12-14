@@ -454,3 +454,114 @@ Row 2: rising golden sun through crimson clouds; in deep woodland emerald green,
 Row 3: on dark green a golden seed in an open hand; black panther's glowing green eyes in mist; in midnight blue a moonlit pool with a ruby teardrop falling into it; high ocean wave bending left in moonlight.
 Row 4 in deep navy blue and silver: brass pocket watch; lightning strikes a tower; silver whale tail rising out of sea; antique compass.
 ```
+
+## 英雄场景插画
+
+每位英雄都保留了[原头像](../assets/cards)，用在战场、部署、选人栏和搭档等小画面里。图鉴、牌组编辑器的英雄预览和对局详情使用[独立场景插画](../assets/heroes)，按英雄卡牌 ID 命名。插画里可以找到专属卡和搭档，比如熔城督军身后的攻城巨兽、苔谷药师给赤痕虎侯敷的琥珀膏。
+
+下面是内置 imagegen 的参考图与提示词。前七组按行从左到右读取四格，共用以下开头。最后一组为横向双图，单独列出完整提示词。每格四边各去掉 4 像素，以质量 94 编码为 WebP。前七组每幅 619 × 619 像素，最后一组每幅 879 × 879 像素。
+
+```text
+Use case: illustration-story. Create ONE premium square atlas of narrative hero splash paintings for Prismfront, an original fantasy card game. EXACTLY TWO columns and TWO rows of independent equal square paintings meeting edge to edge at the exact 50% centerlines. No padding, letters, captions, numbering, frames, lines, logos, UI, card borders or signatures. No crossover between squares. Preserve the reference heroes' species, faces, ages, colors and distinctive regalia. Completely recompose from scratch. Pull the camera BACK: each is an actual unfolding scene, powerful full or three-quarter figures in motion, legs and gestures, with dramatically different camera angles and silhouettes. No posed busts. Make the hero visually dominant, face legible, keep essential action within inner 90% of each square. Match the references' museum-quality classical oil painting on linen, sculptural anatomy, tactile bristle strokes, luminous deep dark masses, vivid rim light and precious impasto glints. Strong storytelling and clear shapes at a small scale. No anime, CGI, gore or photorealism.
+```
+
+### [燎火汗王](../assets/heroes/PF1_HERO_RED.webp) · [翠冠贤者](../assets/heroes/PF1_HERO_GREEN.webp) · [折光导师](../assets/heroes/PF1_HERO_BLUE.webp) · [赤痕虎侯](../assets/heroes/PF1_HERO_TIGER.webp)
+
+参考图按顺序为 [ember](../assets/cards/ember.png)、 [grove](../assets/cards/grove.png)、 [tide](../assets/cards/tide.png)、 [rising](../assets/cards/rising.png)。
+
+```text
+Inputs: image 1 top LEFT is the hero for the first scene, image 2 top LEFT is the second, image 3 top LEFT is the third, image 4 top LEFT is the fourth. Only FOUR separate square paintings.
+TOP LEFT. Red and bronze. The crowned lion king of image 1 with the wild red mane roars, twisting his powerful torso to strike a huge scarlet war drum with a relief of a golden lion on its side. One padded mallet raised high, the other just struck in a spray of hot sparks and gold dust. A red-maned warhorse charges past below a red standard. View from just beyond the rim of the drum.
+TOP RIGHT. Rich dark forest green and amber. In the roots of an immense tree, the young adult dryad sage with green curls, amber crown, white blossoms and elven ears from image 2 bends down towards her tiny living sapling companion with great eyes (image 2 upper right). Her outstretched hands weave three living branches into a luminous golden knot that shelters it. Profile, a quiet intimate moment of connection with a shaft of amber sunlight piercing the canopy.
+BOTTOM LEFT. Deep cobalt, gold and white. Silver-haired male mentor with a trim white beard and slim gold circlet (image 3). Mid-stride, he sweeps his long blue mantle across the picture while stepping out of a glowing triangular portal on a stone bridge over the sea. His ally the crowned red-maned lion from image 1 is partially visible vanishing in the opposite direction through the far side of the glass. Imagine the spell in the upper right of image 3 performed by this duo. Put the mage larger in the foreground.
+BOTTOM RIGHT. Oxblood, vermilion and sparks. Scarred tiger lord from top left of image 4, with his characteristic golden chin guard, red cloak and red oath ribbon knotted around his forearm, springs diagonally from the high ground to finish off a towering shadow wraith. Tiger's open paw sweeps three orange streaks across the night. The specter explodes into black smoke and fragments of obsidian. Breathtaking foreshortening.
+```
+
+### [赤隼统领](../assets/heroes/PF1_HERO_FALCON.webp) · [熔城督军](../assets/heroes/PF1_HERO_FORGE.webp) · [破军犀王](../assets/heroes/PF1_HERO_BREACH.webp) · [焚日祭司](../assets/heroes/PF1_HERO_SUN.webp)
+
+参考图按顺序为 [khanate](../assets/cards/khanate.png)。
+
+```text
+Input: image 1 is the portrait reference sheet. Keep the character in the corresponding quadrant, but each performing their signature feat. Hot sun through red volcanic dust, burnt sienna, bronze and crimson.
+TOP LEFT. Sideways tracking shot. The young female Falcon Marshal with black braids, scarlet cloak and winged circlet crouches low in the saddle of a galloping roan horse and releases her red falcon into a spiraling gust. The bird's outspread wing sweeps close to the viewer as her cloak billows backward. Fast, horizontal.
+TOP RIGHT. Low angle. The stout elder dwarf with a square black beard, two gold beard cuffs and battlement crown leaps forward through flying timber at a broken gate. Behind him his enormous armored woolly siege mammoth in red ceremonial cloth breaks into the sunlight through the arch, two curling ivory tusks framing the airborne dwarf.
+BOTTOM LEFT. Head-on at ground level. The bipedal rhinoceros lord in red mantle, gold earring and gorget plants a great gauntlet into the earth, horn lowered, sending a jagged orange shockwave of broken earth out towards us. A pair of charging dark bison close in from the flanks in dust.
+BOTTOM RIGHT. Seen from high above a temple stair. The shaven-headed dark-skinned Sun Oracle in flowing red and gold robes spins with one arm raised to the blazing sun disk, casting a fiery sun-shaped brand on the gauntlet of a fallen shadow knight. A fiery raven sails beside her.
+```
+
+### [翠刃斗魁](../assets/heroes/PF1_HERO_DUEL.webp) · [荆棘女爵](../assets/heroes/PF1_HERO_BRIAR.webp) · [月林唤狼者](../assets/heroes/PF1_HERO_MOON.webp) · [长春花母](../assets/heroes/PF1_HERO_SPRING.webp)
+
+参考图按顺序为 [council](../assets/cards/council.png)。
+
+```text
+Input: image 1 is the identity reference, preserve each hero in the corresponding quadrant. Paint the heroes in the deep emerald forests of the canopy court. Alternate sun shafts and moonlight, warm gold on jade, moss, ivory blossoms.
+TOP LEFT. The male black panther duelist, in his golden laurel and gold-inlaid green plate, drops into a deep wide lunge in a woodland dueling circle of ivy. In profile, he and his companion the waist-high jade praying mantis mirror one another's pose, one paw forward, the mantis raising its folded forelegs. Long low side angle, leaves kicked up.
+TOP RIGHT. Stern dark-haired Duchess with a crown of black thorns and red berries braces beside a red-bearded elven sentinel. Her extended hand commands thorn branches to burst out from his round willow shield and coil around them into a great bristling arch. Enemy shadows recoil. Spiraling action seen past the shield.
+BOTTOM LEFT. At a blue moonlit stream the silver-haired mature elf man, slim crescent circlet and white fur mantle, throws his head back in a long howl, hand cupped at his lips, other arm spread. Two young white wolves bound through splashing water towards us in the foreground. Cool mist over the pines, a silver moon between branches.
+BOTTOM RIGHT. In a warm shaft of golden spring sun, an elderly dryad with white hair piled high with magnolia blossoms dances barefoot in a glade. Seen from above, sweeping both long emerald sleeves in a circle, her touch sends a wave of white blooms sweeping across the dark meadow around a leaping fawn. Peaceful joy.
+```
+
+### [星图馆长](../assets/heroes/PF1_HERO_STAR.webp) · [虚空裁官](../assets/heroes/PF1_HERO_VOID.webp) · [镜海使者](../assets/heroes/PF1_HERO_MIRROR.webp) · [霜潮女王](../assets/heroes/PF1_HERO_FROST.webp)
+
+参考图按顺序为 [academy](../assets/cards/academy.png)。
+
+```text
+Input: the supplied image is a character and clothing reference only. Each original character must stay in their quadrant. Set in the ocean academy. Midnight blues, rich ultramarine, silver, ice, candlelit gold.
+TOP LEFT. Golden light streaming through a library dome at night. Warm brown scholarly woman, dark piled curls, round brass spectacles, blue coat, leans far over a brass armillary sphere. One hand spins its orbital rings, the other reaches up toward three blue crystals newly kindled by a golden eight-pointed star. A luminous star chart unfurls into the darkness. Intimate high-angle composition, angular bent pose, her absorbed wonder.
+TOP RIGHT. Awe-inspiring vertical composition. The faceless indigo-robed arbiter in the distinctive silver mask with a tiny black dot at the brow floats above the shattered steps of a tribunal before a black eclipse. One hand gestures DOWN to close a silver magic ring around a row of small wraiths in the foreground. The nearest one shatters into ash. Monumental foreshortening, looking up from behind the wraiths.
+BOTTOM LEFT. Underwater dynamism. The athletic sea-blue merman with black swept-back hair, fin ears and a mirror crystal diadem curls in a twisting swimming dive, a long finned tail disappearing into the depths. His fingertip touches a hovering triangular mirror prism at the center of a breaking wave, sending a radial pattern of bright cracks and flying silvery reflections across the sea. Turquoise light from above.
+BOTTOM RIGHT. A mature ice queen, spiky crystal crown and long flying silver hair, in a billowing Prussian blue gown leaps from a glacier alongside her enormous silver-armored polar bear. She flings a luminous six-pointed ice star diagonally forward from her outstretched palm, leaving a trail of hoarfrost that freezes black surf in its wake. Strong forward momentum, rich fur textures.
+```
+
+### [逐风少主](../assets/heroes/PF1_HERO_RIDER.webp) · [铜角可汗](../assets/heroes/PF1_HERO_BULL.webp) · [赤翎鹫王](../assets/heroes/PF1_HERO_KITE.webp) · [曙光狮后](../assets/heroes/PF1_HERO_LIONESS.webp)
+
+参考图按顺序为 [rising](../assets/cards/rising.png)。
+
+```text
+Input: reference is a 4 by 4 identity sheet. Use ONLY row 1 columns 2,3,4 and row 2 column 1, in that order. OUTPUT TWO BY TWO. Oxblood, gold and scarlet of the volcanic steppe, distinct light and time of day in each.
+TOP LEFT. Dynamic wide profile of the young adult black-haired male centaur prince with golden headband, horse ears, long scarlet scarf and the powerful body of a black stallion below the waist. He leaps across a chasm high over a sunlit red sandstone canyon, looking back to his friend a red-scarfed woman rider crossing behind him. A circular spinning wheel of fire traces the arc behind his flying hooves.
+TOP RIGHT. The towering bison king, dark fur, brass diadem between great horns, in embossed bronze armor, kneels with head lowered, shoulder against a huge glowing wall of hammered copper that he summons out of the earth. A shower of white hot impacts ripples the metal. A line of his helmeted guards shelters behind it, their round shields catching the light. Low defensive pose, deep ember night.
+BOTTOM LEFT. A plunging bird's eye view of the majestic bearded vulture king with white head, large hooked beak, red feather collar and glints of gold. He banks sharply, enormous dark wings thrown open in a striking asymmetric diagonal dive over a battlefield. His talons trace a scything golden crescent of light, splitting an ash specter into flying embers far below him, fiery feathers trailing behind.
+BOTTOM RIGHT. A crowned red-haired golden lioness queen with ruby earrings and a long crimson cloak springs through the breach in the city gates toward us in the first light of day, one paw extended. Her red-cloaked standard bearer and a golden lion cub follow her lead from the dust. Arch of gate, a huge golden dawn sun behind her, edge light catching every strand of fur, heroic triumphant mood.
+```
+
+### [苔谷药师](../assets/heroes/PF1_HERO_HERBALIST.webp) · [碧汀白鹭](../assets/heroes/PF1_HERO_HERON.webp) · [玄甲长老](../assets/heroes/PF1_HERO_SHELL.webp) · [花角鹿王](../assets/heroes/PF1_HERO_STAG.webp)
+
+参考图按顺序为 [rising](../assets/cards/rising.png)。
+
+```text
+Input: reference is a 4 by 4 identity sheet. Pick ONLY row 2 columns 2 to 4, then row 3 column 1. OUTPUT TWO BY TWO. Four quiet but vivid scenes of woodland magic. Intense forest greens, bright honey and ivory, charcoal shadows.
+TOP LEFT. Beneath hanging moss the smiling grey-haired elderly herbalist in a hood of tiny white flowers and moss bends over a seated tiger lord with a scar on his face and golden chin guard (first reference cell). She gently pours glowing golden ointment from her tiny amber vial onto his bandaged forearm. A white rabbit brings fresh leaves in its mouth. A tender, intimate moment, golden reflected light from the amber illuminates their faces.
+TOP RIGHT. In the reeds of a green river the graceful white heron with jade crest and flowing emerald silk ribbons dances mid-turn on one long leg. Arching neck and spread white wings, mirrored by a smaller white egret in the air just above it. A flash of blue kingfisher crossing the ripples, gold morning light behind the pair. Dazzling sweeping S of plumage.
+BOTTOM LEFT. Worm's eye view in the dark of an ancient forest, the giant wise tortoise with its mossy rock shell and golden eye plants one pillar-like foot beside a small pangolin. A blazing honeycomb pattern of green light cascades from its shell and wraps the little one in a layer of protective emerald scales, catching a shower of tumbling stones overhead. Emphasize their huge difference in size.
+BOTTOM RIGHT. The majestic stag king in a cloak of gold-embroidered green velvet bends one knee and gently lowers his great crown of white flowering antlers over a glowing acorn split in two on a bed of moss. Two tiny living saplings with bright eyes and pink buds emerge and reach toward his muzzle. A copper squirrel watches. Quiet reverence in dappled sunlight. Side profile, sweeping curves of antlers.
+```
+
+### [青雾豹姬](../assets/heroes/PF1_HERO_PANTHER.webp) · [蚀月星使](../assets/heroes/PF1_HERO_ECLIPSE.webp) · [潮汐领航员](../assets/heroes/PF1_HERO_SURF.webp) · [漏刻守望者](../assets/heroes/PF1_HERO_CLOCK.webp)
+
+参考图按顺序为 [rising](../assets/cards/rising.png)。
+
+```text
+Input: supplied sheet of tiny portraits is for identities only. Use row 3 columns 2,3,4 then row 4 column 1. Only FOUR squares in your output. From forest greens to Prussian blues, silver and gold.
+TOP LEFT. Moonlit forest ambush. The female black panther with green eyes, emerald veil and jeweled gold circlet is crouched, her lean feline body taut on an enormous branch high in the deep forest, looking DOWN at us, one paw held forward, gold-trimmed veil trailing behind. Together with her ally a spotted mist leopard springing from the ferns below her, she is hunting a shadow in the green fog. Layered depth, silent suspense.
+TOP RIGHT. At a dark lake under a vast lunar eclipse, the adult silver-haired female astronomer with the ruby crescent diadem and midnight robe kneels on one knee at the shore. She plucks a glowing red crescent from the reflection of the moon in the jet-black water with one finger. The ripples scatter a flock of pale blue bats. Deep indigo and moon-red light on her face, intimate profile.
+BOTTOM LEFT. The athletic dark-skinned adult tidal navigator with long flying dreadlocks threaded with seashells, wearing a flowing turquoise coat, balancing on the back of a giant manta ray as it rides almost vertically up the curling wall of a great whirlpool. He steers with an outflung hand, knees bent. Dramatic tilted horizon. White spray, aquamarine and navy.
+BOTTOM RIGHT. Inside a candlelit clock tower overlooking the night sea, the old white-mustachioed keeper of time, blue monocle, dark blue hood, leans far forward over the inner rim of a vast brass clock face. He turns a long clock hand backwards as golden stardust rushes UP through a floating hourglass. His small mechanical brass owl takes flight beside him. Old master chiaroscuro on brass and velvet, close over-the-clock perspective.
+```
+
+### [云巅唤雷师](../assets/heroes/PF1_HERO_TEMPEST.webp) · [巡海星鲸](../assets/heroes/PF1_HERO_WHALE.webp)
+
+参考图按顺序为 [rising](../assets/cards/rising.png)。
+
+```text
+Use case: illustration-story. Create ONE premium wide landscape 2:1 atlas of narrative hero splash paintings for Prismfront, an original fantasy card game. EXACTLY TWO columns and ONE row of independent equal square paintings meeting edge to edge at the exact 50% vertical midline. No padding, letters, captions, numbering, frames, lines, logos, UI, card borders or signatures. No crossover between squares. Preserve the reference heroes' species, faces, ages, colors and distinctive regalia. Completely recompose from scratch. Pull the camera BACK: each is an actual unfolding scene, powerful full or three-quarter figures in motion, legs and gestures, with dramatically different camera angles and silhouettes. No posed busts. Make the hero visually dominant, face legible, keep essential action within inner 90% of each square. Match the references' museum-quality classical oil painting on linen, sculptural anatomy, tactile bristle strokes, luminous deep dark masses, vivid rim light and precious impasto glints. Strong storytelling and clear shapes at a small scale. No anime, CGI, gore or photorealism.
+Input: supplied sheet is a character reference ONLY. Select the final row's second and third characters: the dark-haired female storm mage and the star whale. Render TWO squares side by side, with the division on the exact vertical centerline.
+LEFT SQUARE. Seen from above, a dark-haired storm mage from row 4, column 2, wearing a long billowing dark blue gown with a silver brooch as in the portrait, is suspended in midair between floating islands in a violet thunderstorm. Head down in fierce concentration, tempest-tossed hair, she sweeps one open hand sharply downward, hurling an immense forked white lightning bolt that connects three small shadow wraiths across the broken bridge below her. The shadows dissolve at the point of impact. Strong diagonal, ghostly rain and violet light outline her face. Show the whole figure dynamically foreshortened.
+RIGHT SQUARE. Seen from water level. The immense deep blue humpback whale from row 4, column 3 with glittering silver constellation markings along its flanks breaches, twisting its entire body high into the moonlit sky over a tiny ship. Its great tail sweeps the sea backwards into a reverse-breaking arch of pearly turquoise water, a little white dolphin leaps through the archway beneath it. Clear silhouette of the magnificent full whale, long pectoral fins, starry deep blue sky and shimmering white spray. Sublime and joyful.
+```
+
+巡海星鲸从双图中单独取出后，用下面的提示词修正了多余的鳍，成品缩放到与云巅唤雷师相同的尺寸。
+
+```text
+Use case: precise-object-edit. Image 1 is the square original fantasy oil painting to retouch. Remove just the anomalous third flipper sticking out of the whale's BACK toward the moon (the uppermost one in the top left quarter, at 43% across and 22% down). Fill that area seamlessly with the continuation of the dark starry sky and the smooth arched blue back with delicate silver constellation markings. The majestic humpback should have exactly TWO long white pectoral flippers left, both extending DOWN from its chest beneath the eye, plus the existing split tail at the lower left. Keep all other elements, whale pose and proportions, white belly, moon, silver stars, leaping dolphin, wave, ship, vivid indigo palette, classical brushwork, full-bleed square framing unchanged. No text or borders.
+```

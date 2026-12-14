@@ -31,14 +31,27 @@ test('卡牌编辑器只提供编辑资源，并拒绝跨站写入', async t => 
   assert.deepEqual(Object.keys(descriptions).sort(), ids);
   assert.deepEqual(Object.keys(art).sort(), ids);
   assert.equal(new Set(Object.values(art).map(({ atlas, index }) => atlas + '/' + index)).size, ids.length);
-  assert.deepEqual(art.PF1_R05, { atlas: 'vanguard', index: 1 });
-  assert.deepEqual(art.PF1_B35, { atlas: 'glacier', index: 1 });
+  assert.deepEqual(art.PF1_R05, { atlas: 'vanguard', columns: 2, index: 1 });
+  assert.deepEqual(art.PF1_B35, { atlas: 'glacier', columns: 2, index: 1 });
+  assert.deepEqual(art.PF1_HERO_WHALE, {
+    atlas: 'rising', columns: 4, index: 14, illustration: '/assets/heroes/PF1_HERO_WHALE.webp',
+  });
+  const heroes = ids.filter(id => bundle.cards[id].data.kind === 'hero');
+  assert.deepEqual(ids.filter(id => art[id].illustration), heroes);
+  for (const id of heroes) {
+    assert.equal(art[id].illustration, '/assets/heroes/' + id + '.webp');
+    const image = await fetch(origin + art[id].illustration);
+    assert.equal(image.status, 200, id);
+    assert.equal(image.headers.get('content-type'), 'image/webp');
+    assert.equal(Buffer.from(await image.arrayBuffer()).toString('ascii', 8, 12), 'WEBP');
+  }
   const png = await fetch(origin + '/assets/cards/ember.png');
   assert.equal(png.status, 200);
   assert.equal(png.headers.get('content-type'), 'image/png');
   assert.ok((await png.arrayBuffer()).byteLength > 0);
 
-  for (const path of ['/data/cards.json', '/scripts/card-editor/storage.mjs', '/assets/cards/..%2F..%2Fdata%2Fcards.json']) {
+  for (const path of ['/data/cards.json', '/scripts/card-editor/storage.mjs', '/assets/cards/..%2F..%2Fdata%2Fcards.json',
+    '/assets/heroes/PF1_R05.webp', '/assets/heroes/PF1_HERO_RED.webp.import']) {
     const response = await fetch(origin + path);
     assert.ok([400, 403, 404].includes(response.status), path);
   }

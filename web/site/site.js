@@ -59,11 +59,15 @@ function paint(element, hero) {
   element.style.backgroundPosition = position(cell % columns) + ' ' + position(Math.floor(cell / columns));
 }
 
+const gallery = get('#heroes');
 const roster = get('.roster');
+const painting = get('.painting');
 function showHero(id) {
   const hero = heroes[id];
   select([...roster.children], roster.querySelector('[data-id="' + id + '"]'));
-  paint(get('.painting'), hero);
+  painting.alt = hero.name + ' · ' + hero.theme;
+  painting.dataset.src = 'images/PF1_HERO_' + id + '.webp';
+  if (gallery.classList.contains('visible')) painting.src = painting.dataset.src;
   get('.identity h3').textContent = hero.name;
   get('.identity span').textContent = hero.theme;
   get('.card-guide').hash = 'page=' + hero.page;
@@ -88,7 +92,7 @@ function showHero(id) {
 function showFaction(id) {
   const { color } = heroes[id];
   select(factions, factions.find(button => button.dataset.faction === color));
-  get('#heroes').dataset.faction = color;
+  gallery.dataset.faction = color;
   roster.replaceChildren();
   for (const [key, hero] of Object.entries(heroes)) {
     if (hero.color !== color) continue;
@@ -121,14 +125,15 @@ picks.forEach(button => button.addEventListener('click', () => feature(button)))
 get('.hero-name').addEventListener('click', () => showFaction(get('.portraits [aria-pressed="true"]').dataset.hero));
 feature(picks[0]);
 
-// Don't load the card atlases until a visitor approaches the gallery.
+// Load the portrait atlases and only the selected scene as the gallery approaches.
 const observer = new IntersectionObserver(([entry]) => {
   if (entry.isIntersecting) {
     entry.target.classList.add('visible');
+    painting.src = painting.dataset.src;
     observer.disconnect();
   }
 }, { rootMargin: '300px' });
-observer.observe(get('#heroes'));
+observer.observe(gallery);
 
 get('.portraits').addEventListener('keydown', event => {
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -213,12 +218,16 @@ get('.watch').addEventListener('click', () => {
     }
   });
 });
-get('.screenshot').addEventListener('click', () => {
-  enlarged.src = screenshot.src;
-  enlarged.alt = screenshot.alt;
-  enlarged.hidden = false;
-  dialog.showModal();
-});
+for (const button of all('.zoom')) {
+  button.addEventListener('click', () => {
+    const image = button.querySelector('img');
+    enlarged.src = image.src;
+    enlarged.alt = image.alt;
+    enlarged.classList.toggle('square', image === painting);
+    enlarged.hidden = false;
+    dialog.showModal();
+  });
+}
 get('.close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => {
   if (event.target === dialog) dialog.close();

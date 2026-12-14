@@ -87,6 +87,12 @@ internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string
     HeroSkill Passive, HeroSkill Active)
 {
     public Card Signature { get; } = Cards.Single(card => card.Signature);
+
+    // Roster and battlefield portraits stay in the card atlases. Load each
+    // full scene only when the player opens a preview or inspects the hero.
+    private readonly Lazy<Texture2D> _illustration = new(() =>
+        GD.Load<Texture2D>($"res://assets/heroes/{Hero.Id}.webp") ?? throw new InvalidDataException(Hero.Id));
+    public Texture2D Illustration => _illustration.Value;
 }
 
 internal sealed class CardLibrary

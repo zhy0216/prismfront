@@ -33,8 +33,14 @@ async function testSite(browser) {
   await find('.portraits button').first().focus();
   await page.keyboard.press('ArrowRight');
   await expect(find('.hero-name strong')).toHaveText('燎火汗王');
+  assert.ok(!requests.some(url => url.includes('/images/PF1_HERO_')), '进入图鉴前不应加载英雄插画');
   await find('.hero-name').click();
   await expect(find('.identity h3')).toHaveText('燎火汗王');
+  await expect(find('.painting')).toHaveAttribute('src', 'images/PF1_HERO_RED.webp');
+  await find('.illustration').click();
+  await expect(find('dialog img')).toHaveAttribute('src', new URL('images/PF1_HERO_RED.webp', root).href);
+  await find('dialog img').evaluate(image => image.decode());
+  await find('.close').click();
   const ids = new Set();
   for (const button of await find('.factions button').all()) {
     await button.click();
@@ -45,6 +51,9 @@ async function testSite(browser) {
       ids.add(id);
       const { data, script, set } = cards[id];
       await expect(find('.identity h3')).toHaveText(data.name.zh);
+      await expect(find('.painting')).toHaveAttribute('src', 'images/' + id + '.webp');
+      await find('.painting').evaluate(image => image.decode());
+      await expect(hero.locator('span')).toHaveCSS('background-image', /\/images\/[a-z]+\.webp/);
       await expect(find('.bio')).toContainText(script.active.text);
       await expect(find('.bio')).toContainText(script.passive.text);
       await expect(find('.bio')).toContainText(cards[data.signature].data.name.zh);

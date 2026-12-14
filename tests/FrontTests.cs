@@ -42,6 +42,12 @@ public partial class Front
         Check(cards.Heroes.Count == 30 && cards.All.Values.Count(c => c.Signature) == 30 &&
             cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && h.Active.Cooldown >= 1),
             "gallery and hand agree on one signature and a cooldown per hero");
+        foreach (var (id, profile) in cards.Heroes)
+        {
+            var scene = profile.Illustration;
+            Check(scene.ResourcePath == $"res://assets/heroes/{id}.webp" && scene != profile.Hero.Art &&
+                scene.GetWidth() == scene.GetHeight() && scene.GetWidth() > 0, $"separate square illustration for {id}");
+        }
         foreach (var card in cards.All.Values)
         {
             if (card.Region.Size.X != card.Region.Size.Y || card.Region.Size.X <= 0)
@@ -1010,6 +1016,12 @@ public partial class Front
         while (Age < .88f) yield return 0;
         Check(_page == Page.Gallery, "gallery");
         Capture("gallery");
+        Click(1321, 421);
+        yield return 0;
+        Check(_detail == _profile.Hero, "open the selected hero's illustration from the gallery");
+        Capture("hero-detail");
+        Back();
+        yield return 0;
         Click(360, 665);
         yield return 0;
         Check(_detail?.HeroId == _profile.Hero.Id, "inspect exclusive card");

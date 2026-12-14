@@ -50,12 +50,19 @@ if [[ "${1:-}" != --deploy-only ]]; then
         export_presets.cfg Prismfront.csproj Prismfront.sln web/global.json "$work/"
     mkdir "$work/web"
     cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
-    for texture in assets/*.png.import assets/cards/*.png.import; do
-        # 对局只显示图集中的小块插画，单独压缩卡图以控制 godot.pck.gz 的体积。
+    for texture in assets/*.png.import assets/cards/*.png.import assets/heroes/*.webp.import; do
+        # 英雄头像每格最多 256 像素。混有随从和法术的图集保留原尺寸，供卡牌详情放大。
         quality=0.88
+        limit=0
         if [[ "$texture" == assets/cards/* ]]; then quality=0.80; fi
+        case "$texture" in
+            assets/cards/academy.png.import|assets/cards/council.png.import|assets/cards/khanate.png.import) limit=512 ;;
+            assets/cards/rising.png.import) limit=1024 ;;
+            assets/heroes/*) limit=512; quality=0.76 ;;
+        esac
         sed -e 's|^compress/mode=0$|compress/mode=1|' \
-            -e "s|^compress/lossy_quality=.*$|compress/lossy_quality=$quality|" "$texture" > "$work/$texture"
+            -e "s|^compress/lossy_quality=.*$|compress/lossy_quality=$quality|" \
+            -e "s|^process/size_limit=0$|process/size_limit=$limit|" "$texture" > "$work/$texture"
     done
 
     printf '%s\n' '正在用 2dog 构建网页版，详细日志见 build/web-publish.log。'

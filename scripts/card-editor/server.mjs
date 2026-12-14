@@ -14,13 +14,23 @@ const files = new Map([
   ['/assets/fonts/Serif-Bold.otf', ['../../assets/fonts/Serif-Bold.otf', 'font/otf']],
 ]);
 
-// data.art is a logical name. Follow the same two-column atlases as Godot.
+// data.art is a logical name. Use the game's atlas order and column counts.
 const art = {};
 const source = readFileSync(join(root, 'ui/CardLibrary.cs'), 'utf8');
 for (const [, atlas, cells] of source.matchAll(/\["([a-z0-9_-]+)"\]\s*=\s*\[([^\]]+)\]/g)) {
   const path = '/assets/cards/' + atlas + '.png';
   files.set(path, ['../..' + path, 'image/png']);
-  JSON.parse('[' + cells + ']').forEach((id, index) => { art['PF1_' + id] = { atlas, index }; });
+  const ids = JSON.parse('[' + cells + ']');
+  const columns = ids.length > 4 ? 4 : 2;
+  ids.forEach((cell, index) => {
+    const id = 'PF1_' + cell;
+    art[id] = { atlas, columns, index };
+    if (cell.startsWith('HERO_')) {
+      const illustration = '/assets/heroes/' + id + '.webp';
+      art[id].illustration = illustration;
+      files.set(illustration, ['../..' + illustration, 'image/webp']);
+    }
+  });
 }
 
 function sendFile(req, res, [name, mime]) {

@@ -20,14 +20,19 @@ const siteAssets = [
     'twilight-forecast', ...Object.keys(portraits)].map(name => 'images/' + name + '.webp'),
 ];
 
+export const heroIds = Object.values(portraits).flat();
+
 const shared = {
   'prism.svg': 'assets/prism.svg',
   'OFL.txt': 'assets/fonts/OFL.txt',
   'hero-cards.pdf': 'docs/英雄与专属卡.pdf',
 };
+for (const id of heroIds) {
+  const file = 'PF1_HERO_' + id + '.webp';
+  shared['images/' + file] = 'assets/heroes/' + file;
+}
 
 export const siteFiles = ['index.html', ...siteAssets, ...Object.keys(shared)];
-export const heroIds = Object.values(portraits).flat();
 
 function heroData() {
   const { cards } = JSON.parse(readFileSync('data/cards.json', 'utf8'));

@@ -153,7 +153,13 @@ public partial class Front
         }
     }
 
-    private void PaintCard(Card c, Rect2 b, bool lit = false, bool faded = false)
+    private void DrawIllustration(Card card, Rect2 box)
+    {
+        if (card.Hero) DrawTextureRect(_library.Heroes[card.Id].Illustration, box, false);
+        else DrawTextureRectRegion(card.Art, box, card.Region);
+    }
+
+    private void PaintCard(Card c, Rect2 b, bool lit = false, bool faded = false, bool preview = false)
     {
         Color hue = c.Tint;
         float w = b.Size.X, x = b.GetCenter().X;
@@ -165,7 +171,8 @@ public partial class Front
         var frame = b.Grow(-rim);
         // Keep the entire square painting visible at every card height.
         var art = new Rect2(frame.Position, Vector2.One * frame.Size.X);
-        DrawTextureRectRegion(c.Art, art, c.Region);
+        if (preview) DrawIllustration(c, art);
+        else DrawTextureRectRegion(c.Art, art, c.Region);
         var title = new Rect2(frame.Position.X, art.End.Y, frame.Size.X, frame.End.Y - art.End.Y);
         DrawRect(title, Alpha(Ink, .94f));
         DrawLine(title.Position, new(title.End.X, title.Position.Y), hue, 1.3f);

@@ -22,13 +22,25 @@ function el(tag, className, text) {
   return node;
 }
 
-function painting(id, lazy = false) {
-  const { atlas, index } = snapshot.art[id];
+function painting(id, { preview = false, lazy = false } = {}) {
+  const { atlas, columns, index, illustration } = snapshot.art[id];
   const img = el('img', 'crop');
   img.alt = '';
   img.loading = lazy ? 'lazy' : 'eager';
-  img.style.left = index % 2 ? '-102.1%' : '-0.7%';
-  img.style.top = index >= 2 ? '-102.1%' : '-0.7%';
+  if (preview && illustration) {
+    img.src = illustration;
+    return img;
+  }
+  // CardLibrary trims four source pixels from each edge of a square cell.
+  img.style.opacity = '0';
+  img.onload = () => {
+    const cell = img.naturalWidth / columns;
+    const scale = 100 / (cell - 8);
+    img.style.width = img.naturalWidth * scale + '%';
+    img.style.left = -(index % columns * cell + 4) * scale + '%';
+    img.style.top = -(Math.floor(index / columns) * cell + 4) * scale + '%';
+    img.style.opacity = '';
+  };
   img.src = '/assets/cards/' + atlas + '.png';
   return img;
 }
@@ -75,7 +87,7 @@ function filter() {
     row.dataset.id = id;
     row.dataset.color = data.colors[0];
     const thumb = el('span', 'thumb');
-    thumb.append(painting(id, true));
+    thumb.append(painting(id, { lazy: true }));
     const label = el('span', 'label');
     label.append(el('b', '', data.name.zh), el('small', '', kinds[kind(data)] + '  ·  ' + id));
     row.append(thumb, label);
@@ -385,8 +397,8 @@ function select(id) {
   invalidScript = false;
   $('#cardId').textContent = id;
   $('#preview').dataset.color = draft.data.colors[0];
-  $('#glow').replaceChildren(painting(id));
-  $('#painting').replaceChildren(painting(id));
+  $('#glow').replaceChildren(painting(id, { preview: true }));
+  $('#painting').replaceChildren(painting(id, { preview: true }));
   $('#card').hidden = false;
   const owner = $('#owner'), hero = cards[draft.data.hero];
   owner.replaceChildren();

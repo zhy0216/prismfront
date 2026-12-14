@@ -178,7 +178,7 @@ public partial class Front
         var panel = Center(p, new(274, 404));
         Panel(panel.Grow(5), Alpha(Shadow, .8f), default, 15);
         Panel(panel, Ink, card.Tint, 12, 2);
-        PaintCard(card, Center(p + Vector2.Up * 31, new(210, 306)));
+        PaintCard(card, Center(p + Vector2.Up * 31, new(210, 306)), preview: true);
         for (int i = 0; i < card.HandCaption.Length; i++)
             Text(card.HandCaption[i], p.X, p.Y + 162 + (i - (card.HandCaption.Length - 1) * .5f) * 26,
                 19, Ivory, false, 248);

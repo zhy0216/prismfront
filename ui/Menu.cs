@@ -171,7 +171,7 @@ public partial class Front
         var image = Center(new(476, 450), new(786, 786));
         Glow(image.GetCenter(), 1180, 1050, Alpha(card.Tint, .25f));
         Panel(image.Grow(7), Ink, Gold, 4, 2);
-        DrawTextureRectRegion(card.Art, image, card.Region);
+        DrawIllustration(card, image);
         _hits.Add(new(image, () => _detail = null, card));
         if (card.Hero && (_page != Page.Match || !Watching || Legal["useSkill"] != null))
         {
