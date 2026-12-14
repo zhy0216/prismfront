@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@fd6d957706b9565c",
+  "bundleId": "pf1@73579762383c3b76",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -6609,6 +6609,6665 @@
                   }
                 },
                 "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_TIGER": {
+      "id": "PF1_HERO_TIGER",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "赤痕虎侯",
+          "en": "Scarlet Tiger"
+        },
+        "text": {
+          "zh": "用盟誓留下伤口，再与强敌互击。"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 6
+        },
+        "theme": "负伤决斗",
+        "partner": "PF1_HERO_HERBALIST",
+        "combo": "互击后用敷药恢复2血，留一点伤就能保住怒痕。",
+        "signature": "PF1_R40",
+        "art": "pf1/hero-tiger-scarlet-tiger"
+      },
+      "script": {
+        "passive": {
+          "name": "怒痕",
+          "text": "自身受伤时攻击+2。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.self"
+                },
+                "damaged": true
+              },
+              "mods": {
+                "atk": 2
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "搏命",
+          "text": "自身与一名敌军立即互击。",
+          "cost": 2,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.duel",
+              "attacker": {
+                "op": "sel.self"
+              },
+              "target": {
+                "op": "sel.target"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "PF1_R36": {
+      "id": "PF1_R36",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "赤痕幼虎",
+          "en": "Scar Cub"
+        },
+        "text": {
+          "zh": "入场时对正面敌军造成1点穿刺。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TIGER",
+        "tags": {
+          "atk": 2,
+          "health": 1
+        },
+        "art": "pf1/r36-scar-cub"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 1,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_R37": {
+      "id": "PF1_R37",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "浴火斗士",
+          "en": "Cinder Pit Fighter"
+        },
+        "text": {
+          "zh": "自身受伤时攻击+3。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TIGER",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        },
+        "art": "pf1/r37-cinder-pit-fighter"
+      },
+      "script": {
+        "auras": [
+          {
+            "zone": "board",
+            "affects": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.self"
+              },
+              "damaged": true
+            },
+            "mods": {
+              "atk": 3
+            }
+          }
+        ]
+      }
+    },
+    "PF1_R38": {
+      "id": "PF1_R38",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "嗅血猎犬",
+          "en": "Bloodhound"
+        },
+        "text": {
+          "zh": "入场敌方伤员各受1伤。绿援+2血。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TIGER",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/r38-bloodhound"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              },
+              "damaged": true
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G12_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R39": {
+      "id": "PF1_R39",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "裂爪",
+          "en": "Rending Claw"
+        },
+        "text": {
+          "zh": "敌军受2伤，已受伤则改为4伤。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TIGER",
+        "art": "pf1/r39-rending-claw"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.target"
+                },
+                "damaged": true
+              }
+            },
+            "then": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.target"
+                },
+                "amount": 4
+              }
+            ],
+            "else": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.target"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R40": {
+      "id": "PF1_R40",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "歃血盟誓",
+          "en": "Blood Pact"
+        },
+        "text": {
+          "zh": "友方英雄+2/+1，再受1点穿刺。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TIGER",
+        "art": "pf1/r40-blood-pact"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_DRUM_ENCH"
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_R41": {
+      "id": "PF1_R41",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "庆功酒",
+          "en": "Victory Draught"
+        },
+        "text": {
+          "zh": "友方英雄恢复3血，永久+1攻。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TIGER",
+        "art": "pf1/r41-victory-draught"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_SUN_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R42": {
+      "id": "PF1_R42",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "虎视",
+          "en": "Tiger Gaze"
+        },
+        "text": {
+          "zh": "敌军本轮羸弱。蓝援造成1点穿刺。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TIGER",
+        "art": "pf1/r42-tiger-gaze"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_FEEBLE_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.target"
+                },
+                "amount": 1,
+                "piercing": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_RIDER": {
+      "id": "PF1_HERO_RIDER",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "逐风少主",
+          "en": "Wind Rider"
+        },
+        "text": {
+          "zh": "英雄换位后加攻，直取空位。"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5,
+          "armor": 1
+        },
+        "theme": "换位突袭",
+        "partner": "PF1_HERO_HERON",
+        "combo": "白鹭在场时与随从换位，少主加攻且随从永久成长。",
+        "signature": "PF1_R46",
+        "art": "pf1/hero-rider-wind-rider"
+      },
+      "script": {
+        "passive": {
+          "name": "奔袭",
+          "text": "友方英雄移动后，本轮攻击+2。",
+          "triggers": [
+            {
+              "on": "unit_moved",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "kind": "hero"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.event",
+                    "field": "target"
+                  },
+                  "ench": "PF1_R16_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "换骑",
+          "text": "迅捷。与另一名友军换位。",
+          "cost": 1,
+          "cooldown": 2,
+          "quick": true,
+          "target": {
+            "op": "sel.minus",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "exclude": {
+              "op": "sel.self"
+            }
+          },
+          "play": [
+            {
+              "op": "act.swap",
+              "a": {
+                "op": "sel.self"
+              },
+              "b": {
+                "op": "sel.target"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "PF1_R43": {
+      "id": "PF1_R43",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "赤鬃驿马",
+          "en": "Steppe Courier"
+        },
+        "text": {
+          "zh": "入场时相邻友军本轮各+1攻。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_RIDER",
+        "tags": {
+          "atk": 2,
+          "health": 1
+        },
+        "art": "pf1/r43-steppe-courier"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "ench": "PF1_SCOUT_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R44": {
+      "id": "PF1_R44",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "长风金雕",
+          "en": "Gale Eagle"
+        },
+        "text": {
+          "zh": "向右斜攻。每次移动后永久+1攻。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_RIDER",
+        "tags": {
+          "atk": 3,
+          "health": 2,
+          "direction": 1
+        },
+        "art": "pf1/r44-gale-eagle"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "unit_moved",
+            "zone": "board",
+            "filter": {
+              "target": {
+                "op": "sel.self"
+              }
+            },
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_SUN_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R45": {
+      "id": "PF1_R45",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "飞沙骑手",
+          "en": "Dune Rider"
+        },
+        "text": {
+          "zh": "入场右移一格。蓝援抽1张。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_RIDER",
+        "tags": {
+          "atk": 4,
+          "health": 3
+        },
+        "art": "pf1/r45-dune-rider"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.self"
+            },
+            "delta": 1
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R46": {
+      "id": "PF1_R46",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "飞轮令",
+          "en": "Wheel Charge"
+        },
+        "text": {
+          "zh": "友方英雄右移一格，本轮+1甲。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_RIDER",
+        "art": "pf1/r46-wheel-charge"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": 1
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_GUARD_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R47": {
+      "id": "PF1_R47",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "扬沙",
+          "en": "Dust Wall"
+        },
+        "text": {
+          "zh": "敌军两侧各受2伤，再右推目标一格。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_RIDER",
+        "art": "pf1/r47-dust-wall"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": 1
+          }
+        ]
+      }
+    },
+    "PF1_R48": {
+      "id": "PF1_R48",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "飞渡",
+          "en": "Leaping Charge"
+        },
+        "text": {
+          "zh": "友方英雄移至最左空格，永久+1攻。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_RIDER",
+        "art": "pf1/r48-leaping-charge"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.move_to",
+            "target": {
+              "op": "sel.target"
+            },
+            "to": {
+              "op": "slot.first_empty",
+              "side": "friendly"
+            }
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_SUN_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R49": {
+      "id": "PF1_R49",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "烙铁蹄",
+          "en": "Brand of Speed"
+        },
+        "text": {
+          "zh": "交换两名友军。绿援各永久+1甲。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_RIDER",
+        "art": "pf1/r49-brand-of-speed"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_G15_ENCH"
+              },
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.chosen"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_BULL": {
+      "id": "PF1_HERO_BULL",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "铜角可汗",
+          "en": "Bronzehorn Khan"
+        },
+        "text": {
+          "zh": "用嘲讽吸引火力，震伤敌方基地。"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 5,
+          "health": 6,
+          "armor": 1
+        },
+        "theme": "受击攻城",
+        "partner": "PF1_HERO_SHELL",
+        "combo": "铜角靠近玄甲长老再开固守，每挡一次攻击都能攻城。",
+        "signature": "PF1_R53",
+        "art": "pf1/hero-bull-bronzehorn-khan"
+      },
+      "script": {
+        "passive": {
+          "name": "震城",
+          "text": "自身每受一次攻击，敌方基地受2伤。",
+          "triggers": [
+            {
+              "on": "struck",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.self"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.zone",
+                    "side": "enemy",
+                    "zone": "base"
+                  },
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "固守",
+          "text": "本轮自身嘲讽并获得3甲。",
+          "cost": 1,
+          "cooldown": 2,
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.self"
+              },
+              "ench": "PF1_G16_ENCH"
+            }
+          ]
+        }
+      }
+    },
+    "PF1_R50": {
+      "id": "PF1_R50",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "铸铁野猪",
+          "en": "Iron Boar"
+        },
+        "text": {
+          "zh": "攻击随从时攻城2。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_BULL",
+        "tags": {
+          "atk": 3,
+          "health": 2,
+          "armor": 1
+        },
+        "art": "pf1/r50-iron-boar"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "zone": "board",
+            "filter": {
+              "source": {
+                "op": "sel.self"
+              },
+              "target": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                },
+                "kind": "minion"
+              }
+            },
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "base"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R51": {
+      "id": "PF1_R51",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "圆盾亲卫",
+          "en": "Shield Companion"
+        },
+        "text": {
+          "zh": "相邻友方英雄受攻击时，反击1伤。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_BULL",
+        "tags": {
+          "atk": 3,
+          "health": 4,
+          "armor": 1
+        },
+        "art": "pf1/r51-shield-companion"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "zone": "board",
+            "filter": {
+              "target": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "kind": "hero"
+              }
+            },
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.event",
+                  "field": "source"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R52": {
+      "id": "PF1_R52",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "赤铜牦牛",
+          "en": "Copper Yak"
+        },
+        "text": {
+          "zh": "嘲讽。绿援入场时相邻英雄+1甲。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_BULL",
+        "tags": {
+          "atk": 3,
+          "health": 5,
+          "armor": 1
+        },
+        "flags": [
+          "taunt"
+        ],
+        "art": "pf1/r52-copper-yak"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.adjacent",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "kind": "hero"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R53": {
+      "id": "PF1_R53",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "铜墙",
+          "en": "Bronze Wall"
+        },
+        "text": {
+          "zh": "友方英雄永久嘲讽、+1甲、+1攻。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_BULL",
+        "art": "pf1/r53-bronze-wall"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G22_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_SUN_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R54": {
+      "id": "PF1_R54",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "角力",
+          "en": "Lock Horns"
+        },
+        "text": {
+          "zh": "友方英雄本轮+2甲并与敌军互击。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_BULL",
+        "art": "pf1/r54-lock-horns"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            }
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_B15_ENCH"
+          },
+          {
+            "op": "act.duel",
+            "attacker": {
+              "op": "sel.target"
+            },
+            "target": {
+              "op": "sel.chosen"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_R55": {
+      "id": "PF1_R55",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "迸火",
+          "en": "Anvil Spark"
+        },
+        "text": {
+          "zh": "敌军受2伤，嘲讽目标改受5伤。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_BULL",
+        "art": "pf1/r55-anvil-spark"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.target"
+                },
+                "hasFlag": "taunt"
+              }
+            },
+            "then": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.target"
+                },
+                "amount": 5
+              }
+            ],
+            "else": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.target"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R56": {
+      "id": "PF1_R56",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "铜角大纛",
+          "en": "Bronze Standard"
+        },
+        "text": {
+          "zh": "全体友方英雄本轮+2攻。蓝援抽1张。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_BULL",
+        "art": "pf1/r56-bronze-standard"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "kind": "hero"
+            },
+            "ench": "PF1_R16_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_KITE": {
+      "id": "PF1_HERO_KITE",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "赤翎鹫王",
+          "en": "Crimson Vulture"
+        },
+        "text": {
+          "zh": "斜攻切入密集阵线，顺劈两侧。"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5
+        },
+        "theme": "斜掠顺劈",
+        "partner": "PF1_HERO_TEMPEST",
+        "combo": "鹫王先用弧光斩打出顺劈，唤雷师再用落雷收掉残兵。",
+        "signature": "PF1_R60",
+        "art": "pf1/hero-kite-crimson-vulture"
+      },
+      "script": {
+        "passive": {
+          "name": "扑翼",
+          "text": "自身攻击敌军时，目标两侧各受2伤。",
+          "triggers": [
+            {
+              "on": "struck",
+              "zone": "board",
+              "filter": {
+                "source": {
+                  "op": "sel.self"
+                },
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.adjacent",
+                    "of": {
+                      "op": "sel.event",
+                      "field": "target"
+                    }
+                  },
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "侧掠",
+          "text": "本轮自身+1攻，向左或向右斜攻。",
+          "cost": 1,
+          "cooldown": 1,
+          "chooseOne": [
+            {
+              "id": "left",
+              "text": {
+                "zh": "左斜攻并加攻"
+              },
+              "play": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_LEFT_ENCH"
+                },
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_SCOUT_ENCH"
+                }
+              ]
+            },
+            {
+              "id": "right",
+              "text": {
+                "zh": "右斜攻并加攻"
+              },
+              "play": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_RIGHT_ENCH"
+                },
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_SCOUT_ENCH"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "PF1_R57": {
+      "id": "PF1_R57",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "绯翼鸢",
+          "en": "Scarlet Kite"
+        },
+        "text": {
+          "zh": "左斜攻。入场对正面敌军造成1伤。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_KITE",
+        "tags": {
+          "atk": 3,
+          "health": 2,
+          "direction": -1
+        },
+        "art": "pf1/r57-scarlet-kite"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_R58": {
+      "id": "PF1_R58",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "双牙猎手",
+          "en": "Twin Fang Hunter"
+        },
+        "text": {
+          "zh": "攻击敌军时，目标两侧各受2伤。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_KITE",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        },
+        "art": "pf1/r58-twin-fang-hunter"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "struck",
+            "zone": "board",
+            "filter": {
+              "source": {
+                "op": "sel.self"
+              },
+              "target": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              }
+            },
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.event",
+                    "field": "target"
+                  }
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R59": {
+      "id": "PF1_R59",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "白颈秃鹫",
+          "en": "White Ruff"
+        },
+        "text": {
+          "zh": "右斜攻。绿援入场恢复相邻友军2血。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_KITE",
+        "tags": {
+          "atk": 3,
+          "health": 2,
+          "direction": 1
+        },
+        "art": "pf1/r59-white-ruff"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.heal",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R60": {
+      "id": "PF1_R60",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "弧光斩",
+          "en": "Crescent Slash"
+        },
+        "text": {
+          "zh": "友方英雄立即攻击一名敌方随从。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_KITE",
+        "art": "pf1/r60-crescent-slash"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              },
+              "kind": "minion"
+            }
+          },
+          {
+            "op": "act.strike",
+            "attacker": {
+              "op": "sel.target"
+            },
+            "target": {
+              "op": "sel.chosen"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_R61": {
+      "id": "PF1_R61",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "落翎",
+          "en": "Featherfall"
+        },
+        "text": {
+          "zh": "敌军及其两侧各受1伤，目标羸弱一轮。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_KITE",
+        "art": "pf1/r61-featherfall"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_FEEBLE_ENCH"
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_R62": {
+      "id": "PF1_R62",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "鹰爪令",
+          "en": "Talon Order"
+        },
+        "text": {
+          "zh": "直攻友方英雄本轮左斜攻并+2攻。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_KITE",
+        "art": "pf1/r62-talon-order"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "kind": "hero"
+          },
+          "diagonal": false
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_LEFT_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_R16_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R63": {
+      "id": "PF1_R63",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "赤羽印",
+          "en": "Red Quill"
+        },
+        "text": {
+          "zh": "友方英雄+1攻。蓝援正面敌军眩晕。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_KITE",
+        "art": "pf1/r63-red-quill"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_SUN_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.set_flag",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.target"
+                  }
+                },
+                "flag": "stunned",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_LIONESS": {
+      "id": "PF1_HERO_LIONESS",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "曙光狮后",
+          "en": "Dawn Lioness"
+        },
+        "text": {
+          "zh": "推开守军，让英雄从空位直攻。"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5
+        },
+        "theme": "空位追击",
+        "partner": "PF1_HERO_WHALE",
+        "combo": "星鲸弹回正面敌军，狮后借空位给英雄加攻。",
+        "signature": "PF1_R67",
+        "art": "pf1/hero-lioness-dawn-lioness"
+      },
+      "script": {
+        "passive": {
+          "name": "逐日",
+          "text": "正面无敌军的友方英雄攻击+1。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "kind": "hero"
+                },
+                "blocked": false
+              },
+              "mods": {
+                "atk": 1
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "开路",
+          "text": "右推一名敌军两格，敌方基地受1伤。",
+          "cost": 2,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.shift",
+              "target": {
+                "op": "sel.target"
+              },
+              "delta": 2
+            },
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "base"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      }
+    },
+    "PF1_R64": {
+      "id": "PF1_R64",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "金鬃幼狮",
+          "en": "Golden Cub"
+        },
+        "text": {
+          "zh": "正面无敌军时攻击+1。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_LIONESS",
+        "tags": {
+          "atk": 2,
+          "health": 1
+        },
+        "art": "pf1/r64-golden-cub"
+      },
+      "script": {
+        "auras": [
+          {
+            "zone": "board",
+            "affects": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.self"
+              },
+              "blocked": false
+            },
+            "mods": {
+              "atk": 1
+            }
+          }
+        ]
+      }
+    },
+    "PF1_R65": {
+      "id": "PF1_R65",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "黎明旗手",
+          "en": "Daybreak Herald"
+        },
+        "text": {
+          "zh": "战前相邻英雄若正面无人，永久+1攻。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_LIONESS",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        },
+        "art": "pf1/r65-daybreak-herald"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.adjacent",
+                      "of": {
+                        "op": "sel.self"
+                      }
+                    },
+                    "kind": "hero"
+                  },
+                  "blocked": false
+                },
+                "ench": "PF1_SUN_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R66": {
+      "id": "PF1_R66",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "逐日胡狼",
+          "en": "Sun Jackal"
+        },
+        "text": {
+          "zh": "入场右推正面敌军。绿援自身+1甲。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_LIONESS",
+        "tags": {
+          "atk": 3,
+          "health": 2
+        },
+        "art": "pf1/r66-sun-jackal"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": 1
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R67": {
+      "id": "PF1_R67",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "跃日",
+          "en": "Sun Leap"
+        },
+        "text": {
+          "zh": "友方英雄+1攻，左拉其正面敌军。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_LIONESS",
+        "art": "pf1/r67-sun-leap"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_SUN_ENCH"
+          },
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "delta": -1
+          }
+        ]
+      }
+    },
+    "PF1_R68": {
+      "id": "PF1_R68",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "城门洞开",
+          "en": "Open Gates"
+        },
+        "text": {
+          "zh": "弹回敌方随从，敌方基地受1伤。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_LIONESS",
+        "art": "pf1/r68-open-gates"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "base"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_R69": {
+      "id": "PF1_R69",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "迎风展旗",
+          "en": "Flying Colors"
+        },
+        "text": {
+          "zh": "正面无敌军的友方英雄永久+1/+1。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_LIONESS",
+        "art": "pf1/r69-flying-colors"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "kind": "hero"
+          },
+          "blocked": false
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "kind": "hero"
+              },
+              "blocked": false
+            },
+            "ench": "PF1_G08_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R70": {
+      "id": "PF1_R70",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "初日",
+          "en": "First Light"
+        },
+        "text": {
+          "zh": "敌方基地受2伤。蓝援回复1光晶。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_LIONESS",
+        "art": "pf1/r70-first-light"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "base"
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.restore_crystals",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_HERBALIST": {
+      "id": "PF1_HERO_HERBALIST",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "苔谷药师",
+          "en": "Mossvale Herbalist"
+        },
+        "text": {
+          "zh": "照料伤员，受伤随从战后成长。"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "theme": "伤后滋养",
+        "partner": "PF1_HERO_TIGER",
+        "combo": "虎侯互击后涂上琥珀膏，保住生命再决定要不要回满。",
+        "signature": "PF1_G40",
+        "art": "pf1/hero-herbalist-mossvale-herbalist"
+      },
+      "script": {
+        "passive": {
+          "name": "结痂",
+          "text": "战后，受伤的己方随从永久+1/+1。",
+          "triggers": [
+            {
+              "on": "combat_ended",
+              "zone": "board",
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.filter",
+                      "of": {
+                        "op": "sel.zone",
+                        "side": "friendly",
+                        "zone": "board"
+                      },
+                      "kind": "minion"
+                    },
+                    "damaged": true
+                  },
+                  "ench": "PF1_G08_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "敷药",
+          "text": "友军恢复2血并永久+1血。",
+          "cost": 1,
+          "cooldown": 1,
+          "target": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.heal",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 2
+            },
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_G34_ENCH"
+            }
+          ]
+        }
+      }
+    },
+    "PF1_G36": {
+      "id": "PF1_G36",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "采药兔",
+          "en": "Herb Hare"
+        },
+        "text": {
+          "zh": "入场时相邻受伤友军永久+1血。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERBALIST",
+        "tags": {
+          "atk": 1,
+          "health": 3
+        },
+        "art": "pf1/g36-herb-hare"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "damaged": true
+            },
+            "ench": "PF1_G34_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G37": {
+      "id": "PF1_G37",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "蕨冠黑熊",
+          "en": "Fern Bear"
+        },
+        "text": {
+          "zh": "每次战后自身恢复2血。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERBALIST",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        },
+        "art": "pf1/g37-fern-bear"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.heal",
+                "target": {
+                  "op": "sel.self"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G38": {
+      "id": "PF1_G38",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "山谷药徒",
+          "en": "Vale Apprentice"
+        },
+        "text": {
+          "zh": "入场治疗相邻友军1血。蓝援抽1张。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERBALIST",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/g38-vale-apprentice"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G39": {
+      "id": "PF1_G39",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "苔角白鹿",
+          "en": "Ivory Doe"
+        },
+        "text": {
+          "zh": "战前为受伤友军各加1甲至轮末。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERBALIST",
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "art": "pf1/g39-ivory-doe"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "damaged": true
+                },
+                "ench": "PF1_GUARD_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G40": {
+      "id": "PF1_G40",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "琥珀膏",
+          "en": "Amber Balm"
+        },
+        "text": {
+          "zh": "迅捷。友军永久+2血。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERBALIST",
+        "quick": true,
+        "art": "pf1/g40-amber-balm"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G12_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G41": {
+      "id": "PF1_G41",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "枯木开花",
+          "en": "Late Bloom"
+        },
+        "text": {
+          "zh": "受伤友方随从永久+3/+3。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERBALIST",
+        "art": "pf1/g41-late-bloom"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "damaged": true
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G10_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G08_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G42": {
+      "id": "PF1_G42",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "山泉浴",
+          "en": "Spring Bath"
+        },
+        "text": {
+          "zh": "友军恢复4血。红援永久+1攻。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERBALIST",
+        "art": "pf1/g42-spring-bath"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 4
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_SUN_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_HERON": {
+      "id": "PF1_HERO_HERON",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "碧汀白鹭",
+          "en": "Jade Heron"
+        },
+        "text": {
+          "zh": "让随从随风迁徙，每次移动都能成长。"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "theme": "随从迁徙",
+        "partner": "PF1_HERO_RIDER",
+        "combo": "少主与友方随从换骑，随从成长后再用迁徙换线。",
+        "signature": "PF1_G47",
+        "art": "pf1/hero-heron-jade-heron"
+      },
+      "script": {
+        "passive": {
+          "name": "轻羽",
+          "text": "己方随从移动后永久+1/+1。",
+          "triggers": [
+            {
+              "on": "unit_moved",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "kind": "minion"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.event",
+                    "field": "target"
+                  },
+                  "ench": "PF1_G08_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "迁徙",
+          "text": "友方随从移至最左空格，本轮+2甲。",
+          "cost": 1,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "play": [
+            {
+              "op": "act.move_to",
+              "target": {
+                "op": "sel.target"
+              },
+              "to": {
+                "op": "slot.first_empty",
+                "side": "friendly"
+              }
+            },
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_B15_ENCH"
+            }
+          ]
+        }
+      }
+    },
+    "PF1_G43": {
+      "id": "PF1_G43",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "翠羽鱼鹰",
+          "en": "River Kingfisher"
+        },
+        "text": {
+          "zh": "入场时左移一格。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERON",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "art": "pf1/g43-river-kingfisher"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.self"
+            },
+            "delta": -1
+          }
+        ]
+      }
+    },
+    "PF1_G44": {
+      "id": "PF1_G44",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "苇丛小鹭",
+          "en": "Reed Egret"
+        },
+        "text": {
+          "zh": "每次移动后，永久获得1甲。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERON",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        },
+        "art": "pf1/g44-reed-egret"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "unit_moved",
+            "zone": "board",
+            "filter": {
+              "target": {
+                "op": "sel.self"
+              }
+            },
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G45": {
+      "id": "PF1_G45",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "翡翠蜻蜓",
+          "en": "Jade Dragonfly"
+        },
+        "text": {
+          "zh": "迅捷。红援入场右移一格。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERON",
+        "tags": {
+          "atk": 3,
+          "health": 2
+        },
+        "quick": true,
+        "art": "pf1/g45-jade-dragonfly"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.shift",
+                "target": {
+                  "op": "sel.self"
+                },
+                "delta": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G46": {
+      "id": "PF1_G46",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "绿绸舞者",
+          "en": "Silk Dancer"
+        },
+        "text": {
+          "zh": "入场时相邻友军依次移至最左空格。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERON",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        },
+        "art": "pf1/g46-silk-dancer"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.move_to",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "to": {
+              "op": "slot.first_empty",
+              "side": "friendly"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_G47": {
+      "id": "PF1_G47",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "双鹤舞",
+          "en": "Dance of Cranes"
+        },
+        "text": {
+          "zh": "交换两名友方随从，各永久+1血。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERON",
+        "art": "pf1/g47-dance-of-cranes"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "kind": "minion"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G34_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.chosen"
+            },
+            "ench": "PF1_G34_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G48": {
+      "id": "PF1_G48",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "溪流引路",
+          "en": "River Path"
+        },
+        "text": {
+          "zh": "友方随从右移两格，永久+1/+1。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERON",
+        "art": "pf1/g48-river-path"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": 2
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G08_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G49": {
+      "id": "PF1_G49",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "一叶渡",
+          "en": "Leaf Ferry"
+        },
+        "text": {
+          "zh": "友方随从左移一格。蓝援抽1张。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_HERON",
+        "art": "pf1/g49-leaf-ferry"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": -1
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_SHELL": {
+      "id": "PF1_HERO_SHELL",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "玄甲长老",
+          "en": "Elder Shell"
+        },
+        "text": {
+          "zh": "守在同伴之间，重甲随从接敌。"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 7,
+          "armor": 1
+        },
+        "theme": "甲阵护卫",
+        "partner": "PF1_HERO_BULL",
+        "combo": "长老站在铜角旁边加甲，固守引来的集火更难击穿。",
+        "signature": "PF1_G53",
+        "art": "pf1/hero-shell-elder-shell"
+      },
+      "script": {
+        "passive": {
+          "name": "甲阵",
+          "text": "相邻友军护甲+1。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "mods": {
+                "armor": 1
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "覆甲",
+          "text": "友方随从永久+1/+1，本轮嘲讽。",
+          "cost": 1,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_G08_ENCH"
+            },
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_TAUNT_ENCH"
+            }
+          ]
+        }
+      }
+    },
+    "PF1_G50": {
+      "id": "PF1_G50",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "青鳞穿山甲",
+          "en": "Scale Burrower"
+        },
+        "text": {
+          "zh": "护甲2。入场时本轮嘲讽。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SHELL",
+        "tags": {
+          "atk": 2,
+          "health": 3,
+          "armor": 2
+        },
+        "art": "pf1/g50-scale-burrower"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.self"
+            },
+            "ench": "PF1_TAUNT_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G51": {
+      "id": "PF1_G51",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "守山石灵",
+          "en": "Mountain Sentinel"
+        },
+        "text": {
+          "zh": "嘲讽。战后永久获得1甲。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SHELL",
+        "tags": {
+          "atk": 2,
+          "health": 7,
+          "armor": 1
+        },
+        "flags": [
+          "taunt"
+        ],
+        "art": "pf1/g51-mountain-sentinel"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G52": {
+      "id": "PF1_G52",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "翠金甲虫",
+          "en": "Gilt Scarab"
+        },
+        "text": {
+          "zh": "护甲1。蓝援相邻友军本轮+1甲。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SHELL",
+        "tags": {
+          "atk": 1,
+          "health": 2,
+          "armor": 1
+        },
+        "art": "pf1/g52-gilt-scarab"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "ench": "PF1_GUARD_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G53": {
+      "id": "PF1_G53",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "苔甲卫士",
+          "en": "Mossback Sentry"
+        },
+        "text": {
+          "zh": "嘲讽。入场时相邻友方随从永久+1甲。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SHELL",
+        "tags": {
+          "atk": 2,
+          "health": 5,
+          "armor": 1
+        },
+        "flags": [
+          "taunt"
+        ],
+        "art": "pf1/g53-mossback-sentry"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "minion"
+            },
+            "ench": "PF1_G15_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G54": {
+      "id": "PF1_G54",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "厚皮",
+          "en": "Deep Bark"
+        },
+        "text": {
+          "zh": "一名友方随从永久+2甲。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SHELL",
+        "art": "pf1/g54-deep-bark"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G15_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G55": {
+      "id": "PF1_G55",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "龟息",
+          "en": "Shelter"
+        },
+        "text": {
+          "zh": "迅捷。友方随从恢复3血，本轮+3甲。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SHELL",
+        "quick": true,
+        "art": "pf1/g55-shelter"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_THICK_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G56": {
+      "id": "PF1_G56",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "藤甲阵",
+          "en": "Vine Formation"
+        },
+        "text": {
+          "zh": "嘲讽友军永久+1甲。红援再+1攻。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SHELL",
+        "art": "pf1/g56-vine-formation"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "hasFlag": "taunt"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "hasFlag": "taunt"
+            },
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "hasFlag": "taunt"
+                },
+                "ench": "PF1_SUN_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_STAG": {
+      "id": "PF1_HERO_STAG",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "花角鹿王",
+          "en": "Orchard King"
+        },
+        "text": {
+          "zh": "先育出灵芽，再让幼苗长成一片。"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "theme": "灵芽成林",
+        "partner": "PF1_HERO_KITE",
+        "combo": "灵芽挡住鹫王身旁的敌军，鹫王斜攻为它们解围。",
+        "signature": "PF1_G61",
+        "art": "pf1/hero-stag-orchard-king"
+      },
+      "script": {
+        "passive": {
+          "name": "萌荫",
+          "text": "己方灵芽攻击+1。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "card": "PF1_BUD"
+              },
+              "mods": {
+                "atk": 1
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "抽枝",
+          "text": "召唤一株灵芽，己方灵芽永久+1血。",
+          "cost": 2,
+          "cooldown": 2,
+          "play": [
+            {
+              "op": "act.summon",
+              "player": {
+                "op": "sel.controller"
+              },
+              "card": "PF1_BUD",
+              "count": 1
+            },
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "card": "PF1_BUD"
+              },
+              "ench": "PF1_G34_ENCH"
+            }
+          ]
+        }
+      }
+    },
+    "PF1_G57": {
+      "id": "PF1_G57",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "橡木树童",
+          "en": "Oakling"
+        },
+        "text": {
+          "zh": "战后自身永久+1血。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_STAG",
+        "tags": {
+          "atk": 1,
+          "health": 3
+        },
+        "art": "pf1/g57-oakling"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G34_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G58": {
+      "id": "PF1_G58",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "藏果松鼠",
+          "en": "Acorn Squirrel"
+        },
+        "text": {
+          "zh": "入场召唤一株灵芽。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_STAG",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "art": "pf1/g58-acorn-squirrel"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.summon",
+            "player": {
+              "op": "sel.controller"
+            },
+            "card": "PF1_BUD",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_G59": {
+      "id": "PF1_G59",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "花冠林鸮",
+          "en": "Bloom Owl"
+        },
+        "text": {
+          "zh": "战后灵芽永久+1攻。红援自身+1攻。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_STAG",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        },
+        "art": "pf1/g59-bloom-owl"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_SUN_ENCH"
+              }
+            ]
+          }
+        ],
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "card": "PF1_BUD"
+                },
+                "ench": "PF1_SUN_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G60": {
+      "id": "PF1_G60",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "果园看守",
+          "en": "Orchard Keeper"
+        },
+        "text": {
+          "zh": "每次战前召唤一株灵芽。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_STAG",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        },
+        "art": "pf1/g60-orchard-keeper"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.summon",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "card": "PF1_BUD",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G61": {
+      "id": "PF1_G61",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "双生橡果",
+          "en": "Twin Acorns"
+        },
+        "text": {
+          "zh": "在最左空格依次召唤两株灵芽。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_STAG",
+        "art": "pf1/g61-twin-acorns"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.summon",
+            "player": {
+              "op": "sel.controller"
+            },
+            "card": "PF1_BUD",
+            "count": 2
+          }
+        ]
+      }
+    },
+    "PF1_G62": {
+      "id": "PF1_G62",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "玉枝",
+          "en": "Jade Bough"
+        },
+        "text": {
+          "zh": "全体己方灵芽永久+1/+1。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_STAG",
+        "art": "pf1/g62-jade-bough"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "card": "PF1_BUD"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "card": "PF1_BUD"
+            },
+            "ench": "PF1_G08_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G63": {
+      "id": "PF1_G63",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "掌中种",
+          "en": "Seed of Hope"
+        },
+        "text": {
+          "zh": "召唤一株灵芽。蓝援抽1张。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_STAG",
+        "art": "pf1/g63-seed-of-hope"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.summon",
+            "player": {
+              "op": "sel.controller"
+            },
+            "card": "PF1_BUD",
+            "count": 1
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_PANTHER": {
+      "id": "PF1_HERO_PANTHER",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "青雾豹姬",
+          "en": "Mist Panther"
+        },
+        "text": {
+          "zh": "弹走守军，为随从留出直攻路线。"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6,
+          "armor": 1
+        },
+        "theme": "林隙伏击",
+        "partner": "PF1_HERO_WHALE",
+        "combo": "星鲸先弹回守军，豹姬再让正面空出的随从加攻。",
+        "signature": "PF1_G64",
+        "art": "pf1/hero-panther-mist-panther"
+      },
+      "script": {
+        "passive": {
+          "name": "潜行",
+          "text": "正面无敌军的友方随从攻击+1。",
+          "auras": [
+            {
+              "zone": "board",
+              "affects": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "kind": "minion"
+                },
+                "blocked": false
+              },
+              "mods": {
+                "atk": 1
+              }
+            }
+          ]
+        },
+        "active": {
+          "name": "伏击",
+          "text": "友方随从永久+1攻，右推正面敌军。",
+          "cost": 1,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "play": [
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_SUN_ENCH"
+            },
+            {
+              "op": "act.shift",
+              "target": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.target"
+                }
+              },
+              "delta": 1
+            }
+          ]
+        }
+      }
+    },
+    "PF1_G64": {
+      "id": "PF1_G64",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "斑影豹",
+          "en": "Dappled Leopard"
+        },
+        "text": {
+          "zh": "入场时正面无敌军则永久+1/+1。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_PANTHER",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/g64-dappled-leopard"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.self"
+                },
+                "blocked": false
+              }
+            },
+            "then": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G65": {
+      "id": "PF1_G65",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "夜巡獾",
+          "en": "Night Badger"
+        },
+        "text": {
+          "zh": "有正面敌军时护甲+2。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_PANTHER",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        },
+        "art": "pf1/g65-night-badger"
+      },
+      "script": {
+        "auras": [
+          {
+            "zone": "board",
+            "affects": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.self"
+              },
+              "blocked": true
+            },
+            "mods": {
+              "armor": 2
+            }
+          }
+        ]
+      }
+    },
+    "PF1_G66": {
+      "id": "PF1_G66",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "青雾斥候",
+          "en": "Mist Scout"
+        },
+        "text": {
+          "zh": "入场左拉正面敌军。蓝援自身+2血。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_PANTHER",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/g66-mist-scout"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": -1
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G12_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G67": {
+      "id": "PF1_G67",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "隐林游侠",
+          "en": "Veiled Ranger"
+        },
+        "text": {
+          "zh": "战后为正面无敌军的己方随从+1血。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_PANTHER",
+        "tags": {
+          "atk": 4,
+          "health": 5
+        },
+        "art": "pf1/g67-veiled-ranger"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.zone",
+                      "side": "friendly",
+                      "zone": "board"
+                    },
+                    "kind": "minion"
+                  },
+                  "blocked": false
+                },
+                "ench": "PF1_G34_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G68": {
+      "id": "PF1_G68",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "雾散",
+          "en": "Clearing Mist"
+        },
+        "text": {
+          "zh": "友方随从及其两侧永久+2血。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_PANTHER",
+        "art": "pf1/g68-clearing-mist"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G12_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "ench": "PF1_G12_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G69": {
+      "id": "PF1_G69",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "循踪",
+          "en": "On the Trail"
+        },
+        "text": {
+          "zh": "友方随从+1/+1，左拉正面敌军。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_PANTHER",
+        "art": "pf1/g69-on-the-trail"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G08_ENCH"
+          },
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "delta": -1
+          }
+        ]
+      }
+    },
+    "PF1_G70": {
+      "id": "PF1_G70",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "豹瞳",
+          "en": "Panther Eyes"
+        },
+        "text": {
+          "zh": "友方随从本轮+2攻。红援永久+1攻。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_PANTHER",
+        "art": "pf1/g70-panther-eyes"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_R16_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_SUN_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_ECLIPSE": {
+      "id": "PF1_HERO_ECLIPSE",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "蚀月星使",
+          "en": "Eclipse Oracle"
+        },
+        "text": {
+          "zh": "用穿刺留下伤口，战前追击伤员。"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 2,
+          "health": 6
+        },
+        "theme": "伤员追猎",
+        "partner": "PF1_HERO_TIGER",
+        "combo": "虎侯先与敌军互击，蚀月再追击幸存的敌军。",
+        "signature": "PF1_B38",
+        "art": "pf1/hero-eclipse-eclipse-oracle"
+      },
+      "script": {
+        "passive": {
+          "name": "月蚀",
+          "text": "战前对所有受伤敌军各造成1伤。",
+          "triggers": [
+            {
+              "on": "combat_began",
+              "zone": "board",
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.zone",
+                      "side": "enemy",
+                      "zone": "board"
+                    },
+                    "damaged": true
+                  },
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "点星",
+          "text": "对敌军造成1点穿刺，抽1张。",
+          "cost": 2,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 1,
+              "piercing": true
+            },
+            {
+              "op": "act.draw",
+              "player": {
+                "op": "sel.controller"
+              },
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "PF1_B36": {
+      "id": "PF1_B36",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "夜巡蝠",
+          "en": "Gloam Bat"
+        },
+        "text": {
+          "zh": "入场对正面伤员造成2伤。绿援+1甲。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ECLIPSE",
+        "tags": {
+          "atk": 1,
+          "health": 2
+        },
+        "art": "pf1/b36-gloam-bat"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "damaged": true
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B37": {
+      "id": "PF1_B37",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "月影学士",
+          "en": "Moon Scholar"
+        },
+        "text": {
+          "zh": "战前若正面敌军受伤，抽1张。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ECLIPSE",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        },
+        "art": "pf1/b37-moon-scholar"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "damaged": true
+              }
+            },
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B38": {
+      "id": "PF1_B38",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "缺月",
+          "en": "Waning Moon"
+        },
+        "text": {
+          "zh": "敌军受2点穿刺。若已受伤，先抽1张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ECLIPSE",
+        "art": "pf1/b38-waning-moon"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.target"
+                },
+                "damaged": true
+              }
+            },
+            "then": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_B39": {
+      "id": "PF1_B39",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "星陨雨",
+          "en": "Meteor Rain"
+        },
+        "text": {
+          "zh": "全体敌军受2伤，幸存伤员再受1穿刺。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ECLIPSE",
+        "art": "pf1/b39-meteor-rain"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              },
+              "damaged": true
+            },
+            "amount": 1,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_B40": {
+      "id": "PF1_B40",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "银针",
+          "en": "Silver Needles"
+        },
+        "text": {
+          "zh": "迅捷。敌军及两侧各受1伤。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ECLIPSE",
+        "quick": true,
+        "art": "pf1/b40-silver-needles"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_B41": {
+      "id": "PF1_B41",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "血月倒影",
+          "en": "Blood Moon"
+        },
+        "text": {
+          "zh": "全体受伤敌军各受3点穿刺。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ECLIPSE",
+        "art": "pf1/b41-blood-moon"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "damaged": true
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              },
+              "damaged": true
+            },
+            "amount": 3,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_B42": {
+      "id": "PF1_B42",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "月泪",
+          "en": "Moon Tear"
+        },
+        "text": {
+          "zh": "抽1张。红援敌方伤员各受1伤。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ECLIPSE",
+        "art": "pf1/b42-moon-tear"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "enemy",
+                    "zone": "board"
+                  },
+                  "damaged": true
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_SURF": {
+      "id": "PF1_HERO_SURF",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "潮汐领航员",
+          "en": "Tide Navigator"
+        },
+        "text": {
+          "zh": "挪动敌军，利用羸弱打出溢伤。"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "theme": "推拉破绽",
+        "partner": "PF1_HERO_RIDER",
+        "combo": "先左拉守军使其羸弱，少主换骑加攻后迎头痛击。",
+        "signature": "PF1_B45",
+        "art": "pf1/hero-surf-tide-navigator"
+      },
+      "script": {
+        "passive": {
+          "name": "失衡",
+          "text": "敌军移动后，该敌军本轮羸弱。",
+          "triggers": [
+            {
+              "on": "unit_moved",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.event",
+                    "field": "target"
+                  },
+                  "ench": "PF1_FEEBLE_ENCH"
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "引潮",
+          "text": "左拉敌军两格，回复1光晶。",
+          "cost": 2,
+          "cooldown": 1,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.shift",
+              "target": {
+                "op": "sel.target"
+              },
+              "delta": -2
+            },
+            {
+              "op": "act.restore_crystals",
+              "player": {
+                "op": "sel.controller"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      }
+    },
+    "PF1_B43": {
+      "id": "PF1_B43",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "寻潮獭",
+          "en": "Tide Otter"
+        },
+        "text": {
+          "zh": "入场右推正面敌军两格。绿援+1甲。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SURF",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/b43-tide-otter"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": 2
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B44": {
+      "id": "PF1_B44",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "深海蝠鲼",
+          "en": "Deep Manta"
+        },
+        "text": {
+          "zh": "入场左拉正面敌军两格，再抽1张。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SURF",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/b44-deep-manta"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": -2
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B45": {
+      "id": "PF1_B45",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "回旋潮",
+          "en": "Turning Tide"
+        },
+        "text": {
+          "zh": "交换两名敌军并抽1张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SURF",
+        "art": "pf1/b45-turning-tide"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B46": {
+      "id": "PF1_B46",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "大浪",
+          "en": "High Wave"
+        },
+        "text": {
+          "zh": "右推一名敌军两格并造成2伤。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SURF",
+        "art": "pf1/b46-high-wave"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": 2
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    },
+    "PF1_B47": {
+      "id": "PF1_B47",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "双流",
+          "en": "Twin Current"
+        },
+        "text": {
+          "zh": "迅捷。友军与其正面敌军各左移一格。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SURF",
+        "quick": true,
+        "art": "pf1/b47-twin-current"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "delta": -1
+          },
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": -1
+          }
+        ]
+      }
+    },
+    "PF1_B48": {
+      "id": "PF1_B48",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "冰峡",
+          "en": "Ice Narrows"
+        },
+        "text": {
+          "zh": "全体羸弱敌军眩晕，抽1张。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SURF",
+        "art": "pf1/b48-ice-narrows"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "hasFlag": "feeble"
+        },
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              },
+              "hasFlag": "feeble"
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B49": {
+      "id": "PF1_B49",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "逆潮",
+          "en": "Riptide"
+        },
+        "text": {
+          "zh": "左拉敌军一格。红援使其本轮嘲讽。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_SURF",
+        "art": "pf1/b49-riptide"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": -1
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_TAUNT_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_CLOCK": {
+      "id": "PF1_HERO_CLOCK",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "漏刻守望者",
+          "en": "Hour Keeper"
+        },
+        "text": {
+          "zh": "站在搭档之间，提前恢复技能。"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6,
+          "armor": 1
+        },
+        "theme": "冷却调度",
+        "partner": "PF1_HERO_BULL",
+        "combo": "铜角固守后让守望者站在旁边，战后减冷却便能下轮再用。",
+        "signature": "PF1_B52",
+        "art": "pf1/hero-clock-hour-keeper"
+      },
+      "script": {
+        "passive": {
+          "name": "报时",
+          "text": "战后，相邻友方英雄冷却减1轮。",
+          "triggers": [
+            {
+              "on": "combat_ended",
+              "zone": "board",
+              "do": [
+                {
+                  "op": "act.refresh_skill",
+                  "target": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.adjacent",
+                      "of": {
+                        "op": "sel.self"
+                      }
+                    },
+                    "kind": "hero"
+                  },
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "拨针",
+          "text": "另一名友方英雄冷却减1轮，抽1张。",
+          "cost": 1,
+          "cooldown": 3,
+          "target": {
+            "op": "sel.minus",
+            "of": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "kind": "hero"
+            },
+            "exclude": {
+              "op": "sel.self"
+            }
+          },
+          "play": [
+            {
+              "op": "act.refresh_skill",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 1
+            },
+            {
+              "op": "act.draw",
+              "player": {
+                "op": "sel.controller"
+              },
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "PF1_B50": {
+      "id": "PF1_B50",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "黄铜时鸮",
+          "en": "Clockwork Owl"
+        },
+        "text": {
+          "zh": "入场回复1光晶。绿援相邻友军+1血。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CLOCK",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "art": "pf1/b50-clockwork-owl"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.restore_crystals",
+            "player": {
+              "op": "sel.controller"
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "ench": "PF1_G34_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B51": {
+      "id": "PF1_B51",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "钟楼抄写员",
+          "en": "Tower Scribe"
+        },
+        "text": {
+          "zh": "每次战后抽1张。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CLOCK",
+        "tags": {
+          "atk": 2,
+          "health": 5
+        },
+        "art": "pf1/b51-tower-scribe"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B52": {
+      "id": "PF1_B52",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "溯时沙漏",
+          "en": "Reversing Glass"
+        },
+        "text": {
+          "zh": "迅捷。友方英雄冷却减2轮，回1晶。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CLOCK",
+        "quick": true,
+        "art": "pf1/b52-reversing-glass"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.refresh_skill",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.restore_crystals",
+            "player": {
+              "op": "sel.controller"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_B53": {
+      "id": "PF1_B53",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "钟摆",
+          "en": "Pendulum"
+        },
+        "text": {
+          "zh": "选择抽2张或回复4光晶。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CLOCK",
+        "art": "pf1/b53-pendulum"
+      },
+      "script": {
+        "chooseOne": [
+          {
+            "id": "pages",
+            "text": {
+              "zh": "抽2张"
+            },
+            "play": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 2
+              }
+            ]
+          },
+          {
+            "id": "time",
+            "text": {
+              "zh": "回复4光晶"
+            },
+            "play": [
+              {
+                "op": "act.restore_crystals",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "amount": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B54": {
+      "id": "PF1_B54",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "散页",
+          "en": "Loose Leaves"
+        },
+        "text": {
+          "zh": "抽2张，全体敌军各受2伤。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CLOCK",
+        "art": "pf1/b54-loose-leaves"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 2
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    },
+    "PF1_B55": {
+      "id": "PF1_B55",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "双烛",
+          "en": "Twin Candles"
+        },
+        "text": {
+          "zh": "英雄及两侧英雄减1轮冷却，抽1张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CLOCK",
+        "art": "pf1/b55-twin-candles"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.refresh_skill",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.refresh_skill",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.target"
+                }
+              },
+              "kind": "hero"
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B56": {
+      "id": "PF1_B56",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "怀表",
+          "en": "Pocket Watch"
+        },
+        "text": {
+          "zh": "友方英雄本轮+2甲。红援冷却减1轮。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CLOCK",
+        "art": "pf1/b56-pocket-watch"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_B15_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.refresh_skill",
+                "target": {
+                  "op": "sel.target"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_TEMPEST": {
+      "id": "PF1_HERO_TEMPEST",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "云巅唤雷师",
+          "en": "Storm Caller"
+        },
+        "text": {
+          "zh": "法术牵动雷云，打散密集阵线。"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 2,
+          "health": 5,
+          "armor": 1
+        },
+        "theme": "连锁雷暴",
+        "partner": "PF1_HERO_KITE",
+        "combo": "落雷先削弱两侧，鹫王再攻击中间敌军触发扑翼。",
+        "signature": "PF1_B59",
+        "art": "pf1/hero-tempest-storm-caller"
+      },
+      "script": {
+        "passive": {
+          "name": "雷云",
+          "text": "己方施法后，正面敌军受1伤。",
+          "triggers": [
+            {
+              "on": "spell_resolved",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.controller"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.hit",
+                  "target": {
+                    "op": "sel.opposite",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "落雷",
+          "text": "敌军受2伤，目标两侧各受1伤。",
+          "cost": 2,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.target"
+                }
+              },
+              "amount": 1
+            },
+            {
+              "op": "act.hit",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      }
+    },
+    "PF1_B57": {
+      "id": "PF1_B57",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "雷燕",
+          "en": "Storm Petrel"
+        },
+        "text": {
+          "zh": "入场正面敌军受1伤。红援再受1伤。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TEMPEST",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "art": "pf1/b57-storm-petrel"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_B58": {
+      "id": "PF1_B58",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "雷霆巨灵",
+          "en": "Thunder Giant"
+        },
+        "text": {
+          "zh": "入场时正面敌军两侧各受2伤。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TEMPEST",
+        "tags": {
+          "atk": 3,
+          "health": 5
+        },
+        "art": "pf1/b58-thunder-giant"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              }
+            },
+            "amount": 2
+          }
+        ]
+      }
+    },
+    "PF1_B59": {
+      "id": "PF1_B59",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "连环闪电",
+          "en": "Chain Lightning"
+        },
+        "text": {
+          "zh": "敌军及其两侧各受2伤，回复1光晶。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TEMPEST",
+        "art": "pf1/b59-chain-lightning"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.restore_crystals",
+            "player": {
+              "op": "sel.controller"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_B60": {
+      "id": "PF1_B60",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "风眼",
+          "en": "Eye of the Storm"
+        },
+        "text": {
+          "zh": "眩晕敌军，目标两侧各受2伤。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TEMPEST",
+        "art": "pf1/b60-eye-of-the-storm"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.target"
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "amount": 2
+          }
+        ]
+      }
+    },
+    "PF1_B61": {
+      "id": "PF1_B61",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "球雷",
+          "en": "Ball Lightning"
+        },
+        "text": {
+          "zh": "敌军受3伤，若是随从先抽1张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TEMPEST",
+        "art": "pf1/b61-ball-lightning"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.target"
+                },
+                "kind": "minion"
+              }
+            },
+            "then": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    },
+    "PF1_B62": {
+      "id": "PF1_B62",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "群岛雷暴",
+          "en": "Island Tempest"
+        },
+        "text": {
+          "zh": "所有敌军各受3点穿刺。"
+        },
+        "kind": "spell",
+        "cost": 5,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TEMPEST",
+        "art": "pf1/b62-island-tempest"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "amount": 3,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_B63": {
+      "id": "PF1_B63",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "引雷塔",
+          "en": "Thunder Spire"
+        },
+        "text": {
+          "zh": "抽1张。绿援敌方随从各受2伤。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_TEMPEST",
+        "art": "pf1/b63-thunder-spire"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "enemy",
+                    "zone": "board"
+                  },
+                  "kind": "minion"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_WHALE": {
+      "id": "PF1_HERO_WHALE",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "巡海星鲸",
+          "en": "Astral Whale"
+        },
+        "text": {
+          "zh": "回收友军入场效果，弹走对面守军。"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 2,
+          "health": 7
+        },
+        "theme": "回潮弹回",
+        "partner": "PF1_HERO_LIONESS",
+        "combo": "弹回正面随从腾出空位，狮后的逐日立刻为英雄加攻。",
+        "signature": "PF1_B66",
+        "art": "pf1/hero-whale-astral-whale"
+      },
+      "script": {
+        "passive": {
+          "name": "鲸歌",
+          "text": "战前若正面无敌军，抽1张。",
+          "triggers": [
+            {
+              "on": "combat_began",
+              "zone": "board",
+              "cond": {
+                "op": "cond.exists",
+                "of": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.self"
+                  },
+                  "blocked": false
+                }
+              },
+              "do": [
+                {
+                  "op": "act.draw",
+                  "player": {
+                    "op": "sel.controller"
+                  },
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        "active": {
+          "name": "退潮",
+          "text": "弹回一名敌方随从。",
+          "cost": 2,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "play": [
+            {
+              "op": "act.bounce",
+              "target": {
+                "op": "sel.target"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "PF1_B64": {
+      "id": "PF1_B64",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "月湾海豚",
+          "en": "Moonbay Dolphin"
+        },
+        "text": {
+          "zh": "入场弹回正面费用不高于2的随从。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_WHALE",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "art": "pf1/b64-moonbay-dolphin"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "maxCost": 2
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B65": {
+      "id": "PF1_B65",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "银灯水母",
+          "en": "Silver Jelly"
+        },
+        "text": {
+          "zh": "入场眩晕正面敌军。绿援召唤灵芽。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_WHALE",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/b65-silver-jelly"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.summon",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "card": "PF1_BUD",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B66": {
+      "id": "PF1_B66",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "返潮",
+          "en": "Returning Wave"
+        },
+        "text": {
+          "zh": "弹回敌方随从。若已受伤，先抽1张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_WHALE",
+        "art": "pf1/b66-returning-wave"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.target"
+                },
+                "damaged": true
+              }
+            },
+            "then": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          },
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.target"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B67": {
+      "id": "PF1_B67",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "贝中海",
+          "en": "Sea in a Shell"
+        },
+        "text": {
+          "zh": "弹回友方随从，抽2张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_WHALE",
+        "art": "pf1/b67-sea-in-a-shell"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 2
+          }
+        ]
+      }
+    },
+    "PF1_B68": {
+      "id": "PF1_B68",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "潮门",
+          "en": "Tidal Gate"
+        },
+        "text": {
+          "zh": "弹回一名敌方英雄。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_WHALE",
+        "art": "pf1/b68-tidal-gate"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.target"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B69": {
+      "id": "PF1_B69",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "海雾",
+          "en": "Sea Mist"
+        },
+        "text": {
+          "zh": "弹回所有费用不超过2的敌方随从。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_WHALE",
+        "art": "pf1/b69-sea-mist"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "kind": "minion"
+          },
+          "maxCost": 2
+        },
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                },
+                "kind": "minion"
+              },
+              "maxCost": 2
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B70": {
+      "id": "PF1_B70",
+      "set": "rising",
+      "data": {
+        "name": {
+          "zh": "鲸尾",
+          "en": "Whale Tail"
+        },
+        "text": {
+          "zh": "眩晕敌军。红援再右推两格。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_WHALE",
+        "art": "pf1/b70-whale-tail"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.target"
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.shift",
+                "target": {
+                  "op": "sel.target"
+                },
+                "delta": 2
               }
             ]
           }

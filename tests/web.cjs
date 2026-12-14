@@ -38,18 +38,20 @@ async function testSite(browser) {
   const ids = new Set();
   for (const button of await find('.factions button').all()) {
     await button.click();
+    await expect(find('.roster button')).toHaveCount(10);
     for (const hero of await find('.roster button').all()) {
       await hero.click();
       const id = 'PF1_HERO_' + await hero.getAttribute('data-id');
       ids.add(id);
-      const { data, script } = cards[id];
+      const { data, script, set } = cards[id];
       await expect(find('.identity h3')).toHaveText(data.name.zh);
       await expect(find('.bio')).toContainText(script.active.text);
       await expect(find('.bio')).toContainText(script.passive.text);
       await expect(find('.bio')).toContainText(cards[data.signature].data.name.zh);
       await expect(find('.bio')).toContainText(descriptions[data.signature]);
       const guide = new URL(await find('.card-guide').getAttribute('href'), root);
-      assert.equal(guide.href, new URL('hero-cards.pdf#page=' + ({ red: 1, green: 2, blue: 3 })[data.colors[0]], root).href);
+      const pdfPage = ({ red: 1, green: 2, blue: 3 })[data.colors[0]] + (set === 'rising' ? 3 : 0);
+      assert.equal(guide.href, new URL('hero-cards.pdf#page=' + pdfPage, root).href);
     }
   }
   assert.deepEqual(ids, new Set(Object.keys(cards).filter(id => cards[id].data.kind === 'hero')));
@@ -80,6 +82,8 @@ async function testSite(browser) {
     assert.ok(await page.evaluate(() => {
       const intro = document.querySelector('.intro').getBoundingClientRect();
       const picker = document.querySelector('.featured').getBoundingClientRect();
+      const portraits = [...document.querySelectorAll('.roster button')].map(b => b.getBoundingClientRect());
+      if (!portraits.every(p => p.width > 0 && p.left >= 0 && p.right <= innerWidth)) return false;
       return document.documentElement.scrollWidth <= innerWidth && picker.bottom <= innerHeight &&
         (intro.bottom <= picker.top || intro.right <= picker.left);
     }), '首页布局溢出或遮挡 ' + width + '×' + height);

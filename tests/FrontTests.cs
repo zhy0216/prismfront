@@ -28,13 +28,13 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
-        Check(cards.All.Values.Count(c => c.Collectible) == 105 &&
+        Check(cards.All.Values.Count(c => c.Collectible) == 210 &&
             cards.Heroes.Values.All(h => h.Cards.Length == GameMatch.KindsPerHero &&
                 h.Cards.Count(c => c.Support != null && c.Spell) == 1 &&
                 h.Cards.Where(c => c.Support != null).Select(c => c.Support!.Faction).Order()
                     .SequenceEqual(Factions.Where(f => f != h.Hero.Faction).Order())),
             "each hero has one card supported by each other color");
-        Check(cards.Heroes.Count == 15 && cards.All.Values.Count(c => c.Signature) == 15 &&
+        Check(cards.Heroes.Count == 30 && cards.All.Values.Count(c => c.Signature) == 30 &&
             cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && h.Active.Cooldown >= 1),
             "gallery and hand agree on one signature and a cooldown per hero");
         foreach (var card in cards.All.Values)
@@ -68,7 +68,7 @@ public partial class Front
     {
         try
         {
-            if (_clock > 75) throw new TimeoutException("UI test");
+            if (_clock > 90) throw new TimeoutException($"UI test on {_page}");
             if (_steps!.MoveNext()) return;
             GD.Print("UI_TESTS_OK");
             _testing = false;
@@ -455,6 +455,9 @@ public partial class Front
         yield return 0;
         Check(_roster.Count == 0, "new empty deck");
         Capture("deck-empty");
+        ClickBox(HeroPageBox(1));
+        yield return 0;
+        Check(_profile.Hero.Id == "PF1_HERO_TIGER", "second page opens with the tiger");
         ClickBox(EditorHeroBox(0), HeroGroupBox(0).GetCenter());
         yield return 0;
         Check(_roster.Count == 1 && _composition.Total(_roster[0]) == 10, "drag from collection into empty deck");
@@ -465,8 +468,8 @@ public partial class Front
             ClickBox(EditorAction);
             yield return 0;
         }
-        Check(_roster.Count == 3 && _roster.Distinct().Count() == 3 &&
-            _roster.All(id => _library.Get(id).Faction == "red"), "three different same-color heroes");
+        Check(_roster.SequenceEqual(["PF1_HERO_TIGER", "PF1_HERO_RIDER", "PF1_HERO_BULL"]) &&
+            _composition.Build().Length == 30, "three different same-color heroes from the second page");
         Capture("deck-mono");
         Back();
         yield return 0;
@@ -704,6 +707,14 @@ public partial class Front
     private IEnumerable<int> ExerciseColorDecks()
     {
         while (Age < .5f) yield return 0;
+        for (int i = 0; i < 5; i++)
+        {
+            Click(473, 691);
+            yield return 0;
+            Click(460 + i * 170, 301);
+            yield return 0;
+            Check(IsPreset && _deckIndex == i + 5, "load each new mixed lineup from the second row");
+        }
         for (int i = 0; i < Factions.Length; i++)
         {
             Click(473, 691);
@@ -971,9 +982,14 @@ public partial class Front
         {
             Click(220 + color * 344, 160);
             yield return 0;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < GameMatch.HeroesPerColor; i++)
             {
-                Click(156 + i * 204, 316);
+                if (i % HeroesPerPage == 0)
+                {
+                    ClickBox(HeroPageBox(i / HeroesPerPage));
+                    yield return 0;
+                }
+                Click(156 + i % HeroesPerPage * 204, 316);
                 yield return 0;
                 Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 7, "seven exclusive cards visible");
                 viewed.Add(_profile.Hero.Id);

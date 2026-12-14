@@ -88,7 +88,7 @@ public static partial class EffectsTests
                 (int)game.View(1)["entities"]!["63"]!["skillCooldown"]! == active.GetProperty("cooldown").GetInt32() &&
                 new GameMatch(game.View(0)).Entities[63].SkillUsed, $"{key} visible cooldown in both projections");
         }
-        Check(names.Count == 30, "all thirty hero skills");
+        Check(names.Count == 60, "two distinct skills per hero");
     }
 
     private static void SkillRestrictions()

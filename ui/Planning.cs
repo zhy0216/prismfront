@@ -55,9 +55,12 @@ public partial class Front
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
-        if (source.Id is "PF1_B01" or "PF1_B27") return second ? "选择另一名友军交换位置" : "选择第一名友军";
+        if (source.Id is "PF1_B01" or "PF1_B27" or "PF1_R49") return second ? "选择另一名友军交换位置" : "选择第一名友军";
+        if (source.Id == "PF1_G47") return second ? "选择另一名友方随从换位" : "选择第一名友方随从";
+        if (source.Id == "PF1_B45") return second ? "选择另一名敌军交换位置" : "选择第一名敌军";
         if (source.Id == "PF1_G11") return second ? "选择与之互击的敌军" : "选择发起决斗的随从";
-        if (source.Id == "PF1_R11") return second ? "选择与之互击的敌军" : "选择发起决斗的英雄";
+        if (source.Id is "PF1_R11" or "PF1_R54") return second ? "选择与之互击的敌军" : "选择发起决斗的英雄";
+        if (source.Id == "PF1_R60") return second ? "选择要攻击的敌方随从" : "选择出击的英雄";
         if (source.Id == "PF1_R09") return second ? "选择要攻击的敌军" : "选择突袭的英雄";
         if ((string?)prompt["kind"] == "choose_one") return "选择效果";
         var targets = prompt["options"]!.AsArray().Select(o => Entity((int)o!)).ToArray();
@@ -68,6 +71,13 @@ public partial class Front
             "PF1_G25" or "PF1_G33" => "强化己方全体随从",
             "PF1_B20" => "消灭已沉默的敌军",
             "PF1_G35" => "治疗全体友军",
+            "PF1_G56" => "强化嘲讽友军",
+            "PF1_G62" => "强化己方灵芽",
+            "PF1_R56" => "强化己方全体英雄",
+            "PF1_R69" => "强化正面无敌军的英雄",
+            "PF1_B41" => "攻击受伤敌军",
+            "PF1_B48" => "眩晕羸弱敌军",
+            "PF1_B69" => "弹回低费敌方随从",
             _ => allies ? "强化全体友军" : "攻击全体敌军"
         };
         if (targets.Any(e => e["slot"] == null)) return "选择单位或基地";
@@ -76,8 +86,8 @@ public partial class Front
         if (source.Id == "PF1_HERO_RED") return "选择正面有敌军的英雄";
         var definition = GameMatch.Definitions[source.Id];
         var play = source.Hero ? definition.Active!.Play : definition.Play;
-        if (allies && play.Target is Selector.Filter { Kind: { } kind })
-            return kind == "hero" ? "选择一名友方英雄" : "选择一名友方随从";
+        if (play.Target is Selector.Filter { Kind: { } kind })
+            return $"选择一名{(allies ? "友方" : "敌方")}{(kind == "hero" ? "英雄" : "随从")}";
         return allies ? "选择一名友军" : "选择一名敌军";
     }
 

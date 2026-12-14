@@ -21,6 +21,7 @@ public static partial class EffectsTests
         HeroCards();
         HeroSkills();
         Alliance();
+        Rising();
     }
 
     private static void Check(bool ok, string reason)

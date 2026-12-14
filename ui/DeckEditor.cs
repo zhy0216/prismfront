@@ -52,6 +52,8 @@ public partial class Front
     private static Rect2 EditorHeroBox(int index) => Center(new(410 + 180 * index, 331), new(154, 220));
     private static Rect2 EditorCardBox(int index) => Center(new(386 + 128 * index, 633), new(116, 178));
     private static readonly Rect2 EditorAction = new(77, 795, 206, 49);
+    private const int HeroesPerPage = 5;
+    private static Rect2 HeroPageBox(int page) => new(730 + page * 156, 48, 144, 51);
 
     private void HeroBrowser()
     {
@@ -82,8 +84,18 @@ public partial class Front
             Rect2 tab = edit ? new(326 + i * 300, 135, 288, 52) : new(60 + i * 344, 135, 320, 52);
             Button(tab, FactionNames[i], () => SelectFaction(faction), faction == hero.Faction, size: 20);
         }
+        // Opening a teammate or a suggested partner also selects their page.
+        var profiles = _library.Heroes.Values.Where(p => p.Hero.Faction == hero.Faction).ToArray();
+        int page = Array.IndexOf(profiles, _profile) / HeroesPerPage;
+        for (int start = 0; start < profiles.Length; start += HeroesPerPage)
+        {
+            int index = start / HeroesPerPage;
+            var first = profiles[start];
+            Button(HeroPageBox(index), $"英雄 {start + 1}–{Math.Min(start + HeroesPerPage, profiles.Length)}",
+                () => _profile = first, index == page, size: 20);
+        }
         int column = 0;
-        foreach (var profile in _library.Heroes.Values.Where(p => p.Hero.Faction == hero.Faction))
+        foreach (var profile in profiles.Skip(page * HeroesPerPage).Take(HeroesPerPage))
         {
             var box = edit ? EditorHeroBox(column) : Center(new(156 + column * 204, 316), new(146, 208));
             column++;

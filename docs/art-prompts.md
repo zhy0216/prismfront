@@ -350,3 +350,107 @@ Old master fantasy oil paintings on linen, raking pearly light from the upper le
 LEFT: A magical white arctic hare bounding across deep blue snow, intense blue eyes, long white ears swept back, tiny fresh emerald leaves woven through a collar of blue silk, silver rim light on warm fur. Against midnight-blue shadow.
 RIGHT: A heavy six-pointed geometric ice crystal of translucent pale blue frost suspended before a backdrop of deep indigo. Two dramatic vivid orange flame plumes burst outward to the left and right. The crystal dominates the center, dazzling light caught inside its facets.
 ```
+
+## 新英雄与专属卡 · Rising
+
+内置 imagegen 生成的 8 张图集各有 4 行 4 列。每张图集使用下面的共同提示词，加上各自的场景描述。按行从左到右列出启用的 15 张卡，最后一格留空不用。游戏用 [CardLibrary](../ui/CardLibrary.cs) 取样，官网用同一张英雄图集的 WebP 副本。
+
+```text
+Create one square high-resolution card-art atlas for Prismfront, an original fantasy game. EXACT 4 columns by 4 rows, SIXTEEN SEPARATE equal square oil paintings edge to edge. Edges touch precisely at 25%, 50%, 75% of the canvas, perfectly aligned rectangular lattice, zero gutters. No lettering, numbering, frames, text, captions, borders, signatures or UI. Every square has just one bold subject, dramatic close crop, centered focal point readable at thumbnail size, no overlap. Museum-quality classical oil paintings on linen. Old master chiaroscuro, deep near-black grounds, rich warm side-light from upper left, sculptural believable anatomy, expressive and dignified. Luminous dark shadows, impasto glints at the focus, elegant broad brushstrokes. Each is a different composition. No cartoon or 3D CGI. In reading order, left to right:
+```
+
+### [rising](../assets/cards/rising.png)
+
+HERO_TIGER · HERO_RIDER · HERO_BULL · HERO_KITE · HERO_LIONESS · HERO_HERBALIST · HERO_HERON · HERO_SHELL · HERO_STAG · HERO_PANTHER · HERO_ECLIPSE · HERO_SURF · HERO_CLOCK · HERO_TEMPEST · HERO_WHALE
+
+```text
+Fifteen magnificent, very distinct fantasy HERO bust portraits and one magical relic. Eyes and face near center, crop at shoulders.
+Row 1, oxblood shadows and scarlet: scarred orange tiger chieftain with bronze jaw guard; black stallion centaur prince with flying black mane and red scarf; stern bison king in ornate brass armor with sweeping horns; white-headed bearded vulture lord with a scarlet feather collar.
+Row 2: red leonine queen in profile, golden crown lit by sunrise on red background; moss green hooded elder woman herbalist smiling with a small glowing amber vial; regal anthropomorphic white heron dancer with jade crest and long beak against forest green; ancient giant tortoise sage with moss on shell, golden eye and emerald forest.
+Row 3: emerald forest stag king wearing interwoven flowering antlers; dark forest black panther oracle with green eyes, jeweled golden circlet and emerald veil; in midnight blue a pale silver haired adult female astronomer with red crescent moon diadem; sea-blue dark skinned male tidal sorcerer with dreadlocks and curling wave.
+Row 4, midnight blues silver accents: elderly timekeeper with white mustache, blue glass monocle and hood; dark-haired female storm caller in profile lit by white lightning; majestic blue humpback whale with silver constellation markings, facing up out of the sea; still life of a single gold-bound glowing blue triangular prism on dark velvet.
+```
+
+### [outliers](../assets/cards/outliers.png)
+
+R36 · R37 · R38 · R43 · R44 · R45 · R50 · R51 · R52 · R57 · R58 · R59 · R64 · R65 · R66
+
+```text
+All sixteen paintings depict different warriors and beasts of a volcanic steppe empire, crimson fabrics, smoky oxblood backgrounds and gleaming bronze. Each is a close-up portrait.
+Row 1: orange tiger cub scout; battle-scarred red-haired man roaring; black hyena with brass collar; swift roan courier horse with windswept mane.
+Row 2: tawny eagle swooping in profile; smiling nomad woman rider in red scarf; boar in heavy iron barding; disciplined helmeted guard behind round bronze shield.
+Row 3: horned armored ox; fierce red feathered kite bird; nomad with two curved ivory trophies; vulture with a white ruff.
+Row 4: golden lion cub; red-cloaked standard bearer; golden jackal with embossed red collar; bronze roaring lion mask.
+```
+
+### [pact](../assets/cards/pact.png)
+
+R39 · R40 · R41 · R46 · R47 · R48 · R53 · R54 · R55 · R60 · R61 · R62 · R67 · R68 · R69
+
+```text
+Sixteen SPELL paintings from a volcanic steppe empire. Dark oxblood grounds, crimson cloth, fire and molten orange gold accents, each a very distinct landscape, magical vision or artifact.
+Row 1: three fiery diagonal tiger claw streaks; oath bound in two hands clasped by a red ribbon; golden liquid pouring into a bronze chalice; blazing wheel rolling at speed.
+Row 2: dust storm rushing through a canyon; leaping red horse silhouette crossing an open chasm; monumental molten bronze shield; two powerful armored bulls crashing heads.
+Row 3: blazing spark on an iron anvil; golden crescent slicing a red sky; blazing shower of scarlet feathers; glowing golden talon silhouetted in red smoke.
+Row 4: silhouette of lioness leaping at the sunset; a blazing breach in the gates of a citadel; rich red banner billowing on a lonely peak; golden burning orb.
+```
+
+### [woodland](../assets/cards/woodland.png)
+
+G36 · G37 · G38 · G43 · G44 · G45 · G50 · G51 · G52 · G57 · G58 · G59 · G64 · G65 · G66
+
+```text
+Sixteen creatures and allies of a woodland court. Moss green and honey gold, rain-dark ancient forest. Each is a different close portrait.
+Row 1: white rabbit carrying herbs; black bear with a fern crown; smiling young adult female apothecary in leaf hood; elegant kingfisher in flight.
+Row 2: long-legged small egret amid reeds; emerald green dragonfly in sunbeam; forest pangolin rolled into a ball; giant stone-faced moss golem.
+Row 3: emerald armored scarab beetle; adorable living sprig of oak with tiny eyes; copper red squirrel cradling an acorn; owl with pink cherry blossom crown.
+Row 4: spotted mist leopard; wary black badger; lithe masked elven scout under leaf canopy; pale emerald frog.
+```
+
+### [orchard](../assets/cards/orchard.png)
+
+G39 · G40 · G41 · G46 · G47 · G48 · G53 · G54 · G55 · G60 · G61 · G62 · G67 · G68 · G69
+
+```text
+Sixteen fantasy scenes of green woodland court, dark evergreen grounds with rich honeyed light. Portraits of creatures or distinct iconic visions of magic and objects.
+Row 1: regal ivory doe with moss on head; little amber bottle of healing salve in leaves; one yellow flower blooming on a scarred oak trunk; emerald-robed dancer throwing out a green silk ribbon.
+Row 2: two white cranes spiraling together in flight; river bending through tall pines; green plated armadillo sentinel; monumental wall of living bark.
+Row 3: a perfect hexagonal tortoise shell glowing with green runes without letters; old orchard warden with leafy beard; two luminous little saplings sprouting from one acorn; blossoming white branches sweeping out over forest.
+Row 4: masked rider with emerald eyes in a dark cloak; mist opening to a golden meadow; cluster of paw prints in luminous moss; amber sphere.
+```
+
+### [seers](../assets/cards/seers.png)
+
+B36 · B37 · B38 · B43 · B44 · B45 · B50 · B51 · B52 · B57 · B58 · B59 · B64 · B65 · B66
+
+```text
+Sixteen allies and arcane phenomena from an ocean academy. Midnight blues and luminous silver highlights. Portraits of fantastic creatures or iconic magical scenes.
+Row 1: red-eyed pale blue bat in flight; hooded adult man with silver crescent diadem; red crescent eclipsing the blue moon; blue sea otter.
+Row 2: giant turquoise manta ray; enormous spiraling whirlpool in dark blue sea; clockwork owl with brass rings; spectacled elderly lady in dark blue reading a scroll.
+Row 3: gold and silver hourglass pouring stars upwards; a bright blue storm petrel in flight; thunder giant with lightning in his beard; forked lightning strikes the sea.
+Row 4: ghostly white dolphin leaping in moonlight; luminous silver jellyfish; crashing wave coiling back on itself; silver anchor.
+```
+
+### [tempest](../assets/cards/tempest.png)
+
+B39 · B40 · B41 · B46 · B47 · B48 · B53 · B54 · B55 · B60 · B61 · B62 · B67 · B68 · B69
+
+```text
+Sixteen different arcane SPELL visions from an ocean academy. Midnight blues and luminous silver highlights, strong lighting, simple, striking compositions of objects or dramatic landscapes.
+Row 1: a trail of falling red stars across night sky; moonlit silver needles in a fan; red blood moon reflected in dark lake; storm wave sweeping a ship to the right.
+Row 2: twin teal tidal streams chasing each other in a circle; jagged blue glacier splitting apart; gold clock dial in blue cosmic mist; ancient open tome with pages blowing away.
+Row 3: two white candles burning vivid blue flame; storm funnel rising out of ocean; ball lightning in the center of dark clouds; thunderstorm over a tiny island.
+Row 4: single silver shell full of sea water; ribbon of pale blue water folding into a floating archway; ship disappearing into a bank of mist; blue glass ball.
+```
+
+### [omens](../assets/cards/omens.png)
+
+R42 · R49 · R56 · R63 · R70 · G42 · G49 · G56 · G63 · G70 · B42 · B49 · B56 · B63 · B70
+
+```text
+Sixteen distinct magical SPELL illustrations. Isolated iconic objects or simple dramatic landscapes.
+Row 1 in fiery oxblood and bronze: amber tiger's eye; horseshoe glowing orange with sparks; maroon flag with gilded horns; single crimson feather on fire.
+Row 2: rising golden sun through crimson clouds; in deep woodland emerald green, healing spring well; floating leaf gliding across a forest pond; shield of living green vines.
+Row 3: on dark green a golden seed in an open hand; black panther's glowing green eyes in mist; in midnight blue a moonlit pool with a ruby teardrop falling into it; high ocean wave bending left in moonlight.
+Row 4 in deep navy blue and silver: brass pocket watch; lightning strikes a tower; silver whale tail rising out of sea; antique compass.
+```

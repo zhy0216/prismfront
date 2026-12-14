@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 122 && bundle["enchantments"]!.AsObject().Count == 21,
+        Check(bundle["cards"]!.AsObject().Count == 242 && bundle["enchantments"]!.AsObject().Count == 21,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -82,7 +82,7 @@ public static class CardToolsTests
             Skills(b, "BLUE")["passive"]!["triggers"]![0]!["do"]![0]!["target"]!["field"] = "source");
         Reject("二次选目标", (b, _, _) =>
             Skills(b, "BLUE")["active"]!["play"]![0] = b["cards"]!["PF1_B01"]!["script"]!["play"]![0]!.DeepClone());
-        Reject("5 位英雄", (b, _, d) =>
+        Reject("10 位英雄", (b, _, d) =>
         {
             var cards = b["cards"]!.AsObject();
             cards["EXTRA"] = cards["PF1_HERO_BLUE"]!.DeepClone();

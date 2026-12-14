@@ -64,7 +64,8 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         {
             var card = Object(cards, id);
             Only(card, "id", "set", "data", "script");
-            Require(Text(card, "id") == id && Text(card, "set") is "pf1" or "breakthrough" or "alliance", card, "卡牌 ID 或卡集错误");
+            Require(Text(card, "id") == id && Text(card, "set") is "pf1" or "breakthrough" or "alliance" or "rising",
+                card, "卡牌 ID 或卡集错误");
             var data = Object(card, "data");
             Only(data, "name", "text", "kind", "colors", "rarity", "art", "collectible", "tags", "cost", "hero",
                 "quick", "flags", "theme", "partner", "combo", "signature");

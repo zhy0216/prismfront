@@ -252,11 +252,11 @@ public partial class Front
         for (int i = 0; i < GameMatch.MixedPresets.Length; i++)
         {
             int index = i;
-            Button(new(380 + i * 170, 223, 160, 54), $"{DeckNames[i]} · {DeckNotes[i]}", () => ChooseDeck(index),
+            Button(new(380 + i % 5 * 170, 218 + i / 5 * 58, 160, 50), $"{DeckNames[i]} · {DeckNotes[i]}", () => ChooseDeck(index),
                 i == selected, size: 18);
         }
         int count = _decks.Count - Presets.Length;
-        Text($"我的牌组   ·   {count}", 800, 326, 23, Gold);
+        Text($"我的牌组   ·   {count}", 800, 354, 23, Gold);
         if (count == 0)
         {
             Text("还没有保存的牌组", 800, 475, 24, Ivory);
@@ -266,7 +266,7 @@ public partial class Front
         {
             int index = Presets.Length + _deckPage * DecksPerPage + row;
             if (index >= _decks.Count) break;
-            int y = 365 + row * 64;
+            int y = 381 + row * 61;
             var deck = _decks[index];
             string lineup = string.Join(" · ", DeckPortraits(deck).Select(hero => hero.Name));
             var box = new Rect2(407, y, manage ? 649 : 786, 52);

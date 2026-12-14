@@ -50,11 +50,13 @@ function select(buttons, active) {
   for (const button of buttons) button.setAttribute('aria-pressed', button === active);
 }
 
-// Use the same quadrant for the large portrait and the five selectors.
+// Inset the crop slightly to keep neighboring paintings out of the circle.
 function paint(element, hero) {
-  const { atlas, quadrant } = hero;
+  const { atlas, cell, columns } = hero;
+  const position = n => (n * 102 + 1) / (columns * 102 - 100) * 100 + '%';
   element.style.setProperty('--portrait', 'url("images/' + atlas + '.webp")');
-  element.style.backgroundPosition = (quadrant % 2 ? '99%' : '1%') + ' ' + (quadrant > 1 ? '99%' : '1%');
+  element.style.backgroundSize = columns * 102 + '%';
+  element.style.backgroundPosition = position(cell % columns) + ' ' + position(Math.floor(cell / columns));
 }
 
 const roster = get('.roster');
@@ -64,8 +66,7 @@ function showHero(id) {
   paint(get('.painting'), hero);
   get('.identity h3').textContent = hero.name;
   get('.identity span').textContent = hero.theme;
-  const guidePages = { red: 1, green: 2, blue: 3 };
-  get('.card-guide').hash = 'page=' + guidePages[hero.color];
+  get('.card-guide').hash = 'page=' + hero.page;
   const { atk, armor = 0, health } = hero.stats;
   get('.stats').textContent = '攻击 ' + atk + '     护甲 ' + armor + '     生命 ' + health;
   const skills = get('.bio dl');

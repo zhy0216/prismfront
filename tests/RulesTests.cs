@@ -127,10 +127,10 @@ public static class RulesTests
             p.Value.EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
         var mixed = GameMatch.MixedPresets.Select(name => GameMatch.Presets.GetProperty(name)
             .EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
-        Check(heroes.Length == 15 && mixed.SelectMany(GameMatch.DeckHeroes).Order().SequenceEqual(heroes.Order()),
-            "the five starter decks feature every hero once");
+        Check(heroes.Length == 30 && mixed.SelectMany(GameMatch.DeckHeroes).Order().SequenceEqual(heroes.Order()),
+            "the mixed starter decks feature every hero once");
         Check(mixed.SelectMany(d => d).ToHashSet().SetEquals(heroes.SelectMany(GameMatch.ExclusiveCards)),
-            "all 105 exclusive cards are in the starter decks");
+            "all 210 exclusive cards are in the starter decks");
         static int Attack(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("tags").GetProperty("atk").GetInt32();
         static bool IsSpell(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("kind").ValueEquals("spell");
         var attackers = heroes.Where(h => GameMatch.HeroColors[h] == "red");
@@ -165,7 +165,7 @@ public static class RulesTests
                     .Select(id => deck.Count(c => c == id)).SequenceEqual([2, 1, 1, 1, 1, 1])),
                 "all signatures start at three, with seven flexible support cards");
         }
-        Check(tested == 455, "every possible roster");
+        Check(tested == 4060, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],
             [heroes[0], heroes[1], "UNKNOWN"], [heroes[0], heroes[1], "PF1_G01"] })
         {
@@ -195,6 +195,11 @@ public static class RulesTests
         Open("mixed", 849, "G29", "G28", "B28");
         Open("breakthrough", 84, "B33", "R12", "R33");
         Open("frostfire", 27, "B35", "R25", "R34");
+        Open("scars", 2, "R40", "B36", "B38");
+        Open("gale", 47, "G43", "G44", "G47");
+        Open("bastion", 5, "R53", "G53");
+        Open("thunder", 5, "G61", "G63", "B57");
+        Open("dawn", 14, "R67", "R69", "R64");
         var game = Open("frostfire", 61, "R25", "B25", "G24");
         Apply(game, 0, Deploy((63, 0), (64, 8)));
         Apply(game, 1, Deploy((66, 0), (67, 8)));

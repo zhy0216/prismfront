@@ -51,8 +51,11 @@ if [[ "${1:-}" != --deploy-only ]]; then
     mkdir "$work/web"
     cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
     for texture in assets/*.png.import assets/cards/*.png.import; do
+        # 对局只显示图集中的小块插画，单独压缩卡图以控制 godot.pck.gz 的体积。
+        quality=0.88
+        if [[ "$texture" == assets/cards/* ]]; then quality=0.80; fi
         sed -e 's|^compress/mode=0$|compress/mode=1|' \
-            -e 's|^compress/lossy_quality=.*$|compress/lossy_quality=0.88|' "$texture" > "$work/$texture"
+            -e "s|^compress/lossy_quality=.*$|compress/lossy_quality=$quality|" "$texture" > "$work/$texture"
     done
 
     printf '%s\n' '正在用 2dog 构建网页版，详细日志见 build/web-publish.log。'

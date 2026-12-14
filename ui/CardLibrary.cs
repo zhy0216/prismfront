@@ -91,7 +91,7 @@ internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string
 
 internal sealed class CardLibrary
 {
-    // Each atlas has two columns of square paintings, read in row order.
+    // Row order. The larger Rising atlases reserve the last of 16 cells.
     private static readonly Dictionary<string, string[]> Atlas = new()
     {
         ["ember"] = ["HERO_RED", "R01", "R02", "R03"],
@@ -124,7 +124,40 @@ internal sealed class CardLibrary
         ["verdure"] = ["G32", "G33", "G34", "G35"],
         ["orrery"] = ["B26", "B27", "B28", "B29"],
         ["undertow"] = ["B30", "B31", "B32", "B33"],
-        ["glacier"] = ["B34", "B35"]
+        ["glacier"] = ["B34", "B35"],
+        ["rising"] = [
+            "HERO_TIGER", "HERO_RIDER", "HERO_BULL", "HERO_KITE", "HERO_LIONESS",
+            "HERO_HERBALIST", "HERO_HERON", "HERO_SHELL", "HERO_STAG", "HERO_PANTHER",
+            "HERO_ECLIPSE", "HERO_SURF", "HERO_CLOCK", "HERO_TEMPEST", "HERO_WHALE"
+        ],
+        ["outliers"] = [
+            "R36", "R37", "R38", "R43", "R44", "R45", "R50", "R51", "R52",
+            "R57", "R58", "R59", "R64", "R65", "R66"
+        ],
+        ["pact"] = [
+            "R39", "R40", "R41", "R46", "R47", "R48", "R53", "R54", "R55",
+            "R60", "R61", "R62", "R67", "R68", "R69"
+        ],
+        ["woodland"] = [
+            "G36", "G37", "G38", "G43", "G44", "G45", "G50", "G51", "G52",
+            "G57", "G58", "G59", "G64", "G65", "G66"
+        ],
+        ["orchard"] = [
+            "G39", "G40", "G41", "G46", "G47", "G48", "G53", "G54", "G55",
+            "G60", "G61", "G62", "G67", "G68", "G69"
+        ],
+        ["seers"] = [
+            "B36", "B37", "B38", "B43", "B44", "B45", "B50", "B51", "B52",
+            "B57", "B58", "B59", "B64", "B65", "B66"
+        ],
+        ["tempest"] = [
+            "B39", "B40", "B41", "B46", "B47", "B48", "B53", "B54", "B55",
+            "B60", "B61", "B62", "B67", "B68", "B69"
+        ],
+        ["omens"] = [
+            "R42", "R49", "R56", "R63", "R70", "G42", "G49", "G56", "G63",
+            "G70", "B42", "B49", "B56", "B63", "B70"
+        ]
     };
 
     public Dictionary<string, Card> All { get; } = new();
@@ -134,19 +167,20 @@ internal sealed class CardLibrary
     {
         var text = JsonSerializer.Deserialize<Dictionary<string, string>>(
             Godot.FileAccess.GetFileAsString("res://data/descriptions.json"))!;
-        foreach (var (atlas, quadrants) in Atlas)
+        foreach (var (atlas, cells) in Atlas)
         {
             var image = GD.Load<Texture2D>($"res://assets/cards/{atlas}.png")
                 ?? throw new InvalidDataException(atlas);
-            var size = Vector2.One * (image.GetWidth() * .5f);
-            for (int i = 0; i < quadrants.Length; i++)
+            int columns = cells.Length > 4 ? 4 : 2;
+            var size = Vector2.One * ((float)image.GetWidth() / columns);
+            for (int i = 0; i < cells.Length; i++)
             {
-                var id = "PF1_" + quadrants[i];
+                var id = "PF1_" + cells[i];
                 var definition = GameMatch.Definitions[id];
                 var data = GameMatch.Cards.GetProperty(id).GetProperty("data");
                 var name = data.GetProperty("name");
                 var stats = definition.Stats;
-                var crop = new Rect2(new Vector2(i % 2, i / 2) * size, size).Grow(-4);
+                var crop = new Rect2(new Vector2(i % columns, i / columns) * size, size).Grow(-4);
                 All.Add(id, new(id, name.GetProperty("zh").GetString()!, name.GetProperty("en").GetString()!,
                     definition.Kind, definition.Colors[0], definition.Cost ?? 0, stats.Attack, stats.Health, stats.Armor,
                     data.GetProperty("collectible").GetBoolean(), definition.Quick,

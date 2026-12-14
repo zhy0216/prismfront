@@ -525,7 +525,6 @@ h2 .ornament { margin-bottom: 12px; text-indent: 0; }
 .painting, .roster span {
   display: block;
   border-radius: 50%;
-  background-size: 203%;
   border: 1px solid #caa265;
 }
 .visible :is(.painting, .roster span) { background-image: var(--portrait); }
@@ -540,8 +539,13 @@ dt small { font: 14px system-ui, sans-serif; margin-left: 16px; color: var(--acc
 dd { color: #cbd3dd; margin-top: 4px; }
 .card-guide { display: inline-block; margin-top: 18px; font-size: 15px; color: var(--gold); }
 .card-guide:hover, .card-guide:focus-visible { text-decoration: underline; text-underline-offset: .3em; }
-.roster { gap: clamp(30px, 4vw, 76px); margin-top: 40px; }
-.roster button { font: 700 16px var(--serif); letter-spacing: .08em; color: #bbc4cf; flex: 0 1 100px; }
+.roster {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 104px));
+  gap: clamp(8px, 1.3vw, 22px);
+  margin-top: 40px;
+}
+.roster button { font: 700 16px var(--serif); letter-spacing: .04em; color: #bbc4cf; }
 .roster span {
   margin: 0 auto 14px;
   width: min(100%, 74px);
@@ -654,6 +658,7 @@ dialog a { text-decoration: underline; }
   .intro p { margin-block: 20px 32px; }
 }
 @media (max-width: 1150px) {
+  .roster { grid-template-columns: repeat(5, minmax(0, 108px)); gap: 22px; }
   :root { --edge: 4vw; }
   nav { gap: 30px; }
   .tools { gap: 15px; }
@@ -711,7 +716,6 @@ dialog a { text-decoration: underline; }
   .factions button { padding-inline: 1.7em; }
   #faq .wrap > div { width: 62%; }
   #faq { background-position: 60% center; }
-  .roster { gap: 22px; }
 }
 
 @media (max-aspect-ratio: 11/10), (max-width: 740px) and (min-height: 550px) {
@@ -795,7 +799,7 @@ dialog a { text-decoration: underline; }
   dt { font-size: 16px; margin-top: 11px; }
   dt small { font-size: 12px; margin-left: 12px; }
   dd { font-size: 14px; }
-  .roster { gap: 1vw; align-items: start; margin-top: 26px; }
+  .roster { gap: 18px 1vw; align-items: start; margin-top: 26px; }
   .roster span { width: min(12.5vw, 60px); margin-bottom: 10px; }
   .roster button { font-size: clamp(10px, 3vw, 14px); letter-spacing: 0; }
   #faq { background-position: 78% center; isolation: isolate; }
@@ -818,7 +822,7 @@ dialog a { text-decoration: underline; }
   .actions { gap: 18px; }
   .start { width: 150px; font-size: 16px; height: 48px; }
   .watch { font-size: 13px; }
-  .roster { gap: 0; }
+  .roster { column-gap: 0; }
 }
 @media (max-height: 660px) and (orientation: portrait) {
   .hero { --art-height: max(418px, calc(100svh - var(--bar))); }
