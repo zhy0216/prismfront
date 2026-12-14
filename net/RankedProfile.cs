@@ -6,6 +6,8 @@ namespace Prismfront;
 
 internal sealed record RankedProfile(string Address, string Name)
 {
+    public const string PublicServer = "wss://playprismfront.com";
+
     public static RankedProfile Load(string directory)
     {
         try
@@ -14,7 +16,8 @@ internal sealed record RankedProfile(string Address, string Name)
             if (saved?.Name != null && saved.Address != null && RankedProtocol.ValidName(saved.Name)) return saved;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        return new($"127.0.0.1:{RankedProtocol.Port}", $"玩家{RandomNumberGenerator.GetInt32(100000, 1000000)}");
+        string address = OperatingSystem.IsBrowser() ? PublicServer : $"127.0.0.1:{RankedProtocol.Port}";
+        return new(address, $"玩家{RandomNumberGenerator.GetInt32(100000, 1000000)}");
     }
 
     public string Endpoint()

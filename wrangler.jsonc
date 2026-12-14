@@ -1,0 +1,19 @@
+{
+  "name": "prismfront",
+  "main": "web/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "playprismfront.com", "custom_domain": true },
+    { "pattern": "www.playprismfront.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./build/web",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index.html", "/play", "/play/", "/play/index.html", "/pvp", "/health"]
+  },
+  "vars": {
+    "RANKED_ORIGIN": "https://ranked-production-fdeba08b.up.railway.app"
+  }
+}

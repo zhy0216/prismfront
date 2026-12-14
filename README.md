@@ -1,22 +1,24 @@
 # 棱镜前线 · Prismfront
 
+[官网](https://playprismfront.com/) · [直接开始游戏](https://playprismfront.com/play/) · [排位服务状态](https://playprismfront.com/health)
+
 一款九格双人卡牌游戏。挑选三位承光者，用各自的主动与被动技能配合手牌，调遣友军守住空位，或让过争取下轮先手。双方连续让过后同时出击，先击破对手的 36 点基地生命即可获胜。
 
 项目使用 **Godot 4.7.2 .NET、C# 和 .NET 10 SDK**。游戏资源和中文字体随包提供。独立排位服务器使用 ASP.NET Core 和 SQLite，与 Godot 客户端共用 C# 对战规则。
 
 ## 服务器 PvP 与排行榜
 
-在项目根目录启动排位服务器，保持这个进程运行。服务端只需要 .NET 10 SDK。
+使用官方服时可直接进入游戏。要在本机自建排位服务器，请在项目根目录执行以下命令并保持进程运行。服务端只需要 .NET 10 SDK。
 
 ```sh
 dotnet run --project server -c Release
 ```
 
-两位玩家在游戏中打开 **联机对战**，填同一服务器地址和各自的昵称，点「连接服务器」。选好自己的牌组后，双方都点「开始匹配」。在同一台电脑上试玩可以开两个游戏窗口，使用默认地址 `127.0.0.1:27356` 和不同昵称。每个昵称的登录凭据自动保存在本机。
+两位玩家在游戏中打开 **联机对战**，填同一服务器地址和各自的昵称，点「连接服务器」。选好自己的牌组后，双方都点「开始匹配」。网页版首次默认连接官方服 `wss://playprismfront.com`，已保存的地址优先。桌面版默认连接本机 `127.0.0.1:27356`，可开两个窗口用不同昵称试玩。每个昵称的登录凭据自动保存在本机。
 
 服务器能同时主持多场对局，结算后可以继续匹配。初始 1000 分，首场结束后上榜。大厅显示本服前十名以及自己的名次、积分和胜负平战绩。人机、同屏和局域网房间都不计分。
 
-默认只接受本机连接。其他设备接入、账号备份、Linux 部署及加密连接见[排位服务器说明](docs/联机与模拟.md#排位服务器)。
+自建服务默认只接受本机连接。其他设备接入、账号备份、Linux 部署及加密连接见[排位服务器说明](docs/联机与模拟.md#排位服务器)。
 
 ## 英雄与专属卡
 
@@ -67,7 +69,7 @@ godot --headless --import
 godot
 ```
 
-### 官网、网页版与 Cloudflare Pages
+### 官网、网页版与 Cloudflare Workers
 
 官网和游戏共用一份静态发布包。根目录是[官网](web/site)，支持切换三幅主视觉、观看实机演示、放大玩法截图和查看 15 位英雄的技能与招牌卡。首页按需播放音乐和视频，点击「开始游戏」后才从 `/play/` 加载游戏。可直接收藏 `/play/` 跳过首页。
 
@@ -91,7 +93,7 @@ build/browser-tests/node_modules/.bin/playwright install chromium
 NODE_PATH="$PWD/build/browser-tests/node_modules" node tests/web.cjs http://127.0.0.1:8080/
 ```
 
-脚本在构建后和单独发布前会按 2dog 和 .NET 的清单校验资源，检查每个文件是否符合 Pages 的 25 MiB 上限。发布时优先用已安装的 `wrangler`，找不到时通过 `npx` 调用 Wrangler 4。第一次发布会创建名为 `prismfront` 的 Pages 项目，生产分支为 `main`。
+脚本在构建后和单独发布前会按 2dog 和 .NET 的清单校验资源，检查每个文件是否在 25 MiB 以内。发布时优先用已安装的 `wrangler`，找不到时通过 `npx` 调用 Wrangler 4。默认发布到 [wrangler.jsonc](wrangler.jsonc) 配置的正式站，`www` 跳转至主域名，浏览器存档统一放在主域名下。
 
 ```sh
 npx wrangler@4 login --device
@@ -99,9 +101,9 @@ npx wrangler@4 login --device
 ./scripts/deploy-web.sh                # 以后直接构建并发布
 ```
 
-可通过 `CLOUDFLARE_PAGES_PROJECT_NAME` 指定项目，用 `CLOUDFLARE_PAGES_BRANCH` 指定预览分支。无人值守发布可设置 `CLOUDFLARE_ACCOUNT_ID` 和有 Pages 编辑权限的 `CLOUDFLARE_API_TOKEN`。只在本机环境或密钥管理器中配置，切勿提交令牌。
+显式设置 `CLOUDFLARE_PAGES_PROJECT_NAME` 或 `CLOUDFLARE_PAGES_BRANCH` 时，脚本改用原来的 Pages 静态发布流程，可用于独立预览。预览客户端仍默认连接正式排位服。发布凭据只放在本机环境或密钥管理器中。
 
-Pages 托管官网和游戏客户端。人机、同屏双人、牌组编辑和回放均可在浏览器中运行。牌组、战报和排位凭据保存在当前站点的浏览器数据中，清除站点数据也会清除这些存档。网页版不提供 ENet 局域网房间。排位需要[另行启动服务器](docs/联机与模拟.md#排位服务器)，在公网网页中填写 `wss://` 地址。
+人机、同屏双人、牌组编辑和回放均可在浏览器中运行。牌组、战报和排位凭据保存在当前站点的浏览器数据中，清除站点数据也会清除这些存档。网页版不提供 ENet 局域网房间。[排位服务部署与更新](docs/联机与模拟.md#正式服)独立于静态文件发布。
 
 ### 操作
 
@@ -183,7 +185,7 @@ godot --headless --export-release Windows
 | [net](net) | 共用对局裁判、排位客户端、局域网联机、重连、机器人与批量模拟 |
 | [server](server) | 独立排位服务器、持久化积分榜与 [systemd 和 Caddy 配置](server/deploy) |
 | [ui](ui) | [主场景](ui/main.tscn)、菜单、图鉴、战场、输入与[按事件播放的动画](ui/Choreography.cs) |
-| [web](web) | 2dog WebAssembly 启动程序、网页加载界面与 [Cloudflare Pages 发布脚本](scripts/deploy-web.sh) |
+| [web](web) | 2dog WebAssembly 启动程序、网页加载界面与 [Cloudflare Workers 发布脚本](scripts/deploy-web.sh) |
 | [assets/audio](assets/audio) | 主菜单和战场各有一首循环配乐，另有 22 个操作与战斗音效及胜、负、平三段结算曲。素材通过 GenMedia 调用 `elevenlabs/music/v2.5` 生成，经过剪辑、分层混音和响度调整。实战与回放共用[动画时间轴](ui/Choreography.cs) |
 | [assets](assets) | 古典油画风格的 [122 张卡图](assets/cards)、[浮空城](assets/citadel.png)和[暮色战场](assets/arena.png)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
 | [tests](tests) | 命令行回归和窗口交互测试 |

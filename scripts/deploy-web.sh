@@ -10,12 +10,12 @@ usage() {
     cat <<'EOF'
 用法  scripts/deploy-web.sh [--build-only | --deploy-only]
 
-  默认构建官网和游戏并发布到 Cloudflare Pages，首次发布自动创建项目。
+  默认构建官网和游戏并发布到 playprismfront.com（Cloudflare Workers）。
   --build-only   只构建并检查 build/web，无需 Cloudflare 账号
   --deploy-only  检查并上传已有的 build/web，跳过重新构建
 
-可用 CLOUDFLARE_PAGES_PROJECT_NAME 指定项目（默认 prismfront），
-用 CLOUDFLARE_PAGES_BRANCH 指定分支（默认 main，其他分支用于预览）。
+如显式设置 CLOUDFLARE_PAGES_PROJECT_NAME 或 CLOUDFLARE_PAGES_BRANCH，
+则沿用原有的 Pages 发布流程（默认项目 prismfront，默认分支 main）。
 EOF
 }
 
@@ -33,6 +33,11 @@ check_bundle() {
 }
 
 if [[ "${1:-}" != --deploy-only ]]; then
+    # A project-local SDK can carry wasm-tools without changing the system SDK.
+    if [[ -z "${DOTNET_ROOT:-}" && -x "$PWD/build/tooling/dotnet/dotnet" ]]; then
+        export DOTNET_ROOT="$PWD/build/tooling/dotnet"
+        export PATH="$DOTNET_ROOT:$PATH"
+    fi
     command -v dotnet >/dev/null || fail "请安装 .NET 10 SDK 和 wasm-tools。"
     mkdir -p build
     touch build/.gdignore
@@ -53,14 +58,23 @@ if [[ "${1:-}" != --deploy-only ]]; then
     printf '%s\n' '正在用 2dog 构建网页版，详细日志见 build/web-publish.log。'
     # 使用本机同版本编辑器预导入，避免 2dog 内嵌编辑器首次批量导入时崩溃。
     godot="${GODOT_BIN:-godot}"
+    if [[ -z "${GODOT_BIN:-}" ]] && ! command -v godot >/dev/null; then
+        for dir in /Applications "$HOME/Applications" "$HOME/Downloads"; do
+            if [[ -x "$dir/Godot_mono.app/Contents/MacOS/Godot" ]]; then
+                godot="$dir/Godot_mono.app/Contents/MacOS/Godot"
+                break
+            fi
+        done
+    fi
     if [[ "$("$godot" --version 2>/dev/null || true)" == 4.7.2.* ]]; then
         "$godot" --headless --path "$work" --import >build/web-import.log 2>&1 || {
             tail -n 20 build/web-import.log >&2
             fail 'Godot 资源导入失败，详见 build/web-import.log。'
         }
     fi
+    # Avoid an ILLink 10.0.12 crash formatting diagnostics for empty sequence points.
     if ! (cd "$work" && dotnet publish web/Prismfront.Web.csproj -c Release \
-            -p:GodotTargetPlatform=web --nologo) >build/web-publish.log 2>&1; then
+            -p:GodotTargetPlatform=web -p:DebugType=None --nologo) >build/web-publish.log 2>&1; then
         tail -n 40 build/web-publish.log >&2
         fail '网页版构建失败，详见 build/web-publish.log。首次构建请确认已安装 wasm-tools。'
     fi
@@ -87,6 +101,10 @@ else
     wrangler_cmd=(npx --yes wrangler@4.173.1)
 fi
 
+if [[ -z "${CLOUDFLARE_PAGES_PROJECT_NAME:-}" && -z "${CLOUDFLARE_PAGES_BRANCH:-}" ]]; then
+    exec "${wrangler_cmd[@]}" deploy --config wrangler.jsonc
+fi
+
 projects="$("${wrangler_cmd[@]}" pages project list --json)" ||
     fail '无法列出 Cloudflare Pages 项目。请检查账号权限或运行 wrangler login --device，再用 --deploy-only 重试。'
 exists="$(node -e '
@@ -94,6 +112,6 @@ exists="$(node -e '
     console.log(projects.some(p => (p["Project Name"] ?? p.name) === process.argv[1]));
 ' "$project" <<< "$projects")"
 if [[ "$exists" == false ]]; then
-    "${wrangler_cmd[@]}" pages project create "$project" --production-branch main
+    "${wrangler_cmd[@]}" pages project create "$project" --production-branch main --force
 fi
 "${wrangler_cmd[@]}" pages deploy "$output" --project-name "$project" --branch "$branch"

@@ -73,7 +73,8 @@ public partial class Front
             Button(new(230, 650, 396, 68), connecting ? "正在连接…" : "连接服务器",
                 ConnectRanked, true, !connecting, 25);
             if (connecting) Button(new(350, 738, 156, 42), "取消", _session.Close, size: 18);
-            else Text($"本机默认端口 {RankedProtocol.Port}   ·   公网请填写 wss:// 地址", ProfileX, 757, 18, Mist, false);
+            else Text(OperatingSystem.IsBrowser() ? $"官方服   {RankedProfile.PublicServer}"
+                : $"本机默认端口 {RankedProtocol.Port}   ·   公网请填写 wss:// 地址", ProfileX, 757, 18, Mist, false);
 
             Text("出战牌组", LadderX, 211, 33, Ivory);
             Rule(LadderX, 250, 305);

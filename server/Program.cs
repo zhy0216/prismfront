@@ -15,6 +15,8 @@ builder.Services.AddSingleton<RankedLobby>();
 builder.Services.AddHostedService<MatchClock>();
 
 var app = builder.Build();
+// Open SQLite before accepting health checks so an unusable volume fails startup.
+_ = app.Services.GetRequiredService<Ladder>();
 app.UseWebSockets(new()
 {
     KeepAliveInterval = TimeSpan.FromSeconds(10),
