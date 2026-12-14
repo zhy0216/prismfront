@@ -27,7 +27,7 @@ public partial class Front
 
     // Sides meet halfway across the gap between cards, with a little extra
     // room above and below. Clicking and dragging share this same hit area.
-    private static Rect2 DeploymentHit(int lane) => Center(Lane(true, lane).GetCenter(), new(150, 204));
+    private static Rect2 DeploymentHit(int lane) => Center(Lane(true, lane).GetCenter(), new(LaneStep, 204));
     private int LaneUnderPointer()
     {
         for (int i = 0; i < 9; i++)

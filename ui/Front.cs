@@ -24,7 +24,11 @@ public partial class Front : Control
     private bool _confirm, _handover;
     private Vector2 _pointer;
     private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
-        bool DeckDrag = false, bool ColorLocked = false, bool Skill = false);
+        bool DeckDrag = false, bool ColorLocked = false, bool Skill = false, bool Hand = false, float Rotation = 0,
+        Rect2? Extension = null)
+    {
+        public bool Contains(Vector2 point) => RotatedHit(Box, Rotation, point) || Extension?.HasPoint(point) == true;
+    }
     private readonly List<Hit> _hits = [];
     private Hit? _pressed;
     private Vector2 _pressPoint;
@@ -66,7 +70,11 @@ public partial class Front : Control
             _session = new();
             AddChild(_session);
             _session.Snapshot += Receive;
-            _session.Status += message => Notify(message, 90);
+            _session.Status += message =>
+            {
+                if (message.Length > 0) _plannedSpell = null;
+                Notify(message, 90);
+            };
             _address = TextField(new(552, 409, 496, 52), "主机地址", 255);
             _address.Text = "127.0.0.1";
             _deckIndex = Math.Max(0, Array.IndexOf(Presets, Arg("preset")));
@@ -128,6 +136,7 @@ public partial class Front : Control
         _pressed = null;
         _confirm = _handover = _drag = false;
         _page = page;
+        _arena.Visible = page == Page.Match;
         _entered = _clock;
         _detail = null;
         _notice = "";
@@ -176,7 +185,18 @@ public partial class Front : Control
         QueueRedraw();
     }
 
-    private Hit? At(Vector2 p) => _hits.FindLast(h => h.Box.HasPoint(p));
+    private static bool RotatedHit(Rect2 box, float angle, Vector2 point) =>
+        box.HasPoint(angle == 0 ? point : box.GetCenter() + (point - box.GetCenter()).Rotated(-angle));
+
+    private Hit? At(Vector2 p)
+    {
+        var hit = _hits.FindLast(h => h.Contains(p));
+        // A lifted card can overlap a skill between mouse motion and redraw.
+        // Give the board the same priority as Rack() during that transition.
+        if (hit?.Extension != null && p.Y <= SkillBox(Lane(true, 0)).End.Y)
+            return _hits.FindLast(h => h.Unit > 0 && h.Box.HasPoint(p)) ?? hit;
+        return hit;
+    }
 
     public override void _GuiInput(InputEvent ev)
     {
@@ -193,17 +213,29 @@ public partial class Front : Control
             _selectMover = false;
             _pendingCopy = null;
             _selected = _pressed.Source;
+            if (_pressed.Hand)
+            {
+                _skillPrompt = null;
+                _cardPrompt = SpellPrompt(_selected);
+            }
         }
         if (ev is not InputEventMouseButton b) return;
         var hit = At(_pointer);
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
-            if (_drag || _pendingCopy != null || _selected != 0 || _detail != null || _selectMover || _skillPrompt != null) Back();
+            if (_historyOpen || _drag || _pendingCopy != null || Choosing || _detail != null) Back();
             else if (hit?.Card is { } card)
             {
+                _detailUnit = hit.Unit;
                 _detail = card;
+                _hits.Clear();
                 _audio.Play(Sound.Pick);
             }
+            return;
+        }
+        if (_historyOpen && b is { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown })
+        {
+            ScrollHistory(b.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
             return;
         }
         if (b.ButtonIndex != MouseButton.Left) return;
@@ -227,23 +259,24 @@ public partial class Front : Control
             _drag = false;
             if (pressed is { DeckDrag: true, Card: { } card }) DropDeckCard(card);
             else if (_page == Page.Match && Deploying) DropHero();
-            else if (hit?.Slot >= 0 && _selected > 0 && !Face(_selected).Spell) Place(hit.Slot);
-            else if (_selected > 0 && Face(_selected).Spell && _pointer.Y < 625) Play(_selected, 0);
-            else
-            {
-                _selected = 0;
-                _audio.Play(Sound.Back);
-            }
+            else if (GroupSpell && PassButton.HasPoint(_pointer)) Play(_selected, 0);
+            else if (_cardPrompt != null && HoveredChoice() is { } target) Respond(target);
+            else if (hit?.Slot >= 0 && Accepts(hit.Slot)) Place(hit.Slot);
+            else if (_selected > 0 && Face(_selected).Spell && _cardPrompt == null && _pointer.Y < 600) Play(_selected, 0);
+            else if (_selected != 0) Back();
         }
-        else if (pressed?.Click != null && pressed.Box.HasPoint(_pointer))
+        else if (pressed?.Click != null && pressed.Contains(_pointer))
         {
+            _detailUnit = pressed.Unit;
             pressed.Click();
+            if (_detail != null) _hits.Clear();
             if (pressed.Card != null)
             {
                 if (!pressed.Skill && (_page != Page.Match || pressed.Source > 0 || _detail != null)) _audio.Play(Sound.Pick);
             }
             else if (pressed.Click != Back && pressed.Slot < 0) _audio.Play(Sound.Click);
         }
+        else if (pressed == null && hit == null && _page == Page.Match && Choosing && !DeploymentStage && !_historyOpen) Back();
     }
 
     public override void _Input(InputEvent ev)
@@ -256,8 +289,11 @@ public partial class Front : Control
             _audio.Play(Sound.Click);
         }
         if (k.Keycode == Key.Escape) Back();
-        if (k.Keycode == Key.Space && _page == Page.Match && !_confirm && !_handover && !_drag && _detail == null)
-            PrimaryAction();
+        if (_page == Page.Match && !_confirm && !_handover && !_drag && _detail == null && !_historyOpen)
+        {
+            if (k.Keycode == Key.Space && !Choosing) PrimaryAction();
+            if (k.Keycode == Key.P) TogglePreview();
+        }
         if (k.Keycode == Key.F11)
             DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen
                 ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
@@ -265,12 +301,19 @@ public partial class Front : Control
 
     private void Back()
     {
-        if (_detail != null) _detail = null;
+        if (_page == Page.Match)
+        {
+            _hits.Clear();
+            _pressed = null;
+        }
+        if (_historyOpen) CloseHistory();
+        else if (_detail != null) _detail = null;
+        else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
         else if (_pendingCopy != null) { _pendingCopy = null; _pressed = null; _hits.Clear(); }
-        else if (_skillPrompt != null) { _skillPrompt = null; _pressed = null; _hits.Clear(); }
-        else if (_drag || _selected != 0 || _selectMover)
+        else if (_drag || Choosing)
         {
+            _cardPrompt = _skillPrompt = null;
             _selected = 0;
             _previewOrigin = _pointer;
             _selectMover = _drag = false;
@@ -280,7 +323,7 @@ public partial class Front : Control
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
-        else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = !_confirm;
+        else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = true;
         else if (_page == Page.Match && _mode == "ranked") ReturnToLobby();
         else Go(Page.Home);
         _audio.Play(Sound.Back);
@@ -301,12 +344,13 @@ public partial class Front : Control
             case Page.Replays: ReplayList(); break;
             case Page.Match: Battle(); break;
         }
-        if (_clock < _noticeUntil && _notice != "" && _page == Page.Match && !_handover)
+        if (_clock < _noticeUntil && _notice != "" && _page == Page.Match && !_handover && !_confirm && !_historyOpen)
+            BattleToast(_notice);
+        if (_detail != null)
         {
-            Panel(new(405, 102, 790, 48), Ink, Gold);
-            Text(_notice, 800, 126, 20, Ivory, false);
+            if (_page == Page.Match) InspectCard(_detail);
+            else Detail(_detail);
         }
-        if (_detail != null) Detail(_detail);
         if (_deckDialog != DeckDialog.None) DrawDeckDialog();
         if (Age < 0.35f) DrawRect(ScreenRect, Alpha(Ink, 1 - Age / .35f));
     }

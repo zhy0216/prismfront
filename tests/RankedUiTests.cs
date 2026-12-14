@@ -61,7 +61,7 @@ public partial class Front
                 Check(_rankedInfo?.Opponent.Name == "云帆" && _rankedInfo.Me.Rating == 1000 && Deploying,
                     "opponent visible and ready for deployment");
                 Capture("ranked-deploy");
-                Click(1465, 52);
+                Click(MenuButton.GetCenter().X, MenuButton.GetCenter().Y);
                 yield return 0;
                 Check(_confirm, "ranked match exit confirmation");
                 Click(946, 546);

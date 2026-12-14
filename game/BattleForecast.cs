@@ -108,10 +108,12 @@ public sealed partial class GameMatch
 
     // Assume both sides pass. Resolve combat-start effects before locking arrows,
     // and stop after the strike wave and its reactions, before next-round fatigue.
-    internal static Forecast? Predict(JsonObject view, int mover = 0, int slot = -1, JsonNode? choice = null, int skill = 0)
+    internal static Forecast? Predict(JsonObject view, int mover = 0, int slot = -1, JsonNode? choice = null, int skill = 0,
+        JsonNode? firstTarget = null)
     {
         var copy = Trial(view, mover, slot, skill, choice);
         if (copy == null) return null;
+        if (firstTarget != null && copy.PendingInput != null) copy.Effects.Respond(copy, firstTarget);
         if (choice != null && copy.PendingInput != null) copy.Effects.Respond(copy, choice);
         if (copy.PendingInput != null) return null;
 

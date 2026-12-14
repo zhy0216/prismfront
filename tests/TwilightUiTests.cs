@@ -1,0 +1,227 @@
+using Godot;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public partial class MatchSession
+{
+    // Put a local test session in a specific position, then go through the
+    // normal projection, input, authority, and animation paths for every click.
+    internal void ArrangeUiTest(Action<GameMatch> arrange)
+    {
+        if (SaveResults || _mode != "hotseat" || _authority == null) throw new InvalidOperationException();
+        arrange(_authority.Game);
+        _authority.Game.EventLog.Clear();
+        _authority.Begin();
+    }
+}
+
+public partial class Front
+{
+    // The same fourth-round position as plan-docs/battle-demo.js, using live PF1 rules.
+    private static void TwilightPosition(GameMatch game)
+    {
+        while (game.Round < 4 || game.Phase == "deploy")
+        {
+            int seat = MatchBot.Actor(game);
+            var step = MatchBot.Fallback(game.View(seat), game.Legal(seat));
+            Check(game.Submit(seat, step).Ok, "reach the fourth action phase");
+        }
+        for (int side = 0; side < 2; side++)
+        {
+            game.Players[side].CrystalCap = 8;
+            game.Players[side].Crystals = side == 0 ? 6 : 2;
+            game.Entities[game.Players[side].BaseId].Damage = side == 0 ? 8 : 12;
+            foreach (var id in game.Zones[$"p{side}:hand"].ToArray()) game.Move(id, "deck");
+            foreach (var id in game.Zones[$"p{side}:board"].ToArray()) game.Move(id, "graveyard");
+            foreach (var id in game.Zones[$"p{side}:fountain"].ToArray()) game.Move(id, "graveyard");
+            var deck = game.Zones[$"p{side}:deck"];
+            while (deck.Count > 19) game.Move(deck[0], "graveyard");
+        }
+        foreach (string card in new[] { "B25", "R25", "G23", "B23", "G25", "R09" }) game.Create(0, "PF1_" + card, "hand");
+        for (int i = 0; i < 4; i++) game.Create(1, "PF1_R01", "hand");
+        Entity Place(int seat, string key, int lane)
+        {
+            var unit = game.Create(seat, "PF1_" + key, "hand");
+            Check(game.Move(unit.Id, "board", lane), key);
+            return unit;
+        }
+        Place(1, "R02", 1);
+        Place(1, "HERO_BRIAR", 2);
+        Place(1, "HERO_RED", 4);
+        Place(1, "HERO_VOID", 6);
+        var guard = Place(1, "G07", 7);
+        Place(0, "G23", 1);
+        Place(0, "HERO_SPRING", 3).Damage = 2;
+        Place(0, "HERO_FROST", 4);
+        Place(0, "R23", 6);
+        Place(0, "HERO_SUN", 8);
+        game.Effects.Refresh(game);
+        game.Effects.Play(game, guard.Id);
+    }
+
+    private IEnumerable<int> ExerciseTwilight()
+    {
+        void Hover(Vector2 p) => _GuiInput(new InputEventMouseMotion { Position = p });
+        void Press(Key key) => _Input(new InputEventKey { Keycode = key, Pressed = true });
+        void Tap(Vector2 p) => Click(p.X, p.Y);
+        void Select(string name) => Tap(Held("PF1_" + name));
+        Start("hotseat");
+        _session.ArrangeUiTest(TwilightPosition);
+        Hover(Vector2.Zero);
+        while (Age < .7f) yield return 0;
+        Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 7]) && _forecast.Fallen.Count == 3,
+            "twilight starting board with forecasts hidden");
+        Capture("twilight");
+        var before = View.DeepClone();
+        Press(Key.P);
+        yield return 0;
+        Check(ShowPrediction, "P pins forecast");
+        Capture("twilight-forecast");
+        Tap(PreviewButton.GetCenter());
+        yield return 0;
+        Check(!ShowPrediction, "switch unpins forecast");
+        Hover(PassButton.GetCenter());
+        yield return 0;
+        Check(ShowPrediction && !_previewOn, "pass hover forces preview");
+        var skill = SkillBox(Lane(true, 3)).GetCenter();
+        Hover(Held("PF1_R25"));
+        for (int i = 0; i < 7; i++) yield return 0;
+        Check(_hoveredCard != 0 && At(skill) is { Skill: true }, "raised art never steals a hero skill click");
+        Hover(skill);
+        yield return 0;
+        Check(_hoveredCard == 0 && At(skill) is { Skill: true }, "hand folds away over the skill bar");
+        var cold = Held("PF1_B25");
+        var enemy = Lane(false, 2).GetCenter();
+        Hover(cold);
+        for (int i = 0; i < 7; i++) yield return 0;
+        Check(_hoveredCard == At(cold)?.Source && !ShowPrediction, "focus the edge of the fan");
+        Capture("twilight-hand");
+        Tap(cold);
+        Hover(enemy);
+        yield return 0;
+        Check(MyPrompt && ShowPrediction && _forecast!.BaseDamage.SequenceEqual([3, 7]) &&
+            View["pendingInput"] == null && JsonNode.DeepEquals(View, before), "aiming a spell is local");
+        Capture("twilight-target");
+        Press(Key.Space);
+        yield return 0;
+        Check(MyPrompt && JsonNode.DeepEquals(View, before), "space never passes during aiming");
+        Tap(MenuButton.GetCenter());
+        yield return 0;
+        Check(_confirm && !Active, "menu takes priority over local targeting");
+        Press(Key.Escape);
+        yield return 0;
+        Check(!_confirm && MyPrompt, "resume aiming after closing menu");
+        Tap(PassButton.GetCenter());
+        yield return 0;
+        Check(!MyPrompt && !Choosing && JsonNode.DeepEquals(View, before), "cancel from the action button");
+        Select("G25");
+        yield return 0;
+        Check(GroupSpell && Zone(Seat, "board").All(Target), "highlight the entire friendly row");
+        Hover(PassButton.GetCenter());
+        yield return 0;
+        Capture("twilight-group");
+        Press(Key.Escape);
+        yield return 0;
+        Select("R09");
+        Hover(Nexus(false).GetCenter());
+        yield return 0;
+        Check(Target(1) && Target(2) && _forecast!.BaseDamage[1] == 13, "aim fireball at either base");
+        Capture("twilight-nexus");
+        Press(Key.Escape);
+        yield return 0;
+        BeginDrag(cold, enemy);
+        yield return 0;
+        Check(_drag && ShowPrediction && _forecast!.BaseDamage[0] == 3, "drag spells use the same predictions");
+        Release();
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(_quick && Seat == 0 && CanPass && _plannedSpell == null && (int)View["players"]![0]!["crystals"]! == 4 &&
+            (bool)Entity((int)View["slots"]![1]![2]!)["flags"]!["stunned"]!, "commit a dragged quick spell exactly once");
+        Tap(LogButton.GetCenter());
+        yield return 0;
+        Check(_historyOpen && !Active && _history.Count == 1 && _history[0].Card?.Id == "PF1_B25" &&
+            _history[0].Detail.Contains("荆棘女爵"),
+            "history records one public play, not previews");
+        Press(Key.Space);
+        Press(Key.Escape);
+        yield return 0;
+        Check(!_historyOpen && CanPass, "modal blocks keyboard actions");
+        Select("G25");
+        yield return 0;
+        Tap(PassButton.GetCenter());
+        Check(_handover && (int)View["players"]![0]!["crystals"]! == 1, "confirm a whole-row spell");
+        yield return 0;
+        Tap(new(800, 575));
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(_history.Count == 2 && _history.All(row => row.Seat != Seat), "history follows the active seat");
+        Go(Page.Home);
+        yield return 0;
+
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            TwilightPosition(game);
+            game.Players[0].Crystals = game.Players[0].CrystalCap = 10;
+            foreach (var id in game.Zones["p0:deck"].Take(8).ToArray()) game.Move(id, "hand");
+            game.Create(0, "PF1_B01", "hand");
+        });
+        Hover(Vector2.Zero);
+        while (Age < .7f) yield return 0;
+        var fan = _hits.Where(h => h.Hand).ToArray();
+        Check(fan.Length == 15 && fan.All(hit =>
+        {
+            var edge = hit.Box.GetCenter() + (Vector2.Left * 63).Rotated(hit.Rotation);
+            return At(edge) == hit && edge.X > 315 && edge.X < ShiftButton.Position.X;
+        }), "each card has a reachable edge even with fifteen in hand");
+        Capture("twilight-full-hand");
+        before = View.DeepClone();
+        var swap = fan[^1].Box.GetCenter();
+        var left = Lane(true, 1).GetCenter();
+        var right = Lane(true, 6).GetCenter();
+        int first = (int)View["slots"]![0]![1]!, second = (int)View["slots"]![0]![6]!;
+        Tap(swap);
+        yield return 0;
+        Tap(left);
+        Hover(right);
+        yield return 0;
+        Check(MyPrompt && !Target(first) && Target(second) && ShowPrediction &&
+            _forecast!.BeforeCombat.Count(e => (string?)e["name"] == "unit_moved") == 2,
+            "preview a two-target spell after the first choice");
+        Capture("twilight-swap");
+        Press(Key.Escape);
+        yield return 0;
+        Check(!MyPrompt && _history.Count == 0 && JsonNode.DeepEquals(before, View), "cancel a partial swap");
+        Tap(swap);
+        yield return 0;
+        Tap(left);
+        yield return 0;
+        Tap(right);
+        while (!_handover) yield return 0;
+        Check(_plannedSpell == null && (int)View["seq"]! == (int)before["seq"]! + 3 &&
+            (int)View["players"]![0]!["crystals"]! == 9 && (int)View["slots"]![0]![6]! == first &&
+            (int)View["slots"]![0]![1]! == second && _history.Count == 1 && _history[0].Detail.Contains('→'),
+            "one play plus two responses swap both allies, charge once and log once");
+        Go(Page.Home);
+        yield return 0;
+    }
+
+    private IEnumerable<int> ExerciseHistory()
+    {
+        Click(1077, 294);
+        yield return 0;
+        Check(_historyOpen && _historyTop == LastHistoryPage && _historyTop > 0 &&
+            _history.Any(h => h.Title == "战斗结算"), "open the completed match at its last action");
+        Capture("twilight-log");
+        _GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Position = new(800, 450) });
+        yield return 0;
+        Check(_historyTop == LastHistoryPage - 1, "wheel scrolls one history item");
+        Click(655, 741);
+        yield return 0;
+        Check(_historyTop == Math.Max(0, LastHistoryPage - 1 - HistoryRows), "previous history page");
+        Back();
+        yield return 0;
+        Check(!_historyOpen && View["winner"] != null && _page == Page.Match, "close history to return to result");
+    }
+}

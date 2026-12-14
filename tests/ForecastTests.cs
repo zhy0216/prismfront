@@ -14,6 +14,8 @@ internal static class ForecastTests
         {
             var game = new GameMatch(deck.Name, seed);
             MatchBot[] bots = [new(seed: seed), new(seed: seed + 75)];
+            JsonObject? beforePlay = null;
+            int slot = 0;
             while (game.Winner == null && game.Seq < 512)
             {
                 int seat = MatchBot.Actor(game);
@@ -31,6 +33,23 @@ internal static class ForecastTests
                     _ => null
                 };
                 string step = $"{deck.Name} seed {seed} step {game.Seq} {kind}";
+                if (kind == "play_card")
+                {
+                    beforePlay = view;
+                    slot = (int)action["slot"]!;
+                }
+                if (kind == "respond")
+                {
+                    // Hovering the final target with the card still in hand must
+                    // agree with the same choice on the authority's pending play.
+                    var prompt = view["pendingInput"]!;
+                    var planned = GameMatch.Predict(beforePlay!, (int)prompt["source"]!, slot, action["chosen"],
+                        firstTarget: prompt["firstTarget"]);
+                    if ((planned == null) != (preview == null) || planned != null &&
+                        (!planned.Attacks.SequenceEqual(preview!.Attacks) || !planned.Fallen.SetEquals(preview.Fallen) ||
+                        !planned.BaseDamage.SequenceEqual(preview.BaseDamage)))
+                        throw new InvalidDataException($"Local choice mismatch {step}");
+                }
                 if (!JsonNode.DeepEquals(view, game.View(seat))) throw new InvalidDataException($"Forecast mutated {step}");
                 var result = game.Submit(seat, action);
                 if (!result.Ok) throw new InvalidDataException(step);

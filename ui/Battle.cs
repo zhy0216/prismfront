@@ -23,19 +23,23 @@ public partial class Front
     private bool LastReplayFrame => _recording != null && _index == _recording.Frames.Count - 1;
     private bool LessonEnded => LastReplayFrame && LessonCaption != null && !Busy;
     // A skill prompt stays local until the player confirms a legal target or direction.
-    private JsonObject? _skillPrompt;
-    private JsonNode? Prompt => _skillPrompt ?? View["pendingInput"];
+    private JsonObject? _skillPrompt, _cardPrompt;
+    private JsonNode? Prompt => _skillPrompt ?? _cardPrompt ?? View["pendingInput"];
+    private bool Choosing => _selected != 0 || _selectMover || _skillPrompt != null;
+    private bool GroupSpell => (string?)_cardPrompt?["kind"] == "group";
     private bool MyPrompt => (int?)Prompt?["player"] == Seat;
     private bool Deploying => (string?)View["phase"] == "deploy" && Required > 0;
-    private bool CanPass => _skillPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
-    private bool Active => !Busy && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover;
+    private bool CanPass => _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
+    private bool Active => !Busy && _pending.Count == 0 && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover &&
+        !_historyOpen && _detail == null && _plannedSpell == null;
     private int _selected;
     private string _action = "";
     private bool Target(int id) => Active && MyPrompt && Prompt!["options"]!.AsArray().Any(v => v?.ToString() == id.ToString());
     private void Respond(JsonNode chosen)
     {
         if (_skillPrompt != null) CastSkill((int)_skillPrompt["source"]!, chosen);
-        else Send(new() { ["t"] = "respond", ["chosen"] = chosen });
+        else if (_cardPrompt != null) ConfirmSpell(chosen);
+        else Send(new() { ["t"] = "respond", ["chosen"] = chosen.DeepClone() });
     }
 
     private void ClearBoard()
@@ -43,6 +47,10 @@ public partial class Front
         _pending.Clear();
         _current = _previous = null;
         _rankedInfo = null;
+        _plannedSpell = null;
+        _previewOn = _historyOpen = false;
+        _history.Clear();
+        _hoveredCard = 0;
         ResetPlanning();
         _selected = 0;
         _recording = null;
@@ -59,6 +67,7 @@ public partial class Front
         if (_page != Page.Match) Go(Page.Match);
         _pending.Enqueue(new(view, legal, seat, events, _clock));
         if (!Busy) Advance(0);
+        if (_plannedSpell != null) SubmitPlannedChoice(view, seat);
     }
 
     private void Advance(float dt)
@@ -69,7 +78,7 @@ public partial class Front
         if (Busy) return;
         if (!_pending.TryDequeue(out var next))
         {
-            if (!_paused && _recording != null && _detail == null && _clock >= _nextFrame) NextStep();
+            if (!_paused && _recording != null && _detail == null && !_historyOpen && _clock >= _nextFrame) NextStep();
             return;
         }
         _previous = _current;
@@ -79,6 +88,7 @@ public partial class Front
         _handover = _mode == "hotseat" && _previous != null && _previous.Seat != Seat && View["winner"] == null;
         if (_handover || View["winner"] != null)
         {
+            _historyOpen = false;
             _detail = null;
             _confirm = false;
         }
@@ -93,26 +103,28 @@ public partial class Front
         _hits.Clear();
         if (View["winner"] != null || _session.CanSubmit || Watching) _notice = "";
         Schedule(next.Events);
+        RecordActions(next.Events);
     }
 
-    private void Send(JsonObject intent)
+    private void Send(JsonObject intent, PlannedSpell? planned = null)
     {
         if (!Active) return;
+        _plannedSpell = planned;
         intent["seq"] = (int)View["seq"]!;
         _session.Submit(intent);
     }
 
-    private void Play(int id, int slot)
+    private void Play(int id, int slot, PlannedSpell? planned = null)
     {
-        if ((bool?)Option(id)?["legal"] != true) return;
+        if (!Active || (bool?)Option(id)?["legal"] != true) return;
         _selected = 0;
-        Send(new() { ["t"] = "play_card", ["card"] = id, ["slot"] = slot });
+        _cardPrompt = null;
+        Send(new() { ["t"] = "play_card", ["card"] = id, ["slot"] = slot }, planned);
     }
 
     private void SelectCard(int id, bool enabled)
     {
-        if (!Active || _skillPrompt != null) return;
-        _selectMover = false;
+        if (!Active || View["pendingInput"] != null) return;
         if (!enabled)
         {
             _audio.Play(Sound.Invalid);
@@ -127,8 +139,12 @@ public partial class Front
             });
             return;
         }
-        if (Face(id).Spell) Play(id, 0);
-        else _selected = _selected == id ? 0 : id;
+        _selectMover = false;
+        _skillPrompt = null;
+        _selected = _selected == id ? 0 : id;
+        _cardPrompt = _selected == 0 ? null : SpellPrompt(id);
+        if (_selected > 0 && Face(id).Spell && _cardPrompt == null) Play(id, 0);
+        _hits.Clear();
     }
 
     private bool Accepts(int slot)
@@ -172,139 +188,78 @@ public partial class Front
                 picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = Location(_draft, hero) });
             Send(new() { ["t"] = "deploy", ["picks"] = picks });
         }
-        else if (CanPass) Send(new() { ["t"] = "pass" });
+        else if (CanPass && !Choosing) Send(new() { ["t"] = "pass" });
     }
 
-    private static Rect2 Lane(bool mine, int slot) => Center(new(200 + 150 * slot, mine ? 429 : 205), new(126, 177));
-    private static Rect2 Nexus(bool mine) => new(120, mine ? 541 : 22, 220, 65);
+    // Full-screen layout of the 1600 x 900 "暮光战术" stage. All hit tests and
+    // flight paths use the same two rows, including the half-gaps for deployment.
+    private const float AxisY = 345, LaneHeight = 181, LaneStep = (1356f + 19) / 9, LaneWidth = LaneStep - 19;
+    private static Rect2 Lane(bool mine, int slot) =>
+        new(Mathf.Round(122 + LaneStep * slot), mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
+    private static Rect2 Nexus(bool mine) => new(50, mine ? 669 : 30, 260, 58);
+    private static Rect2 SkillBox(Rect2 card) => new(card.Position.X, card.End.Y + 5, card.Size.X, 35);
 
     private void Battle()
     {
         if (_handover)
         {
-            Text("请将设备交给", 800, 310, 25, Mist);
-            Text($"玩家 {Seat + 1}", 800, 403, 64, Ivory);
-            Rule(800, 483, 422);
-            Button(new(645, 545, 310, 68), "查看我的手牌", () => _handover = false, true);
+            Hud("请将设备交给", 800, 310, 25, Muted);
+            Hud($"玩家 {Seat + 1}", 800, 403, 64, Cyan);
+            CommandButton(new(645, 545, 310, 68), "查看我的手牌", () => _handover = false, true, size: 24);
             if (_confirm) EndDialog();
             return;
         }
 
-        DrawRect(new(0, 619, 1600, 281), Alpha(Shadow, .74f));
-        DrawLine(new(0, 619), new(1600, 619), Alpha(Gold, .65f));
-        DrawLine(new(110, 317), new(1490, 317), Alpha(Gold, .65f));
-        // Build both hand and board hit boxes before previewing a spell or skill.
         if (DeploymentStage) PreviewDeployment();
-        Rack();
         bool opening = DeploymentStage && (int)View["round"]! == 1;
+        Axis();
         Reserve(true);
         if (opening) OpponentLineup();
         else Reserve(false);
         for (int i = 0; i < 9; i++)
         {
-            int x = 200 + 150 * i;
-            Diamond(new(x, 317), 14, Ink, Gold);
-            Text((i + 1).ToString(), x, 316, 15, Ivory);
             if (!opening) Slot(false, i);
             Slot(true, i);
         }
+        // Register the hand and skill buttons before predicting the hovered action.
+        Rack();
         UpdateForecast();
         ForecastLayer();
         StatusRow(false);
         StatusRow(true);
-        var round = ResolvingCombat ? _previous?.View["round"] : View["round"];
-        Text(LessonEnded ? "战例结束" : $"第 {round} 回合", 800, 38, 28, Ivory);
-        Text(PhaseLabel(), 800, 76, 20, Aqua);
-        Button(new(1410, 31, 131, 48), Watching ? "退出回放" : "菜单", Back, size: 18);
+        BattleHeader();
         Controls();
         EffectsLayer();
 
-        if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null)
-            PaintCard(Face(_selected), Center(_pointer, new(131, 191)), Deploying ? null : Entity(_selected), true);
-        if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
+        if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null && HoveredChoice() == null)
+        {
+            var ghost = Center(_pointer + new Vector2(0, -44), new(106, 106));
+            DrawTextureRectRegion(Face(_selected).Art, ghost, Face(_selected).Region, Alpha(Colors.White, .86f));
+            Plate(ghost, default, Cyan, 2);
+        }
+        if (_historyOpen) HistoryDialog();
+        else if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
+        else if (_detail == null && !_drag && !_selectMover && _selected == 0 && !MyPrompt && !Busy &&
+            At(_pointer) is { Card: not null, Hand: false } hit && (hit.Skill || _hoverTime > .22f)) Tooltip(hit);
     }
 
     private string PhaseLabel()
     {
-        if (Busy && _combat) return ResolvingCombat ? "战 斗 结 算" : "回 合 开 始";
+        if (Busy && _combat) return ResolvingCombat ? "同时出击" : "回合开始";
         if (Busy && _cues.Any(c => c.Kind == "skill_used")) return "技能结算";
-        if (Watching) return $"战例回放   ·   {_index + 1} / {_recording!.Frames.Count}";
+        if (Busy && _cues.Any(c => c.Kind == "card_played")) return "法术结算";
+        if (Watching) return LessonEnded ? "战例结束" : "战例回放";
         if (View["winner"] != null) return "战局结束";
-        if (_skillPrompt != null) return "施放技能";
-        if (MyPrompt) return "选择效果";
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
-        if (CanPass && _quick) return "迅捷   ·   继续行动";
+        if (MyPrompt || _selected != 0 || _selectMover) return "选择目标";
+        if (CanPass && _quick) return "迅捷 · 继续行动";
         return CanPass ? "我方行动" : "等待对手";
-    }
-
-    private void StatusRow(bool mine)
-    {
-        int side = mine ? Seat : 1 - Seat;
-        var p = View["players"]![side]!;
-        int id = (int)p["baseId"]!;
-        var nexus = Nexus(mine);
-        int hp = DisplayHealth(id);
-        int mana = (int)p["crystals"]!;
-        int cap = (int)p["crystalCap"]!;
-        float y = nexus.GetCenter().Y;
-        bool selectable = Target(id);
-        Color hue = mine ? Aqua : Coral;
-        // Shade the labels locally so the landscape stays visible between lanes.
-        Glow(new(444, y), 560, 188, Alpha(Shadow, .92f));
-        if (mine)
-        {
-            Glow(new(900, y), 1480, 200, Alpha(Shadow, .78f));
-            Glow(new(1416, y), 396, 148, Alpha(Shadow, .95f));
-        }
-        if (selectable) Glow(nexus.GetCenter(), 381, 149, Alpha(Gold, .6f));
-        Panel(nexus, Alpha(Ink, .91f), selectable ? Ivory : hue, 14, selectable ? 3 : 1.5f);
-        if (_rankedInfo != null)
-        {
-            var player = mine ? _rankedInfo.Me : _rankedInfo.Opponent;
-            Text(player.Name, 202, y - 12, 18, Ivory, false, 142);
-            Text($"{(mine ? "我方" : "对手")}  ·  {player.Rating}", 202, y + 12, 15, hue, false);
-        }
-        else
-        {
-            Diamond(new(148, y), 11, hue.Darkened(.45f), Ivory, 1.65f);
-            string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : mine ? "我方基地" : "敌方基地";
-            Text(label, 214, y - 2, 21, Ivory);
-        }
-        Text(hp.ToString(), 300, y - 2, 33, hp < 10 ? Coral : hue);
-        if (_forecast != null) LossBadge(y, hp, _forecast.BaseDamage[side]);
-        if (selectable)
-        {
-            if (nexus.HasPoint(_pointer)) Aim(new(300, y), 28);
-            _hits.Add(new(nexus, () => Respond(id)));
-        }
-        int count = (int?)View["zoneCounts"]![$"p{side}:deck"] ?? 0;
-        CrystalRow(side, mana, cap, y);
-        if (!mine)
-        {
-            Text($"手牌  {Zone(side, "hand").Length}       牌库  {count}", 1160, y, 20, Mist, false);
-            if (p["shifted"] != null && (string?)View["phase"] == "actions")
-            {
-                bool used = (bool)p["shifted"]!;
-                Text(used ? "已调遣" : "未调遣", 977, y, 18, used ? Mist : Gold, false);
-            }
-            if (View["actionSecondsLeft"] is { } seconds && View["winner"] == null)
-                Text(_session.CanSubmit ? $"{Math.Max(0, (int)seconds - (int)(_clock - _current!.Received))} 秒" : "暂停",
-                    1330, y, 18, Gold);
-        }
-        else
-        {
-            if (LessonCaption == null && !_confirm && _selected == 0 && _detail == null && !Busy && !MyPrompt && !_selectMover &&
-                At(_pointer) is { Card: not null } hit && (hit.Skill || _hoverTime > .22f)) Tooltip(hit, y);
-            else Text(Hint(), 900, y - 1, 22, Ivory, true, 674);
-            Text($"牌库  {count}", 1416, y - 1, 20, Mist, false);
-        }
     }
 
     private string Hint()
     {
         if (LessonCaption is { } caption) return caption;
         if (Busy && _combat) return ResolvingCombat ? "双方同时出击" : "补充手牌与光晶";
-        if (Busy && !MyPrompt && _action.Length > 0) return _action;
         if (Watching)
         {
             if (View["winner"] is { } result) return result.ToString() == "draw" ? "平局" : $"玩家 {(int)result + 1} 获胜";
@@ -315,13 +270,12 @@ public partial class Front
         if (DeploymentStage) return DeploymentHint();
         if (MyPrompt) return PromptHint();
         if (!CanPass) return _action.Length > 0 ? _action : "等待对手完成行动";
-        if (Moving) return "调遣至相邻空位   ·   消耗 1 光晶   ·   右键取消";
-        if (_selectMover) return "选择一名高亮友军   ·   每轮可调遣一次";
-        if (_selected > 0) return Face(_selected).Name + "   ·   " + Face(_selected).Text;
-        if (CanPass && _forecast is { } outlook && _pointer.Y is >= 710 and <= 787 && _pointer.X is >= 1320 and <= 1568)
-            return $"若现在战斗    ·    敌方基地受伤 {outlook.BaseDamage[1 - Seat]}    ·    我方基地受伤 {outlook.BaseDamage[Seat]}";
-        if ((int?)View["consecutivePasses"] > 0) return "对手已让过，再次让过将进入战斗";
-        return "点击英雄技能或手牌，拖动友军调遣";
+        if (Moving) return "选择相邻空格";
+        if (_selectMover) return "选择可调遣的友军";
+        if (_selected > 0) return "选择己方空格";
+        if ((int?)View["consecutivePasses"] > 0) return "对手已让过";
+        int? next = (int?)View["firstPasser"];
+        return next == null ? "先让过，获下轮先手" : next == Seat ? "下轮先手    我方" : "下轮先手    对手";
     }
 
     private void Slot(bool mine, int lane)
@@ -333,65 +287,64 @@ public partial class Front
             DeploymentSlot(lane, box);
             return;
         }
-        bool accepts = mine && id == 0 && Accepts(lane);
-        bool target = id != 0 && Target(id);
-        bool movable = mine && Active && id != 0 && CanShift(id);
-        bool picked = id != 0 && (id == _selected || id == (int?)Prompt?["firstTarget"] || id == (int?)_skillPrompt?["source"]);
-        bool hover = box.HasPoint(_pointer);
-        float pulse = .5f + .5f * Mathf.Sin(4.2f * _clock + lane * .36f);
-        Color edge = target || picked ? Gold : accepts || movable && _selectMover ?
-            Alpha(Aqua, hover ? 1 : .55f + .3f * pulse) : Alpha(Gold, .36f);
-        Panel(box.Grow(3), Alpha(Ink, accepts && hover ? .3f : .54f), edge, 14, target ? 3 : 1.4f);
-        Panel(box.Grow(-3), default, Alpha(edge, .4f), 11);
+        bool hover = box.HasPoint(_pointer) && _detail == null && !_historyOpen;
         if (id == 0)
         {
-            if (accepts)
-            {
-                Glow(box.GetCenter(), 132, 190, Alpha(Aqua, hover ? .42f : .1f + pulse * .07f));
-                if (Moving) ShiftMarker(box, lane);
-            }
+            bool accepts = mine && Accepts(lane);
+            EmptySlot(box, accepts, hover);
             // Press, motion and release may arrive before the next draw.
-            if (mine) _hits.Add(new(box, () => Place(lane), Slot: lane));
-            Diamond(box.GetCenter(), 7, Ink, edge, 1.56f);
+            if (mine) _hits.Add(new(box, () =>
+            {
+                if (_cardPrompt != null || _skillPrompt != null || _selectMover) Back();
+                else Place(lane);
+            }, Slot: lane));
             return;
         }
         var card = Face(id);
+        bool target = Target(id);
+        bool movable = mine && Active && !MyPrompt && CanShift(id);
+        bool picked = id == _selected || id == (int?)Prompt?["firstTarget"];
         if (!Animating(id))
         {
             box = Motion(id, box);
-            var visible = DisplayUnit(id);
-            PaintCard(card, box, visible, target || picked || movable && _selectMover);
-            if (target && hover) Aim(box.GetCenter() + Vector2.Up * 27, 46);
-            StatusFlags(box, visible);
-            if (card.Hero)
-                Spark(new(box.GetCenter().X, box.Position.Y + 3), 7 * pulse, Alpha(Ivory, pulse));
+            UnitCard(card, box, DisplayUnit(id), hover);
+            if (target || picked || movable && _selectMover) Highlight(box, !picked && hover);
         }
-        if (movable) _hits.Add(new(box, () =>
+        _hits.Add(new(box, () =>
         {
-            _selected = _selected == id ? 0 : id;
-            _selectMover = false;
-        }, card, id, Unit: id));
-        else _hits.Add(new(box, target ? () => Respond(id) : _skillPrompt == null ? () => _detail = card : null, card, Unit: id));
-        if (mine && card.Hero && Active && !MyPrompt && !_selectMover && _selected == 0 &&
-            (string?)View["phase"] == "actions") SkillButton(id, box);
+            if (target) Respond(id);
+            else if (movable && _selectMover)
+            {
+                _selected = id;
+                _selectMover = false;
+            }
+            else if (Choosing) Back();
+            else _detail = card;
+        }, card, movable ? id : 0, Unit: id));
+        if (mine && card.Hero && !Watching && !Animating(id) && !ResolvingCombat && (string?)View["phase"] == "actions")
+            SkillButton(id, box);
     }
 
     private void StatusFlags(Rect2 b, JsonNode entity)
     {
         var flags = entity["flags"]!;
         int direction = (int?)entity["tags"]?["direction"] ?? 0;
-        float y = b.Position.Y + 6;
-        void Flag(string state, Color color)
+        float k = b.Size.X / LaneWidth;
+        int index = 0;
+        void Flag(string state, Color color, Color fill)
         {
-            Panel(new(b.End.X - 51, y, 51, 25), Ink, color, 5);
-            Text(state, b.End.X - 26, y + 12, 16, color);
-            y += 27;
+            float x = b.End.X - (44 + 45 * (index / 4)) * k;
+            float y = b.Position.Y + (6 + 24 * (index % 4)) * k;
+            var box = new Rect2(x, y, 44 * k, 23 * k);
+            Plate(box, fill, color);
+            Hud(state, box.GetCenter().X, box.GetCenter().Y, Math.Max(1, Mathf.RoundToInt(14 * k)), color);
+            index++;
         }
-        if ((bool?)flags["stunned"] == true) Flag("眩晕", Aqua);
-        if ((bool?)flags["divine_shield"] == true) Flag("圣盾", Gold);
-        if ((bool?)flags["silenced"] == true) Flag("沉默", Mist);
-        if ((bool?)flags["taunt"] == true) Flag("嘲讽", Steel);
-        if ((bool?)flags["feeble"] == true) Flag("羸弱", Coral);
-        if (direction != 0) Flag(direction == 1 ? "右斜" : "左斜", Aqua);
+        if ((bool?)flags["divine_shield"] == true) Flag("圣盾", new("ffdf94"), new("402c13ee"));
+        if ((bool?)flags["stunned"] == true) Flag("眩晕", new("aeeaff"), new("142e47"));
+        if ((bool?)flags["silenced"] == true) Flag("沉默", Muted, Ink);
+        if ((bool?)flags["taunt"] == true) Flag("嘲讽", Steel, Ink);
+        if ((bool?)flags["feeble"] == true) Flag("羸弱", Coral, Ink);
+        if (direction != 0) Flag(direction == 1 ? "右斜" : "左斜", Aqua, Ink);
     }
 }

@@ -7,9 +7,13 @@ public partial class Front
     private void AudioControls(float centerX, float centerY)
     {
         var center = new Vector2(centerX, centerY);
-        Panel(Center(center, new(448, 56)), Alpha(Ink, .91f), Alpha(Gold, .78f), 12);
-        DrawLine(center - Vector2.Down * 18, center + Vector2.Down * 18, Alpha(Gold, .45f));
-        Diamond(center, 4, Ink, Gold, 1.6f);
+        var box = Center(center, new(448, 56));
+        bool battle = _page == Page.Match;
+        var accent = battle ? Cyan : Gold;
+        if (battle) Plate(box, Alpha(Ink, .91f), SlateEdge);
+        else Panel(box, Alpha(Ink, .91f), Alpha(accent, .78f), 12);
+        DrawLine(center - Vector2.Down * 18, center + Vector2.Down * 18, Alpha(accent, .45f));
+        Diamond(center, 4, Ink, accent, 1.6f);
         Channel(centerX - 224, true, _audio.MusicLevel, _audio.ToggleMusic, _audio.SetMusic);
         Channel(centerX, false, _audio.EffectsLevel, _audio.ToggleEffects, _audio.SetEffects);
 
@@ -17,9 +21,9 @@ public partial class Front
         {
             var button = new Rect2(x + 8, centerY - 22, 74, 44);
             bool hover = button.HasPoint(_pointer);
-            if (hover) Panel(button, Alpha(Gold, .16f), default, 7);
+            if (hover) Panel(button, Alpha(accent, .16f), default, 7);
             var icon = new Vector2(x + 32, centerY);
-            var color = hover ? Ivory : level == 0 ? Mist : Gold;
+            var color = hover ? Ivory : level == 0 ? Mist : accent;
             if (music)
             {
                 var top = icon + new Vector2(-7, -9);

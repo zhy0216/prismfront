@@ -293,17 +293,26 @@ public partial class Front
             mana = before;
             cap = (int?)old?["crystalCap"] ?? cap;
         }
-        Text($"光晶  {mana} / {cap}", 444, y - 15, 19, Ivory, false);
+        float x = side == Seat ? 50 : 342;
+        Glow(new(x + 8, y), 32, 34, Alpha(Steel, .2f));
+        Icon(Glyph.Crystal, new(x + 8, y), 22);
+        Figure(mana, x + (mana >= 10 ? 36 : 30), y - 1, 25, new("73f0ed"));
+        Hud($"/ {cap}", x + (cap >= 10 ? 68 : 53), y, 17, Muted);
+        float step = Math.Min(20, 169f / Math.Max(1, cap));
         for (int i = 0; i < cap; i++)
         {
-            var p = new Vector2(444 + 19 * (i - .5f * (cap - 1)), y + 15);
             bool on = i < mana;
             bool changed = on != (i < before);
             float t = Clamp((since - Math.Abs(i - before) * .025f) / .24f);
             float pulse = changed ? Mathf.Sin(t * Mathf.Pi) : 0;
-            if (pulse > 0) Glow(p, 45, 72, Alpha(on ? Aqua : Gold, .65f * pulse));
-            Diamond(p, 7 + 2 * pulse, on ? new("31a5d4") : Ink, on ? Aqua : Mist, 1.4f);
-            if (pulse > 0) Spark(p + Vector2.Up * t * 19, 7 * pulse, Ivory);
+            var bar = new Rect2(x + (cap >= 10 ? 89 : 78) + step * i, y - 8 - 2 * pulse, step - 4, 17 + 4 * pulse);
+            Color empty = new("2c414e");
+            GradientBar(bar, on ? new("75ebe4") : empty, on ? new("20b3c4") : empty, true, 2.5f);
+            if (pulse > 0)
+            {
+                Glow(bar.GetCenter(), 45, 54, Alpha(Ally, .55f * pulse));
+                Spark(bar.GetCenter() + Vector2.Up * t * 19, 7 * pulse, Bright);
+            }
         }
     }
 
@@ -320,7 +329,7 @@ public partial class Front
         if (entity?["slot"] is { } slot) return Lane(mine, (int)slot).GetCenter();
         if (_cues.Find(c => c.Id == id && c.Kind == "unit_summoned") is { } entry)
             return Lane(mine, entry.Lane).GetCenter();
-        return (string?)entity?["cardId"] == "__base" ? Nexus(mine).GetCenter() : new(800, 317);
+        return (string?)entity?["cardId"] == "__base" ? Nexus(mine).GetCenter() : new(800, AxisY);
     }
 
     private void EffectsLayer()
@@ -364,7 +373,7 @@ public partial class Front
                 case "struck":
                     var from = Site(cue.Source);
                     var to = Site(cue.Id);
-                    Color hue = from.Y > 317 ? Aqua : Coral;
+                    Color hue = from.Y > AxisY ? Aqua : Coral;
                     var a = from.Lerp(to, Ease((t - .35f) / .64f));
                     var b = from.Lerp(to, Clamp(t / .49f));
                     DrawLine(a, b, Alpha(hue, .25f), 22, true);
@@ -373,7 +382,7 @@ public partial class Front
                     Spark(b, 15 * (1 - t), Ivory);
                     break;
                 case "direction_changed":
-                    var step = new Vector2(cue.Amount * 150, Site(cue.Id).Y > 317 ? -224 : 224);
+                    var step = new Vector2(cue.Amount * LaneStep, Site(cue.Id).Y > AxisY ? -246 : 246);
                     Trail(Site(cue.Id), Site(cue.Id) + step, 0, Gold, t);
                     break;
                 case "damaged": case "healed": case "buffed": case "silenced":
@@ -390,15 +399,15 @@ public partial class Front
                     if (Entity(cue.Id)?["cardId"] == null) break;
                     var card = Face(cue.Id);
                     float scale = .28f + .72f * Math.Min(Ease(3 * t), Ease(3 * (1 - t)));
-                    var point = new Vector2(800, 317);
+                    var point = new Vector2(800, AxisY);
                     Glow(point, 700, 450, Alpha(card.Tint, .66f));
                     DrawArc(point, 170 * scale, t * 4, t * 4 + 5, 60, Alpha(Gold, 1 - t), 2, true);
-                    PaintCard(card, Center(point, new Vector2(162, 242) * scale), lit: true);
+                    Palm(card, point, 0, scale, lit: true);
                     Shards(point, card.Tint, t);
                     break;
                 case "card_drawn" when cue.Id <= 0:
                     // Enemy draws are anonymous, including in a hotseat handover.
-                    Trail(new(1230, 80), new(1090, 80), 14, Gold, t);
+                    Trail(new(1228, 59), new(1129, 59), 22, Cyan, t);
                     break;
                 case "round_began":
                     RoundSweep(t);
@@ -420,11 +429,11 @@ public partial class Front
         var hue = active ? Aqua : Gold;
         float a = Math.Min(Clamp(t * 9), Clamp((1 - t) * 4));
         Glow(p, 211, 238, Alpha(profile.Hero.Tint, .4f * a));
-        Panel(Center(p, new(126, 177)).Grow(12 * Ease(t)), default, Alpha(hue, a), 14, 2);
+        Plate(Center(p, new(LaneWidth, LaneHeight)).Grow(12 * Ease(t)), default, Alpha(hue, a), 2);
         bool sameCaster = !active && _cues.Any(c => c.Kind == "skill_used" && c.Source == cue.Source && c.End > cue.Begin);
         var label = p + Vector2.Down * ((sameCaster ? 15 : 51) - 12 * Ease(t));
-        Panel(Center(label, new(105, 33)), Alpha(Ink, .96f * a), Alpha(hue, a));
-        Text(name, label.X, label.Y - 1, 20, Alpha(hue, a));
+        Plate(Center(label, new(105, 33)), Alpha(Ink, .96f * a), Alpha(hue, a));
+        Hud(name, label.X, label.Y - 1, 20, Alpha(hue, a));
         Spark(label + Vector2.Left * 51, 7 * a, Ivory);
     }
 
@@ -480,13 +489,13 @@ public partial class Front
             at = ArcPoint(start, dest, -26, Ease(t));
         }
         float zoom = (move || face.Hero && mine && !Watching ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
-        PaintCard(face, Center(at, slot.Size * zoom), unit["slot"] == null ? null : DisplayUnit(id), true,
+        UnitCard(face, Center(at, slot.Size * zoom), unit["slot"] == null ? null : DisplayUnit(id), true,
             summon: cue.Summon);
         if (t > .46f)
         {
             float land = (t - .46f) / .54f;
             if (!move) Shards(dest, hue, land);
-            Panel(slot.Grow(18 * Ease(land)), default, Alpha(hue, 1 - land), 11, 2);
+            Plate(slot.Grow(18 * Ease(land)), default, Alpha(hue, 1 - land), 2);
         }
     }
 
@@ -511,8 +520,8 @@ public partial class Front
         if (fade < .84f)
         {
             var collapse = Offset(ScaleAt(rect, 1 - fade * fade), 0, -47 * fade);
-            PaintCard(card, collapse, spawned ? null : DisplayUnit(cue.Id), summon: summon);
-            Panel(collapse, Alpha(card.Tint, fade), default, 7);
+            UnitCard(card, collapse, spawned ? null : DisplayUnit(cue.Id), summon: summon);
+            DrawColoredPolygon(Clipped(collapse, collapse.Size.X * .11f), Alpha(card.Tint, fade));
         }
         if (t <= 0) return;
         Shards(rect.GetCenter(), card.Tint, fade);
@@ -528,18 +537,18 @@ public partial class Front
     private void RoundSweep(float t)
     {
         float light = Mathf.Sin(Mathf.Pi * t);
-        var center = new Vector2(800, 317);
+        var center = new Vector2(800, AxisY);
         for (int side = -1; side <= 1; side += 2)
         {
             var edge = new Vector2(side * 690, 0);
             var point = center + edge * Ease(t);
             DrawLine(center + edge * t * t, point, Alpha(Ivory, light), 3, true);
-            Spark(point, 18 * light, Gold);
+            Spark(point, 18 * light, Cyan);
         }
         string text = (int?)View["initiative"] == Seat ? "我方先手" : "对手先手";
         Glow(center, 440, 120, Alpha(Shadow, light));
-        Panel(Center(center, new(192, 40)), Alpha(Ink, light), Alpha(Gold, light), 18);
-        Text(text, 800, 316, 27, Alpha(Ivory, Clamp(light * 2)));
+        Plate(Center(center, new(192, 40)), Alpha(Ink, light), Alpha(Ally, light));
+        Hud(text, 800, AxisY - 1, 27, Alpha(Bright, Clamp(light * 2)));
     }
 
     private static Vector2 ArcPoint(Vector2 a, Vector2 b, float arch, float t) =>
@@ -567,7 +576,7 @@ public partial class Front
     {
         Vector2 from = Site(cue.Source), to = Site(cue.Id);
         var face = Face(cue.Source);
-        float bend = to.Y > 317 ? -48 : 48;
+        float bend = to.Y > AxisY ? -48 : 48;
         var core = ArcPoint(from, to, bend, t);
         Trail(from, to, bend, face.Tint, t);
         Glow(core, 137, 137, face.Tint);
@@ -686,7 +695,7 @@ public partial class Front
         float alpha = Clamp((1 - t) * 3);
         int size = (int)((cue.Kind == "damaged" ? 43 : 34) - 9 * t);
         Glow(p, 153, 90, Alpha(Shadow, alpha));
-        Text(value, p.X, p.Y, size, Alpha(ImpactColor(cue), alpha), width: nexus ? 108 : 124);
+        Hud(value, p.X, p.Y, size, Alpha(ImpactColor(cue), alpha), nexus ? 108 : 124, true);
     }
 
     private void Shards(Vector2 p, Color color, float t)

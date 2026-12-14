@@ -92,6 +92,7 @@ public partial class Front
         Check(!_forecast!.Fallen.Contains(hero), "guard branch saves hero");
         Capture("branch");
         Click(guard.X, guard.Y);
+        while (Busy && !_handover) yield return 0;
         yield return 0;
         Check(_handover && Seat == 1 && (int)Entity(hero)["armorLeft"]! == 2, "apply spell branch and hand over");
         Click(800, 575);

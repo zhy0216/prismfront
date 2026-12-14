@@ -1,0 +1,169 @@
+using Godot;
+
+namespace Prismfront;
+
+public partial class Front
+{
+    private static readonly Rect2 PreviewButton = new(1258, 36, 176, 46), LogButton = new(1446, 36, 46, 46),
+        MenuButton = new(1504, 36, 46, 46), ShiftButton = new(1302, 668, 248, 52), PassButton = new(1302, 735, 248, 70);
+
+    private void Axis()
+    {
+        foreach (int sign in new[] { -1, 1 })
+        {
+            float start = sign < 0 ? 81 : 800;
+            var edge = new Color("85b7d944");
+            var center = new Color("76b7de99");
+            GradientBar(new(start, AxisY, 719, 1), sign < 0 ? edge : center, sign < 0 ? center : edge);
+            Icon(Glyph.Duel, new(800 + 737 * sign, AxisY), 26, new("99b4c6"));
+        }
+        for (int i = 0; i < 9; i++)
+        {
+            float x = Lane(true, i).GetCenter().X;
+            Plate(Center(new(x, AxisY), new(36, 29)), new("122231"), new("46647b"));
+            Figure(i + 1, x, AxisY - 1, 17, new("cde4f3"));
+        }
+    }
+
+    private void BattleHeader()
+    {
+        int round = (int)(ResolvingCombat ? _previous?.View["round"] ?? View["round"]! : View["round"]!);
+        foreach (int sign in new[] { -1, 1 })
+        {
+            var edge = new Color("75c6cf50");
+            GradientBar(new(sign < 0 ? 639 : 905, 34, 56, 1), sign < 0 ? default : edge, sign < 0 ? edge : default);
+            for (int i = 0; i < 4; i++)
+            {
+                var shade = Alpha(Ally, .56f - .09f * i);
+                GradientBar(new(798 + sign * (64 + i * 10), 28, 5, 12), shade, shade, skew: -2 * sign);
+            }
+        }
+        Hud("第", 764, 34, 18, Muted);
+        Figure(round, 788, 33, 21, Muted);
+        Hud("回 合", 824, 34, 18, Muted);
+        string phase = PhaseLabel();
+        Glow(new(800, 76), 257, 69, Alpha(Ally, .095f));
+        Hud(phase.Length <= 6 ? string.Join(" ", phase.ToCharArray()) : phase, 800, 75, 33, Cyan, 324);
+        if (Watching || DeploymentStage)
+            Hud(Hint(), 800, 111, 18, Bright, 890);
+        if (View["actionSecondsLeft"] is { } seconds && View["winner"] == null)
+        {
+            int left = Math.Max(0, (int)seconds - (int)(_clock - _current!.Received));
+            Hud(_session.CanSubmit ? $"{left} 秒" : "暂停", 1145, 99, 17, left <= 8 ? Coral : Muted);
+        }
+        Utility(PreviewButton, Glyph.Eye, TogglePreview, _previewOn, CanPreview);
+        Utility(LogButton, Glyph.Log, OpenHistory);
+        Utility(MenuButton, Glyph.Menu, OpenMatchMenu);
+    }
+
+    private void OpenMatchMenu()
+    {
+        if (Watching) Back();
+        else
+        {
+            _confirm = true;
+            _hits.Clear();
+        }
+    }
+
+    private void Utility(Rect2 box, Glyph glyph, Action click, bool on = false, bool enabled = true)
+    {
+        bool hover = enabled && box.HasPoint(_pointer) && _detail == null && !_historyOpen && !_confirm;
+        bool lit = on || hover;
+        Color text = !enabled ? new("738899") : lit ? new("95fff1") : new("d9e8f5");
+        Plate(box, lit ? new("103f42") : new("142838b8"), lit ? new("5ad4c1") : new("61819691"));
+        Vector2 p = box.GetCenter();
+        if (glyph == Glyph.Eye)
+        {
+            Icon(glyph, p - new Vector2(63, 0), 21, text);
+            Hud("战斗预判", p.X - 12, p.Y, 17, text);
+            var track = p + new Vector2(55, 0);
+            Color rail = on ? new("60eade") : new("354d64");
+            DrawLine(track - Vector2.Right * 8, track + Vector2.Right * 8, rail, 21);
+            for (int sign = -1; sign <= 1; sign += 2)
+                DrawCircle(track + Vector2.Right * 8 * sign, 10.5f, rail, antialiased: true);
+            DrawCircle(track + Vector2.Right * (on ? 8 : -8), 7.5f, on ? new("13303d") : text, antialiased: true);
+        }
+        else Icon(glyph, p, 21, text);
+        if (enabled) _hits.Add(new(box, click));
+        if (hover && !_drag)
+        {
+            string hint = glyph == Glyph.Eye ? "战斗预判  P" : glyph == Glyph.Log ? "行动记录" : Watching ? "退出回放" : "对局菜单  Esc";
+            Hud(hint, Math.Min(1520, p.X), 100, 15, Muted);
+        }
+    }
+
+    private void StatusRow(bool mine)
+    {
+        int side = mine ? Seat : 1 - Seat;
+        var player = View["players"]![side]!;
+        int id = (int)player["baseId"]!;
+        var nexus = Nexus(mine);
+        int hp = DisplayHealth(id);
+        int maxHp = (int)Entity(id)["tags"]!["health"]!;
+        float y = nexus.GetCenter().Y;
+        bool selectable = Target(id);
+        Color hue = mine ? Ally : Foe;
+        DrawRect(new(50, y - 29, 4, 58), hue);
+        GradientBar(new(54, y - 29, 67, 58), Alpha(mine ? new("00bfb1") : new("ed614e"), .30f), Alpha(hue, 0));
+        Figure(hp, 87, y - 1, 36, hue);
+        string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : BaseName(side);
+        Hud(label, 175, y - 8, 19, Bright);
+        if (_rankedInfo != null)
+        {
+            var info = mine ? _rankedInfo.Me : _rankedInfo.Opponent;
+            Hud($"{info.Name}   ·   {info.Rating}", 180, y + (mine ? -46 : 46), 17, hue, 260);
+        }
+        int loss = 0;
+        if (ShowPrediction && _forecast != null)
+        {
+            loss = _forecast.BaseDamage[side];
+            Hud($"→ {Math.Max(0, hp - loss)}", 258, y - 7, 17, hue, 50, true);
+            Hud($"−{loss}", 296, y - 7, 17, new("ff9480"), 33, true);
+        }
+        else Hud($"/ {maxHp}", 295, y - 7, 16, new("afc5d3"));
+        HealthBar(y + 12, hue, hp, maxHp, loss);
+        if (selectable)
+        {
+            Highlight(nexus, nexus.HasPoint(_pointer));
+            _hits.Add(new(nexus, () => Respond(id)));
+        }
+        CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!, mine ? 765 : y);
+        if (mine) DrawLine(new(50, 804), new(315, 804), new("bcd9ff40"));
+        else
+        {
+            Icon(Glyph.Shift, new(959, y), 17, Slate);
+            Hud((bool?)player["shifted"] == true ? "已调遣" : "未调遣", 997, y, 16, Muted);
+            DrawLine(new(1033, y - 12), new(1033, y + 12), new("aecddd47"));
+        }
+        void Count(Glyph icon, string name, string zone, float x)
+        {
+            float cy = mine ? 832 : y;
+            Icon(icon, new(x, cy), 23, Slate);
+            Hud(name, x + 35, cy, 16, Muted);
+            int n = (int?)View["zoneCounts"]![$"p{side}:{zone}"] ?? 0;
+            Figure(n, x + 69, cy - 1, 19, Bright);
+        }
+        Count(Glyph.Hand, "手牌", "hand", mine ? 65 : 1060);
+        Count(Glyph.Deck, "牌库", "deck", mine ? 231 : 1159);
+    }
+
+    private void HealthBar(float y, Color color, int hp, int cap, int loss)
+    {
+        const float x = 135, w = 175;
+        float full = w * Clamp((float)hp / cap);
+        float remaining = w * Clamp((float)(hp - loss) / cap);
+        GradientBar(new(x, y, w, 9), new("303e49"), new("303e49"), skew: 1);
+        if (full > 0)
+        {
+            Glow(new(x + full / 2, y + 4), full * 1.6f, 35, Alpha(color, .28f));
+            GradientBar(new(x, y, full, 9), color, color, skew: 1);
+        }
+        for (int i = 1; i < 6; i++)
+            GradientBar(new(x + w * i / 6, y, 1, 9), new("0d0c1499"), new("0d0c1499"), skew: 1);
+        if (loss <= 0) return;
+        GradientBar(new(x + remaining, y, full - remaining, 9), new("08101a40"), new("08101a40"), skew: 1);
+        for (float px = remaining; px < full - 4; px += 8)
+            DrawLine(new(x + px - 1, y + 9), new(x + px + 5, y), new("142433d1"), 3, true);
+    }
+}

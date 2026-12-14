@@ -9,6 +9,28 @@ internal record Card(string Id, string Name, string English, string Kind, string
     string Text, Texture2D Art, Rect2 Region)
 {
     public string[] Caption { get; } = CaptionRows(Text);
+    public string[] HandCaption { get; } = BalanceRows(Text);
+
+    // The narrower hand cards keep the full wording. Balance the two lines
+    // without splitting a stat such as +1/+1 or starting with punctuation.
+    private static string[] BalanceRows(string text)
+    {
+        static int Width(char c) => char.IsAscii(c) ? 1 : 2;
+        int total = text.Sum(Width);
+        if (total <= 17) return [text];
+        int left = 0, split = 0, best = int.MaxValue;
+        for (int i = 1; i < text.Length; i++)
+        {
+            left += Width(text[i - 1]);
+            if (text[i] is '，' or '。' || char.IsAscii(text[i - 1])) continue;
+            int score = Math.Abs(2 * left - total);
+            if (text[i - 1] is '，' or '。') score -= 4;
+            if (score >= best) continue;
+            best = score;
+            split = i;
+        }
+        return split == 0 ? [text] : [text[..split], text[split..]];
+    }
 
     // Keep the two short lines under each card legible, especially quantities and their units.
     private static string[] CaptionRows(string text)

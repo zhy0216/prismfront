@@ -4,15 +4,15 @@ namespace Prismfront;
 
 public partial class Front
 {
-    // Portraits live in the margin beside each battle line, away from the hand.
-    private static readonly Rect2 ReserveArea = new(0, 317, 122, 224);
+    // The left gutter also takes drops from the staged row to undo a placement.
+    private static readonly Rect2 ReserveArea = new(0, 366, 112, 224);
 
     private static Rect2 PortraitBox(bool mine, int index, int count)
     {
         float spacing = count > 2 ? 71 : 104;
         float size = count > 2 ? 44 : 70;
-        float y = (mine ? 418 : 194) + (index - (count - 1) * .5f) * spacing;
-        return Center(new(63, y), Vector2.One * size);
+        float y = Lane(mine, 0).GetCenter().Y - 10 + (index - (count - 1) * .5f) * spacing;
+        return Center(new(60, y), Vector2.One * size);
     }
 
     private void Reserve(bool mine)
@@ -21,7 +21,7 @@ public partial class Front
         if (heroes.Length == 0) return;
         bool arranging = mine && DeploymentStage;
         bool withdrawing = arranging && _drag && _draft.ContainsValue(_selected) && ReserveArea.HasPoint(_pointer);
-        if (withdrawing) Panel(ReserveArea.Grow(-6), Alpha(Aqua, .14f), Aqua, 12, 2);
+        if (withdrawing) Plate(ReserveArea.Grow(-6), Alpha(Ally, .14f), Cyan, 2);
         int next = arranging ? NextHero : 0;
         for (int i = 0; i < heroes.Length; i++)
         {
@@ -36,29 +36,25 @@ public partial class Front
             bool current = id == next && lane < 0;
             bool resting = (int?)Entity(id)["respawnAt"] > (int)View["round"]!;
             bool enabled = arranging && Eligible(id);
-            Color hue = lane >= 0 ? Aqua : resting ? Mist : hero.Tint;
-            if (current || hover)
-            {
-                Glow(p, 160, 153, Alpha(current ? Aqua : hue, .47f));
-                Panel(box.Grow(7), Ink, hover || id == _selected ? Ivory : Gold, 9, 2);
-            }
-            Panel(box.Grow(3), Ink, hue, 5, 2);
-            DrawTextureRectRegion(hero.Art, box, hero.Region, resting || lane >= 0 ? new Color(.52f, .55f, .59f) : Colors.White);
+            Color hue = current ? Cyan : resting || lane >= 0 ? Slate : Tone(hero);
+            if (current || hover) DrawStyleBox(_cardGlow, box);
+            Painting(hero, box, 8, resting || lane >= 0 ? .52f : 1);
+            DrawPolyline([.. Clipped(box, 8), box.Position], hover ? Bright : hue, current ? 2 : 1, true);
             if (arranging && Math.Max(Required, _draft.Count) > 1 && !resting)
             {
-                var number = box.Position + new Vector2(3, 9);
-                Diamond(number, 13, current ? Gold : Ink, current ? Ivory : hue, 1.13f);
-                Text((i + 1).ToString(), number.X, number.Y - 1, 17, current ? Ink : Ivory, false);
+                var number = box.Position + new Vector2(8, 9);
+                Plate(Center(number, new(23, 23)), current ? Cyan : Ink, hue);
+                Figure(i + 1, number.X, number.Y, 15, current ? Ink : hue);
             }
             if (current)
             {
-                var tip = new Vector2(box.End.X + 18 + Mathf.Sin(_clock * 5) * 2, p.Y);
-                DrawColoredPolygon([tip + new Vector2(0, -8), tip + new Vector2(8, 0), tip + new Vector2(0, 8)], Gold);
+                var tip = new Vector2(box.End.X + 9 + Mathf.Sin(_clock * 5) * 2, p.Y);
+                DrawColoredPolygon([tip + new Vector2(0, -8), tip + new Vector2(8, 0), tip + new Vector2(0, 8)], Cyan);
             }
             string state = lane >= 0 ? $"第 {lane + 1} 格" : resting ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
-            float y = box.End.Y + 16;
-            Panel(Center(new(p.X, y), new(106, 23)), Alpha(Ink, .93f), default, 5);
-            Text(state, p.X, y - 1, 16, current ? Ivory : hue, false, 101);
+            float y = box.End.Y + 15;
+            DrawRect(Center(new(p.X, y), new(102, 22)), Alpha(Ink, .85f));
+            Hud(state, p.X, y, 15, current || lane >= 0 ? Cyan : hue, 101);
             _hits.Add(new(hit, () =>
             {
                 if (enabled) ChooseHero(id);
@@ -70,45 +66,46 @@ public partial class Front
 
     private void DeploymentControls()
     {
-        const int x = 1443;
+        const int x = 1426;
         if (!Deploying)
         {
-            Spark(new(x, 717), 16 + 4 * Mathf.Sin(_clock * 4), Gold);
-            Text(_draft.Count > 0 ? "已确认部署" : "本轮无需部署", x, 772, 23, Aqua);
-            Text("等待对手", x, 811, 19, Mist, false);
+            Hud(_draft.Count > 0 ? "已确认部署" : "本轮无需部署", x, 693, 21, Cyan);
+            CommandButton(PassButton, "等待对手", PrimaryAction, true, false, 24);
             return;
         }
         bool full = _draft.Count == Required;
-        Text($"本轮部署    {_draft.Count} / {Required}", x, 655, 22, full ? Aqua : Ivory);
-        Button(new(1311, 688, 128, 48), "自动补齐", FillDeployment, enabled: CanArrange && !full, size: 19);
-        Button(new(1447, 688, 128, 48), "全部撤回", () =>
+        Hud($"本轮部署    {_draft.Count} / {Required}", x, 642, 19, full ? Cyan : Muted);
+        CommandButton(new(1302, 668, 119, 52), "自动补齐", FillDeployment, enabled: CanArrange && !full, size: 18);
+        CommandButton(new(1431, 668, 119, 52), "全部撤回", () =>
         {
             ResetDeployment();
             _selected = 0;
-        }, enabled: CanArrange && _draft.Count > 0, size: 19);
-        Button(new(1311, 755, 264, 67), "确认部署", PrimaryAction, true, CanArrange && full && _selected == 0, 25);
-        Text(full ? "空格确认   ·   同时揭示" : "补齐后仍可调整站位", x, 855, 18, Mist, false);
+        }, enabled: CanArrange && _draft.Count > 0, size: 18);
+        CommandButton(PassButton, "确认部署", PrimaryAction, true, CanArrange && full && _selected == 0, 25);
+        Hud(full ? "空格确认   ·   同时揭示" : "补齐后仍可调整站位", x, 832, 16, Muted);
     }
 
-    // Only the public roster is visible here. No opponent placement is inferred.
+    // The public pair stays in a separate panel until both sides reveal their positions.
     private void OpponentLineup()
     {
         int[] heroes = Zone(1 - Seat, "fountain");
-        var panel = new Rect2(475, 119, 650, 156);
-        Panel(panel, Alpha(Ink, .83f), Alpha(Gold, .67f), 17);
-        Text("对手首发", 581, 179, 23, Ivory);
-        Text("同时揭示站位", 581, 216, 17, Mist, false);
-        DrawLine(new(687, 148), new(687, 246), Alpha(Gold, .56f));
+        foreach (int lane in new[] { 0, 1, 2, 6, 7, 8 }) EmptySlot(Lane(false, lane));
+        var panel = Lane(false, 3).Merge(Lane(false, 5));
+        Plate(panel, new("0a1b2ad9"), new("416176"));
+        Hud("对手首发", 800, 203, 21, Bright);
+        DrawLine(new(748, 224), new(852, 224), SlateEdge);
+        Hud("同时揭示站位", 800, 246, 15, Muted);
         for (int i = 0; i < heroes.Length; i++)
         {
             var hero = Face(heroes[i]);
-            float x = 904 + (i - (heroes.Length - 1) * .5f) * 190;
-            var portrait = Center(new(x, 179), new(84, 84));
-            bool hover = portrait.HasPoint(_pointer) && !_drag;
-            Panel(portrait.Grow(3), Ink, hover ? Ivory : hero.Tint, 5);
-            DrawTextureRectRegion(hero.Art, portrait, hero.Region);
-            Text(hero.Name, x, 245, 19, hover ? Ivory : hero.Tint);
-            _hits.Add(new(portrait.GrowSide(Side.Bottom, 39), () => _detail = hero, hero));
+            float x = 800 + (i - (heroes.Length - 1) * .5f) * 278;
+            var box = Center(new(x, 208), new(114, 114));
+            bool hover = box.HasPoint(_pointer) && !_drag;
+            Painting(hero, box, 13, hover ? 1.25f : 1.05f);
+            DrawPolyline([.. Clipped(box, 13), box.Position], Tone(hero), 1, true);
+            Crown(box.Position, .87f, Tone(hero));
+            Hud(hero.Name, x, 286, 17, hover ? Cyan : Bright);
+            _hits.Add(new(box.GrowSide(Side.Bottom, 35), () => _detail = hero, hero));
         }
     }
 
@@ -120,42 +117,24 @@ public partial class Front
         bool canDrop = _selected > 0 ? CanStage(_selected, lane) : CanArrange && _draft.Count < Required;
         bool hover = area.HasPoint(_pointer) && CanArrange;
         bool preview = _landing?.Lane == lane;
-        var p = box.GetCenter();
-        float pulse = .5f + .5f * Mathf.Sin(_clock * 4 + lane * .36f);
-        Color edge = preview ? Ivory : shown > 0 ? Gold : canDrop ?
-            Alpha(Aqua, hover ? 1 : .57f + .25f * pulse) : Alpha(Gold, .36f);
-        if (preview) Glow(p, 249, 300, Alpha(Aqua, .56f));
-        Panel(box.Grow(4), Alpha(Ink, .54f), edge, 14, preview ? 3 : 1.5f);
         if (shown != 0)
         {
             if (_placed is { } recent && (lane == recent.Lane || lane == recent.From) && !_drag)
             {
                 float t = Clamp((_clock - recent.Time) / .32f);
                 box = ScaleAt(box, 1 + .05f * Mathf.Sin(Mathf.Pi * t));
-                Panel(box.Grow(3 + 14 * Ease(t)), default, Alpha(Gold, 1 - t), 13, 2);
+                Plate(box.Grow(3 + 14 * Ease(t)), default, Alpha(Cyan, 1 - t), 2);
             }
-            PaintCard(Face(shown), box, lit: preview || hover, faded: _drag && shown == _selected && !preview);
-            if (preview) Panel(box, Alpha(Aqua, .16f), Aqua, 10, 2);
+            UnitCard(Face(shown), box, lit: preview || hover, faded: _drag && shown == _selected && !preview);
+            if (preview) Highlight(box, true);
             if (preview || hover && _selected == 0 && _hoverTime > .22f)
             {
-                var tag = new Vector2(box.End.X - 31, box.Position.Y + 21);
-                Panel(Center(tag, new(61, 30)), Alpha(Ink, .93f), preview ? Aqua : Gold, 6);
-                Text(preview ? "预览" : "撤回", tag.X, tag.Y, 17, preview ? Aqua : Ivory);
+                var tag = new Vector2(box.End.X - 28, box.Position.Y + 20);
+                Plate(Center(tag, new(56, 27)), Ink, Cyan);
+                Hud(preview ? "预览" : "撤回", tag.X, tag.Y, 16, Cyan);
             }
-            else Spark(new(p.X, box.Position.Y + 3), 5 + pulse * 4, Gold);
         }
-        else
-        {
-            Panel(box.Grow(-3), default, Alpha(edge, .4f), 11);
-            if (canDrop)
-            {
-                Glow(p, 150, 222, Alpha(Aqua, hover ? .4f : .1f + pulse * .07f));
-                Diamond(p, 18, Ink, edge);
-                DrawLine(p - Vector2.Right * 7, p + Vector2.Right * 7, edge, 2, true);
-                DrawLine(p - Vector2.Down * 7, p + Vector2.Down * 7, edge, 2, true);
-            }
-            else Diamond(p, 7, Ink, edge, 1.56f);
-        }
+        else EmptySlot(box, canDrop);
         Card? card = actual > 0 ? Face(actual) : null;
         _hits.Add(new(area, () => ChooseLane(lane), card, CanArrange ? actual : 0, Slot: lane));
     }

@@ -29,8 +29,12 @@ public partial class Front
         }
         var cards = new CardLibrary();
         foreach (var card in cards.All.Values)
+        {
             if (card.Region.Size.X != card.Region.Size.Y || card.Region.Size.X <= 0)
                 throw new InvalidDataException($"Expected square artwork for {card.Id}");
+            Check(string.Concat(card.HandCaption) == card.Text && card.HandCaption.Length <= 2 &&
+                card.HandCaption.All(s => s[0] is not ('，' or '。')), $"full hand caption for {card.Id}");
+        }
         foreach (var replay in Recording.Load(0).Concat(Recording.Load(1)))
             foreach (var frame in replay.Frames)
                 foreach (var (_, entity) in frame.View["entities"]!.AsObject())
@@ -338,8 +342,8 @@ public partial class Front
         var second = PortraitBox(true, 1, 2).GetCenter();
         Check(DeploymentStage && _draft.Count == 0 && _projected.Count == 0 && heroes.Length == 2 &&
             Zone(1 - Seat, "fountain").Length == 2, "opening stays empty under the menu cursor with two portraits per side");
-        Check(_hits.All(h => h.Card?.Hero != true || h.Box.End.Y < 619) &&
-            _hits.Count(h => h.Box.Position.Y > 619 && h.Card != null) == Zone(Seat, "hand").Length,
+        Check(_hits.All(h => h.Card?.Hero != true || h.Box.End.Y < 600) &&
+            _hits.Count(h => h.Box.Position.Y > 600 && h.Hand && h.Card != null) == Zone(Seat, "hand").Length,
             "only hand cards appear below the battle line");
         Check(NextHero == heroes[0] && At(first)?.Source == heroes[0] && At(second)?.Source == 0 &&
             !CanStage(heroes[1], 4) && DeploymentColors().SetEquals(["red", "green"]),
@@ -377,7 +381,7 @@ public partial class Front
         Click(1508, 711);
         yield return 0;
         Check(_draft.Count == 0 && NextHero == heroes[0], "clear placements and restart at the first portrait");
-        BeginDrag(first, new(424, 429));
+        BeginDrag(first, Lane(true, 1).GetCenter() + Vector2.Right * (LaneStep / 2 - 1));
         yield return 0;
         Check(_projected[1] == heroes[0] && _draft.Count == 0, "drag snaps in the gap");
         Capture("deploy-preview");
@@ -479,7 +483,11 @@ public partial class Front
                 Capture("frostfire");
             }
             Click(enemy.X, enemy.Y);
-            if (key == "PF1_R25") break;
+            if (key == "PF1_R25")
+            {
+                while (Busy && !_handover) yield return 0;
+                break;
+            }
             while (Busy) yield return 0;
             yield return 0;
             Check(_quick && !_handover && Seat == 0 && CanPass, "quick stun allows the follow-up");
@@ -553,6 +561,7 @@ public partial class Front
         while (Age < 1.1f) yield return 0;
         Capture("home");
         foreach (int step in ExerciseAudio()) yield return step;
+        foreach (int step in ExerciseTwilight()) yield return step;
         foreach (int step in ExerciseRanked()) yield return step;
         Click(517, 772);
         while (Age < .5f) yield return 0;
@@ -616,10 +625,10 @@ public partial class Front
         while (Busy || !CanPass) yield return 0;
         yield return 0;
         Check(_draft.Count == 0 && !DeploymentStage && Zone(Seat, "fountain").Length == 0 &&
-            _hits.All(h => h.Card?.Hero != true || h.Box.End.Y < 619), "no third hero or hero cards after reveal");
+            _hits.All(h => h.Card?.Hero != true || h.Box.End.Y < 600), "no third hero or hero cards after reveal");
         Capture("match");
         Check(_forecast != null && _forecast.Attacks.Count == 4, "preview deployed heroes");
-        var firstPlay = _hits.FirstOrDefault(h => h.Box.Position.Y > 620 && h.Source > 0 && h.Card is { Spell: false });
+        var firstPlay = _hits.FirstOrDefault(h => h.Hand && h.Source > 0 && h.Card is { Spell: false });
         Check(firstPlay != null, "seeded playable unit");
         var from = firstPlay!.Box.GetCenter();
         Click(from.X, from.Y, Lane(true, 6).GetCenter());
@@ -630,7 +639,7 @@ public partial class Front
         int mover = (int)move["unit"]!, dest = (int)move["slot"]!;
         var source = Lane(true, (int)Entity(mover)["slot"]!).GetCenter();
         var landing = Lane(true, dest).GetCenter();
-        Click(1440, 661);
+        Click(ShiftButton.GetCenter().X, ShiftButton.GetCenter().Y);
         yield return 0;
         Check(_selectMover, "shift button");
         Click(source.X, source.Y);
@@ -690,6 +699,7 @@ public partial class Front
         Check(View["winner"] != null, "full match");
         yield return 0;
         Capture("end");
+        foreach (int step in ExerciseHistory()) yield return step;
         Click(655, 560);
         yield return 0;
         Check(_page == Page.Match && Required == 2 && View["winner"] == null, "rematch");

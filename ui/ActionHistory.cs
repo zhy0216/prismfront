@@ -1,0 +1,147 @@
+using Godot;
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public partial class Front
+{
+    private sealed record HistoryItem(int Round, int? Seat, Card? Card, string Title, string Detail);
+    private readonly List<HistoryItem> _history = [];
+    private bool _historyOpen;
+    private int _historyTop;
+    private const int HistoryRows = 8;
+    private int LastHistoryPage => Math.Max(0, _history.Count - HistoryRows);
+
+    private string BaseName(int side) => _mode == "hotseat" || Watching ? $"玩家 {side + 1} 基地" :
+        side == Seat ? "我方基地" : "敌方基地";
+
+    private string HistoryTarget(int id)
+    {
+        var entity = Before(id) ?? Entity(id);
+        if ((string?)entity["cardId"] == "__base") return BaseName((int)entity["owner"]!);
+        return entity["slot"] is { } slot ? $"{Face(id).Name} · 第 {(int)slot + 1} 格" : Face(id).Name;
+    }
+
+    // A targeted spell is played and resolved in separate snapshots. Amend
+    // its one row only once the effects reveal the actual target in public.
+    private void RecordSpellTarget(JsonArray batch)
+    {
+        if (_previous?.View["pendingInput"] is not JsonObject prompt || (string?)prompt["kind"] != "select_target" ||
+            View["pendingInput"] != null || _history.LastOrDefault() is not { Card.Spell: true } play) return;
+        int source = (int)prompt["source"]!;
+        if (play.Card != Face(source)) return;
+        int? first = (int?)prompt["firstTarget"];
+        foreach (var effect in batch.OfType<JsonObject>())
+        {
+            if ((int?)effect["target"] is not int target || target == first) continue;
+            if ((int?)effect["source"] != source && (string?)effect["name"] is not ("unit_moved" or "struck")) continue;
+            string detail = HistoryTarget(target);
+            if (first != null) detail = $"{HistoryTarget(first.Value)}  →  {detail}";
+            _history[^1] = play with { Detail = detail };
+            return;
+        }
+    }
+
+    // Only record public events, never draft picks, draws or an opponent's hand.
+    // Store the actor's seat, since the point of view changes in hotseat matches.
+    private void RecordActions(JsonArray batch)
+    {
+        if (_previous == null) _history.Clear();
+        RecordSpellTarget(batch);
+        bool follow = _historyTop >= LastHistoryPage;
+        int round = (int?)_previous?.View["round"] ?? (int)View["round"]!;
+        bool shift = false;
+        foreach (var e in batch.OfType<JsonObject>())
+        {
+            string? kind = (string?)e["name"];
+            int owner = (int?)e["player"] == (int)View["players"]![0]!["baseId"]! ? 0 : 1;
+            void Add(Card? card, string title, string detail) => _history.Add(new(round, owner, card, title, detail));
+            switch (kind)
+            {
+                case "round_began": round = (int)e["round"]!; break;
+                case "action_taken": shift = (string?)e["kind"] == "shift"; break;
+                case "hero_deployed":
+                case "unit_summoned":
+                    var entry = Face((int)e["target"]!);
+                    Add(entry, (kind == "hero_deployed" ? "部署" : "召唤") + entry.Name, $"第 {(int)e["slot"]! + 1} 格");
+                    break;
+                case "unit_moved" when shift:
+                    var unit = Face((int)e["target"]!);
+                    owner = (int)Entity((int)e["target"]!)["owner"]!;
+                    Add(unit, "调遣" + unit.Name, $"第 {(int)e["fromSlot"]! + 1} 格  →  第 {(int)e["toSlot"]! + 1} 格");
+                    shift = false;
+                    break;
+                case "card_played":
+                    var card = _library.Get((string)e["cardId"]!);
+                    if (card.Spell) Add(card, "施放" + card.Name, card.Text);
+                    break;
+                case "skill_used":
+                    var profile = _library.Heroes[(string)e["cardId"]!];
+                    string effect = e["chosen"] is JsonValue chosen && chosen.TryGetValue<int>(out int target)
+                        ? HistoryTarget(target) : profile.Active.Text;
+                    Add(profile.Hero, $"{profile.Hero.Name} · {profile.Active.Name}", effect);
+                    break;
+                case "player_passed":
+                    bool combat = batch.Any(v => (string?)v?["name"] == "combat_began");
+                    Add(null, "让过", combat ? "进入战斗" : _previous?.View["firstPasser"] == null ? "获得下轮先手" : "等待对手行动");
+                    break;
+                case "combat_began":
+                    int Loss(int side) => batch.OfType<JsonObject>().TakeWhile(v => (string?)v["name"] != "round_began")
+                        .Where(v => (string?)v["name"] == "damaged" && (int?)v["target"] == (int)View["players"]![side]!["baseId"]!)
+                        .Sum(v => (int)v["amount"]!);
+                    _history.Add(new(round, null, null, "战斗结算", $"{BaseName(0)} −{Loss(0)}    {BaseName(1)} −{Loss(1)}"));
+                    break;
+            }
+        }
+        if (follow) _historyTop = LastHistoryPage;
+    }
+
+    private void OpenHistory()
+    {
+        _historyOpen = true;
+        _historyTop = LastHistoryPage;
+        _hits.Clear();
+    }
+
+    private void CloseHistory()
+    {
+        _historyOpen = false;
+        _hits.Clear();
+    }
+
+    private void ScrollHistory(int amount) => _historyTop = Math.Clamp(_historyTop + amount, 0, LastHistoryPage);
+
+    private void HistoryDialog()
+    {
+        int rows = Math.Clamp(_history.Count, 1, HistoryRows);
+        bool pages = _history.Count > rows;
+        var box = Center(new(800, 450), new(496, 108 + 64 * rows + (pages ? 51 : 0)));
+        int round = _history.Count == 0 ? (int)View["round"]! : _history[_historyTop].Round;
+        int end = _history.Count == 0 ? round : _history[_historyTop + rows - 1].Round;
+        string rounds = round == end ? round.ToString() : $"{round} – {end}";
+        BattleDialog(box, $"行动记录  ·  第 {rounds} 回合", CloseHistory);
+        if (_history.Count == 0) Hud("暂无行动记录", 800, box.Position.Y + 105, 17, Muted);
+        for (int i = 0; i < rows && i < _history.Count; i++)
+        {
+            var item = _history[_historyTop + i];
+            float y = box.Position.Y + 109 + i * 64;
+            var image = Center(new(613, y), new(46, 46));
+            if (item.Card is { } card) DrawTextureRectRegion(card.Art, image, card.Region);
+            else Icon(Glyph.Duel, image.GetCenter(), 28, Slate);
+            Plate(image, default, new("b3d5fa47"));
+            bool mine = item.Seat == Seat;
+            string label = item.Seat == null ? "双方" : mine ? "我方" : "敌方";
+            Hud(label, 665, y - 12, 16, item.Seat == null ? Bright : mine ? Ally : Foe);
+            Hud(item.Title, 693, y - 12, 17, Bright, 260, alignment: HorizontalAlignment.Left);
+            Hud(item.Detail, 649, y + 13, 15, Muted, 365, alignment: HorizontalAlignment.Left);
+            if (round != end) Hud($"第 {item.Round} 回合", 977, y - 12, 14, Slate);
+        }
+        if (pages)
+        {
+            float y = box.End.Y - 60;
+            CommandButton(new(589, y, 121, 37), "上一页", () => ScrollHistory(-rows), enabled: _historyTop > 0, size: 16);
+            Hud($"{_historyTop + 1} – {_historyTop + rows} / {_history.Count}", 800, y + 18, 16, Muted);
+            CommandButton(new(890, y, 121, 37), "下一页", () => ScrollHistory(rows), enabled: _historyTop < LastHistoryPage, size: 16);
+        }
+    }
+}

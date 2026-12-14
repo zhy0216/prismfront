@@ -1,5 +1,4 @@
 using Godot;
-using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
@@ -12,7 +11,7 @@ public partial class Front
         Mist = new("b4c6ca"), Aqua = new("7dece6"), Shadow = new("020814"), Coral = new("ff947d"),
         Steel = new("aedfff");
     private Font _serif = null!, _sans = null!;
-    private Texture2D _world = null!, _arena = null!, _glow = null!;
+    private Texture2D _world = null!, _glow = null!;
     private static Color Alpha(Color color, float a) => new(color, Mathf.Clamp(a, 0, 1));
     private static float Clamp(float t) => Mathf.Clamp(t, 0, 1);
     private static float Ease(float t) => 1 - Mathf.Pow(1 - Clamp(t), 3);
@@ -25,7 +24,7 @@ public partial class Front
         _serif = GD.Load<Font>("res://assets/fonts/Serif-Bold.otf");
         _sans = GD.Load<Font>("res://assets/fonts/Sans-Regular.otf");
         _world = GD.Load<Texture2D>("res://assets/citadel.png");
-        _arena = GD.Load<Texture2D>("res://assets/arena.png");
+        SetupBattleArt();
         _glow = new GradientTexture2D
         {
             Width = 128,
@@ -129,11 +128,7 @@ public partial class Front
 
     private void Backdrop()
     {
-        if (_page == Page.Match)
-        {
-            DrawTextureRect(_arena, ScreenRect, false);
-            return;
-        }
+        if (_page == Page.Match) return;
         bool menu = _page == Page.Home;
         float dx = (800 - _pointer.X) * .009f;
         var world = Offset(ScreenRect.Grow(12), dx, 4 * Mathf.Sin(.23f * _clock));
@@ -156,8 +151,7 @@ public partial class Front
         }
     }
 
-    private void PaintCard(Card c, Rect2 b, JsonNode? entity = null, bool lit = false, bool faded = false,
-        Reinforcement? summon = null)
+    private void PaintCard(Card c, Rect2 b, bool lit = false, bool faded = false)
     {
         Color hue = c.Tint;
         float w = b.Size.X, x = b.GetCenter().X;
@@ -196,7 +190,7 @@ public partial class Front
             Diamond(cost, 20 * k, hue.Darkened(.63f), Ivory, 1.13f);
             Text(c.Cost.ToString(), cost.X, cost.Y - 1, (int)(22 * k), Colors.White);
         }
-        if (c.Quick && entity?["slot"] == null)
+        if (c.Quick)
         {
             var tag = tr + new Vector2(-23, 14) * k;
             Panel(Center(tag, new Vector2(54, 27) * k), Ink, Gold, 5 * k);
@@ -211,14 +205,10 @@ public partial class Front
         if (!c.Spell)
         {
             DrawLine(new(x - w * .22f, statsY), new(x + w * .22f, statsY), Alpha(hue, .6f), 1);
-            int armor = summon?.Armor ?? (int?)entity?["tags"]?["armor"] ?? c.Armor;
-            if (armor > 0) ArmorBadge(new(x, statsY), (int?)entity?["armorLeft"] ?? armor, k);
+            if (c.Armor > 0) ArmorBadge(new(x, statsY), c.Armor, k);
             else Diamond(new(x, statsY), 3 * k, hue, hue);
-            int damage = (int?)entity?["damage"] ?? 0;
-            int atk = summon?.Attack ?? (int?)entity?["tags"]?["atk"] ?? c.Attack;
-            int hp = Math.Max(0, ((int?)entity?["tags"]?["health"] ?? c.Health) - damage);
-            Badge(new(b.Position.X + 14 * k, statsY), atk, k, new("844919"), atk > c.Attack ? Aqua : Ivory);
-            Badge(new(b.End.X - 14 * k, statsY), hp, k, new("882f3c"), damage > 0 ? new("ffd1bd") : Ivory);
+            Badge(new(b.Position.X + 14 * k, statsY), c.Attack, k, new("844919"), Ivory);
+            Badge(new(b.End.X - 14 * k, statsY), c.Health, k, new("882f3c"), Ivory);
         }
         else Text("法术", x, statsY, (int)(13 * k), hue, false);
         if (faded) Panel(b, Alpha(Shadow, .36f), default, cut);

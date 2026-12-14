@@ -1,104 +1,154 @@
 using Godot;
-using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
 public partial class Front
 {
+    private static readonly Vector2 PalmSize = new(158, 234);
+    private int _hoveredCard;
+    private float _liftStarted;
+
+    // Rotate about the point 75% down each card. Compress the spacing and
+    // curvature together past six cards, leaving both HUD columns unobstructed.
+    private static float HandOffset(int index, int count) =>
+        (index - (count - 1) * .5f) * Math.Min(1, 5f / Math.Max(1, count - 1));
+
+    private static float Tilt(int index, int count) => Mathf.DegToRad(3.2f * HandOffset(index, count));
+
     private static Rect2 HandBox(int index, int count)
     {
-        float spread = Math.Min(154, 1080f / Math.Max(1, count - 1));
-        return Center(new(646 + (index - (count - 1) * .5f) * spread, 774), new(132, 192));
+        float offset = HandOffset(index, count);
+        var pivot = new Vector2(800 + offset * 150, 787.5f + offset * offset * 5);
+        return Center(pivot + (Vector2.Up * 58.5f).Rotated(Tilt(index, count)), PalmSize);
     }
+
+    private static Vector2 LiftedCenter(int i, int count) => new(800 + 150 * HandOffset(i, count), 668);
 
     private void Rack()
     {
         int[] hand = Zone(Seat, "hand");
         var colors = DeploymentStage ? DeploymentColors() : null;
-        string title = colors == null ? $"手 牌   ·   {hand.Length}" :
-            $"手牌   ·   部署后解锁  {hand.Count(id => colors.Contains(Face(id).Faction))} / {hand.Length}";
-        Text(title, 646, 647, 20, Gold);
-        DrawLine(new(1291, 651), new(1291, 870), Alpha(Gold, .5f));
-        if (hand.Length == 0) Text("暂无手牌", 646, 777, 20, Mist, false);
-
-        // Keep the hit order stable while the hovered card rises above its neighbours.
-        (int Id, Rect2 Box, bool Locked)? focus = null;
+        if (hand.Length == 0) Hud("暂无手牌", 800, 745, 20, Muted);
+        int hovered = -1;
+        if (!_drag && _detail == null && !_historyOpen && !_confirm && At(_pointer) is not { Unit: > 0 })
+        {
+            for (int i = hand.Length - 1; i >= 0; i--)
+            {
+                var box = HandBox(i, hand.Length);
+                if (RotatedHit(box, Tilt(i, hand.Length), _pointer) ||
+                    (_hoveredCard == hand[i] && _pointer.Y < 612 && !Choosing &&
+                    Center(LiftedCenter(i, hand.Length), PalmSize * 1.22f).HasPoint(_pointer)))
+                {
+                    hovered = i;
+                    break;
+                }
+            }
+        }
+        int focus = hovered < 0 ? 0 : hand[hovered];
+        if (focus != _hoveredCard)
+        {
+            _hoveredCard = focus;
+            _liftStarted = _clock;
+        }
+        // Draw the lifted card last, but keep the underlying fan's hit order.
+        Action? raised = null;
         for (int i = 0; i < hand.Length; i++)
         {
             int id = hand[i];
             Card card = Face(id);
             var option = Option(id);
-            bool enabled = Active && !MyPrompt && (bool?)option?["legal"] == true;
-            var rect = HandBox(i, hand.Length);
-            bool hover = !_drag && _detail == null && rect.HasPoint(_pointer) &&
-                (i == hand.Length - 1 || !HandBox(i + 1, hand.Length).HasPoint(_pointer));
+            bool enabled = Active && View["pendingInput"] == null && (bool?)option?["legal"] == true;
+            var box = HandBox(i, hand.Length);
+            float angle = Tilt(i, hand.Length);
             bool selected = id == _selected;
             bool locked = colors != null ? !colors.Contains(card.Faction) :
-                CanPass && (string?)option?["reason"] == "color_locked";
-            var b = RackMotion(id, Offset(rect, 0, selected ? -22 : hover ? -13 : 0));
-            if (!_drag || !selected)
+                (string?)option?["reason"] == "color_locked";
+            bool dim = colors != null ? locked : !enabled && !Watching;
+            var dest = RackMotion(id, box);
+            float draw = DrawProgress(id);
+            Rect2? extension = null;
+            if (draw > 0)
             {
-                float t = DrawProgress(id);
-                if (t <= 0 && _previous != null) continue;
-                if (t < 1)
+                Vector2 center = dest.GetCenter();
+                if (draw < 1)
                 {
-                    b = Center(new Vector2(1455, 614).Lerp(b.GetCenter(), Ease(t)), b.Size * (.2f + .8f * Ease(t)));
-                    b = Offset(b, 0, -80 * Mathf.Sin(t * Mathf.Pi));
+                    center = new Vector2(255, 832).Lerp(center, Ease(draw)) - Vector2.Down * (80 * Mathf.Sin(draw * Mathf.Pi));
+                    Palm(card, center, angle * Ease(draw), .2f + .8f * Ease(draw), dim: dim, locked: locked);
                 }
-                if (hover && t == 1) focus = (id, b, locked);
-                else HandCard(id, b, t == 1 && locked, selected || colors != null && !locked,
-                    colors != null ? locked : !enabled && !Watching);
+                else if (i == hovered)
+                {
+                    var top = LiftedCenter(i, hand.Length);
+                    if (!Choosing) extension = Center(top, PalmSize * 1.22f);
+                    float t = Ease((_clock - _liftStarted) / .16f);
+                    raised = () => Palm(card, center.Lerp(top, t), angle * (1 - t), 1 + .22f * t, lit: true, locked: locked);
+                }
+                else
+                {
+                    if (selected) center.Y -= 9;
+                    Palm(card, center, angle, selected ? 1.025f : 1, selected, dim || _drag && selected, locked);
+                }
             }
-            _hits.Add(new(rect.Merge(b), () =>
+            _hits.Add(new(box, () =>
             {
                 if (Watching || DeploymentStage) _detail = card;
                 else SelectCard(id, enabled);
-            }, card, enabled ? id : 0, ColorLocked: locked));
+            }, card, enabled ? id : 0, ColorLocked: locked, Hand: true, Rotation: angle, Extension: extension));
         }
-        if (focus is { } top) HandCard(top.Id, top.Box, top.Locked, true, false);
+        raised?.Invoke();
     }
 
-    private void HandCard(int id, Rect2 box, bool locked, bool lit, bool faded)
+    private void Palm(Card card, Vector2 center, float angle, float scale, bool lit = false, bool dim = false, bool locked = false)
     {
-        PaintCard(Face(id), box, Entity(id), lit, faded);
-        if (!locked) return;
-        var p = box.Position + new Vector2(23, box.Size.X - 23);
-        Panel(Center(p, new(33, 34)), Alpha(Ink, .95f), Gold, 6);
-        DrawArc(p + Vector2.Up * 3, 6, Mathf.Pi, Mathf.Tau, 16, Ivory, 2.5f, true);
-        Panel(Center(p + Vector2.Down * 5, new(18, 13)), Gold, default, 2);
-        DrawCircle(p + Vector2.Down * 5, 2.3f, Ink, true, -1, true);
+        DrawSetTransform(center - (PalmSize * (scale * .5f)).Rotated(angle), angle, new(scale, scale));
+        var box = new Rect2(Vector2.Zero, PalmSize);
+        var corners = Clipped(box, 15);
+        var hue = Tone(card);
+        DrawStyleBox(lit ? _cardGlow : _cardShadow, lit ? box : Offset(box, -4, 5));
+        DrawColoredPolygon(corners, new("10212d"));
+        Painting(card, new(1, 3, 156, 130), 12);
+        GradientBar(new(1, 86, 156, 48), new("0c0e1000"), new("0c0e10ea"), true);
+        DrawRect(new(1, 116, 156, 32), new("101d28ed"));
+        Hud(card.Name, 79, 131, 19, new("f3f7ff"), 145);
+        GradientBar(new(15, 146, 64, 1), Alpha(hue, 0), hue);
+        GradientBar(new(79, 146, 64, 1), hue, Alpha(hue, 0));
+        var rows = card.HandCaption;
+        for (int line = 0; line < rows.Length; line++)
+            Hud(rows[line], 77, rows.Length == 1 ? 174 : 164 + 20 * line, 15, new("d2e3f0"), 132);
+        if (card.Spell) Icon(Glyph.Flare, new(79, 215), 20, hue);
+        else Stats(card, box, hand: true);
+        DrawRect(new(1, 3, 37, 42), new("0b101bea"));
+        DrawRect(new(1, 43, 37, 2), hue);
+        Figure(card.Cost, 19, 22, 25, Colors.White);
+        if (card.Quick) Icon(Glyph.Bolt, new(135, 26), 22);
+        DrawPolyline([.. corners, corners[0]], new("789cab73"), 1, true);
+        DrawColoredPolygon([new(0, 0), new(143, 0), new(146, 3), new(0, 3)], hue);
+        DrawRect(new(0, 231, 158, 3), new("456071"));
+        if (dim) DrawColoredPolygon(corners, new("0b18248a"));
+        if (locked)
+        {
+            var p = new Vector2(21, 94);
+            Plate(new(5, 78, lit ? 129 : 32, 32), new("0c1f32e6"), SlateEdge);
+            if (lit)
+            {
+                string reason = card.Faction switch { "red" => "缺红色英雄", "green" => "缺绿色英雄", _ => "缺蓝色英雄" };
+                Hud(reason, 83, 94, 16, Bright);
+            }
+            DrawArc(p + Vector2.Up * 4, 6, Mathf.Pi, Mathf.Tau, 16, Bright, 2.5f, true);
+            DrawRect(Center(p + Vector2.Down * 4, new(17, 12)), Bright);
+            DrawCircle(p + Vector2.Down * 4, 2, Ink, antialiased: true);
+        }
+        DrawSetTransformMatrix(Transform2D.Identity);
     }
 
     private void Controls()
     {
+        const int x = 1426;
         if (Watching)
         {
             bool end = LastReplayFrame;
-            Button(new(1321, 688, 248, 66), end ? "重新播放" : _paused ? "继续" : "暂停", PrimaryAction, true, !Busy);
-            Button(new(1321, 780, 248, 54), "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
-            return;
-        }
-        if (_skillPrompt != null)
-        {
-            var skill = _library.Heroes[Face((int)_skillPrompt["source"]!).Id].Active;
-            Text($"{skill.Name}   ·   {skill.Cost} 光晶", 1444, 657, 22, Gold);
-            if ((string?)_skillPrompt["kind"] == "choose_one")
-            {
-                foreach (var branch in BranchChoices())
-                    Button(branch.Box, branch.Label, () => Respond(branch.Key), true, Active);
-            }
-            else
-            {
-                Text("点击高亮目标", 1444, 724, 22, Ivory);
-                Text("悬停预览结算", 1444, 771, 19, Mist, false);
-            }
-            Button(new(1321, 813, 248, 50), "取消技能", Back, size: 19);
-            return;
-        }
-        if (MyPrompt && (string?)Prompt!["kind"] == "choose_one")
-        {
-            foreach (var branch in BranchChoices())
-                Button(branch.Box, branch.Label, () => Respond(branch.Key), true, Active);
+            CommandButton(ShiftButton, "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
+            CommandButton(PassButton, end ? "重新播放" : _paused ? "继续" : "暂停", PrimaryAction, true, !Busy, 25);
+            Hud($"{_index + 1}  /  {_recording!.Frames.Count}", x, 832, 17, Muted);
             return;
         }
         if (DeploymentStage)
@@ -106,131 +156,50 @@ public partial class Front
             DeploymentControls();
             return;
         }
-        string action = MyPrompt ? "选择目标" :
+        if (Busy && MyPrompt)
+        {
+            Hud(Face((int)Prompt!["source"]!).Name, x, 694, 22, Cyan);
+            Hud(PhaseLabel(), x, 769, 24, Muted);
+            return;
+        }
+        if (MyPrompt || Choosing)
+        {
+            string name = _skillPrompt != null ? _library.Heroes[Face((int)_skillPrompt["source"]!).Id].Active.Name :
+                MyPrompt ? Face((int)Prompt!["source"]!).Name : Moving || _selectMover ? "调遣" : Face(_selected).Name;
+            if ((string?)Prompt?["kind"] == "choose_one")
+            {
+                Hud(name, x, 652, 21, Cyan);
+                foreach (var branch in BranchChoices())
+                    CommandButton(branch.Box, branch.Label, () => Respond(branch.Key), enabled: Active);
+                if (Choosing) CommandButton(new(1302, 813, 248, 50), "取消选择", Back, size: 19);
+                return;
+            }
+            Hud(name, x, 694, 22, Cyan);
+            if (GroupSpell)
+                CommandButton(PassButton, "确认施放", () => Play(_selected, 0), true, Active, 24);
+            else if (Choosing) CommandButton(PassButton, "取消选择", Back, true, true, 24);
+            else Hud("选择目标", x, 769, 24, Muted);
+            Hud(Hint(), x, 832, 16, Muted, 255);
+            return;
+        }
+
+        bool used = (bool?)View["players"]![Seat]!["shifted"] == true;
+        bool canMove = Active && Legal["shift"] is System.Text.Json.Nodes.JsonArray { Count: > 0 };
+        CommandButton(ShiftButton, used ? "本轮已调遣" : "", () => _selectMover = true, enabled: canMove, size: 18);
+        if (!used)
+        {
+            Color tint = canMove ? Bright : new("7992a6");
+            Icon(Glyph.Shift, new(x - 61, 694), 24, tint);
+            Hud("调 遣", x - 12, 694, 19, tint);
+            DrawLine(new(x + 28, 684), new(x + 28, 704), new("aaddff50"));
+            Icon(Glyph.Crystal, new(x + 49, 694), 19, canMove ? Colors.White : Slate);
+            Figure(1, x + 66, 694, 18, canMove ? new("c6faff") : tint);
+        }
+        string action = Busy && _combat ? "战斗中" :
             CanPass ? (int?)View["consecutivePasses"] > 0 ? "让过并战斗" : "让 过" : "等待对手";
-        if ((string?)View["phase"] == "actions" && !MyPrompt)
-        {
-            bool choosing = _selectMover || Moving;
-            bool used = (bool)View["players"]![Seat]!["shifted"]!;
-            string shift = used ? "本轮已调遣" : choosing ? "取消调遣" : "调遣   ·   1 光晶";
-            Button(new(1320, 640, 248, 54), shift, () =>
-            {
-                _selected = 0;
-                _selectMover = !choosing;
-            }, choosing, Active && Legal["shift"]!.AsArray().Count > 0, 20);
-        }
-        Button(new(1320, 710, 248, 77), action, PrimaryAction, true, CanPass && Active, 25);
-        if (MyPrompt)
-        {
-            bool firstTarget = MyPrompt && View["pendingInput"]!["firstTarget"] == null &&
-                Face((int)View["pendingInput"]!["source"]!).Id is "PF1_B01" or "PF1_G11";
-            Text(firstTarget ? "第一目标  ·  1 / 2" : "悬停预览结算", 1444, 824, 18, Mist, false);
-        }
-        else
-        {
-            int? next = (int?)View["firstPasser"];
-            string first = next == null ? "先让过，获下轮先手" : next == Seat ? "下轮先手    我方" : "下轮先手    对手";
-            Text(first, 1444, 818, 19, next == null ? Gold : next == Seat ? Aqua : Coral);
-            Text("右键查看卡牌", 1444, 852, 16, Mist, false);
-        }
-    }
-
-    // Keep arrows, targets and the two damage forecasts clear while reading a card.
-    private void Tooltip(Hit hit, float y)
-    {
-        var card = hit.Card!;
-        if (card.Hero && Legal["useSkill"] != null)
-        {
-            SkillTooltip(hit, y);
-            return;
-        }
-        int id = hit.Unit;
-        string title = card.Name + "   ·   " + (card.Hero ? _library.Heroes[card.Id].Theme : card.Type);
-        if (card.HeroId is string owner) title += $"   ·   {_library.Get(owner).Name}专属";
-        if (hit.ColorLocked) title += card.Faction switch
-        {
-            "red" => "   ·   缺红色英雄", "blue" => "   ·   缺蓝色英雄", _ => "   ·   缺绿色英雄"
-        };
-        if (card.Hero && id == 0)
-            title += $"   ·   攻击 {card.Attack}   护甲 {card.Armor}   生命 {card.Health}";
-        string note = CardNote(card);
-        if (id > 0)
-        {
-            var unit = Entity(id);
-            var flags = unit["flags"]!;
-            if ((int?)unit["tags"]?["armor"] is > 0)
-                title += $"   ·   护甲 {unit["armorLeft"]} / {unit["tags"]!["armor"]}";
-            if ((bool?)flags["silenced"] == true) note = "已沉默，原有能力失效。";
-            if ((bool?)flags["taunt"] == true) note = "嘲讽会吸引正面和相邻两格的敌军。";
-            if ((bool?)flags["feeble"] == true)
-                note = (bool?)flags["taunt"] == true ? "嘲讽会吸引三格敌军，羸弱会让基地承受攻击溢伤。" :
-                    "羸弱使基地承受超过剩余护甲与生命的攻击伤害。";
-        }
-        Panel(Center(new(910, y - 2), new(710, 88)), Alpha(Shadow, .88f), card.Tint, 12);
-        Text(title, 910, y - (note.Length > 0 ? 28 : 20), 20, card.Tint, width: 670);
-        Text(card.Text, 910, y + (note.Length > 0 ? -2 : 14), 20, Ivory, false, 670);
-        if (note.Length > 0) Text(note, 910, y + 24, 18, Mist, false, 670);
-    }
-
-    private void EndDialog()
-    {
-        _hits.Clear();
-        DrawRect(ScreenRect, Alpha(Shadow, .81f));
-        Panel(new(421, 251, 758, 396), Ink, Gold, 25, 2);
-        AudioControls(800, 700);
-        if (_confirm)
-        {
-            Text("暂离战线", 800, 333, 38, Ivory);
-            Rule(800, 399, 364);
-            string warning = _mode switch
-            {
-                "ranked" when !_session.CanSubmit => "对局暂停中，掉线超时会被判负",
-                "ranked" => "认输将计为一场负局，倒计时仍会继续",
-                "join" or "host" => "联机对战中的倒计时仍会继续",
-                _ => "认输将结束当前对局"
-            };
-            Text(warning, 800, 446, 20, Mist, false);
-            Button(new(520, 516, 258, 64), "继续对局", () => _confirm = false, true);
-            Button(new(822, 516, 258, 64), _session.CanSubmit ? "确认认输" : "退出对局", () =>
-            {
-                _confirm = false;
-                _handover = false;
-                if (_session.CanSubmit) _session.Submit(new() { ["t"] = "concede" });
-                else Go(Page.Home);
-            });
-            return;
-        }
-        var winner = View["winner"]!.ToString();
-        string result = winner == "draw" ? "平局" : _mode == "hotseat" ? $"玩家 {int.Parse(winner) + 1} 获胜" :
-            winner == Seat.ToString() ? "胜 利" : "落 败";
-        Glow(new(800, 360), 535, 274, Alpha(Gold, .24f + .06f * Mathf.Sin(_clock * 2)));
-        float t = Ease((_elapsed - _duration) / 1.2f);
-        foreach (var sign in new[] { -1, 1 })
-            Spark(new(800 + sign * (125 + 127 * t), 353), 12 + 9 * (1 - t), Gold);
-        Text(result, 800, 360, 56, Ivory);
-        Rule(800, 425, 396);
-        if (_rankedInfo is { } ranked)
-        {
-            string reason = ranked.Reason switch
-            {
-                "concede" => winner == Seat.ToString() ? "对手认输" : "我方认输",
-                "disconnect_timeout" => "掉线超时",
-                _ => "对局结束"
-            };
-            Text($"第 {View["round"]} 回合   ·   {reason}", 800, 454, 19, Mist, false);
-            string score = ranked.Reason == "storage_error" ? "积分更新异常，请稍后查看战绩" :
-                $"积分  {ranked.Me.Rating}  ({ranked.Change:+0;-0;0})     ·     {RankText(ranked.Me)}";
-            Text(score, 800, 496, 25, ranked.Change < 0 ? Coral : Aqua);
-            Button(new(520, 548, 258, 60), "返回排位大厅", ReturnToLobby, true);
-            Button(new(822, 548, 258, 60), "返回主菜单", () => Go(Page.Home));
-            return;
-        }
-        Text($"第 {View["round"]} 回合   ·   对局结束", 800, 476, 22, Mist, false);
-        if (_mode is "hotseat" or "pve")
-        {
-            Button(new(520, 536, 258, 64), "再来一局", () => Start(_mode), true);
-            Button(new(822, 536, 258, 64), "返回主菜单", Back);
-        }
-        else Button(new(655, 542, 290, 60), "返回主菜单", Back, true);
+        CommandButton(PassButton, action, PrimaryAction, true, CanPass && Active, 25);
+        string hint = Hint();
+        if (hint.Length > 15) hint = hint.Split("    ")[0];
+        Hud(hint, x, 832, 16, Muted, 255);
     }
 }
