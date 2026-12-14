@@ -41,16 +41,19 @@ public partial class SessionCli : Node
             switch (_args[0])
             {
                 case "play" or "sim":
+                    bool roundRobin = _args.Contains("--round-robin");
                     string initiative = Option("initiative", "first_passer");
-                    string p0 = Option("p0", "greedy"), p1 = Option("p1", "random");
+                    string p0 = Option("p0", "greedy"), p1 = Option("p1", roundRobin ? "greedy" : "random");
                     if (initiative is not ("alternate" or "first_passer"))
                         throw new ArgumentException("--initiative 可选 alternate 或 first_passer");
                     if (p0 is not ("greedy" or "random") || p1 is not ("greedy" or "random"))
                         throw new ArgumentException("--p0 与 --p1 可选 greedy 或 random");
                     bool play = _args[0] == "play";
-                    var sim = new Simulation(preset, seed, Number("games", play ? 1 : 1000), Number("max-steps", 512),
+                    int deckCount = GameMatch.Presets.EnumerateObject().Count();
+                    int defaultGames = roundRobin ? deckCount * (deckCount - 1) * 20 : play ? 1 : 1000;
+                    var sim = new Simulation(preset, seed, Number("games", defaultGames), Number("max-steps", 512),
                         initiative, p0, p1, _args.Contains("--preset-all") || Option("presets", "") == "all",
-                        play || _args.Contains("--step"));
+                        play || _args.Contains("--step"), roundRobin);
                     GetTree().Quit(sim.Run(writeReport: !play) ? 0 : 1);
                     return;
                 case "replay":

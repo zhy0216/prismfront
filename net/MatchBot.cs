@@ -167,7 +167,10 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                         followUp = Math.Max(followUp, Score(copy) - .65 * cost);
                     }
                 }
-                double score = Score(trial);
+                // A pure refill has no immediate combat value. Spend a card
+                // on it when the extra crystals enable a known follow-up.
+                double refill = trial.UnlocksAction(view, seat) ? 1 : 0;
+                double score = Score(trial) + refill;
                 // Most candidates spend one action. Discount the extra action
                 // unless it wins immediately or changes the combat outcome.
                 if (followUp > score)

@@ -47,7 +47,7 @@ internal static class ForecastTests
                         firstTarget: prompt["firstTarget"]);
                     if ((planned == null) != (preview == null) || planned != null &&
                         (!planned.Attacks.SequenceEqual(preview!.Attacks) || !planned.Fallen.SetEquals(preview.Fallen) ||
-                        !planned.BaseDamage.SequenceEqual(preview.BaseDamage)))
+                        !planned.BaseDamage.SequenceEqual(preview.BaseDamage) || !planned.Resources.SequenceEqual(preview.Resources)))
                         throw new InvalidDataException($"Local choice mismatch {step}");
                 }
                 if (!JsonNode.DeepEquals(view, game.View(seat))) throw new InvalidDataException($"Forecast mutated {step}");
@@ -66,6 +66,15 @@ internal static class ForecastTests
                     covered.Add((string?)action["chosen"] is "left" or "right" ? "direction" : "spell branch");
 
                 var actual = result.Events.OfType<JsonObject>().TakeWhile(e => (string?)e["name"] != "combat_ended").ToArray();
+                if (!combat)
+                {
+                    int player = game.Players[seat].BaseId;
+                    int drawn = actual.Count(e => (string?)e["name"] == "card_drawn" && (int?)e["player"] == player);
+                    int restored = actual.Where(e => (string?)e["name"] == "crystal_gained" && (int?)e["player"] == player)
+                        .Sum(e => (int)e["amount"]!);
+                    if (preview.Resources[seat] != new ResourcePreview(drawn, restored, game.Players[seat].Crystals))
+                        throw new InvalidDataException($"Draw or crystal forecast mismatch {step}");
+                }
                 var summons = actual.Where(e => (string?)e["name"] == "unit_summoned" && e["source"] != null)
                     .ToDictionary(e => (int)e["target"]!, e => (int)e["slot"]!);
                 if (combat)

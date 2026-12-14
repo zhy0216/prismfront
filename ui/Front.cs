@@ -14,11 +14,11 @@ public partial class Front : Control
     private string _mode = "", _notice = "";
     private int _deckIndex, _seed;
     private (string Preset, int Seed)? _practice;
-    private static readonly string[] Presets = ["concentrated", "spread", "mixed", "breakthrough", "frostfire"];
-    private static readonly string[] DeckNames = ["疾袭", "万象", "均衡", "破阵", "霜火"];
-    private static readonly string[] DeckNotes = ["邻位快攻", "沉默包抄", "攻城决斗", "狼群集火", "冰火连击"];
-    private static readonly string[] Factions = ["red", "green", "blue"];
-    private static readonly string[] FactionNames = ["燎火汗庭", "翠冠议会", "折光学府"];
+    private static readonly string[] Factions = GameMatch.ColorPresets;
+    private static readonly string[] Presets = [.. GameMatch.MixedPresets, .. Factions];
+    private static readonly string[] DeckNames = ["疾袭", "万象", "均衡", "破阵", "霜火", "纯红", "纯绿", "纯蓝"];
+    private static readonly string[] DeckNotes = ["邻位突击", "沉默包抄", "攻城决斗", "狼群集火", "冰火连击", "英雄攻城", "随从守线", "回晶清场"];
+    private static readonly string[] FactionNames = ["燎火汗庭 · 英雄成长与攻城", "翠冠议会 · 随从防守与强化", "折光学府 · 回晶补牌与清场"];
     private float _clock, _entered, _noticeUntil;
     private float Age => _clock - _entered;
     private Card? _detail;

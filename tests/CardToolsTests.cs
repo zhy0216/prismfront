@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 122 && bundle["enchantments"]!.AsObject().Count == 16,
+        Check(bundle["cards"]!.AsObject().Count == 122 && bundle["enchantments"]!.AsObject().Count == 21,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -48,6 +48,10 @@ public static class CardToolsTests
         Reject("至多有一种援色", (b, _, _) => Aid(b).Parent!.AsArray().Add(Aid(b).DeepClone()));
         Reject("援色只能", (b, _, _) => Aid(b)["do"]![0] = Aid(b).DeepClone());
         Reject("冷却缩减", (b, _, _) => b["cards"]!["PF1_B28"]!["script"]!["play"]![0]!["amount"] = 0);
+        Reject("回复光晶", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["amount"] = 0);
+        Reject("己方光晶", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["player"]!["op"] = "sel.self");
+        Reject("未知状态", (b, _, _) => b["cards"]!["PF1_B20"]!["script"]!["target"]!["hasFlag"] = "unknown");
+        Reject("纯色牌组", (_, p, _) => p["red"] = p["mixed"]!.DeepClone());
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_HERO_RED");
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_R03");
         foreach (var bad in new[] { "PF1_B01", "PF1_R20", "PF1_WOLF", "PF1_HERO_RED", "UNKNOWN" })
@@ -67,8 +71,8 @@ public static class CardToolsTests
         Reject("未知条件", (b, _, _) =>
             b["cards"]!["PF1_R25"]!["script"]!["play"]![0]!["cond"]!["of"]![1]!["op"] = "bad");
         Reject("主动技能缺少动作", (b, _, _) => Skills(b, "MOON")["active"]!.AsObject().Remove("play"));
-        Reject("被动技能", (b, _, _) => Skills(b, "RED")["passive"]!["auras"]!.AsArray().Add(
-            Skills(b, "RED")["passive"]!["auras"]![0]!.DeepClone()));
+        Reject("被动技能", (b, _, _) => Skills(b, "RED")["passive"]!["triggers"]!.AsArray().Add(
+            Skills(b, "RED")["passive"]!["triggers"]![0]!.DeepClone()));
         Reject("未知单位", (b, _, _) => Skills(b, "MOON")["passive"]!["auras"]![0]!["affects"]!["card"] = "UNKNOWN");
         Reject("递归触发", (b, _, _) =>
             Skills(b, "BLUE")["passive"]!["triggers"]![0]!["do"]![0]!["op"] = "act.shift");
@@ -133,11 +137,11 @@ public static class CardToolsTests
         var next = bundle.DeepClone().AsObject();
         next["createdAt"] = "changed metadata";
         Check(CardTools.Diff(bundle, next) == "卡牌与附魔无变更", "ignore metadata");
-        next["cards"]!["PF1_R09"]!["script"]!["play"]![0]!["amount"] = 7;
+        next["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["amount"] = 4;
         next["cards"]!.AsObject().Remove("PF1_R01");
         next["enchantments"]!["NEW"] = new JsonObject { ["id"] = "NEW" };
         var diff = CardTools.Diff(bundle, next);
-        Check(diff.Contains("PF1_R09.script.play[0].amount") && diff.Contains("6 → 7")
+        Check(diff.Contains("PF1_B10.script.play[0].amount") && diff.Contains("3 → 4")
             && diff.Contains("- cards.PF1_R01") && diff.Contains("+ enchantments.NEW"), "field-level diff");
     }
 

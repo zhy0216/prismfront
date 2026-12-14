@@ -129,7 +129,18 @@ public partial class Front
             _hits.Add(new(nexus, () => Respond(id)));
         }
         CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!, mine ? 765 : y);
-        if (mine) DrawLine(new(50, 804), new(315, 804), new("bcd9ff40"));
+        if (mine)
+        {
+            if (ShowPrediction && _forecast != null)
+            {
+                var (drawn, restored, remaining) = _forecast.Resources[side];
+                string draw = drawn > 0 ? $"抽{drawn}张" : "";
+                string refill = restored > 0 ? $"回{restored}光晶 · 余{remaining}点" : "";
+                string separator = drawn > 0 && restored > 0 ? " · " : "";
+                if (drawn > 0 || restored > 0) Hud($"预计{draw}{separator}{refill}", 182, 790, 16, Cyan);
+            }
+            DrawLine(new(50, 804), new(315, 804), new("bcd9ff40"));
+        }
         else
         {
             Icon(Glyph.Shift, new(959, y), 17, Slate);

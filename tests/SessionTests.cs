@@ -241,12 +241,30 @@ internal static partial class SessionTests
         Simulation.Replay(server.Record!, false);
     }
 
+    private static void RoundRobinScores()
+    {
+        static JsonObject Pair(string first, string second, int a, int b, int draws) => new()
+        {
+            ["p0"] = first, ["p1"] = second, ["completedGames"] = a + b + draws,
+            ["wins"] = new JsonObject { ["0"] = a, ["1"] = b, ["draw"] = draws }
+        };
+        var table = Simulation.Standings(["red", "green", "blue"],
+            [Pair("red", "green", 2, 0, 1), Pair("green", "red", 1, 0, 0), Pair("red", "blue", 0, 0, 0)]);
+        Check((int)table["red"]!["games"]! == 4 && (int)table["red"]!["wins"]! == 2 &&
+            (int)table["red"]!["losses"]! == 1 && (int)table["red"]!["draws"]! == 1 &&
+            (double)table["red"]!["score"]! == .625 && (double)table["green"]!["score"]! == .375,
+            "standings count each seat and award half a point per draw");
+        Check(table["blue"]!["score"] == null, "unfinished games give no score");
+    }
+
     public static void Run()
     {
+        RoundRobinScores();
         Local("pve");
         Local("hotseat");
         Local("pve", "breakthrough");
         Local("hotseat", "breakthrough");
+        foreach (string preset in GameMatch.ColorPresets) Local("pve", preset);
         int port = Random.Shared.Next(22000, 48000);
         Hosted(port);
         Online("spread", 7401, port + 1);

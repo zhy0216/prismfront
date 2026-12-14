@@ -27,25 +27,25 @@ public partial class Front
         var slot = Lane(true, 1).GetCenter();
         BeginDrag(horse, slot);
         yield return 0;
-        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 1, Amount: 5, Open: true }),
-            "preview combines a green bonus and the khan's red aura");
+        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 1, Amount: 3, Open: true }),
+            "green support empowers the courser in the preview");
         Capture("alliance-entry");
         Release();
         while (Busy) yield return 0;
         yield return 0;
-        Check(_quick && Seat == 0 && (int)Entity(5)["tags"]!["atk"]! == 5, "courser retains the turn");
+        Check(_quick && Seat == 0 && (int)Entity(5)["tags"]!["atk"]! == 3, "courser retains the turn");
         var dance = Held("PF1_G27");
         Click(dance.X, dance.Y);
         yield return 0;
         _GuiInput(new InputEventMouseMotion { Position = slot });
         yield return 0;
-        Check(MyPrompt && _forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 1, Amount: 7 }) &&
+        Check(MyPrompt && _forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 1, Amount: 5 }) &&
             _forecast.BeforeCombat.Count(e => (string?)e["name"] == "buffed") == 4,
             "red support previews both armor and attack for the horse and khan");
         Capture("alliance-dance");
         Click(slot.X, slot.Y);
         while (Busy && !_handover) yield return 0;
-        Check(_handover && Seat == 1 && (int)Entity(5)["tags"]!["atk"]! == 7 &&
+        Check(_handover && Seat == 1 && (int)Entity(5)["tags"]!["atk"]! == 5 &&
             (int)Entity(63)["armorLeft"]! == 1, "red and green combo plays through hotseat handover");
         Check(_history.Any(item => item.Card?.Id == "PF1_R26" && item.Title.Contains("绿援")) &&
             _history.Any(item => item.Card?.Id == "PF1_G27" && item.Title.Contains("红援")),
@@ -134,8 +134,7 @@ public partial class Front
         var thorns = ButtonFor("荆棘女爵");
         _GuiInput(new InputEventMouseMotion { Position = thorns });
         yield return 0;
-        Check(_forecast!.BeforeCombat.Any(e => (string?)e["ench"] == "PF1_G16_ENCH"), "preview an immediate skill");
-        Capture("skill-immediate");
+        Check((string?)SkillOption(64)!["reason"] == "no_target", "thorn armor needs a friendly minion");
         var falcon = ButtonFor("赤隼统领");
         Click(falcon.X, falcon.Y);
         yield return 0;
@@ -158,16 +157,31 @@ public partial class Front
         Click(800, 575);
         Advance(2);
         yield return 0;
-        Click(thorns.X, thorns.Y);
+        PrimaryAction();
         yield return 0;
-        Check(_handover && (int)Entity(67)["armorLeft"]! == 4 && Entity(67)["flags"]!["taunt"] != null,
-            "immediate skill goes straight to the other seat");
+        Check(_handover && Seat == 0, "pass back to inspect the caster");
         Click(800, 575);
         Advance(2);
         yield return 0;
         Check(SkillReason(SkillOption(63)).Contains("第 3 轮恢复") && (int)Entity(63)["skillCooldown"]! == 2,
             "the caster can see when the skill will be ready");
         Capture("skill-spent");
+        Go(Page.Home);
+
+        _deckIndex = Array.IndexOf(Presets, "mixed");
+        yield return 0;
+        foreach (int step in DeployHotseatCorners()) yield return step;
+        var forge = ButtonFor("熔城督军");
+        _GuiInput(new InputEventMouseMotion { Position = forge });
+        yield return 0;
+        Check(_forecast!.BeforeCombat.Count(e => (string?)e["name"] == "buffed" && (int?)e["target"] == 63) == 2,
+            "preview tempering before committing the quick skill");
+        Capture("skill-immediate");
+        Click(forge.X, forge.Y);
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(!MyPrompt && Seat == 0 && (int)Entity(63)["armorLeft"]! == 3 && (int)Entity(63)["tags"]!["atk"]! == 6,
+            "immediate tempering keeps priority and affects only the castellan");
         Go(Page.Home);
     }
 }

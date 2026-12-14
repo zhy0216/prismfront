@@ -53,6 +53,7 @@ public sealed class Effects
             && (!filter.TryGetProperty("blocked", out var blocked) ||
                 (unit.Slot is int pos && game.Slots[1 - unit.Owner][pos] != null) == blocked.GetBoolean())
             && (!filter.TryGetProperty("damaged", out var damaged) || (unit.Damage > 0) == damaged.GetBoolean())
+            && (!filter.TryGetProperty("hasFlag", out var present) || unit.Flags.Contains(present.GetString()!))
             && (!filter.TryGetProperty("withoutFlag", out var absent) || !unit.Flags.Contains(absent.GetString()!));
     }
 
@@ -207,6 +208,15 @@ public sealed class Effects
     private static bool GroupTarget(JsonElement actions, JsonElement target) =>
         actions[0].TryGetProperty("target", out var group) && JsonElement.DeepEquals(group, target);
 
+    // The UI highlights the same filtered group as the script, before it resolves.
+    internal static JsonArray? GroupChoices(GameMatch game, int id)
+    {
+        var script = InPlayScripts[game.Entities[id].CardId];
+        if (!script.TryGetProperty("target", out var target)) return null;
+        var actions = script.GetProperty("play");
+        return GroupTarget(actions, target) ? Choices(Targets(game, new Context(id), target, actions)) : null;
+    }
+
     private static JsonArray Branches(JsonElement branches) =>
         new(branches.EnumerateArray().Select(branch => (JsonNode?)Text(branch, "id")).ToArray());
 
@@ -357,6 +367,9 @@ public sealed class Effects
                 foreach (var player in Select(game, ctx, action.GetProperty("player")))
                     for (var i = 0; i < count; i++)
                         if (!game.Draw(game.Entities[player].Owner)) break;
+                return;
+            case "act.restore_crystals":
+                game.RestoreCrystals(game.Entities[ctx.Source].Owner, action.GetProperty("amount").GetInt32(), ctx.Source);
                 return;
             case "act.swap":
                 if (Select(game, ctx, action.GetProperty("a")) is [var a]

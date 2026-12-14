@@ -13,6 +13,7 @@ public static partial class EffectsTests
         GrowthAndDuel();
         ThornsAndWolves();
         RefractionAndStars();
+        CrystalEconomy();
         SilenceAndPiercing();
         FrostAndRevival();
         CooldownAndRefresh();
@@ -80,7 +81,8 @@ public static partial class EffectsTests
             var events = Step(game, 0, JsonNode.Parse(actions[0].ToJsonString())!.AsObject());
             Check((string?)events[0]!["kind"] == "use_skill" && (string?)events[1]!["name"] == "skill_used" &&
                 (int)events[1]!["source"]! == 63 && (string?)events[1]!["cardId"] == key &&
-                game.Players[0].Crystals == 5 - cost && game.PendingInput == null && game.Entities[63].SkillUsed &&
+                game.Players[0].Crystals == 5 - cost + events.Where(e => (string?)e!["name"] == "crystal_gained")
+                    .Sum(e => (int)e!["amount"]!) && game.PendingInput == null && game.Entities[63].SkillUsed &&
                 game.Priority == (quick ? 0 : 1), $"{key} atomic execution and cost");
             Check((bool)game.View(1)["entities"]!["63"]!["skillUsed"]! &&
                 (int)game.View(1)["entities"]!["63"]!["skillCooldown"]! == active.GetProperty("cooldown").GetInt32() &&
@@ -104,34 +106,42 @@ public static partial class EffectsTests
         Reject(game, "unknown_entity", Skill(-1));
         Reject(game, "wrong_zone", Skill(66));
         Reject(game, "wrong_zone", Skill(65));
+        game.Move(66, "board", 5);
+        game.Move(67, "board", 7);
+        game.EventLog.Clear();
         Reject(game, "no_target", Skill(63));
         Reject(game, "no_target", Skill(64));
         var ally = Place(game, "R02", 0, 3);
-        Check(ally.ArmorLeft == 1 && Place(game, "R02", 0, 1).ArmorLeft == 0,
-            "the fighter gains armor only on entry next to a hero");
-        game.EventLog.Clear();
-        Reject(game, "no_target", Skill(63, ally.Id));
+        Check(ally.ArmorLeft == 0 && game.Entities[63].ArmorLeft == 1 && game.Entities[64].ArmorLeft == 0,
+            "the fighter grants armor only to an adjacent hero");
         Place(game, "G03", 1, 3);
         game.EventLog.Clear();
-        ally.BaseFlags.Add("stunned");
-        game.Effects.Refresh(game);
         Reject(game, "no_target", Skill(63, ally.Id));
-        ally.BaseFlags.Clear();
+        game.Move(67, "board", 8);
+        game.EventLog.Clear();
+        game.Entities[64].BaseFlags.Add("stunned");
         game.Effects.Refresh(game);
+        Reject(game, "no_target", Skill(63, 64));
+        game.Move(66, "board", 4);
+        game.EventLog.Clear();
         Reject(game, "not_hero", Skill(ally.Id));
         Reject(game, "invalid_choice", Skill(63));
-        Reject(game, "invalid_choice", Skill(63, ally.Id.ToString()));
+        Reject(game, "invalid_choice", Skill(63, "63"));
+        Reject(game, "invalid_choice", Skill(63, ally.Id));
         Reject(game, "invalid_choice", Skill(63, 66));
         Reject(game, "invalid_choice", Skill(63, 64));
         game.Players[0].Crystals = 0;
-        Reject(game, "not_enough_crystals", Skill(63, ally.Id));
+        Reject(game, "not_enough_crystals", Skill(63, 63));
         game.Players[0].Crystals = 5;
         Play(game, "R07");
-        Reject(game, "awaiting_input", Skill(63, ally.Id));
+        Reject(game, "awaiting_input", Skill(63, 63));
 
         game = SkillField("FALCON", "BRIAR");
         Reject(game, "invalid_choice", Skill(63, "up"));
         Reject(game, "invalid_choice", Skill(63, 1));
+        Reject(game, "no_target", Skill(64));
+        Place(game, "G06", 0, 1);
+        game.EventLog.Clear();
         Reject(game, "invalid_choice", Skill(64, 63));
         game = SkillField("MOON");
         for (int slot = 0; slot < 9; ++slot)
@@ -143,52 +153,51 @@ public static partial class EffectsTests
     private static void KhanAndFalcon()
     {
         var game = SkillField("RED");
+        var khan = game.Entities[63];
         var scout = Place(game, "R01", 0, 3);
-        var brute = Place(game, "R03", 0, 5);
-        var guard = Place(game, "G05", 1, 3);
-        Check(scout.Tags["atk"] == 4 && brute.Tags["atk"] == 4, "only cheap neighbors gain the khan's aura");
-        Cast(game, "R17", 63);
-        Use(game, scout.Id);
-        Check(guard.Damage == 6 && scout.Damage == 0 && game.Priority == 0 && !game.Entities[64].SkillUsed &&
-            game.Submit(0, Skill(63, scout.Id)).Reason == "skill_used", "charge uses aura and drum with no return hit");
-        game.Move(scout.Id, "board", 1);
-        game.Effects.Refresh(game);
-        Check(scout.Tags["atk"] == 5, "leaving the khan retains only the drum");
-        Use(game, scout.Id, 64);
+        Check(khan.Tags["atk"] == 6 && scout.Tags["atk"] == 1, "the scout empowers the hero");
+        Cast(game, "R17", khan.Id);
+        Use(game, khan.Id);
+        Check(game.Entities[66].Slot == null && khan.Damage == 0 && game.Priority == 0 && !game.Entities[64].SkillUsed &&
+            game.Submit(0, Skill(63, khan.Id)).Reason == "skill_used", "a hero can charge without a return hit");
+        Check(khan.Tags["atk"] == 9 && khan.Tags["health"] == khan.Base["health"] + 2, "the surviving attacker grows");
+        Use(game, hero: 64);
         Check(game.Entities[64].SkillUsed, "another hero can act in the same round");
         game.Effects.Expire(game, "end_of_round");
-        Check(scout.Tags["atk"] == 3, "drum expires");
+        Check(khan.Tags["atk"] == 8, "scout expires, drum and growth remain");
+        game.Effects.Strikes(game, [new(63, 2, 8)]);
+        Check(khan.Tags["atk"] == 8, "an open lane never triggers growth");
 
         game = SkillField("FALCON");
         var bird = Place(game, "R18", 0, 0);
-        var plain = Place(game, "R01", 0, 1);
-        var wing = Place(game, "R01", 0, 3);
+        var plain = Place(game, "G03", 0, 1);
+        var wing = Place(game, "G03", 0, 3);
         var left = Place(game, "R18", 0, 5);
-        Check(bird.Tags["atk"] == 6 && plain.Tags["atk"] == 3, "aura rewards diagonal allies only");
+        Check(bird.Tags["atk"] == 4 && plain.Tags["atk"] == 4, "aura rewards diagonal allies only");
         Use(game, "right");
         var forecast = GameMatch.Predict(game.View(1))!;
-        Check(wing.Tags["direction"] == 1 && wing.Tags["atk"] == 4 && left.Tags["direction"] == -1,
+        Check(wing.Tags["direction"] == 1 && wing.Tags["atk"] == 5 && left.Tags["direction"] == -1,
             "a formation redirects only adjacent straight attackers");
         Check(forecast.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 1, Amount: 6, Open: true }),
             "falcon diagonally attacks once in the reconstructed position");
         game.Effects.Expire(game, "end_of_round");
         Check(game.Entities[63].Tags["direction"] == 0 && game.Entities[63].Tags["atk"] == 5 &&
-            wing.Tags["direction"] == 0 && bird.Tags["atk"] == 6, "only temporary diagonal aim expires");
+            wing.Tags["direction"] == 0 && bird.Tags["atk"] == 4, "only temporary diagonal aim expires");
     }
 
     private static void SiegeBreachAndFire()
     {
         var game = SkillField("FORGE");
-        var target = Place(game, "G01", 1, 2);
-        var left = Place(game, "G03", 1, 1);
-        var right = Place(game, "G03", 1, 3);
-        Use(game, target.Id);
-        Check(left.Damage == 1 && right.Damage == 1 && target.Slot == null, "lava reaches both sides of lethal target");
-        Cast(game, "G11", 63, 66);
-        Check(game.Entities[2].Damage == 0, "attacking heroes does not trigger siege");
-        var giant = Place(game, "R06", 0, 1);
-        Cast(game, "G11", giant.Id, right.Id);
-        Check(game.Entities[2].Damage == 2, "the giant and castellan both siege in a duel");
+        var target = Place(game, "G13", 1, 2);
+        Place(game, "R06", 0, 3);
+        Use(game);
+        Check(game.Entities[63].Tags["atk"] == 6 && game.Entities[63].ArmorLeft == 3 && game.Priority == 0,
+            "tempering improves both attack and armor before a duel");
+        Cast(game, "R11", 63, target.Id);
+        Check(target.Damage == 3 && game.Entities[63].Damage == 0 && game.Entities[2].Damage == 3,
+            "the castellan and adjacent siege beast both siege in a duel");
+        Cast(game, "R11", 63, 66);
+        Check(game.Entities[2].Damage == 3, "attacking heroes does not trigger siege");
 
         game = SkillField("BREACH");
         Place(game, "G03", 0, 3);
@@ -196,7 +205,7 @@ public static partial class EffectsTests
         Check(game.Entities[66].Flags.Contains("feeble"), "the opposing hero is feeble while facing the rhino");
         Use(game, 66);
         var arrows = GameMatch.Predict(game.View(1))!.Attacks.Where(a => a.Seat == 0 && a.Slot is >= 3 and <= 5);
-        Check(arrows.Select(a => a.Direction).SequenceEqual([1, 0, -1]) && arrows.Sum(a => a.Overflow) == 8,
+        Check(arrows.Select(a => a.Direction).SequenceEqual([1, 0, -1]) && arrows.Sum(a => a.Overflow) == 7,
             "encirclement focuses three lanes on the feeble target");
         game.Move(63, "board", 2);
         game.Effects.Refresh(game);
@@ -207,9 +216,10 @@ public static partial class EffectsTests
 
         game = SkillField("SUN");
         Cast(game, "B02");
-        Check(game.Entities[66].Damage == 1, "even a draw spell sets up scorch");
+        Check(game.Entities[63].Tags["atk"] == 5 && game.Entities[66].Damage == 0, "a draw spell builds embers");
+        game.Entities[66].Damage = 1;
         Use(game, 66);
-        Check(game.Entities[66].Damage == 5 && game.Entities[2].Damage == 0,
+        Check(game.Entities[66].Damage == 5 && game.Entities[2].Damage == 0 && game.Entities[63].Tags["atk"] == 5,
             "scorch deals four to wounded units and is not itself a spell");
         game = SkillField("SUN");
         game.Entities[2].Damage = 34;
@@ -225,11 +235,11 @@ public static partial class EffectsTests
         left.Damage = 3;
         game.Entities[64].Damage = 2;
         Use(game);
-        Check(left.Tags["atk"] == 5 && game.Entities[64].Tags["atk"] == 4 && right.Tags["atk"] == 4,
-            "the sage buffs both neighboring allies, including heroes");
+        Check(left.Tags["atk"] == 5 && game.Entities[64].Tags["atk"] == 3 && right.Tags["atk"] == 4,
+            "the sage grows only adjacent minions");
         game.Effects.Event(game, "combat_ended");
         Check(left.Damage == 1 && game.Entities[64].Damage == 0 && right.Tags["atk"] == 5 &&
-            game.Entities[63].Tags["atk"] == 4, "sage heals neighbors and spring grows only minions");
+            game.Entities[63].Tags["atk"] == 3, "sage heals neighbors and spring grows only minions");
         Pass(game);
         Check(game.Submit(0, Skill(64, right.Id)).Reason == "invalid_choice", "cannot waste dew on a healthy ally");
         Use(game, left.Id, 64);
@@ -245,38 +255,48 @@ public static partial class EffectsTests
             "dew heals without displacing a unit on a full board");
 
         game = SkillField("DUEL");
+        var pupil = Place(game, "G03", 0, 2);
         var monster = Place(game, "G03", 1, 2);
-        Use(game);
-        Check(game.Priority == 0 && game.Entities[63].ArmorLeft == 2, "quick stance before duel");
-        Cast(game, "G11", 63, monster.Id);
-        Check(monster.Slot == null && monster.Damage == 6 && game.Entities[63].Damage == 2 &&
-            game.Entities[63].Tags["atk"] == 7 && game.Entities[63].Tags["health"] == 7,
-            "lethal duel still trades blows, stance absorbs two and a survivor grows");
+        Use(game, pupil.Id);
+        Check(game.Priority == 0 && pupil.ArmorLeft == 2, "quick stance before duel");
+        Cast(game, "G11", pupil.Id, monster.Id);
+        Check(monster.Slot == null && monster.Damage == 6 && pupil.Damage == 2 &&
+            pupil.Tags["atk"] == 7 && pupil.Tags["health"] == pupil.Base["health"] + 1 && game.Entities[63].Tags["atk"] == 3,
+            "the surviving minion earns growth while the teacher stays unchanged");
         game.Effects.Expire(game, "end_of_round");
-        Check(game.Entities[63].Tags["atk"] == 5 && game.Entities[63].Tags["armor"] == 0,
-            "stance ends and growth remains");
+        Check(pupil.Tags["atk"] == 5 && pupil.Tags["armor"] == 0, "stance ends and growth remains");
+
+        game = SkillField("DUEL");
+        pupil = Place(game, "G03", 0, 3);
         var thorns = Place(game, "G06", 1, 3);
-        game.Entities[63].Damage = 4;
+        pupil.Damage = pupil.Tags["health"] - 4;
         // A paid duel gives the opponent priority, so their thorns resolve first.
         Play(game, "G11");
-        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = pupil.Id });
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = thorns.Id });
-        Check(game.Entities[63].Slot == null && game.Entities[63].Enchantments.Count == 1,
-            "lethal retaliation before growth cannot buff a fallen champion");
+        Check(pupil.Slot == null && pupil.Enchantments.Count == 0,
+            "lethal retaliation before growth cannot buff a fallen minion");
     }
 
     private static void ThornsAndWolves()
     {
         var game = SkillField("BRIAR");
         var attacker = Place(game, "G03", 1, 3);
-        Use(game);
+        var guard = Place(game, "G06", 0, 3);
+        Use(game, guard.Id);
         var lady = game.Entities[63];
-        Check(lady.ArmorLeft == 4 && lady.Flags.Contains("taunt"), "thorn armor upgrades printed armor");
+        Check(guard.ArmorLeft == 3 && guard.Flags.Contains("taunt") && !lady.Flags.Contains("taunt"),
+            "a guarding minion draws fire away from the hero");
+        var lines = GameMatch.Predict(game.View(1))!.Attacks;
+        Check(lines.Any(a => a is { Seat: 1, Slot: 4, Direction: -1 }), "taunt redirects the sage");
         game.ResolveRound();
-        Check(lady.Damage == 4 && game.Entities[66].Damage == 5 && !lady.Flags.Contains("taunt") &&
-            lady.Tags["armor"] == 1 && game.EventLog.Any(e => (string?)e!["name"] == "damaged" &&
-                (int?)e["source"] == 63 && (int)e["target"]! == attacker.Id && (int)e["amount"]! == 2) &&
-            attacker.Damage == 0, "both attackers take thorns before the opposing sage heals its neighbor");
+        Check(lady.Damage == 0 && guard.Slot == null && game.EventLog.Any(e => (string?)e!["name"] == "damaged" &&
+                (int?)e["source"] == guard.Id && (int)e["target"]! == attacker.Id && (int)e["amount"]! == 2),
+            "the guard retaliates even when the second attacker kills it");
+        game = SkillField("BRIAR");
+        lady = game.Entities[63];
+        game.Effects.Strikes(game, [new(66, lady.Id, 3)]);
+        Check(lady.Damage == 2 && game.Entities[66].Damage == 2, "the lady retains her own thorns");
 
         game = SkillField("MOON");
         var forecast = GameMatch.Predict(game.View(0), skill: 63)!;
@@ -312,24 +332,74 @@ public static partial class EffectsTests
         var keeper = game.Entities[64];
         Check(game.Submit(0, Skill(63, 63)).Reason == "invalid_choice", "swap excludes the caster");
         Use(game, 64);
-        Check(mage.Slot == 8 && keeper.Slot == 4 && mage.ArmorLeft == 1 && keeper.ArmorLeft == 1 && keeper.Tags["atk"] == 5 &&
+        Check(mage.Slot == 8 && keeper.Slot == 4 && mage.ArmorLeft == 1 && keeper.ArmorLeft == 1 && keeper.Tags["atk"] == keeper.Base["atk"] + 2 &&
             !game.Players[0].Shifted, "skill swap protects both units without spending shift");
         Pass(game);
         Step(game, 0, new() { ["t"] = "shift", ["unit"] = 64, ["slot"] = 3 });
         Check(keeper.ArmorLeft == 2, "normal movement triggers the cloak");
         Pass(game);
         int hand = game.Zones["p0:hand"].Count;
-        var events = Use(game, 64, 64);
+        var events = Use(game, hero: 64);
         var draws = game.ProjectEvents(1, events).Where(e => (string?)e!["name"] == "card_drawn").ToList();
-        Check(keeper.ArmorLeft == 3 && game.Zones["p0:hand"].Count == hand + 2 && draws.Count == 2 &&
+        Check(game.Players[0].Crystals == 4 && game.Zones["p0:hand"].Count == hand + 1 && draws.Count == 1 &&
             draws.All(draw => draw!["cardId"] == null && (int)draw["target"]! < 0) &&
             game.FirstPasser == 1 && game.ConsecutivePasses == 0,
             "star skill preserves draw privacy and initiative but breaks the pass streak");
         game.Effects.Expire(game, "end_of_round");
-        Check(keeper.ArmorLeft == 1, "starlight armor lasts after the movement bonuses expire");
+        Check(keeper.ArmorLeft == 0, "the movement bonuses expire");
         game.Effects.Strikes(game, [new(66, 64, 8)]);
-        Check(keeper.Slot == null && game.Zones["p0:hand"].Count == hand + 3,
+        Check(keeper.Slot == null && game.Zones["p0:hand"].Count == hand + 2,
             "even a lethal strike triggers the archivist's passive draw");
+    }
+
+    private static void CrystalEconomy()
+    {
+        foreach (int before in new[] { 1, 4, 5 })
+        {
+            var game = SkillField("STAR", "BLUE");
+            var player = game.Players[0];
+            var tide = game.Create(0, "PF1_B10", "hand");
+            var play = new JsonObject { ["t"] = "play_card", ["card"] = tide.Id };
+            player.Crystals = 0;
+            Check(game.Submit(0, play).Reason == "not_enough_crystals" &&
+                game.Submit(0, Skill(63)).Reason == "not_enough_crystals" &&
+                GameMatch.Predict(game.View(0), tide.Id) == null, "a refill still needs its upfront cost");
+
+            player.Crystals = before;
+            int gained = Math.Min(3, 5 - before + 1);
+            var view = game.View(0);
+            var preview = GameMatch.Predict(view, tide.Id)!;
+            var expected = preview.BeforeCombat.Single(e => (string?)e["name"] == "crystal_gained");
+            Check((int)expected["amount"]! == gained && preview.Resources[0] == new ResourcePreview(0, gained, before - 1 + gained)
+                && JsonNode.DeepEquals(view, game.View(0)),
+                "hover accounts for both the payment and the current cap");
+            var events = Step(game, 0, play);
+            var actual = events.Single(e => (string?)e!["name"] == "crystal_gained")!;
+            Check(JsonNode.DeepEquals(expected, actual) && (int)actual["source"]! == tide.Id &&
+                (int)actual["player"]! == player.BaseId && player.Crystals == before - 1 + gained &&
+                player.CrystalCap == 5 && game.Players[1].Crystals == 5 && game.Priority == 0,
+                "a quick tide restores only available space on its owner's side");
+            Check((int)game.View(1)["players"]![0]!["crystals"]! == player.Crystals,
+                "remaining crystals are public");
+        }
+
+        var field = SkillField("STAR", "BLUE");
+        int hand = field.Zones["p0:hand"].Count;
+        Check(GameMatch.Predict(field.View(0), skill: 63)!.Resources[0] == new ResourcePreview(1, 1, 5),
+            "a skill at full crystals previews a draw and just the cost refunded");
+        var draw = Play(field, "B02");
+        Check(field.Players[0].Crystals == 4 && field.Priority == 1 && field.Zones["p0:hand"].Count == hand + 2 &&
+            draw.Count(e => (string?)e!["name"] == "card_drawn") == 2, "ordinary draw and refill passes priority");
+        Pass(field);
+        var pull = Play(field, "B08");
+        Check(field.Players[0].Crystals == 2 && !pull.Any(e => (string?)e!["name"] == "crystal_gained"),
+            "the targeted spell pays immediately and waits to refund");
+        Check(GameMatch.Predict(field.View(0), choice: 66)!.Resources[0] == new ResourcePreview(1, 1, 3),
+            "previewing the pull target does not charge twice");
+        var response = Step(field, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
+        Check(field.Players[0].Crystals == 3 && field.Entities[66].Slot == 3 &&
+            field.Zones["p0:hand"].Count == hand + 3 && response.Count(e => (string?)e!["name"] == "crystal_gained") == 1,
+            "the final choice moves, draws and refunds exactly once");
     }
 
     private static void SilenceAndPiercing()
@@ -379,9 +449,9 @@ public static partial class EffectsTests
         Play(game, "B25");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
         Use(game, 66);
-        Check(game.Entities[66].Flags.Contains("stunned") && game.Entities[66].Damage == 4 &&
+        Check(game.Entities[66].Flags.Contains("stunned") && game.Entities[66].Damage == 5 &&
             game.Entities[63].ArmorLeft == 2 && game.Players[0].Crystals == 1,
-            "quick frost sets up four damage without applying stun or granting frost armor twice");
+            "quick frost deals one and sets up four more damage without applying stun or granting frost armor twice");
         game = SkillField("FROST");
         var frost = game.Entities[63];
         var foe = game.Entities[66];
@@ -430,7 +500,7 @@ public static partial class EffectsTests
     {
         var game = SkillField("STAR", "FROST");
         var star = game.Entities[63];
-        Use(game, 64);
+        Use(game);
         Check(star.SkillCooldown == 3 && star.SkillUsed, "long cooldown begins immediately");
         star.Damage = star.Tags["health"];
         game.Deaths();
@@ -444,8 +514,8 @@ public static partial class EffectsTests
         var view = game.View(0);
         var row = game.Legal(0)["useSkill"]!.AsArray().Single(e => (int?)e!["hero"] == 63)!;
         Check(star.Slot != null && !star.SkillUsed && (int)row["cooldown"]! == 1 &&
-            (string?)row["reason"] == "skill_cooldown" && !game.Submit(0, Skill(63, 63)).Ok &&
-            GameMatch.Trial(view, skill: 63, choice: 63) == null && JsonNode.DeepEquals(game.View(0), view),
+            (string?)row["reason"] == "skill_cooldown" && !game.Submit(0, Skill(63)).Ok &&
+            GameMatch.Trial(view, skill: 63) == null && JsonNode.DeepEquals(game.View(0), view),
             "cooldown survives death and blocks both real and projected casts after returning");
         var guide = game.Create(0, "PF1_B18", "hand");
         var preview = GameMatch.Predict(game.View(0), guide.Id, choice: 63)!;
@@ -459,8 +529,9 @@ public static partial class EffectsTests
                 (int?)e["source"] == guide.Id && (int?)e["target"] == star.Id) == 1 &&
             (int)game.View(1)["entities"]!["63"]!["skillCooldown"]! == 0, "quick refresh is public");
         int mana = game.Players[0].Crystals;
-        Use(game, 63);
-        Check(star.SkillCooldown == 3 && game.Players[0].Crystals == mana - 2, "recasting costs mana again");
+        Use(game);
+        Check(star.SkillCooldown == 3 && game.Players[0].Crystals == Math.Min(mana + 2, game.Players[0].CrystalCap),
+            "a refreshed star pays before refilling");
 
         game = SkillField("FALCON");
         Use(game, "left");
@@ -474,7 +545,7 @@ public static partial class EffectsTests
         foreach (string flag in new[] { "silenced", "stunned" })
         {
             game = SkillField("DUEL");
-            Use(game);
+            Use(game, Place(game, "G03", 0, 3).Id);
             game.Entities[63].BaseFlags.Add(flag);
             game.Effects.Refresh(game);
             Cast(game, "B18", 63);
@@ -485,13 +556,13 @@ public static partial class EffectsTests
 
     private static void NaturalRecovery()
     {
-        foreach (var (hero, cooldown) in new[] { ("SPRING", 1), ("BRIAR", 2), ("STAR", 3) })
+        foreach (var (hero, cooldown) in new[] { ("SPRING", 1), ("FORGE", 2), ("STAR", 3) })
         {
             var game = SkillField(hero, "GREEN");
             game.Move(66, "board", 1);
             game.Move(67, "board", 2);
             game.Entities[63].Damage = 1;
-            Use(game, hero == "BRIAR" ? null : 63);
+            Use(game, hero == "SPRING" ? 63 : null);
             for (int round = 2; round <= 1 + cooldown; ++round)
             {
                 while (game.Round < round || game.Phase == "deploy")
@@ -505,7 +576,7 @@ public static partial class EffectsTests
                 Check((int)row["cooldown"]! == cooldown + 1 - round &&
                     (bool)row["legal"]! == (round == 1 + cooldown), $"{hero} recovers on round {1 + cooldown}");
             }
-            Use(game, hero == "BRIAR" ? null : 63);
+            Use(game, hero == "SPRING" ? 63 : null);
             Check(game.Entities[63].SkillCooldown == cooldown, $"{hero} cooldown restarts on recast");
         }
     }
@@ -517,26 +588,26 @@ public static partial class EffectsTests
         var view = game.View(0);
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = swap.Id });
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
-        Check(game.Entities[66].Damage == 0 && game.Entities[67].Damage == 0,
+        Check(game.Entities[63].Tags["atk"] == 4,
             "neither paying nor choosing a first target triggers embers");
         var planned = GameMatch.Predict(view, swap.Id, choice: 64, firstTarget: 63)!;
         var pending = GameMatch.Predict(game.View(0), choice: 64)!;
         var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 64 });
-        Check(game.Entities[66].Damage == 0 && game.Entities[67].Damage == 1 &&
+        Check(game.Entities[63].Tags["atk"] == 5 && game.Entities[63].Slot == 8 &&
             events.Count(e => (string?)e!["name"] == "skill_triggered" && (int?)e["source"] == 63) == 1 &&
-            planned.BeforeCombat.Count(e => (string?)e["name"] == "damaged" && (int?)e["target"] == 67) == 1 &&
+            planned.BeforeCombat.Count(e => (string?)e["name"] == "buffed" && (int?)e["target"] == 63 && (int?)e["source"] == 63) == 1 &&
             planned.Attacks.SequenceEqual(pending.Attacks), "one trigger after the swap, from the new position");
         Play(game, "B15");
-        Check(game.Entities[67].Damage == 1, "a branch is not a completed spell");
-        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = "guard" });
-        Check(game.Entities[67].Damage == 2, "a completed branch triggers exactly once");
+        Check(game.Entities[63].Tags["atk"] == 5, "a branch is not a completed spell");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = "wave" });
+        Check(game.Entities[63].Tags["atk"] == 6, "a completed branch triggers exactly once");
         game.Effects.Play(game, game.Create(1, "PF1_B02", "graveyard").Id);
         Place(game, "R01", 0, 0);
-        Check(game.Entities[67].Damage == 2, "enemy spells and friendly minions never trigger embers");
+        Check(game.Entities[63].Tags["atk"] == 6, "enemy spells and friendly minions never trigger embers");
         game.Entities[63].BaseFlags.Add("silenced");
         game.Effects.Refresh(game);
         Cast(game, "B02");
-        Check(game.Entities[67].Damage == 2, "silence disables embers");
+        Check(game.Entities[63].Tags["atk"] == 6, "silence disables embers");
         game = SkillField("SUN", "FALCON");
         game.Move(66, "board", 2);
         var weak = Place(game, "G01", 1, 5);
@@ -545,8 +616,9 @@ public static partial class EffectsTests
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = wind.Id });
         var batch = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = weak.Id });
         Check((int)batch.Single(e => (string?)e!["name"] == "unit_moved")!["toSlot"]! == 4 &&
-            prediction.Fallen.Contains(weak.Id) && weak.Slot == null && game.Priority == 0,
-            "the wind pulls the survivor into embers, removing it before combat");
+            prediction.Fallen.Contains(weak.Id) && weak.Slot == 4 && weak.Damage == 1 && game.Priority == 0 &&
+            game.Entities[63].Tags["atk"] == 5,
+            "the wind sets up an empowered combat strike, leaving the defender alive until combat");
     }
 
     private static void SignatureLesson()
@@ -556,18 +628,20 @@ public static partial class EffectsTests
             var frames = Recording.Signature(seat).Frames;
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "both seats have captions for every step of the duel lesson");
-            var first = frames[5].View["entities"]!["64"]!;
-            Check((int)first["damage"]! == 2 && (int)first["tags"]!["atk"]! == 7 &&
-                (int)first["skillCooldown"]! == 2 && (int)frames[7].View["entities"]!["2"]!["damage"]! == 11,
-                "the first duel clears the lane and grows the champion before combat");
-            Check((int)frames[10].View["entities"]!["64"]!["skillCooldown"]! == 1 &&
+            JsonNode Forge(int index) => frames[index].View["entities"]!["63"]!;
+            int Crystals(int index) => (int)frames[index].View["players"]![0]!["crystals"]!;
+            Check((int)Forge(5)["damage"]! == 1 && (int)Forge(5)["tags"]!["atk"]! == 6 &&
+                (int)Forge(5)["skillCooldown"]! == 2 && (int)frames[7].View["entities"]!["2"]!["damage"]! == 9,
+                "the first hero duel clears the lane before combat");
+            Check((int)Forge(10)["skillCooldown"]! == 1 &&
                 frames[12].Events.Any(e => (string?)e!["name"] == "skill_refreshed") &&
-                (int)frames[12].View["entities"]!["64"]!["skillCooldown"]! == 0 &&
-                (int)frames[13].View["entities"]!["64"]!["armorLeft"]! == 4,
-                "the second signature refreshes stance and stacks armor");
-            Check((int)frames[16].View["entities"]!["64"]!["tags"]!["atk"]! == 8 &&
-                (int)frames[^1].View["entities"]!["64"]!["tags"]!["atk"]! == 7 &&
-                (int)frames[^1].View["round"]! == 3, "two duels and one ordinary attack grant three permanent buffs");
+                (int)Forge(12)["skillCooldown"]! == 0 && (int)Forge(13)["armorLeft"]! == 5,
+                "the star guide refreshes tempering and stacks armor");
+            Check(Crystals(13) == 2 && Crystals(14) == 4 && Crystals(15) == 1 &&
+                (int)Forge(17)["armorLeft"]! == 3 && frames[17].View["entities"]!["68"]!["slot"] == null &&
+                (int)frames[^1].View["round"]! == 3 &&
+                (int)frames[^1].View["entities"]!["2"]!["damage"]! == 18,
+                "starlight lets the hero duel a second time before combat");
         }
     }
 }

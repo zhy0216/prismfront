@@ -189,6 +189,42 @@ public partial class Front
         Check(!DeckChanged && CopyRowBox(0, 0) != default, "restore the draft and scroll back to the first card");
     }
 
+    private IEnumerable<int> ExerciseLegacyDeckName(string[] cards)
+    {
+        var red = _decks[Array.IndexOf(Presets, "red")];
+        _deckStore.Save(new(red.Name, cards), false);
+        OpenDeckList();
+        ChooseDeck(Presets.Length);
+        EditDeck(CurrentDeck);
+        OpenDeckName();
+        Check(!IsPreset && _deckName.Text == red.Name, "keep a saved name that predates the pure red preset");
+        SaveDeck();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Confirm, "overwriting the saved copy still needs confirmation");
+        Click(940, 570);
+        yield return 0;
+        Check(!IsPreset && _deckStore.Load(out _).Single().Cards.SequenceEqual(cards) &&
+            _decks.Count == Presets.Length + 1 && _decks.Take(Presets.Length).Contains(red),
+            "saving a legacy deck leaves the identically named preset intact");
+
+        EditDeck(red);
+        OpenDeckName();
+        Check(_deckName.Text == "", "a preset does not inherit the custom name");
+        _deckName.Text = red.Name;
+        SaveDeck();
+        Check(_deckDialog == DeckDialog.Name && _deckError != "", "a new deck cannot claim a reserved name");
+        CancelDeckDialog();
+        OpenDeckList();
+        DeleteDeck(Presets.Length);
+        yield return 0;
+        Click(940, 570);
+        yield return 0;
+        Check(_sourceDeck == red && _deckStore.Load(out _).Count == 0, "deleting the save keeps the preset open");
+        CancelDeckDialog();
+        Go(Page.Home);
+        yield return 0;
+    }
+
     private IEnumerable<int> ExerciseDeckEditor()
     {
         Click(230, 664);
@@ -368,6 +404,7 @@ public partial class Front
         Check(IsPreset && _deckStore.Load(out _).Count == 0, "delete returns to preset");
         Back();
         yield return 0;
+        foreach (int step in ExerciseLegacyDeckName(saved)) yield return step;
         Click(230, 664);
         yield return 0;
         Click(1287, 74);
@@ -563,9 +600,60 @@ public partial class Front
         Go(Page.Home);
     }
 
+    private IEnumerable<int> ExerciseColorDecks()
+    {
+        while (Age < .5f) yield return 0;
+        for (int i = 0; i < Factions.Length; i++)
+        {
+            Click(466, 664);
+            yield return 0;
+            if (i == 0) Capture("color-decks");
+            Click(516 + i * 284, 178);
+            yield return 0;
+            Check(IsPreset && Presets[_deckIndex] == Factions[i] && SelectedHeroes().All(h => h.Faction == Factions[i]),
+                "each color button loads its own three heroes");
+        }
+
+        _seed = 34;
+        foreach (int step in DeployHotseatCorners()) yield return step;
+        _seed = 7001;
+        var cold = Held("PF1_B25");
+        Click(cold.X, cold.Y);
+        yield return 0;
+        var target = Lane(false, 0).GetCenter();
+        Click(target.X, target.Y);
+        while (Busy) yield return 0;
+        yield return 0;
+        var tide = Held("PF1_B10");
+        _GuiInput(new InputEventMouseMotion { Position = tide });
+        yield return 0;
+        Check(ShowPrediction && _forecast!.Resources[Seat] == new ResourcePreview(0, 3, 5) &&
+            (int)View["players"]![Seat]!["crystals"]! == 3, "preview the capped refill and resulting balance");
+        Capture("crystal-preview");
+        Click(tide.X, tide.Y);
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(Seat == 0 && CanPass && (int)View["players"]![0]!["crystals"]! == 5 &&
+            _history[^1].Title.Contains("回3光晶"), "quick refill restores mana and appears in public history");
+        var starlight = _hits.Single(hit => hit.Skill && hit.Card?.Id == "PF1_HERO_STAR").Box.GetCenter();
+        _GuiInput(new InputEventMouseMotion { Position = starlight });
+        yield return 0;
+        Check(ShowPrediction && _forecast!.Resources[Seat] == new ResourcePreview(1, 1, 5),
+            "at full crystals the archivist still draws, but the refund only covers his cost");
+        Capture("starlight-preview");
+        var storm = Held("PF1_B09");
+        Click(storm.X, storm.Y);
+        yield return 0;
+        Check(GroupSpell && Zone(1, "board").All(Target) && !Zone(0, "board").Any(Target),
+            "the newly affordable storm selects only enemy units");
+        Go(Page.Home);
+    }
+
     private IEnumerable<int> ExerciseSpellEffects()
     {
-        var game = new GameMatch(opponentDeck: GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_BLUE", "PF1_HERO_RED"));
+        var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_BLUE", "PF1_HERO_GREEN"),
+            opponentDeck: GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_BLUE", "PF1_HERO_RED"));
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 7;
         void Step(int side, JsonObject intent)
         {
             var batch = game.Submit(side, intent);
@@ -573,10 +661,10 @@ public partial class Front
             Receive(game.View(0), game.Legal(0), 0, game.ProjectEvents(0, batch.Events));
         }
         _mode = "pve";
-        var storm = game.Create(0, "PF1_R11", "hand");
+        var storm = game.Create(0, "PF1_B09", "hand");
         var ward = game.Create(1, "PF1_G07", "hand");
         var stun = game.Create(1, "PF1_B04", "hand");
-        var buff = game.Create(0, "PF1_G10", "hand");
+        var buff = game.Create(0, "PF1_R17", "hand");
         Step(0, MatchBot.Fallback(game.View(0), game.Legal(0)));
         Step(1, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
             new JsonObject { ["hero"] = 66, ["slot"] = 3 }, new JsonObject { ["hero"] = 67, ["slot"] = 6 }) });
@@ -588,8 +676,8 @@ public partial class Front
         Advance(3);
         Step(0, PlayAt(storm));
         var shield = _cues.Single(c => c.Kind == "shield_broken");
-        Check(_cues.Count(c => c.Kind == "bolt") == 3 && _cues.Count(c => c.Kind == "damaged") == 2,
-            "storm projects at each enemy, ward prevents one hit");
+        Check(_cues.Count(c => c.Kind == "bolt") == 3 && _cues.Count(c => c.Kind == "damaged") == 3,
+            "storm hits every enemy then minions again, ward prevents only the first hit");
         Advance(shield.Begin - .09f);
         yield return 0;
         Check(_sounds.UnorderedItems.Any(s => s.Element == Sound.Shield && s.Priority == shield.Begin),
@@ -620,8 +708,7 @@ public partial class Front
         Advance(3);
         Go(Page.Home);
 
-        // A quick pull and the priest's passive can move and kill a unit in
-        // one batch. The renderer must use its recorded landing slot.
+        // Embers grows the priest once after the full hit and pull resolve.
         game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_FALCON", "PF1_HERO_GREEN"),
             opponentDeck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"));
         _mode = "pve";
@@ -638,15 +725,15 @@ public partial class Front
         Advance(3);
         Step(0, new() { ["t"] = "respond", ["chosen"] = seedling.Id });
         var pull = _cues.Single(c => c.Kind == "unit_moved");
-        var embers = _cues.Single(c => c.Kind == "damaged" && c.Source == 63);
-        Check(seedling.Slot == null && Movement(pull).End == Lane(false, 4).GetCenter() && embers.Begin > pull.End,
-            "ember impact waits for the target to reach its destination");
+        var embers = _cues.Single(c => c.Kind == "buffed" && c.Source == 63);
+        Check(seedling.Slot == 4 && Movement(pull).End == Lane(false, 4).GetCenter() && embers.Begin >= pull.End,
+            "growth waits for the target to reach its destination");
         Advance(pull.Begin + .14f);
         yield return 0;
         Check((int)DisplayUnit(seedling.Id)["damage"]! == 1, "first hit is visible during the pull");
         Advance(embers.Begin - _elapsed + .08f);
         yield return 0;
-        Check((int)DisplayUnit(seedling.Id)["damage"]! == 2, "lethal ember appears after the move");
+        Check((int)DisplayUnit(63)["tags"]!["atk"]! == 5 && seedling.Damage == 1, "embers grows the priest after the move");
         Advance(3);
         Go(Page.Home);
 
@@ -703,7 +790,9 @@ public partial class Front
         yield return 0;
         Click(1331, 722);
         yield return 0;
-        Check(_profile.Hero.Id == "PF1_HERO_GREEN", "navigate to suggested partner");
+        Check(_profile.Hero.Id == "PF1_HERO_FORGE", "navigate to suggested partner");
+        Click(563, 160);
+        yield return 0;
         Capture("gallery-green");
         Click(972, 316);
         yield return 0;
@@ -842,6 +931,7 @@ public partial class Front
         foreach (int step in ExerciseBreakthrough()) yield return step;
         foreach (int step in ExerciseFrostfire()) yield return step;
         foreach (int step in ExerciseHeroSkills()) yield return step;
+        foreach (int step in ExerciseColorDecks()) yield return step;
         foreach (int step in ExerciseAlliance()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
         foreach (var replay in _replays[0])
@@ -858,11 +948,11 @@ public partial class Front
                     Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");
                     Capture($"alliance-{_index}");
                 }
-                if (replay.Name == "signature" && _index is 5 or 12 or 16)
+                if (replay.Name == "signature" && _index is 5 or 12 or 14 or 17)
                 {
                     yield return 0;
-                    Check(Hint() == LessonCaption && _hits.Any(h => h.Skill && h.Unit == 64 && h.Source == 0),
-                        "the hero lesson shows the champion's skill in read-only mode");
+                    Check(Hint() == LessonCaption && _hits.Any(h => h.Skill && h.Unit == 63 && h.Source == 0),
+                        "the hero lesson shows the castellan's skill in read-only mode");
                     Capture($"signature-{_index}");
                 }
                 if (replay.Name == "breakthrough" && (_index == 6 || _index == 12 || _index == replay.Frames.Count - 2))

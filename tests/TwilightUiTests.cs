@@ -70,7 +70,7 @@ public partial class Front
         _session.ArrangeUiTest(TwilightPosition);
         Hover(Vector2.Zero);
         while (Age < .7f) yield return 0;
-        Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 7]) && _forecast.Fallen.Count == 3,
+        Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 7]) && _forecast.Fallen.Count == 2,
             "twilight starting board with forecasts hidden");
         Capture("twilight");
         var before = View.DeepClone();
@@ -100,7 +100,7 @@ public partial class Front
         Tap(cold);
         Hover(enemy);
         yield return 0;
-        Check(MyPrompt && ShowPrediction && _forecast!.BaseDamage.SequenceEqual([3, 7]) &&
+        Check(MyPrompt && ShowPrediction && _forecast!.BaseDamage.SequenceEqual([3, 8]) &&
             View["pendingInput"] == null && JsonNode.DeepEquals(View, before), "aiming a spell is local");
         Capture("twilight-target");
         Press(Key.Space);
@@ -117,17 +117,22 @@ public partial class Front
         Check(!MyPrompt && !Choosing && JsonNode.DeepEquals(View, before), "cancel from the action button");
         Select("G25");
         yield return 0;
-        Check(GroupSpell && Zone(Seat, "board").All(Target), "highlight the entire friendly row");
+        Check(GroupSpell && Zone(Seat, "board").Count(Target) == 2 &&
+            Zone(Seat, "board").All(id => Target(id) == !Face(id).Hero), "highlight only the two friendly minions");
         Hover(PassButton.GetCenter());
         yield return 0;
         Capture("twilight-group");
         Press(Key.Escape);
         yield return 0;
         Select("R09");
-        Hover(Nexus(false).GetCenter());
         yield return 0;
-        Check(Target(1) && Target(2) && _forecast!.BaseDamage[1] == 13, "aim fireball at either base");
-        Capture("twilight-nexus");
+        Check(Zone(Seat, "board").All(id => Target(id) == Face(id).Hero), "only friendly heroes can lead the assault");
+        Tap(Lane(true, 8).GetCenter());
+        Hover(enemy);
+        yield return 0;
+        Check(!Target(1) && !Target(2) && Zone(1, "board").All(Target) && ShowPrediction &&
+            _forecast!.BeforeCombat.Any(e => (string?)e["name"] == "struck"), "the hero can strike enemies across lanes");
+        Capture("twilight-assault");
         Press(Key.Escape);
         yield return 0;
         BeginDrag(cold, enemy);

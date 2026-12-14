@@ -78,20 +78,25 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var spell = game.Create(0, "PF1_R07", "graveyard");
-        var enemyBase = game.Entities[game.Players[1].BaseId];
-        Check(!game.Effects.HasTargets(game, spell.Id), "unit-only spell on empty board");
         var ally = Place(game, "G04", 0, 1);
         var enemy = Place(game, "HERO_GREEN", 1, 3);
+        Check(!game.Effects.HasTargets(game, spell.Id), "hero training cannot be used on a minion or enemy hero");
+        var hero = Place(game, "HERO_RED", 0, 4);
         game.Effects.Play(game, spell.Id);
-        Check(Options(game).SequenceEqual([ally.Id, enemy.Id]), "R07 includes heroes but excludes bases");
-        game.Effects.Respond(game, ally.Id);
-        Cast(game, "R08", enemyBase.Id);
-        Cast(game, "R09", enemyBase.Id);
-        Check(ally.Damage == 3 && enemyBase.Damage == 10, "damage spell amounts");
+        Check(Options(game).SequenceEqual([hero.Id]), "R07 only offers friendly heroes");
+        game.Effects.Respond(game, hero.Id);
+        Check(hero.Tags["atk"] == hero.Base["atk"] + 2 && hero.ArmorLeft == 2, "temporary hero stance");
+        game.Effects.Expire(game, "end_of_round");
+        Check(hero.Tags["atk"] == hero.Base["atk"] && hero.ArmorLeft == 0, "stance expires");
+        Cast(game, "R08", hero.Id);
+        Cast(game, "R09", hero.Id, enemy.Id);
+        Check(enemy.Slot == null && hero.Damage == 0 && hero.Tags["atk"] == hero.Base["atk"] + 3,
+            "an empowered hero strikes without return damage and earns growth");
         var fragile = Place(game, "R01", 1, 2);
-        Cast(game, "R11");
-        Check(fragile.Slot == null && enemy.Damage == 2 && ally.Damage == 3 && enemyBase.Damage == 10,
-            "all-enemy hit freezes targets and skips bases");
+        var rival = Place(game, "HERO_BLUE", 1, 3);
+        Cast(game, "B09");
+        Check(fragile.Slot == null && rival.Damage == 3 && ally.Damage == 0 && game.Entities[2].Damage == 0,
+            "blue sweep skips friendly units and bases");
     }
 
     private static void ShieldIsConsumedOncePerHit()
@@ -104,7 +109,9 @@ public static partial class EffectsTests
         game.Effects.Refresh(game);
         Check(shield.Damage == 1 && !shield.Flags.Contains("divine_shield"), "shield cannot reappear");
         Check(game.EventLog.Count(e => (string?)e!["name"] == "shield_broken") == 1, "one shield break cue");
-        Cast(game, "R11");
+        var tide = game.Create(0, "PF1_B15", "graveyard");
+        game.Effects.Play(game, tide.Id);
+        game.Effects.Respond(game, "wave");
         Check(shield.Slot == null && other.Damage == 0, "area hits check shields separately");
         var fresh = Place(game, "G07", 1, 0);
         Cast(game, "B05", fresh.Id);
@@ -116,7 +123,7 @@ public static partial class EffectsTests
         var game = new GameMatch();
         var enemy = Place(game, "G06", 1, 1);
         var brute = Place(game, "R03", 0, 1);
-        Check(brute.Tags["atk"] == 4 && enemy.Damage == 2 && brute.Damage == 0,
+        Check(brute.Tags["atk"] == brute.Base["atk"] && enemy.Damage == 2 && brute.Damage == 0,
             "entry damage hits the opposing unit without triggering retaliation");
         Place(game, "R03", 0, 8);
         Check(game.Entities[game.Players[1].BaseId].Damage == 0 && game.PendingInput == null,
@@ -130,21 +137,23 @@ public static partial class EffectsTests
             "heal both neighbors, capped by missing health");
         var other = Place(game, "G01", 0, 5);
         var stag = Place(game, "G04", 0, 4);
-        Check(stag.Tags["atk"] == 4 && hero.Tags["atk"] == 6 && hero.Tags["health"] == 5
-            && other.Tags["atk"] == 3 && other.Tags["health"] == 3 && healer.Tags["atk"] == 4 &&
-            healer.Enchantments.Count == 0, "the distant healer has only the khan's cheap minion aura");
-        Cast(game, "B01", brute.Id, hero.Id);
+        Check(stag.Tags["atk"] == 4 && hero.Tags["atk"] == hero.Base["atk"] && hero.Enchantments.Count == 0
+            && other.Tags["atk"] == other.Base["atk"] + 1 && other.Tags["health"] == other.Base["health"] + 1 &&
+            healer.Enchantments.Count == 0, "stag reinforces neighboring minions only");
+        Cast(game, "B01", brute.Id, other.Id);
         game.Effects.Expire(game, "end_of_round");
-        Check(hero.Tags["health"] == 5 && hero.Damage == 1 && brute.Tags["atk"] == 4,
+        Check(other.Tags["health"] == other.Base["health"] + 1 && hero.Damage == 1 && brute.Tags["atk"] == brute.Base["atk"],
             "moving away keeps the enchantment and moving in does not grant it");
     }
 
     private static void DamageAndDisplacementRespectPosition()
     {
         var game = new GameMatch();
-        var enemy = Place(game, "G05", 1, 6);
-        Cast(game, "R10", enemy.Id);
-        Check(enemy.Damage == 2 && enemy.Slot == 7, "damage before push");
+        var enemy = Place(game, "G03", 1, 6);
+        var hero = Place(game, "HERO_FORGE", 0, 6);
+        Cast(game, "R10", hero.Id);
+        Check(hero.Tags["atk"] == hero.Base["atk"] + 1 && enemy.Damage == 0 && enemy.Slot == 7,
+            "a hero grows and pushes its own blocker");
         Place(game, "G02", 1, 8);
         Cast(game, "B04", enemy.Id);
         Check(enemy.Slot == 7 && enemy.Flags.Contains("stunned"), "occupied destination blocks only movement");
@@ -160,11 +169,11 @@ public static partial class EffectsTests
         game.Effects.Respond(game, rival.Id);
         game.Effects.Expire(game, "end_of_combat");
         Check(!enemy.Flags.Contains("stunned"), "stun lasts one combat");
-        Place(game, "B08", 0, 7);
-        Check(enemy.Slot == 6, "pull the opposing unit");
         var hand = game.Zones["p0:hand"].Count;
-        Place(game, "B09", 0, 6);
-        Check(enemy.Flags.Contains("stunned") && game.Zones["p0:hand"].Count == hand + 1, "stun and draw");
+        game.Players[0].Crystals = 2;
+        Cast(game, "B08", enemy.Id);
+        Check(enemy.Slot == 6 && game.Zones["p0:hand"].Count == hand + 1 && game.Players[0].Crystals == 3,
+            "pull spell moves the target, draws and restores a crystal");
         var apprentice = Place(game, "B06", 0, 5);
         Check(apprentice.Tags["cost"] == 1 && apprentice.Slot == 0, "warp into first empty slot");
     }
@@ -178,26 +187,27 @@ public static partial class EffectsTests
         var far = Place(game, "G01", 0, 8);
         Cast(game, "G10", unit.Id);
         game.Effects.Refresh(game);
-        Check(unit.Tags["atk"] == 8 && unit.Tags["health"] == 6, "stacking and idempotent refresh");
+        Check(unit.Tags["atk"] == 8 && unit.Tags["health"] == unit.Base["health"] + 2, "stacking and idempotent refresh");
         Cast(game, "B01", unit.Id, far.Id);
-        Check(unit.Tags["atk"] == 6 && far.Tags["atk"] == 4, "moved unit loses only aura");
-        unit.Damage = 5;
+        Check(unit.Tags["atk"] == 6 && far.Tags["atk"] == far.Base["atk"] + 2, "moved unit loses only aura");
+        unit.Damage = 3;
         var hand = game.Zones["p0:hand"].Count;
         Cast(game, "G12", unit.Id);
-        Check(unit.Damage == 0 && unit.Tags["health"] == 8 && game.Zones["p0:hand"].Count == hand + 1,
-            "healing is capped, then max health grows and a card is drawn");
+        Check(unit.Damage == 0 && unit.Tags["health"] == unit.Base["health"] + 4 && unit.Tags["atk"] == 8 && game.Zones["p0:hand"].Count == hand,
+            "healing is capped and minion growth is permanent");
         var enemy = Place(game, "G02", 1, 1);
         var elder = Place(game, "G09", 1, 2);
         Check(enemy.Tags["atk"] == 4, "enemy aura active");
         Cast(game, "B03", elder.Id);
-        Check(enemy.Tags["atk"] == 3 && game.Zones["p0:hand"].Count == hand + 2, "silence removes aura");
+        Check(enemy.Tags["atk"] == 3 && game.Zones["p0:hand"].Count == hand + 1, "silence removes aura");
     }
 
     private static void StrikesUseOneCombatSnapshot()
     {
         var game = new GameMatch();
         var thorns = Place(game, "G06", 1, 0);
-        var attacker = Place(game, "R02", 0, 0);
+        var attacker = Place(game, "G03", 0, 0);
+        attacker.Damage = 2;
         Cast(game, "G11", attacker.Id, thorns.Id);
         Check(thorns.Slot == null && attacker.Slot == null, "lethal immediate strike still triggers retaliation");
         Check(game.EventLog.TakeLast(3).Select(e => (string?)e!["name"])
@@ -206,8 +216,8 @@ public static partial class EffectsTests
         var left = Place(game, "G02", 1, 0);
         var center = Place(game, "G01", 1, 1);
         var right = Place(game, "G03", 1, 2);
-        game.Effects.Strikes(game, [new(axe.Id, center.Id, 3), new(center.Id, axe.Id, 2)]);
-        Check(axe.Tags["health"] == 2 && axe.Slot == null && center.Slot == null && left.Damage == 1 && right.Damage == 1,
+        game.Effects.Strikes(game, [new(axe.Id, center.Id, 3), new(center.Id, axe.Id, axe.Tags["health"])]);
+        Check(axe.Slot == null && center.Slot == null && left.Damage == 1 && right.Damage == 1,
             "cleave uses the original neighboring slots even on lethal trades");
         var siege = Place(game, "R06", 0, 0);
         var enemyBase = game.Entities[game.Players[1].BaseId];
@@ -226,13 +236,13 @@ public static partial class EffectsTests
         var before = hand.Count;
         Cast(game, "B02");
         Place(game, "B07", 0, 0);
-        Place(game, "B10", 0, 2);
+        Place(game, "B17", 0, 2);
         var bloom = Place(game, "G08", 0, 3);
         Check(hand.Count == before + 3 && bloom.Tags["atk"] == 3, "play draws only");
         game.Effects.Event(game, "combat_ended");
         game.Effects.Event(game, "combat_ended");
-        Check(hand.Count == before + 5 && bloom.Tags["atk"] == 5 && bloom.Tags["health"] == 7,
-            "draw and growth repeat after combat");
+        Check(hand.Count == before + 3 && bloom.Tags["atk"] == 5 && bloom.Tags["health"] == 7,
+            "growth repeats after combat, entry draws do not");
     }
 
     private static void DiagonalAttackCanBeSilenced()

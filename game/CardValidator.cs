@@ -128,7 +128,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
     private static void Decks(JsonObject cards, JsonObject presets)
     {
         var heroes = cards.Where(p => (string?)p.Value!["data"]!["kind"] == "hero").ToArray();
-        foreach (string color in new[] { "red", "green", "blue" })
+        foreach (string color in GameMatch.ColorPresets)
             Require(heroes.Count(p => (string?)p.Value!["data"]!["colors"]![0] == color) == GameMatch.HeroesPerColor,
                 cards, $"{color} 需要 {GameMatch.HeroesPerColor} 位英雄");
         foreach (var (hero, card) in heroes)
@@ -138,11 +138,13 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             string signature = Text(card!["data"]!, "signature");
             Require((string?)cards[signature]?["data"]?["hero"] == hero, card, "招牌卡必须是自己的专属卡");
         }
-        foreach (var name in new[] { "concentrated", "spread", "mixed", "breakthrough", "frostfire" }) Items(presets, name);
+        foreach (var name in GameMatch.MixedPresets.Concat(GameMatch.ColorPresets)) Items(presets, name);
         foreach (var (name, _) in presets)
         {
             var deck = Items(presets, name);
-            ValidateDeck(ReadDeck(deck), id => (string?)cards[id]?["data"]?["hero"], $"{deck.GetPath()} · 预构筑");
+            var lineup = ValidateDeck(ReadDeck(deck), id => (string?)cards[id]?["data"]?["hero"], $"{deck.GetPath()} · 预构筑");
+            if (GameMatch.ColorPresets.Contains(name))
+                Require(lineup.All(id => (string?)cards[id]!["data"]!["colors"]![0] == name), deck, $"纯色牌组需要三位 {name} 英雄");
         }
     }
 
@@ -282,7 +284,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     scope.HasFlag(Scope.EventTarget) && field == "target", node, "事件引用无效");
                 return;
             case "sel.filter":
-                Only(node, "op", "of", "kind", "card", "maxCost", "damaged", "diagonal", "blocked", "withoutFlag");
+                Only(node, "op", "of", "kind", "card", "maxCost", "damaged", "diagonal", "blocked", "hasFlag", "withoutFlag");
                 Selector(Object(node, "of"), scope);
                 Require(node.Count > 2, node, "缺少筛选条件");
                 if (node.ContainsKey("kind")) Require(Text(node, "kind") is "minion" or "hero", node, "未知单位类型");
@@ -292,9 +294,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 foreach (var key in new[] { "damaged", "diagonal", "blocked" })
                     if (node.ContainsKey(key))
                         Require(node[key] is JsonValue v && v.TryGetValue<bool>(out _), node, $"{key} 须为布尔字段");
-                if (node.ContainsKey("withoutFlag"))
-                    Require(Text(node, "withoutFlag") is "stunned" or "divine_shield" or "silenced" or "taunt" or "feeble",
-                        node, "未知状态");
+                foreach (var key in new[] { "hasFlag", "withoutFlag" })
+                    if (node.ContainsKey(key))
+                        Require(Text(node, key) is "stunned" or "divine_shield" or "silenced" or "taunt" or "feeble",
+                            node, "未知状态");
                 return;
             case "sel.zone":
                 Require(Text(node, "side") is "friendly" or "enemy" or "both", node, "非法阵营");
@@ -359,6 +362,11 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 case "act.draw":
                     Selector(Object(node, "player"), scope);
                     if (node.ContainsKey("count")) Require(Int(node, "count") > 0, node, "抽牌数量须为正");
+                    continue;
+                case "act.restore_crystals":
+                    Only(node, "op", "player", "amount");
+                    Require(Op(Object(node, "player")) == "sel.controller", node, "只能回复己方光晶");
+                    Require(Int(node, "amount") > 0, node, "回复光晶数量须为正");
                     continue;
                 case "act.swap":
                     Selector(Object(node, "a"), scope);

@@ -8,8 +8,9 @@ internal record Reinforcement(int Seat, int Slot, string Card, int Attack, int A
     internal static Reinforcement FromSpawn(int owner, JsonObject spawn) => new(owner, (int)spawn["slot"]!,
         (string)spawn["cardId"]!, (int)spawn["attack"]!, (int)spawn["armor"]!);
 }
+internal readonly record struct ResourcePreview(int Drawn, int Restored, int Crystals);
 internal record Forecast(List<AttackLine> Attacks, int[] BaseDamage, HashSet<int> Fallen, int? Landing,
-    JsonObject[] BeforeCombat, Dictionary<int, Reinforcement> Summons);
+    JsonObject[] BeforeCombat, Dictionary<int, Reinforcement> Summons, ResourcePreview[] Resources);
 
 public sealed partial class GameMatch
 {
@@ -35,7 +36,11 @@ public sealed partial class GameMatch
             foreach (string zone in ZoneTypes) Zones[$"p{side}:{zone}"] = [];
             int nexus = (int)view["players"]![side]!["baseId"]!;
             var player = view["players"]![side]!;
-            Players[side] = new(nexus) { Crystals = (int)player["crystals"]!, Shifted = (bool)player["shifted"]! };
+            Players[side] = new(nexus)
+            {
+                Crystals = (int)player["crystals"]!, CrystalCap = (int)player["crystalCap"]!,
+                Shifted = (bool)player["shifted"]!
+            };
             CopyVisible(view, nexus);
             foreach (var id in view["zones"]![$"p{side}:board"]!.AsArray())
                 CopyVisible(view, (int)id!);
@@ -71,6 +76,42 @@ public sealed partial class GameMatch
         return unit;
     }
 
+    // Groups resolve immediately in the rules. Capture their members before
+    // damage or destruction so the client can confirm the exact affected set.
+    internal static JsonObject? SpellPrompt(JsonObject view, int id)
+    {
+        var copy = new GameMatch(view);
+        var card = copy.CopyVisible(view, id);
+        if (Effects.GroupChoices(copy, id) is { } choices)
+            return new() { ["player"] = card.Owner, ["source"] = id, ["kind"] = "group", ["options"] = choices };
+        copy.Play(card, 0);
+        return copy.PendingInput;
+    }
+
+    // A quick refill can put a spell or skill within reach. Test the known
+    // hand against the new board, without inventing any cards just drawn.
+    internal bool UnlocksAction(JsonObject view, int seat)
+    {
+        int before = (int)view["players"]![seat]!["crystals"]!;
+        if (Priority != seat || Players[seat].Crystals <= before || Winner != null) return false;
+        foreach (int id in Zones[$"p{seat}:board"])
+        {
+            var hero = Entities[id];
+            if (ActiveSkills.TryGetValue(hero.CardId, out var skill) && skill.GetProperty("cost").GetInt32() > before
+                && SkillError(seat, hero, out _) == null) return true;
+        }
+        int slot = Array.IndexOf(Slots[seat], null);
+        string hand = $"p{seat}:hand";
+        foreach (var node in view["zones"]![hand]!.AsArray())
+        {
+            int id = (int)node!;
+            if ((int)view["entities"]![id.ToString()]!["tags"]!["cost"]! <= before) continue;
+            var card = Entities.GetValueOrDefault(id) ?? CopyVisible(view, id);
+            if (card.Zone == hand && CardError(card, slot, out _) == null) return true;
+        }
+        return false;
+    }
+
     // Start a candidate move or reconstruct an unfinished choice. Only the
     // selected hand card is copied, and its cost/entry effect happens once.
     internal static GameMatch? Trial(JsonObject view, int mover = 0, int slot = -1, int skill = 0, JsonNode? choice = null)
@@ -93,7 +134,7 @@ public sealed partial class GameMatch
             else
             {
                 var card = copy.CopyVisible(view, mover);
-                if (Kind(card) != "spell" && copy.SlotError(card.Owner, slot) != null) return null;
+                if (copy.CardError(card, slot, out _) != null) return null;
                 copy.Play(card, slot);
             }
         }
@@ -119,6 +160,17 @@ public sealed partial class GameMatch
         if (copy.PendingInput != null) return null;
 
         int? landing = mover == 0 ? null : copy.Entities[mover].Slot;
+        // Only count this action's draws and refills. Combat triggers still
+        // depend on the opponent passing, and no drawn cards are revealed.
+        var resources = new ResourcePreview[2];
+        for (int side = 0; side < resources.Length; side++)
+        {
+            var player = copy.Players[side];
+            int drawn = (int)view["zoneCounts"]![$"p{side}:deck"]! - copy.ProjectedDeckCounts![side];
+            int restored = copy.EventLog.Where(e => (string?)e!["name"] == "crystal_gained" &&
+                (int?)e["player"] == player.BaseId).Sum(e => (int)e!["amount"]!);
+            resources[side] = new(drawn, restored, player.Crystals);
+        }
         var strikes = copy.Winner == null ? copy.BeginCombat() : [];
         var beforeCombat = copy.EventLog.OfType<JsonObject>().ToArray();
         var summons = new Dictionary<int, Reinforcement>();
@@ -147,6 +199,6 @@ public sealed partial class GameMatch
             (int)view["entities"]![p.BaseId.ToString()]!["damage"]!).ToArray();
         var dead = copy.EventLog.OfType<JsonObject>().Where(e => (string?)e["name"] is "unit_died" or "hero_died")
             .Select(e => (int)e["target"]!).ToHashSet();
-        return new(lines, loss, dead, landing, beforeCombat, summons);
+        return new(lines, loss, dead, landing, beforeCombat, summons, resources);
     }
 }

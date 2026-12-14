@@ -51,10 +51,10 @@ public static partial class EffectsTests
         var growth = game.Create(1, "PF1_G10", "graveyard");
         game.Effects.Play(game, growth.Id);
         game.Effects.Respond(game, victim.Id);
-        victim.Damage = 2;
+        victim.Damage = victim.Base["health"];
         game.EventLog.Clear();
         Cast(game, "R35", victim.Id);
-        Check(victim.Slot == null && victim.Damage == 2 && !game.EventLog.Any(e => (string?)e!["name"] == "damaged"),
+        Check(victim.Slot == null && victim.Damage == victim.Base["health"] && !game.EventLog.Any(e => (string?)e!["name"] == "damaged"),
             "a target already lost to silence takes no damage in the graveyard");
 
         game = SupportBoard(true);
@@ -71,15 +71,15 @@ public static partial class EffectsTests
         var game = SkillField("RED", "FALCON", third: "SUN");
         Play(game, "R28", 3);
         var falcon = game.Entities[game.Slots[0][3]!.Value];
-        Check(falcon.Tags["atk"] == 4 && falcon.Tags["direction"] == 1,
-            "a cheap diagonal attacker benefits from both red heroes without blue support");
+        Check(falcon.Tags["atk"] == falcon.Base["atk"] + 1 && falcon.Tags["direction"] == 1,
+            "the marshal strengthens a diagonal attacker without blue support");
 
         game = SkillField("GREEN", "SPRING", 6, "DUEL");
         Play(game, "G28", 5);
         var mantis = game.Entities[game.Slots[0][5]!.Value];
         mantis.Damage = 3;
         game.Effects.Event(game, "combat_ended");
-        Check(mantis.Damage == 1 && mantis.Tags["atk"] == 4 && mantis.Tags["health"] == 5,
+        Check(mantis.Damage == 1 && mantis.Tags["atk"] == mantis.Base["atk"] + 1 && mantis.Tags["health"] == mantis.Base["health"] + 1,
             "the same surviving neighbor is healed by the sage and grown by spring");
 
         game = SkillField("FROST", "BLUE", third: "STAR");
@@ -96,14 +96,15 @@ public static partial class EffectsTests
         var game = SkillField("DUEL", "STAR");
         game.Move(65, "board", 0);
         var hero = game.Entities[63];
-        Use(game);
+        var ally = Place(game, "G03", 0, 3);
+        Use(game, ally.Id);
         var convergence = game.Create(0, "PF1_B29", "hand");
         var forecast = GameMatch.Predict(game.View(0), convergence.Id)!;
         Check(forecast.BeforeCombat.Count(e => (string?)e["name"] == "skill_cooled" && (int?)e["amount"] == 1) == 1 &&
             hero.SkillCooldown == 2, "preview counts the saved round without changing real cooldowns");
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = convergence.Id });
         Check(game.Priority == 0 && hero.SkillUsed && hero.SkillCooldown == 1 &&
-            game.Submit(0, Skill(63)).Reason == "skill_used" && GameMatch.Trial(game.View(0), skill: 63) == null,
+            game.Submit(0, Skill(63, ally.Id)).Reason == "skill_used" && GameMatch.Trial(game.View(0), skill: 63, choice: ally.Id) == null,
             "a partial reduction does not permit an early cast");
         foreach (int seat in new[] { 0, 1 })
         {
@@ -116,7 +117,7 @@ public static partial class EffectsTests
             (string?)e!["name"] == "skill_refreshed" && (int?)e["amount"] == 1) == 1,
             "saving the last round grants one refresh and no charges on ready heroes");
         int crystals = game.Players[0].Crystals;
-        Use(game);
+        Use(game, ally.Id);
         Check(hero.SkillUsed && hero.SkillCooldown == 2 && game.Players[0].Crystals == crystals - 1,
             "recast still pays the skill cost and starts the full cooldown");
     }
@@ -141,24 +142,25 @@ public static partial class EffectsTests
         int bonus = supported ? 1 : 0;
         var horse = Place(game, "R26", 0, 4);
         int hand = game.Zones["p0:hand"].Count;
-        Cast(game, "R27", horse.Id);
-        Check(horse.Tags["atk"] == horse.Base["atk"] + bonus + 2 && horse.Tags["health"] == horse.Base["health"] + bonus &&
+        var captain = Place(game, "HERO_BREACH", 0, 6);
+        Cast(game, "R27", captain.Id);
+        Check(captain.Tags["atk"] == captain.Base["atk"] + 2 && horse.Tags["atk"] == horse.Base["atk"] + bonus && horse.Tags["health"] == horse.Base["health"] + bonus &&
             game.Zones["p0:hand"].Count == hand + bonus, "courser grows with green, horn draws with blue");
         game.Effects.Expire(game, "end_of_round");
         Check(horse.Tags["atk"] == horse.Base["atk"] + bonus, "only the horn wears off");
 
-        var enemy = Place(game, "G05", 1, 3);
+        var enemy = Place(game, "G04", 1, 3);
         var falcon = Place(game, "R28", 0, 3);
         Check(falcon.Tags["direction"] == 1 && enemy.Flags.Contains("stunned") == supported,
             "right wing stuns the opposite slot, not the diagonal");
         var wing = game.Create(0, "PF1_R29", "graveyard");
         game.Effects.Play(game, wing.Id);
-        Check(!Options(game).Contains(falcon.Id) && Options(game).Contains(horse.Id), "pinions require a straight attacker");
-        game.Effects.Respond(game, horse.Id);
-        Check(horse.Tags["direction"] == 1 && horse.Tags["atk"] == horse.Base["atk"] + 3 * bonus,
+        Check(!Options(game).Contains(falcon.Id) && !Options(game).Contains(horse.Id) && Options(game).Contains(captain.Id), "pinions require a straight attacker");
+        game.Effects.Respond(game, captain.Id);
+        Check(captain.Tags["direction"] == 1 && captain.Tags["atk"] == captain.Base["atk"] + 2 * bonus,
             "green supplies extra attack on the new diagonal");
         game.Effects.Expire(game, "end_of_round");
-        Check(horse.Tags["direction"] == 0 && horse.Tags["atk"] == horse.Base["atk"] + bonus,
+        Check(captain.Tags["direction"] == 0 && captain.Tags["atk"] == captain.Base["atk"],
             "both parts of the flight order expire together");
 
         game = SupportBoard(supported);
@@ -210,7 +212,7 @@ public static partial class EffectsTests
 
         game = SupportBoard(supported);
         var mantis = Place(game, "G28", 0, 4);
-        var enemy = Place(game, "G05", 1, 4);
+        var enemy = Place(game, "G04", 1, 4);
         game.Effects.Strikes(game, [new(mantis.Id, enemy.Id, 3)]);
         game.Effects.Strikes(game, [new(mantis.Id, game.Players[1].BaseId, 4)]);
         Check(mantis.ArmorLeft == bonus && mantis.Tags["atk"] == mantis.Base["atk"] + 1 &&
@@ -219,11 +221,14 @@ public static partial class EffectsTests
         hero.SkillCooldown = 2;
         var spring = game.Create(0, "PF1_G29", "graveyard");
         game.Effects.Play(game, spring.Id);
-        Check(Options(game).Contains(hero.Id) && !Options(game).Contains(mantis.Id) && !Options(game).Contains(enemy.Id),
-            "moonlit spring only targets allied heroes");
-        game.Effects.Respond(game, hero.Id);
-        Check(hero.Tags["atk"] == hero.Base["atk"] + 2 && hero.Tags["health"] == hero.Base["health"] + 2 &&
-            hero.SkillCooldown == 2 - bonus, "spring grows the hero and blue cools the skill");
+        Check(!Options(game).Contains(hero.Id) && Options(game).Contains(mantis.Id) && !Options(game).Contains(enemy.Id),
+            "moonlit spring only targets allied minions");
+        var far = Place(game, "HERO_BRIAR", 0, 6);
+        far.SkillCooldown = 2;
+        game.Effects.Respond(game, mantis.Id);
+        Check(mantis.Tags["health"] == mantis.Base["health"] + 3 && hero.Tags["health"] == hero.Base["health"] &&
+            hero.SkillCooldown == 2 - bonus && far.SkillCooldown == 2,
+            "spring grows the minion and blue cools only neighboring heroes");
 
         var drake = Place(game, "G30", 0, 3);
         game.Effects.Strikes(game, [new(enemy.Id, drake.Id, 1)]);
@@ -255,7 +260,7 @@ public static partial class EffectsTests
         left.Damage = 5;
         right.Damage = 2;
         Cast(game, "G35");
-        Check(left.Tags["health"] == 8 && right.Tags["health"] == 5 && left.Damage == 2 && right.Damage == 0 &&
+        Check(left.Tags["health"] == left.Base["health"] + 1 && right.Tags["health"] == right.Base["health"] + 1 && left.Damage == 2 && right.Damage == 0 &&
             game.Entities.Values.Count(u => u.CardId == "PF1_BUD" && u.Slot != null) == bonus,
             "bear grows its neighbors, rain heals up to three and blue summons a bud");
     }
@@ -264,7 +269,7 @@ public static partial class EffectsTests
     {
         var game = SupportBoard(supported);
         int bonus = supported ? 1 : 0;
-        var enemy = Place(game, "G05", 1, 4);
+        var enemy = Place(game, "G04", 1, 4);
         var marten = Place(game, "B26", 0, 4);
         Check(enemy.Slot == 3 && enemy.Damage == 2 * bonus, "marten hits with red before pulling left");
         var friend = Place(game, "G03", 0, 5);
@@ -292,7 +297,7 @@ public static partial class EffectsTests
         enemy = Place(game, "G03", 1, 3);
         Place(game, "B30", 0, 3);
         Check(enemy.Flags.Contains("silenced") && enemy.Damage == 2 * bonus, "red adds damage to the cat's silence");
-        var center = Place(game, "G05", 1, 4);
+        var center = Place(game, "G04", 1, 4);
         var right = Place(game, "G13", 1, 5);
         Cast(game, "B31", center.Id);
         Check(center.Flags.Contains("silenced") &&
@@ -310,7 +315,7 @@ public static partial class EffectsTests
 
         game = SupportBoard(supported);
         var left = Place(game, "G03", 1, 3);
-        center = Place(game, "G05", 1, 4);
+        center = Place(game, "G04", 1, 4);
         right = Place(game, "G03", 1, 5);
         var hare = Place(game, "B34", 0, 3);
         Check(left.Flags.Contains("stunned") && hare.Tags["atk"] == hare.Base["atk"] + bonus &&
@@ -329,11 +334,12 @@ public static partial class EffectsTests
             JsonNode Mantis(int frame) => frames[frame].View["entities"]!["14"]!;
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "alliance lesson has a caption and legal projection at every step");
-            Check((int)Mantis(3)["armorLeft"]! == 1 && (int)Mantis(6)["damage"]! == 2 &&
-                (int)Mantis(6)["tags"]!["atk"]! == 4 && (int)Hero(6)["tags"]!["atk"]! == 5,
-                "red support reduces the hit and both green units grow");
+            Check((int)Mantis(2)["armorLeft"]! == 1 && (int)Mantis(4)["armorLeft"]! == 3 && (int)Mantis(6)["damage"]! == 0 &&
+                (int)Mantis(6)["tags"]!["atk"]! == 6 && (int)Hero(6)["tags"]!["atk"]! == 3,
+                "red support and stance prevent the hit, the mantis grows twice");
             Check((int)Hero(8)["skillCooldown"]! == 1 && (int)Hero(10)["skillCooldown"]! == 0 &&
-                (int)Hero(12)["tags"]!["atk"]! == 9 && (int)Hero(12)["skillCooldown"]! == 2 &&
+                (int)Mantis(10)["tags"]!["health"]! == 9 && (int)Mantis(12)["tags"]!["atk"]! == 8 &&
+                (int)Hero(12)["skillCooldown"]! == 2 &&
                 (int)Hero(13)["skillCooldown"]! == 1 && (bool)Hero(13)["skillUsed"]! &&
                 (int)Hero(15)["skillCooldown"]! == 0 && (int)frames[^1].View["round"]! == 3,
                 "blue support restores the skill, red support saves one round after the recast");

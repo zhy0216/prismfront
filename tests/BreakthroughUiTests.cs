@@ -80,21 +80,23 @@ public partial class Front
         Click(spell.X, spell.Y);
         while (Busy) yield return 0;
         yield return 0;
-        Check(MyPrompt && BranchChoices().Select(c => c.Key).SequenceEqual(["draw", "guard"]), "spell branch buttons");
+        Check(MyPrompt && BranchChoices().Select(c => c.Key).SequenceEqual(["draw", "wave"]), "spell branch buttons");
         var draw = BranchChoices().First().Box.GetCenter();
-        var guard = BranchChoices().Last().Box.GetCenter();
+        var wave = BranchChoices().Last().Box.GetCenter();
         int hero = (int)View["slots"]![0]![0]!;
         _GuiInput(new InputEventMouseMotion { Position = draw });
         yield return 0;
-        Check(_forecast!.Fallen.Contains(hero), "draw branch leaves hero exposed");
-        _GuiInput(new InputEventMouseMotion { Position = guard });
+        Check(!_forecast!.Fallen.Contains(hero) && _forecast.BeforeCombat.All(e => (string?)e["name"] != "damaged"), "draw branch leaves the enemy line untouched");
+        _GuiInput(new InputEventMouseMotion { Position = wave });
         yield return 0;
-        Check(!_forecast!.Fallen.Contains(hero), "guard branch saves hero");
+        Check(!_forecast!.Fallen.Contains(hero) && _forecast.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2,
+            "wave hits both enemy heroes before combat");
         Capture("branch");
-        Click(guard.X, guard.Y);
+        Click(wave.X, wave.Y);
         while (Busy && !_handover) yield return 0;
         yield return 0;
-        Check(_handover && Seat == 1 && (int)Entity(hero)["armorLeft"]! == 2, "apply spell branch and hand over");
+        Check(_handover && Seat == 1 && (int)Entity(66)["damage"]! == 1 && (int)Entity(67)["damage"]! == 1,
+            "apply the wave through printed armor and hand over");
         Click(800, 575);
         while (Busy) yield return 0;
         yield return 0;
@@ -170,7 +172,7 @@ public partial class Front
         Step(0, new() { ["t"] = "pass" });
         while (Age < .65f) yield return 0;
         yield return 0;
-        Check(_forecast!.Attacks.Sum(l => l.Overflow) == 7 && _forecast.Fallen.Contains(_forecast.Summons.Single().Key),
+        Check(_forecast!.Attacks.Sum(l => l.Overflow) == 4 && _forecast.Fallen.Contains(_forecast.Summons.Single().Key),
             "forecast summoned casualty and three attackers on one feeble guard");
         Capture("taunt");
         Step(1, new() { ["t"] = "pass" });

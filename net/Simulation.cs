@@ -5,7 +5,7 @@ using Godot;
 namespace Prismfront;
 
 internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSteps, string Initiative,
-    string Bot0, string Bot1, bool All, bool Verbose)
+    string Bot0, string Bot1, bool All, bool Verbose, bool RoundRobin)
 {
     private sealed class CardStats
     {
@@ -109,8 +109,6 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
             pickrate = rounds.Count == 0 ? 0 : x.Value.Games / (rounds.Count * 2.0),
             winrate = x.Value.Games == 0 ? 0 : (double)x.Value.Wins / x.Value.Games
         });
-        GD.Print($"{first} vs {second} · {rounds.Count}/{count} 局 · 胜/负/平 {wins["0"]}/{wins["1"]}/{wins["draw"]}" +
-            $" · 平均 {avg:F2} 回合 · p50={Percentile(0.5)} · p90={Percentile(0.9)}");
         return JsonSerializer.SerializeToNode(new
         {
             p0 = first,
@@ -136,16 +134,64 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
         })!.AsObject();
     }
 
+    // Each pairing uses the same seeds with the seats reversed. Count draws
+    // as half a point and exclude unfinished games from the denominator.
+    internal static JsonObject Standings(string[] decks, JsonObject[] reports)
+    {
+        var table = new JsonObject();
+        foreach (string name in decks)
+        {
+            int wins = 0, draws = 0, games = 0;
+            foreach (var pair in reports)
+            {
+                if ((string?)pair["p0"] != name && (string?)pair["p1"] != name) continue;
+                string seat = (string?)pair["p0"] == name ? "0" : "1";
+                wins += (int)pair["wins"]![seat]!;
+                draws += (int)pair["wins"]!["draw"]!;
+                games += (int)pair["completedGames"]!;
+            }
+            double? score = games == 0 ? null : (wins + .5 * draws) / games;
+            table[name] = new JsonObject
+            {
+                ["games"] = games, ["wins"] = wins, ["draws"] = draws, ["losses"] = games - wins - draws, ["score"] = score
+            };
+        }
+        return table;
+    }
+
     public bool Run(bool writeReport)
     {
-        string[] presets = All ? [.. GameMatch.Presets.EnumerateObject().Select(p => p.Name)] : [Preset];
+        string[] presets = All || RoundRobin ? [.. GameMatch.Presets.EnumerateObject().Select(p => p.Name)] : [Preset];
         var pairs = presets.SelectMany((p, i) => presets.Skip(i).Select(q => (p, q))).ToArray();
+        if (RoundRobin)
+            pairs = pairs.Where(pair => pair.p != pair.q)
+                .SelectMany(pair => new[] { pair, (pair.q, pair.p) }).ToArray();
         if (Games < pairs.Length) throw new ArgumentException($"覆盖全部预构筑组合至少需要 {pairs.Length} 局");
-        var reports = pairs.Select((pair, i) =>
-            RunPair(pair.p, pair.q, Games / pairs.Length + (i < Games % pairs.Length ? 1 : 0))).ToArray();
+        var reports = new JsonObject[pairs.Length];
+        void Simulate(int i) => reports[i] = RunPair(pairs[i].p, pairs[i].q,
+            Games / pairs.Length + (i < Games % pairs.Length ? 1 : 0));
+        if (RoundRobin && !Verbose)
+            Parallel.For(0, pairs.Length, new ParallelOptions { MaxDegreeOfParallelism = 6 }, Simulate);
+        else
+            for (int i = 0; i < pairs.Length; ++i) Simulate(i);
+        foreach (var r in reports)
+        {
+            var wins = r["wins"]!;
+            GD.Print($"{r["p0"]} vs {r["p1"]} · {r["completedGames"]}/{r["games"]} 局 · 胜/负/平 {wins["0"]}/{wins["1"]}/{wins["draw"]}" +
+                $" · 平均 {(double)r["avgRound"]!:F2} 回合 · p50={r["p50Round"]} · p90={r["p90Round"]}");
+        }
         int incomplete = reports.Sum(r => r["incompleteGames"]!.GetValue<int>());
         if (!writeReport) return incomplete == 0;
-        var report = All ? new JsonObject { ["matchups"] = new JsonArray(reports) } : reports[0];
+        var report = All || RoundRobin ? new JsonObject { ["matchups"] = new JsonArray(reports) } : reports[0];
+        if (RoundRobin)
+        {
+            // The bundle fingerprint covers the cards, but not preset order or copies.
+            report["presets"] = JsonNode.Parse(GameMatch.Presets.GetRawText());
+            var table = Standings(presets, reports);
+            report["standings"] = table;
+            foreach (var (name, row) in table)
+                GD.Print($"{name} · {row!["games"]} 局 · 胜/负/平 {row["wins"]}/{row["losses"]}/{row["draws"]} · 得分率 {(double?)row["score"]:P1}");
+        }
         report["games"] = Games;
         report["seed"] = Seed;
         report["maxSteps"] = MaxSteps;

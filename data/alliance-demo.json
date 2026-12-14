@@ -9,26 +9,26 @@
     },
     {
       "caption": "月泉洗剑现在也能用，但蓝色馆长还没上场。留到下轮，就能额外减冷却。",
-      "player": 1, "t": "deploy", "picks": [{"hero": 66, "slot": 8}, {"hero": 67, "slot": 4}]
+      "player": 1, "t": "deploy", "picks": [{"hero": 66, "slot": 8}, {"hero": 67, "slot": 6}]
     },
     {
-      "caption": "斗魁先用架势，本轮加2攻2甲。技能进入2轮冷却，迅捷让玩家1继续行动。",
-      "player": 0, "t": "use_skill", "hero": 64
+      "caption": "第6格打出青锋螳螂。红援生效，螳螂入场时多得1点护甲。",
+      "player": 0, "t": "play_card", "card": 14, "slot": 5
     },
     {
-      "caption": "第7格打出青锋螳螂。它是绿牌，红色督军让它在入场时多得1点护甲。",
-      "player": 0, "t": "play_card", "card": 14, "slot": 6
+      "caption": "斧手挡在螳螂正面。它有3攻，螳螂现在只有1甲。",
+      "player": 1, "t": "play_card", "card": 33, "slot": 5
     },
     {
-      "caption": "斧手挡在螳螂正面。两边都会出击，螳螂的护甲能抵掉1点伤害。",
-      "player": 1, "t": "play_card", "card": 33, "slot": 6
+      "caption": "斗魁花1光晶给螳螂摆好架势，本轮加2攻2甲。现在3甲能挡下全部回击。",
+      "player": 0, "t": "use_skill", "hero": 64, "chosen": 14
     },
     {
-      "caption": "斗魁和螳螂有相同的成长方式。攻击敌军并存活，就永久获得+1/+1。",
+      "caption": "螳螂攻击敌军并存活，自己可以成长。斗魁的授艺还会再给它一次成长。",
       "player": 0, "t": "pass"
     },
     {
-      "caption": "两者都活了下来。斗魁现在有5攻，螳螂有4攻。攻击基地不会触发成长。",
+      "caption": "螳螂获得两次永久的+1/+1，现为6攻7血。斗魁直攻基地，自己保持3攻。",
       "player": 1, "t": "pass"
     },
     {
@@ -40,20 +40,20 @@
       "player": 1, "t": "deploy", "picks": [{"hero": 68, "slot": 7}]
     },
     {
-      "caption": "打出月泉洗剑。它能强化任一友方英雄，选择正在冷却的英雄更划算。",
+      "caption": "打出月泉洗剑。把随从放在需要减少冷却的英雄身旁，才能用好蓝援。",
       "player": 0, "t": "play_card", "card": 22
     },
     {
-      "caption": "斗魁获得+2/+2。蓝援让架势的冷却从1降到0，技能重新亮起。",
-      "player": 0, "t": "respond", "chosen": 64
+      "caption": "螳螂获得2点生命上限。蓝援让身旁斗魁的架势从冷却1轮变成可用。",
+      "player": 0, "t": "respond", "chosen": 14
     },
     {
       "caption": "月泉洗剑会交出行动权。对手让过，斗魁有机会再次出招。",
       "player": 1, "t": "pass"
     },
     {
-      "caption": "再花1光晶使用架势。斗魁已达9攻，技能重新进入2轮冷却。",
-      "player": 0, "t": "use_skill", "hero": 64
+      "caption": "再花1光晶给螳螂摆好架势。它达到8攻，斗魁重新进入2轮冷却。",
+      "player": 0, "t": "use_skill", "hero": 64, "chosen": 14
     },
     {
       "caption": "迅捷打出星轨交汇，抽1张牌。红援使己方在场英雄的冷却各减1轮。",

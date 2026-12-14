@@ -80,7 +80,7 @@ public partial class Front
         {
             string faction = Factions[i];
             Rect2 tab = edit ? new(326 + i * 300, 135, 288, 52) : new(60 + i * 344, 135, 320, 52);
-            Button(tab, FactionNames[i], () => SelectFaction(faction), faction == hero.Faction);
+            Button(tab, FactionNames[i], () => SelectFaction(faction), faction == hero.Faction, size: 20);
         }
         int column = 0;
         foreach (var profile in _library.Heroes.Values.Where(p => p.Hero.Faction == hero.Faction))

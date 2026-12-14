@@ -208,10 +208,8 @@ public sealed partial class GameMatch
         {
             var player = Players[seat];
             player.Shifted = false;
-            int gained = cap - player.Crystals;
-            player.CrystalCap = player.Crystals = cap;
-            if (gained > 0)
-                EventLog.Add(new JsonObject { ["name"] = "crystal_gained", ["player"] = player.BaseId, ["amount"] = gained });
+            player.CrystalCap = cap;
+            RestoreCrystals(seat, cap);
         }
 
         // Draw for both players first, then resolve fatigue in initiative order.
@@ -233,6 +231,17 @@ public sealed partial class GameMatch
         for (int seat = 0; seat < 2; seat++) Deployed[seat] = Deployment(seat).Length == 0;
         Phase = Deployed.All(done => done) ? "actions" : "deploy";
         Effects.Event(this, "round_began");
+    }
+
+    internal void RestoreCrystals(int seat, int amount, int? source = null)
+    {
+        var player = Players[seat];
+        int gained = Math.Min(amount, player.CrystalCap - player.Crystals);
+        if (gained <= 0) return;
+        player.Crystals += gained;
+        var entry = new JsonObject { ["name"] = "crystal_gained", ["player"] = player.BaseId, ["amount"] = gained };
+        if (source != null) entry["source"] = source;
+        EventLog.Add(entry);
     }
 
     // The fountain starts in deck order. Fallen heroes rejoin at the back.

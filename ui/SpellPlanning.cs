@@ -11,17 +11,9 @@ public partial class Front
         var card = Face(id);
         if (!card.Spell) return null;
         var script = GameMatch.Cards.GetProperty(card.Id).GetProperty("script");
-        bool targeted = script.TryGetProperty("target", out var domain);
+        bool targeted = script.TryGetProperty("target", out _);
         if (!targeted && !script.TryGetProperty("chooseOne", out _)) return null;
-        var trial = GameMatch.Trial(View, id, 0)!;
-        if (trial.PendingInput != null) return trial.PendingInput;
-        // An effect on an entire row needs confirmation, not a rules-level response.
-        int owner = domain.GetProperty("side").ValueEquals("friendly") ? Seat : 1 - Seat;
-        return new()
-        {
-            ["player"] = Seat, ["source"] = id, ["kind"] = "group",
-            ["options"] = View["zones"]![$"p{owner}:board"]!.DeepClone()
-        };
+        return GameMatch.SpellPrompt(View, id);
     }
 
     private sealed record PlannedSpell(int Seat, int Source, int Sequence, JsonNode Choice, JsonNode? Second);

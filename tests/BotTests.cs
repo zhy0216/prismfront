@@ -49,13 +49,13 @@ internal static class BotTests
         Check(partial.Count == 2 && partial.Any(p => (int)p!["hero"]! == 64 && (int)p["slot"]! == 5) &&
             partial.Any(p => (int)p!["hero"]! == 63 && (int)p["slot"]! != 5), "fill around a retained second hero");
 
-        game = Position("R09", "G04");
+        game = Position("R22", "G04");
         int enemyBase = game.Players[1].BaseId;
-        game.Entities[enemyBase].Damage = game.Entities[enemyBase].Tags["health"] - 6;
+        game.Entities[enemyBase].Damage = game.Entities[enemyBase].Tags["health"] - 1;
         var cast = Choose(game);
         Check((string?)cast["t"] == "play_card" && game.Submit(0, cast).Ok && game.PendingInput != null,
             "prefer immediate lethal");
-        Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0, "target lethal burn");
+        Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0, "target a friendly hero for lethal siege");
 
         game = Position();
         int guard = game.Slots[0][1]!.Value;
@@ -66,18 +66,21 @@ internal static class BotTests
         Check((string?)move["t"] == "shift" && (int)move["unit"]! == guard && (int)move["slot"]! == 2
             && game.Submit(0, move).Ok, "shift to block lethal without hand cards");
 
-        game = Position("R07");
+        game = Position();
+        var pupil = game.Create(0, "PF1_G03", "hand");
+        game.Move(pupil.Id, "board", 2);
         foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
         var growth = Choose(game);
         Check((string?)growth["t"] == "use_skill" && (int)growth["hero"]! == 64,
-            "strengthen the adjacent khan with the sage's skill");
+            "strengthen the adjacent minion with the sage's skill");
         Check(game.Submit(0, growth).Ok && game.Submit(1, new() { ["t"] = "pass" }).Ok,
             "opponent passes after the sage's skill");
-        Check((string?)Choose(game)["t"] == "pass", "avoid burning friendly units");
+        Check((string?)Choose(game)["t"] == "pass", "end a winning round after empowering minions");
 
-        game = Position("G11");
+        game = Position("R11");
         int attacker = game.Slots[0][0]!.Value;
         int enemy = game.Slots[1][0]!.Value;
+        game.Move(67, "fountain");
         game.Entities[enemy].BaseFlags.Add("stunned");
         game.Effects.Refresh(game);
         var duel = game.Zones["p0:hand"].Single();
@@ -87,26 +90,50 @@ internal static class BotTests
             && game.Entities[enemy].Slot == null && game.Entities[attacker].Damage == 0,
             "duel removes a stunned threat without taking a return hit");
 
-        game = Position("R15");
+        game = Position("B33");
+        game.Move(65, "board", 4);
         foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
         var tortoise = game.Create(1, "PF1_G13", "hand");
         game.Move(tortoise.Id, "board", 6);
-        tortoise.Damage = 2;
+        tortoise.Damage = 4;
         Check(game.Submit(0, Choose(game)).Ok && game.PendingInput != null &&
             game.Submit(0, Choose(game)).Ok && tortoise.Slot == null && tortoise.ArmorLeft == 3,
             "piercing can remove an armored unit");
 
         game = Position("G17");
+        game.Move(66, "board", 5);
         Check(game.Submit(0, Choose(game)).Ok && game.Zones["p0:board"].Count(id =>
             game.Entities[id].CardId == "PF1_WOLF") == 2, "summon into open lanes");
 
+        game = Position("B10", "B20", "R11");
+        game.Move(63, "fountain");
+        game.Move(64, "fountain");
+        game.Move(65, "board", 4);
+        game.Entities[65].SkillCooldown = 1;
+        game.Players[0].Crystals = 2;
+        var view = game.View(0);
+        var tide = game.Zones["p0:hand"][0];
+        var trial = GameMatch.Trial(view, tide)!;
+        Check(!trial.UnlocksAction(view, 0), "a refill cannot supply a missing color or a silenced target");
+        game.Create(0, "PF1_B05", "hand");
+        view = game.View(0);
+        trial = GameMatch.Trial(view, tide)!;
+        Check(trial.UnlocksAction(view, 0) && trial.UnlocksAction(view, 0) && JsonNode.DeepEquals(view, game.View(0)),
+            "rechecking affordable actions only reads the known hand");
+        var refill = Choose(game);
+        Check((string?)refill["t"] == "play_card" && game.Entities[(int)refill["card"]!].CardId == "PF1_B10" &&
+            game.Submit(0, refill).Ok && game.Players[0].Crystals == 4 && game.Priority == 0 &&
+            (string?)Choose(game)["t"] == "play_card", "refill for a newly affordable removal spell");
+
         game = Position("B15");
+        foreach (int id in game.Zones["p1:board"]) game.Entities[id].Damage = game.Entities[id].Tags["health"] - 2;
+        game.Entities[63].SkillCooldown = 1;
         game.Move(65, "board", 4);
         Check(game.Submit(0, Choose(game)).Ok && (string?)game.PendingInput?["kind"] == "choose_one" &&
-            (string?)Choose(game)["chosen"] == "guard", "choose armor to save the exposed red hero");
+            (string?)Choose(game)["chosen"] == "wave", "clear two wounded opponents");
         var branches = Enumerable.Range(1, 12).Select(seed =>
             (string)new MatchBot("random", seed).Choose(game.View(0), game.Legal(0))["chosen"]!).ToHashSet();
-        Check(branches.SetEquals(["draw", "guard"]), "random games exercise both spell branches");
+        Check(branches.SetEquals(["draw", "wave"]), "random games exercise both spell branches");
 
         game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_STAR", "PF1_HERO_SUN", "PF1_HERO_GREEN"));
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");

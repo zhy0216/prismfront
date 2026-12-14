@@ -30,10 +30,10 @@ public static partial class EffectsTests
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "every lesson step is explained and projected for the viewer");
             var battles = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "combat_began")).ToList();
-            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 10,
+            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 7,
                 "demo first combat matches the caption");
             var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
-            Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([2, 5]),
+            Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([1, 3]),
                 "demo shows both overflow numbers");
             var casts = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "skill_used")).ToArray();
             Check(casts.Length == 2 && casts[0].View["entities"]!["68"]!["flags"]!["feeble"] != null &&
@@ -82,11 +82,11 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var guard = Place(game, "R13", 1, 3);
-        Cast(game, "R07", guard.Id);
+        Cast(game, "R35", guard.Id);
         Check(guard.ArmorLeft == 0 && guard.Damage == 1, "first hit uses the two points of armor");
         game.Move(guard.Id, "board", 4);
         game.Effects.Refresh(game);
-        Cast(game, "R07", guard.Id);
+        Cast(game, "R35", guard.Id);
         Check(guard.Damage == 4 && guard.ArmorLeft == 0, "moving and refreshing never refill armor");
         Place(game, "G15", 1, 3);
         Check(guard.ArmorLeft == 1 && guard.Tags["armor"] == 3, "new armor granted on top of spent armor");
@@ -98,7 +98,8 @@ public static partial class EffectsTests
             "silence removes effects and grants but keeps spent printed armor");
 
         var tortoise = Place(game, "G13", 1, 5);
-        Cast(game, "R15", tortoise.Id);
+        Cast(game, "B33", tortoise.Id);
+        Cast(game, "B33", tortoise.Id);
         Check(tortoise.ArmorLeft == 3 && tortoise.Damage == 4, "piercing bypasses but does not spend armor");
         Cast(game, "B14", tortoise.Id);
         Check(tortoise.Slot == null && tortoise.Flags.Contains("stunned") && tortoise.ArmorLeft == 3,
@@ -113,7 +114,9 @@ public static partial class EffectsTests
 
         var ally = Place(game, "G07", 0, 2);
         Cast(game, "G16", ally.Id);
-        Cast(game, "R07", ally.Id);
+        var pierce = game.Create(1, "PF1_B33", "graveyard");
+        game.Effects.Play(game, pierce.Id);
+        game.Effects.Respond(game, ally.Id);
         Check(ally.ArmorLeft == 3 && ally.Flags.Contains("taunt") && !ally.Flags.Contains("divine_shield"),
             "shield breaks before armor");
         var pup = Place(game, "WOLF", 1, 2);
@@ -161,30 +164,30 @@ public static partial class EffectsTests
         var prediction = GameMatch.Predict(game.View(0), choice: guard.Id)!;
         var attackers = prediction.Attacks.Where(a => a.Seat == 0 && a.Slot is >= 3 and <= 5).ToArray();
         Check(attackers.Select(a => a.Direction).SequenceEqual([1, 0, -1]) &&
-            attackers.Select(a => a.Overflow).SequenceEqual([0, 3, 5]), "all three arrows share defender's armor and life");
-        Check(prediction.BaseDamage.SequenceEqual([3, 9]) && prediction.Fallen.Contains(guard.Id),
-            "lethal defender returns damage through feeble and the two opposing rhinos each overflow by one");
+            attackers.Select(a => a.Overflow).SequenceEqual([0, 0, 3]), "all three arrows share defender's armor and life");
+        Check(prediction.BaseDamage.SequenceEqual([1, 3]) && prediction.Fallen.Contains(guard.Id),
+            "the defender returns one overflow damage, neither rhino causes overflow");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = guard.Id });
         Check(GameMatch.Predict(game.View(1))!.Attacks.SequenceEqual(prediction.Attacks), "taunt forecast from both seats");
-        game.Entities[1].Damage = 33;
-        game.Entities[2].Damage = 27;
+        game.Entities[1].Damage = 35;
+        game.Entities[2].Damage = 33;
         Pass(game);
         var hits = Pass(game).Where(e => e!["overflowFrom"] != null).ToArray();
-        Check(game.Winner is "draw" && hits.Length == 5 && guard.Damage == 5, "simultaneous overflow lethal");
-        Check(hits.Where(e => (int)e!["overflowFrom"]! == guard.Id).Sum(e => (int)e!["amount"]!) == 8,
+        Check(game.Winner is "draw" && hits.Length == 2 && guard.Damage == 5, "simultaneous overflow lethal");
+        Check(hits.Where(e => (int)e!["overflowFrom"]! == guard.Id).Sum(e => (int)e!["amount"]!) == 3,
             "overflow is reported exactly once per attacker");
 
         game = new GameMatch();
         var enemy = Place(game, "G01", 1, 1);
         Place(game, "R14", 0, 1);
         Check(enemy.Flags.Contains("feeble"), "breach herald marks its opposite");
-        Cast(game, "R15", enemy.Id);
+        Cast(game, "B09");
         Check(enemy.Slot == null && game.Entities[2].Damage == 0, "spell overkill never spills");
         var pup = Place(game, "WOLF", 1, 2);
         Place(game, "R13", 1, 3);
         var duelist = Place(game, "R12", 0, 3);
         Cast(game, "G11", duelist.Id, pup.Id);
-        Check(game.Entities[2].Damage == 3 && pup.Slot == null, "duel bypasses taunt and still overflows");
+        Check(game.Entities[2].Damage == 1 && pup.Slot == null, "duel bypasses taunt and still overflows");
     }
 
     private static void TauntDoesNotRewriteDirection()
@@ -220,10 +223,16 @@ public static partial class EffectsTests
         Check(pups.All(id => preview.Summons[id].Attack == 3 && game.Entities[id].Tags["atk"] == 3 &&
             game.Entities[id].Flags.Contains("feeble")),
             "summoned wolves gain the adjacent aura and printed feeble");
-        Cast(game, "R16");
-        Check(pups.All(id => game.Entities[id].Tags["atk"] == 5) && game.PendingInput == null, "team buff covers tokens");
+        var hero = game.Entities[63];
+        Cast(game, "R16", hero.Id);
+        Check(pups.All(id => game.Entities[id].Tags["atk"] == 3) && hero.Tags["atk"] == hero.Base["atk"] + 3 &&
+            hero.ArmorLeft == hero.Base["armor"] + 2,
+            "the anthem rewards a hero and leaves tokens unchanged");
         game.Effects.Expire(game, "end_of_round");
-        Check(pups.All(id => game.Entities[id].Tags["atk"] == 3), "team buff expires independently of aura");
+        Check(hero.Tags["atk"] == hero.Base["atk"] && hero.ArmorLeft == hero.Base["armor"], "the anthem expires");
+        Cast(game, "G25");
+        Check(pups.All(id => game.Entities[id].Tags["atk"] == 4) && hero.Tags["atk"] == hero.Base["atk"],
+            "the green group spell grows both tokens and spares the hero");
 
         game = Field(green: true);
         foreach (int i in Enumerable.Range(1, 6)) Place(game, "G13", 0, i);
@@ -257,7 +266,7 @@ public static partial class EffectsTests
         var mother = Place(game, "G14", 0, 4);
         var mage = Place(game, "B12", 1, 1);
         var tortoise = Place(game, "G13", 0, 2);
-        Place(game, "R12", 1, 2);
+        Place(game, "HERO_RED", 1, 2);
         game.EventLog.Clear();
         var prediction = GameMatch.Predict(game.View(0))!;
         int wolf = prediction.Summons.Single().Key;
@@ -291,11 +300,11 @@ public static partial class EffectsTests
 
     private static void DividedTidesBranches()
     {
-        foreach (string branch in new[] { "draw", "guard" })
+        foreach (string branch in new[] { "draw", "wave" })
         {
             var game = Field();
             int before = game.Zones["p0:hand"].Count;
-            var armor = game.Zones["p0:board"].ToDictionary(id => id, id => game.Entities[id].ArmorLeft);
+            var blocker = Place(game, "R01", 1, 3);
             Play(game, "B15");
             Check(game.View(1)["pendingInput"]!["options"]!.AsArray().All(o => o == null), "branch list stays private");
             Check(game.Submit(0, new() { ["t"] = "respond", ["chosen"] = "right" }).Reason == "invalid_choice",
@@ -303,10 +312,12 @@ public static partial class EffectsTests
             var preview = GameMatch.Predict(game.View(0), choice: branch)!;
             Step(game, 0, new() { ["t"] = "respond", ["chosen"] = branch });
             Check(game.Zones["p0:hand"].Count == before + (branch == "draw" ? 2 : 0) &&
-                armor.All(unit => game.Entities[unit.Key].ArmorLeft == unit.Value + (branch == "guard" ? 2 : 0)),
+                (blocker.Slot == null) == (branch == "wave") && game.Entities[63].Damage == 0,
                 "resolve only the chosen spell branch");
-            Check(preview.Fallen.SetEquals(GameMatch.Predict(game.View(0))!.Fallen) &&
-                preview.Fallen.Contains(game.Slots[0][0]!.Value) == (branch == "draw"), "branch changes predicted casualties");
+            var remaining = GameMatch.Predict(game.View(0))!;
+            Check(preview.Fallen.Contains(blocker.Id) == (branch == "wave") &&
+                preview.Fallen.Where(id => id != blocker.Id).ToHashSet().SetEquals(remaining.Fallen) &&
+                preview.Attacks.SequenceEqual(remaining.Attacks), "branch predicts both spell and combat casualties");
         }
     }
 }

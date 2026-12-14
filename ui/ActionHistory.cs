@@ -75,6 +75,12 @@ public partial class Front
                     var card = _library.Get((string)e["cardId"]!);
                     if (card.Spell) Add(card, "施放" + card.Name, card.Text);
                     break;
+                case "crystal_gained" when e["source"] != null:
+                    var source = Face((int)e["source"]!);
+                    int refill = _history.FindLastIndex(item => item.Card == source);
+                    if (refill >= 0)
+                        _history[refill] = _history[refill] with { Title = $"{_history[refill].Title} · 回{e["amount"]}光晶" };
+                    break;
                 case "support_activated":
                     // A token summoned by the card may already follow it in the log.
                     var aided = Face((int)e["source"]!);

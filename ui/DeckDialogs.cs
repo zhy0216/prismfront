@@ -16,6 +16,9 @@ public partial class Front
     private string _deckError = "";
     private SavedDeck CurrentDeck => _decks[_deckIndex];
     private bool IsPreset => _deckIndex < Presets.Length;
+    // A saved deck can predate a preset with the same display name.
+    private string? SavedSourceName => _sourceDeck is { } source && !_decks.Take(Presets.Length).Contains(source)
+        ? source.Name : null;
 
     private LineEdit TextField(Rect2 box, string placeholder, int limit)
     {
@@ -117,20 +120,20 @@ public partial class Front
     private void OpenDeckName()
     {
         if (!_composition.Ready) return;
-        _deckName.Text = _sourceDeck != null && !DeckNames.Contains(_sourceDeck.Name) ? _sourceDeck.Name : "";
+        _deckName.Text = SavedSourceName ?? "";
         ShowDeckDialog(DeckDialog.Name);
     }
 
     private void SaveDeck()
     {
         string name = _deckName.Text.Trim();
-        if (name.Length == 0 || DeckNames.Contains(name))
+        int existing = _decks.FindIndex(Presets.Length, d => d.Name == name);
+        if (name.Length == 0 || (DeckNames.Contains(name) && (existing < 0 || SavedSourceName != name)))
         {
             _deckError = name.Length == 0 ? "请输入牌组名称" : "此名称已用于预构筑，请换一个名称";
             return;
         }
         var deck = new SavedDeck(name, _composition.Build());
-        int existing = _decks.FindIndex(d => d.Name == name);
         if (existing >= 0) ConfirmDeckAction($"覆盖牌组「{name}」？", "确认覆盖", Save);
         else Save();
 
@@ -167,7 +170,7 @@ public partial class Front
                 if (_deckIndex == index) _deckIndex = 0;
                 else if (_deckIndex > index) _deckIndex--;
                 _decks.RemoveAt(index);
-                if (_sourceDeck?.Name == name) _sourceDeck = null;
+                if (SavedSourceName == name) _sourceDeck = null;
                 if (_deckPage > 0 && _deckPage * DecksPerPage >= _decks.Count - Presets.Length) _deckPage--;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -209,10 +212,16 @@ public partial class Front
 
     private void DeckList()
     {
-        Panel(new(348, 80, 904, 740), Ink, Gold, 24, 2);
-        Text("载入牌组", 800, 140, 36, Ivory);
-        Rule(800, 191, 389);
-        for (int i = 0; i < Presets.Length; i++)
+        Panel(new(348, 52, 904, 768), Ink, Gold, 24, 2);
+        Text("载入牌组", 800, 103, 36, Ivory);
+        for (int i = 0; i < Factions.Length; i++)
+        {
+            int index = GameMatch.MixedPresets.Length + i;
+            var box = new Rect2(380 + i * 284, 150, 272, 57);
+            Button(box, $"{DeckNames[index]} · {DeckNotes[index]}", () => ChooseDeck(index), index == _deckIndex, size: 21);
+            Diamond(new(box.Position.X + 28, box.GetCenter().Y), 7, Card.FactionTint(Factions[i]), Ivory, 1);
+        }
+        for (int i = 0; i < GameMatch.MixedPresets.Length; i++)
         {
             int index = i;
             Button(new(380 + i * 170, 223, 160, 54), $"{DeckNames[i]} · {DeckNotes[i]}", () => ChooseDeck(index),

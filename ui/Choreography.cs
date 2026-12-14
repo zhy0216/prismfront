@@ -144,6 +144,9 @@ public partial class Front
                     reveal = impact = .14f;
                     break;
                 case "skill_triggered":
+                    // A spell can move a unit before a passive such as Embers fires.
+                    if (strike == 0 && _cues.FindLast(c => c.Kind == "unit_moved") is { } movement)
+                        impact = Math.Max(impact, movement.End);
                     // Simultaneous hits can invoke the same passive several times.
                     float begin = Math.Max(afterCombat, Math.Max(impact, reveal));
                     if (!_cues.Any(c => c.Kind == kind && c.Source == source && c.End > begin))

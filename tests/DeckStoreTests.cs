@@ -42,11 +42,11 @@ internal static class DeckStoreTests
 
             // A 3/1 split is legal even in files from an older release. Four is not.
             var legacy = (string[])cards.Clone();
-            legacy[2] = legacy[0];
+            legacy[2] = "PF1_R11";
             File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy }));
             Check(store.Load(out skipped).Single(d => d.Name == first.Name).Cards.SequenceEqual(legacy) && skipped == 0,
                 "read an existing split without redistributing it");
-            legacy[3] = legacy[0];
+            legacy[3] = "PF1_R11";
             string legacyFile = System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy });
             File.WriteAllText(path, legacyFile);
             Check(store.Load(out skipped).Single().Name == second.Name && skipped == 1, "skip incompatible deck");

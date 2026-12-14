@@ -55,17 +55,29 @@ public partial class Front
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
-        if (source.Id == "PF1_B01") return second ? "选择另一名友军交换位置" : "选择第一名友军";
-        if (source.Id == "PF1_G11") return second ? "选择与之互击的敌军" : "选择发起决斗的友军";
+        if (source.Id is "PF1_B01" or "PF1_B27") return second ? "选择另一名友军交换位置" : "选择第一名友军";
+        if (source.Id == "PF1_G11") return second ? "选择与之互击的敌军" : "选择发起决斗的随从";
+        if (source.Id == "PF1_R11") return second ? "选择与之互击的敌军" : "选择发起决斗的英雄";
+        if (source.Id == "PF1_R09") return second ? "选择要攻击的敌军" : "选择突袭的英雄";
         if ((string?)prompt["kind"] == "choose_one") return "选择效果";
         var targets = prompt["options"]!.AsArray().Select(o => Entity((int)o!)).ToArray();
         bool allies = targets.Any(e => (int)e["owner"]! == Seat);
         bool enemies = targets.Any(e => (int)e["owner"]! != Seat);
-        if (GroupSpell) return allies ? "强化全体友军" : "攻击全体敌军";
+        if (GroupSpell) return source.Id switch
+        {
+            "PF1_G25" or "PF1_G33" => "强化己方全体随从",
+            "PF1_B20" => "消灭已沉默的敌军",
+            "PF1_G35" => "治疗全体友军",
+            _ => allies ? "强化全体友军" : "攻击全体敌军"
+        };
         if (targets.Any(e => e["slot"] == null)) return "选择单位或基地";
         if (allies && enemies) return "选择一名单位";
         if (source.Id == "PF1_HERO_SPRING") return "选择受伤友军";
-        if (source.Id == "PF1_HERO_RED") return "选择正面有敌军的随从";
+        if (source.Id == "PF1_HERO_RED") return "选择正面有敌军的英雄";
+        var script = GameMatch.Cards.GetProperty(source.Id).GetProperty("script");
+        if (source.Hero) script = script.GetProperty("active");
+        if (allies && script.TryGetProperty("target", out var domain) && domain.TryGetProperty("kind", out var kind))
+            return kind.ValueEquals("hero") ? "选择一名友方英雄" : "选择一名友方随从";
         return allies ? "选择一名友军" : "选择一名敌军";
     }
 
@@ -293,7 +305,8 @@ public partial class Front
         }
         if (!ench.TryGetProperty("mods", out var mods)) return "圣盾";
         if (mods.TryGetProperty("direction", out var direction)) return direction.GetInt32() < 0 ? "左斜攻" : "右斜攻";
-        if (mods.TryGetProperty("armor", out var armor)) return $"+{armor} 护甲";
+        if (mods.TryGetProperty("armor", out var armor))
+            return mods.TryGetProperty("atk", out var attack) ? $"+{attack}攻 +{armor}甲" : $"+{armor} 护甲";
         if (!mods.TryGetProperty("atk", out var atk)) return $"+{mods.GetProperty("health")} 上限";
         return mods.TryGetProperty("health", out var hp) ? $"+{atk}/+{hp}" : $"+{atk} 攻击";
     }
