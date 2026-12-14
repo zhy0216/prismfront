@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070e19">
+  <title>棱镜前线 · Prismfront | 九格策略卡牌游戏</title>
+  <meta name="description" content="在《棱镜前线》中挑选三位承光者，构筑专属牌组，在九格战线上与对手交锋。浏览英雄与招牌卡，观看实机对战，或直接在浏览器中开局。">
+  <meta property="og:title" content="棱镜前线 · Prismfront">
+  <meta property="og:description" content="三位英雄，九格战线。在浏览器中展开一场策略卡牌对决。">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:image" content="images/queen.webp">
+  <link rel="icon" href="prism.svg" type="image/svg+xml">
+  <link rel="preload" href="heading.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="prism" viewBox="0 0 60 64">
+      <g stroke="currentColor" fill="none">
+        <circle cx="30" cy="32" r="21"/>
+        <path d="M30 2 48 31 30 62 12 31Z" stroke-width="1.5"/>
+        <path d="M30 11 42 31 30 53 18 31Z M30 11V53 M18 31 30 25 42 31 30 38Z"/>
+        <path fill="currentColor" d="M30 19 32 29 57 31 32 33 30 44 28 33 3 31 28 29Z"/>
+        <path d="M30 8 16 31 30 24Z M30 56 44 31 30 39Z" fill="currentColor" opacity=".55"/>
+      </g>
+    </symbol>
+    <symbol id="play" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M6 3.6a.8.8 0 0 1 1.2-.7l14 8.4a.8.8 0 0 1 0 1.4l-14 8.4a.8.8 0 0 1-1.2-.7z"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M3 12H21M14 5 21 12 14 19" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="spark" viewBox="0 0 24 24">
+      <path d="M12 0 15 9 24 12 15 15 12 24 9 15 0 12 9 9Z" fill="currentColor"/>
+    </symbol>
+  </svg>
+  <header>
+    <a href="#home" class="brand" title="返回首页">
+      <svg aria-hidden="true"><use href="#prism"/></svg>
+      <span>棱镜前线<small lang="en">PRISMFRONT</small></span>
+    </a>
+    <nav aria-label="主导航" id="navigation">
+      <a href="#home" aria-current="location">首页</a>
+      <a href="#guide">游戏玩法</a>
+      <a href="#heroes">英雄图鉴</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <div class="tools">
+      <button class="music" type="button" aria-label="背景音乐" aria-pressed="false" title="播放背景音乐">
+        <span></span><span></span><span></span><span></span><span></span>
+      </button>
+      <a href="play/" class="enter">进入游戏<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      <button class="menu" type="button" aria-label="导航菜单" aria-controls="navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+  <main>
+    <section id="home" class="hero" aria-label="棱镜前线">
+      <div class="scene" aria-hidden="true">
+        <div class="panorama">
+          <img class="backdrop active" src="images/queen.webp" alt="" fetchpriority="high">
+          <img class="backdrop" src="images/khan.webp" alt="" fetchpriority="low">
+          <img class="backdrop" src="images/sage.webp" alt="" fetchpriority="low">
+          <div class="glint"></div>
+        </div>
+        <div class="motes"></div>
+      </div>
+      <div class="intro">
+        <h1>
+          <img src="images/title.webp" width="1200" height="400" alt="棱镜前线" fetchpriority="high">
+          <span class="ornament" lang="en">PRISMFRONT</span>
+        </h1>
+        <p>九格战线上的双人策略卡牌游戏</p>
+        <div class="actions">
+          <a class="start" href="play/"><span>开始游戏</span></a>
+          <button class="watch" type="button" aria-haspopup="dialog">
+            <span><svg aria-hidden="true"><use href="#play"/></svg></span>实机演示
+          </button>
+        </div>
+      </div>
+      <div class="featured">
+        <a class="hero-name" href="#heroes" aria-live="polite" title="查看英雄图鉴">
+          <strong>霜潮女王</strong><span>折光学府</span>
+        </a>
+        <div class="portraits" role="group" aria-label="切换主视觉">
+          <button type="button" data-hero="FROST" aria-label="霜潮女王" aria-pressed="true"><span></span></button>
+          <button type="button" data-hero="RED" aria-label="燎火汗王" aria-pressed="false"><span></span></button>
+          <button type="button" data-hero="GREEN" aria-label="翠冠贤者" aria-pressed="false"><span></span></button>
+        </div>
+      </div>
+      <a class="scroll" href="#guide">
+        向下探索
+        <svg viewBox="0 0 36 28" aria-hidden="true">
+          <path d="m1 8 17 13L35 8M9 6l9 8 9-8M13 21l5 5 5-5" stroke="currentColor" fill="none"/>
+          <path d="m18 0 3 5-3 5-3-5z" fill="currentColor"/>
+        </svg>
+      </a>
+    </section>
+
+    <section id="guide" class="chapter" aria-labelledby="guide-title">
+      <div class="wrap">
+        <h2 id="guide-title"><span class="ornament" lang="en">GAMEPLAY</span>游戏玩法</h2>
+        <div class="lesson">
+          <button class="screenshot" type="button" aria-label="放大实机截图" aria-haspopup="dialog">
+            <img width="1280" height="720" src="images/twilight-forecast.webp" alt="战斗预判中，箭头指向将被攻击的单位和基地" loading="lazy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/>
+            </svg>
+          </button>
+          <div class="steps">
+            <details name="guide" data-shot="twilight-forecast" data-alt="战斗预判中，箭头指向将被攻击的单位和基地" open>
+              <summary><span>01</span>九格对峙</summary>
+              <p>正面无人防守，就能直攻基地。花 1 颗光晶调遣友军，补上空位，或绕开对手的防线。先打掉敌方基地的 36 点生命即可获胜。</p>
+            </details>
+            <details name="guide" data-shot="deck-editor" data-alt="编辑牌组时为三位英雄各选十张专属卡">
+              <summary><span>02</span>三色构筑</summary>
+              <p>任选三位不同的英雄，每人带上 10 张专属卡。只要有一位同色英雄留在场上，手里这个颜色的牌就都能用。</p>
+            </details>
+            <details name="guide" data-shot="deploy-filled" data-alt="首轮秘密部署两名英雄，双方确认后同时揭示站位">
+              <summary><span>03</span>先手之争</summary>
+              <p>首轮暗中部署两名英雄，第二轮再派出第三名。双方轮流行动，连续让过后同时出击。先让过的人，下一轮先行动。</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="heroes" class="chapter" aria-labelledby="heroes-title">
+      <div class="wrap">
+        <h2 id="heroes-title"><span class="ornament" lang="en">LIGHTBEARERS</span>英雄图鉴</h2>
+        <div class="factions" role="group" aria-label="选择英雄阵营">
+          <button type="button" data-faction="blue" aria-pressed="true">折光学府</button>
+          <button type="button" data-faction="red" aria-pressed="false">燎火汗庭</button>
+          <button type="button" data-faction="green" aria-pressed="false">翠冠议会</button>
+        </div>
+        <div class="roster" role="group" aria-label="选择英雄"></div>
+        <div class="profile" aria-live="polite">
+          <div class="halo" aria-hidden="true">
+            <div class="painting"></div>
+            <svg><use href="#spark"/></svg>
+          </div>
+          <div class="bio">
+            <div class="identity"><h3></h3><span></span></div>
+            <p class="stats"></p>
+            <dl></dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="chapter" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div>
+          <h2 id="faq-title"><span class="ornament" lang="en">FAQ</span>常见问题</h2>
+          <details open>
+            <summary>需要下载客户端吗？</summary>
+            <p>点击「开始游戏」即可游玩。请使用支持 WebGL 2 和 WebAssembly 的新版浏览器，手机上推荐横屏。</p>
+          </details>
+          <details>
+            <summary>第一次玩，从哪里开始？</summary>
+            <p>在游戏主菜单选择「人机对战」，就能用默认的疾袭牌组开局。部署时可以点「自动补齐」，出牌前打开「战斗预判」，看看哪些单位能打到基地。</p>
+          </details>
+          <details>
+            <summary>能和朋友一起玩吗？</summary>
+            <p>共用一台设备时，选择「同屏双人」轮流操作。远程对战需要另行搭建排位服务器，两人从「联机对战」连接同一个安全的 WebSocket 地址（wss://），再开始匹配。</p>
+          </details>
+          <details>
+            <summary>牌组和战报保存在哪里？</summary>
+            <p>自定义牌组、最近一局的战报和排位登录凭据都保存在当前浏览器的站点数据中。换设备或浏览器不会自动同步，清除站点数据也会移除存档。</p>
+          </details>
+          <a class="start" href="play/"><span>开始游戏</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span>棱镜前线 <span lang="en">PRISMFRONT</span></span>
+    <a href="#home">返回顶部 <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+  </footer>
+
+  <audio data-src="citadel.mp3" loop preload="none"></audio>
+  <dialog aria-label="实机预览">
+    <button type="button" class="close" aria-label="关闭预览">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 4 16 16M4 20 20 4"/></svg>
+    </button>
+    <video controls playsinline preload="none" data-src="duel.mp4" aria-label="实机演示，翠刃斗魁与星图馆长的两轮连招" hidden></video>
+    <img alt="" hidden>
+    <p hidden>这段演示暂时无法播放。<a href="duel.mp4" download>下载实机演示</a></p>
+  </dialog>
+  <div class="notice" role="status"></div>
+  <script type="application/json" id="hero-data">{{HERO_DATA}}</script>
+</body>
+</html>

@@ -1,20 +1,31 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { heroIds, siteFiles } from './build-site.mjs';
 
 // 2dog 将 .NET 的原生模块改名为 godot.wasm，其他程序集保留启动清单中的文件名。
 function verify(directory) {
   process.chdir(directory);
-  const files = new Set([
-    'index.html', 'prism.svg', 'OFL.txt', 'godot.js', 'godot.audio.worklet.js',
+  const gameFiles = [
+    'index.html', 'godot.js', 'godot.audio.worklet.js',
     'godot.audio.position.worklet.js', 'twodog.sizes.json', 'godot.pck.gz', 'godot.wasm.gz',
     '_framework/dotnet.js', '_framework/dotnet.boot.js', '_framework/Prismfront.wasm.gz',
     '_framework/Prismfront.Web.wasm.gz',
-  ]);
-  if (!readFileSync('index.html', 'utf8').includes('const TWODOG_PCK_GZ = true;'))
+  ];
+  const files = new Set([...siteFiles, ...gameFiles.map(file => 'play/' + file)]);
+  const home = readFileSync('index.html', 'utf8');
+  if (!home.includes('href="play/"')) throw Error('官网缺少游戏入口');
+  const data = home.match(/<script type="application\/json" id="hero-data">([^<]+)<\/script>/)?.[1];
+  const heroes = JSON.parse(data || '{}');
+  for (const id of heroIds) {
+    const hero = heroes[id];
+    if (!hero?.name || !hero.active?.text || !hero.passive?.text || !hero.signature?.text)
+      throw Error('官网英雄数据不完整 ' + id);
+  }
+  if (!readFileSync('play/index.html', 'utf8').includes('const TWODOG_PCK_GZ = true;'))
     throw Error('2dog 未启用 gzip 资源加载');
-  const sizes = JSON.parse(readFileSync('twodog.sizes.json', 'utf8'));
-  const boot = readFileSync('_framework/dotnet.boot.js', 'utf8');
+  const sizes = JSON.parse(readFileSync('play/twodog.sizes.json', 'utf8'));
+  const boot = readFileSync('play/_framework/dotnet.boot.js', 'utf8');
   const json = boot.split('/*json-start*/')[1]?.split('/*json-end*/')[0];
   if (!json) throw Error('无法读取 .NET 启动清单');
   const { resources } = JSON.parse(json);
@@ -22,7 +33,7 @@ function verify(directory) {
   for (const group of Object.values(resources).filter(Array.isArray)) {
     for (const { name, hash } of group) {
       const path = name === 'dotnet.native.wasm' ? 'godot.wasm' : '_framework/' + name;
-      const file = path.endsWith('.js') ? path : path + '.gz';
+      const file = 'play/' + (path.endsWith('.js') ? path : path + '.gz');
       files.add(file);
       if (hash) hashes.set(file, hash);
     }
@@ -33,7 +44,7 @@ function verify(directory) {
   for (const entry of readdirSync('.', { recursive: true })) {
     const file = entry.replaceAll('\\', '/');
     const stat = lstatSync(file);
-    if (file === '_framework' && stat.isDirectory()) continue;
+    if (['images', 'play', 'play/_framework'].includes(file) && stat.isDirectory()) continue;
     if (!files.delete(file) || !stat.isFile() || !stat.size) throw Error('异常文件 ' + file);
     if (stat.size > 25 * 1024 * 1024) throw Error('文件超过 Pages 的 25 MiB 上限 ' + file);
     bytes += stat.size;
@@ -41,7 +52,7 @@ function verify(directory) {
     let data;
     try { data = gunzipSync(readFileSync(file)); }
     catch { throw Error('无法解压 ' + file); }
-    if (file.startsWith('godot.') && sizes[file.slice(0, -3)] !== data.length)
+    if (file.startsWith('play/godot.') && sizes[file.slice('play/'.length, -3)] !== data.length)
       throw Error('解压大小与 2dog 清单不符 ' + file);
     if (hashes.has(file) && hashes.get(file) !== 'sha256-' + createHash('sha256').update(data).digest('base64'))
       throw Error('内容与 .NET 启动清单不符 ' + file);

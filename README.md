@@ -53,7 +53,9 @@ godot --headless --import
 godot
 ```
 
-### 网页版与 Cloudflare Pages
+### 官网、网页版与 Cloudflare Pages
+
+官网和游戏共用一份静态发布包。根目录是[官网](web/site)，支持切换三幅主视觉、观看实机演示、放大玩法截图和查看 15 位英雄的技能与招牌卡。首页按需播放音乐和视频，点击「开始游戏」后才从 `/play/` 加载游戏。可直接收藏 `/play/` 跳过首页。
 
 网页版使用 [2dog 4.7.2.225](https://2dog.dev/hosts/web) 运行同一套 Godot 场景和 C# 代码。准备 Bash、.NET 10 SDK、Python 3、Node.js 22 或更高版本和 Godot 4.7.2 .NET。可用 `GODOT_BIN` 指定 Godot 可执行文件。脚本会在临时副本中压缩贴图并生成单线程 WebAssembly 包，不会改动桌面版资源。首次使用先安装 `wasm-tools`。
 
@@ -63,7 +65,17 @@ dotnet workload install wasm-tools
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web
 ```
 
-用支持 WebGL 2、WebAssembly 和 gzip 解压的新版浏览器打开 [本地游戏](http://127.0.0.1:8080/)。请通过 localhost、127.0.0.1 或 HTTPS 访问。游戏会自行解压 `.gz` 文件，静态服务器应原样返回这些文件。构建日志在 `build/web-publish.log`。
+打开[本地官网](http://127.0.0.1:8080/)或[直接进入游戏](http://127.0.0.1:8080/play/)。请使用支持 WebGL 2、WebAssembly 和 gzip 解压的新版浏览器，通过 localhost、127.0.0.1 或 HTTPS 访问。游戏会自行解压 `.gz` 文件，静态服务器应原样返回这些文件。构建日志在 `build/web-publish.log`。
+
+只改官网时，在首次完整构建后运行 `node scripts/build-site.mjs build/web` 即可更新页面，保留已有的 `play/`。英雄数据从卡表和牌文生成，改动游戏或卡表后请重新完整构建。插画、截图、音乐和字体来源见[官网美术](docs/官网美术.md)。
+
+可在静态服务器运行时另开终端，用 [Playwright 测试](tests/web.cjs)检查媒体播放、英雄图鉴、手机布局及从首页启动游戏的流程。
+
+```sh
+npm install --prefix build/browser-tests --no-save @playwright/test
+build/browser-tests/node_modules/.bin/playwright install chromium
+NODE_PATH="$PWD/build/browser-tests/node_modules" node tests/web.cjs http://127.0.0.1:8080/
+```
 
 脚本在构建后和单独发布前会按 2dog 和 .NET 的清单校验资源，检查每个文件是否符合 Pages 的 25 MiB 上限。发布时优先用已安装的 `wrangler`，找不到时通过 `npx` 调用 Wrangler 4。第一次发布会创建名为 `prismfront` 的 Pages 项目，生产分支为 `main`。
 
@@ -75,7 +87,7 @@ npx wrangler@4 login --device
 
 可通过 `CLOUDFLARE_PAGES_PROJECT_NAME` 指定项目，用 `CLOUDFLARE_PAGES_BRANCH` 指定预览分支。无人值守发布可设置 `CLOUDFLARE_ACCOUNT_ID` 和有 Pages 编辑权限的 `CLOUDFLARE_API_TOKEN`。只在本机环境或密钥管理器中配置，切勿提交令牌。
 
-Pages 只托管游戏客户端。人机、同屏双人、牌组编辑和回放均可在浏览器中运行。牌组、战报和排位凭据保存在当前站点的浏览器数据中，清除站点数据也会清除这些存档。网页版不提供 ENet 局域网房间。排位需要[另行启动服务器](docs/联机与模拟.md#排位服务器)，在公网网页中填写 `wss://` 地址。
+Pages 托管官网和游戏客户端。人机、同屏双人、牌组编辑和回放均可在浏览器中运行。牌组、战报和排位凭据保存在当前站点的浏览器数据中，清除站点数据也会清除这些存档。网页版不提供 ENet 局域网房间。排位需要[另行启动服务器](docs/联机与模拟.md#排位服务器)，在公网网页中填写 `wss://` 地址。
 
 ### 操作
 

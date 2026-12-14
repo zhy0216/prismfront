@@ -10,7 +10,7 @@ usage() {
     cat <<'EOF'
 用法  scripts/deploy-web.sh [--build-only | --deploy-only]
 
-  默认构建游戏并发布到 Cloudflare Pages，首次发布自动创建项目。
+  默认构建官网和游戏并发布到 Cloudflare Pages，首次发布自动创建项目。
   --build-only   只构建并检查 build/web，无需 Cloudflare 账号
   --deploy-only  检查并上传已有的 build/web，跳过重新构建
 
@@ -45,7 +45,6 @@ if [[ "${1:-}" != --deploy-only ]]; then
         export_presets.cfg Prismfront.csproj Prismfront.sln web/global.json "$work/"
     mkdir "$work/web"
     cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
-    cp assets/prism.svg "$work/web/wwwroot/"
     for texture in assets/*.png.import assets/cards/*.png.import; do
         sed -e 's|^compress/mode=0$|compress/mode=1|' \
             -e 's|^compress/lossy_quality=.*$|compress/lossy_quality=0.88|' "$texture" > "$work/$texture"
@@ -68,14 +67,14 @@ if [[ "${1:-}" != --deploy-only ]]; then
     # 只发布浏览器需要的文件，排除构建标记、运行配置和重复的压缩副本。
     app="$work/web/AppBundle"
     bundle="$work/public"
-    mkdir -p "$bundle/_framework"
-    cp "$app"/{index.html,prism.svg,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/"
-    cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/_framework/"
-    cp assets/fonts/OFL.txt "$bundle/"
+    node scripts/build-site.mjs "$bundle"
+    mkdir -p "$bundle/play/_framework"
+    cp "$app"/{index.html,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
+    cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/play/_framework/"
     check_bundle "$bundle"
     if [[ -e "$output" ]]; then mv "$output" "$work/previous"; fi
     mv "$bundle" "$output"
-    printf '网页版已生成  %s\n' "$output"
+    printf '官网和网页版游戏已生成  %s\n' "$output"
     [[ "${1:-}" != --build-only ]] || exit 0
 else
     check_bundle "$output"

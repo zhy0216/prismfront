@@ -1,0 +1,104 @@
+// Run against the static output of scripts/deploy-web.sh --build-only.
+const assert = require('node:assert/strict');
+const { chromium, expect } = require('@playwright/test');
+const { cards } = require('../data/cards.json');
+const descriptions = require('../data/descriptions.json');
+
+const root = new URL(process.argv[2] || 'http://127.0.0.1:8080/');
+
+async function testSite(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  const errors = [];
+  const requests = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => requests.push(request.url()));
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+  });
+  await page.goto(root.href);
+  assert.equal(requests.some(url => /\/play\/|\.mp[34]$|\.wasm|\.pck/.test(url)), false,
+    '首页不应预加载游戏、音乐或视频');
+  const find = selector => page.locator(selector);
+
+  await find('.music').click();
+  await expect(find('.music')).toHaveAttribute('aria-pressed', 'true');
+  await find('.watch').click();
+  await page.waitForFunction(() => document.querySelector('video').currentTime > 0);
+  await expect(find('audio')).toHaveJSProperty('paused', true);
+  await page.keyboard.press('Escape');
+  await expect(find('video')).toHaveJSProperty('paused', true);
+  await expect(find('audio')).toHaveJSProperty('paused', false);
+  await find('.music').click();
+
+  await find('.portraits button').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(find('.hero-name strong')).toHaveText('燎火汗王');
+  await find('.hero-name').click();
+  await expect(find('.identity h3')).toHaveText('燎火汗王');
+  const ids = new Set();
+  for (const button of await find('.factions button').all()) {
+    await button.click();
+    for (const hero of await find('.roster button').all()) {
+      await hero.click();
+      const id = 'PF1_HERO_' + await hero.getAttribute('data-id');
+      ids.add(id);
+      const { data, script } = cards[id];
+      await expect(find('.identity h3')).toHaveText(data.name.zh);
+      await expect(find('.bio')).toContainText(script.active.text);
+      await expect(find('.bio')).toContainText(script.passive.text);
+      await expect(find('.bio')).toContainText(cards[data.signature].data.name.zh);
+      await expect(find('.bio')).toContainText(descriptions[data.signature]);
+    }
+  }
+  assert.deepEqual(ids, new Set(Object.keys(cards).filter(id => cards[id].data.kind === 'hero')));
+
+  await find('nav a[href="#guide"]').click();
+  for (const step of await find('.steps details').all()) {
+    if (!await step.evaluate(element => element.open)) await step.locator('summary').click();
+    const path = 'images/' + await step.getAttribute('data-shot') + '.webp';
+    await expect(find('.screenshot img')).toHaveAttribute('src', path);
+    await find('.screenshot').click();
+    await expect(find('dialog img')).toHaveAttribute('src', new URL(path, root).href);
+    await find('dialog img').evaluate(image => image.decode());
+    await find('.close').click();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await find('.menu').click();
+  await find('nav a[href="#faq"]').click();
+  await expect(find('nav')).toBeHidden();
+  await find('#faq summary').last().click();
+  await expect(find('#faq details p').last()).toBeVisible();
+  await find('footer a').click();
+  for (const [width, height] of [[320, 480], [390, 844], [768, 1024], [844, 390], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(await page.evaluate(() => {
+      const intro = document.querySelector('.intro').getBoundingClientRect();
+      const picker = document.querySelector('.featured').getBoundingClientRect();
+      return document.documentElement.scrollWidth <= innerWidth && picker.bottom <= innerHeight &&
+        (intro.bottom <= picker.top || intro.right <= picker.left);
+    }), '首页布局溢出或遮挡 ' + width + '×' + height);
+  }
+
+  await page.addInitScript(() => {
+    window.addEventListener('2dog:frame', event => { window.framesDrawn = event.detail; });
+  });
+  await find('.intro .start').click();
+  await page.waitForURL(new URL('play/', root).href);
+  await page.waitForFunction(() => window.framesDrawn >= 2, null, { timeout: 90000 });
+  await expect(find('#canvas')).toBeVisible();
+  await expect(find('#boot')).toHaveCount(0);
+  await page.goBack();
+  await expect(find('.intro .start')).toBeVisible();
+  assert.deepEqual(errors, []);
+  console.log('WEB_TESTS_OK');
+}
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+  try { await testSite(browser); }
+  finally { await browser.close(); }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
