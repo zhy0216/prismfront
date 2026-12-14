@@ -12,3 +12,17 @@ build/
 .DS_Store
 server/storage/
 /storage/
+
+# 本地工具状态、预览和临时文件
+/.omo/
+/output/
+/tmp/
+
+# 旧版 TypeScript 项目的依赖、缓存和生成文件
+node_modules/
+.turbo/
+/apps/*/dist/
+/packages/*/dist/
+/apps/client/src/generated/cards.client.json
+/apps/**/reports/
+/reports/
