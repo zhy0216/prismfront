@@ -21,9 +21,9 @@ public static partial class EffectsTests
         SignatureLesson();
     }
 
-    private static GameMatch SkillField(string lead, string partner = "STAR", int secondSlot = 8)
+    private static GameMatch SkillField(string lead, string partner = "STAR", int secondSlot = 8, string? third = null)
     {
-        string third = new[] { "RED", "GREEN", "STAR" }.First(id => id != lead && id != partner);
+        third ??= new[] { "RED", "GREEN", "STAR" }.First(id => id != lead && id != partner);
         var deck = GameMatch.BuildDeck("PF1_HERO_" + lead, "PF1_HERO_" + partner, "PF1_HERO_" + third);
         var game = new GameMatch(deck: deck, opponentDeck: GameMatch.BuildDeck(
             "PF1_HERO_GREEN", "PF1_HERO_STAR", "PF1_HERO_FALCON"));

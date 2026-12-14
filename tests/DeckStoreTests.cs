@@ -11,6 +11,15 @@ internal static class DeckStoreTests
             string folder = Path.Combine(root.FullName, "decks");
             var store = new DeckStore(folder);
             Check(store.Load(out int skipped).Count == 0 && skipped == 0, "new profile");
+            string[] original = ["R01", "R01", "R02", "R02", "R03", "R03", "R17", "R07", "R17", "R17",
+                "G01", "G01", "G02", "G02", "G04", "G04", "G18", "G09", "G18", "G18",
+                "B01", "B01", "B04", "B04", "B06", "B06", "B01", "B08", "B16", "B16"];
+            var classic = new SavedDeck("旧版疾袭", original.Select(id => "PF1_" + id).ToArray());
+            store.Save(classic, false);
+            var restored = new DeckDraft(store.Load(out skipped).Single().Cards);
+            Check(skipped == 0 && restored.Ready && !restored.Changed && restored.Build().SequenceEqual(classic.Cards) &&
+                restored.Copies("PF1_R26") == 0, "five-kind decks keep their counts and order without automatic upgrades");
+            store.Delete(classic.Name);
             string[] cards = GameMatch.Presets.GetProperty("mixed").EnumerateArray().Select(c => c.GetString()!).ToArray();
             var first = new SavedDeck("../烈火:1", cards);
             var second = new SavedDeck("星光", cards.Reverse().ToArray());
@@ -68,7 +77,7 @@ internal static class DeckStoreTests
             "adding heroes fills all thirty cards");
         Check(draft.ChangeHero(1, blue) && GameMatch.DeckHeroes(draft.Build()).SequenceEqual([red, blue, green])
             && draft.ChangeHero(2, blue) && !draft.ChangeHero(1, green), "move a hero between opening and second round");
-        Check(GameMatch.ExclusiveCards(red).SequenceEqual(["PF1_R01", "PF1_R07", "PF1_R02", "PF1_R17", "PF1_R03"]),
+        Check(GameMatch.ExclusiveCards(red).SequenceEqual(["PF1_R01", "PF1_R07", "PF1_R27", "PF1_R02", "PF1_R17", "PF1_R26", "PF1_R03"]),
             "default order is cost then ID");
         draft.Adjust(red, "PF1_R03", 1);
         draft.Exchange(red, "PF1_R03", "PF1_B01");
@@ -80,8 +89,8 @@ internal static class DeckStoreTests
             "a vacancy belongs to its hero");
         Reject<InvalidDataException>(() => draft.Build());
         draft.Adjust(red, "PF1_R03", 1);
-        draft.Exchange(red, "PF1_R03", "PF1_R07");
-        Check(draft.Ready && draft.Copies("PF1_R03") == 3 && draft.Copies("PF1_R07") == 1, "manual and direct exchange");
+        draft.Exchange(red, "PF1_R03", "PF1_R01");
+        Check(draft.Ready && draft.Copies("PF1_R03") == 3 && draft.Copies("PF1_R01") == 1, "manual and direct exchange");
         var custom = draft.Build().Reverse().ToArray();
         draft = new DeckDraft(custom);
         draft.Adjust(red, "PF1_R07", -1);

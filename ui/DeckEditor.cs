@@ -9,6 +9,7 @@ public partial class Front
     private List<string> _roster => _composition.Heroes;
     private HeroProfile _profile = null!;
     private bool DeckChanged => _sourceDeck == null ? _roster.Count > 0 : _composition.Changed;
+    private bool HasSupport(CardSupport support) => _roster.Any(id => GameMatch.HeroColors[id] == support.Faction);
 
     private void BrowseHeroes(SavedDeck? source)
     {
@@ -62,7 +63,8 @@ public partial class Front
         }
         else
         {
-            Text("15 位英雄   ·   30 项技能   ·   75 种专属卡", 438, 73, 20, Mist, false);
+            int count = _library.Heroes.Count;
+            Text($"{count} 位英雄   ·   {2 * count} 项技能   ·   {count * GameMatch.KindsPerHero} 种专属卡", 438, 73, 20, Mist, false);
             Button(new(1385, 48, 155, 51), "编辑牌组", () => Go(Page.DeckEditor));
         }
 
@@ -122,18 +124,24 @@ public partial class Front
         column = 0;
         foreach (var card in _profile.Cards)
         {
-            float x = 156 + column++ * 204;
-            var box = edit ? EditorCardBox(column - 1) : Center(new(x, 665), new(147, 216));
+            var box = EditorCardBox(column++);
+            float x = box.GetCenter().X;
+            if (!edit) box = Center(new(x, 661), new(130, 198));
             bool hover = box.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
             bool draggable = edit && joined && _composition.Copies(card.Id) < GameMatch.MaxCopies;
             bool highlight = hover || edit && (ExchangeTarget(card) || _pendingCopy == card);
             PaintCard(card, box, lit: highlight, faded: edit && joined && _composition.Copies(card.Id) == 0 && !highlight);
+            float spacing = edit && card.Caption.Length == 3 ? 18 : 24;
             for (int line = 0; line < card.Caption.Length; line++)
-                Text(card.Caption[line], x, (edit ? 754 : 798) + (card.Caption.Length == 1 ? 13 : (edit ? 25 : 30) * line),
-                    edit ? 18 : 19, Ivory, false, 190);
+            {
+                float y = (edit ? 767 : 799) + (line - (card.Caption.Length - 1) * .5f) * spacing;
+                var tint = card.Support is { } s && card.Caption[line].StartsWith(s.Label)
+                    ? edit && !HasSupport(s) ? Mist : s.Tint : Ivory;
+                Text(card.Caption[line], x, y, 16, tint, false, 136);
+            }
             _hits.Add(new(box, () => _detail = card, card, DeckDrag: draggable));
             if (!edit) continue;
-            if (joined) CopyControls(card, Center(new(x, 818), new(150, 40)), box.GrowSide(Side.Bottom, 103));
+            if (joined) CopyControls(card, Center(new(x, 818), new(132, 40)), box.GrowSide(Side.Bottom, 103));
             else
             {
                 int count = _composition.SuggestedCopies(hero.Id, card.Id);
@@ -149,11 +157,14 @@ public partial class Front
             PartnerGuide();
         }
         var focus = At(_pointer)?.Card;
-        string hint = !edit ? "点击英雄切换专属卡   ·   点击卡牌或右键查看详情" :
+        string hint = !edit ? "每位英雄有 7 种专属卡   ·   红援、绿援、蓝援在己方对应颜色的英雄在场时生效" :
             !joined ? "将英雄拖入右侧牌组   ·   默认带入 3 张招牌卡和 7 张其他专属卡   ·   均可调整" :
             "同名最多 3 张   ·   配满后点加号选择换出的牌，也可拖动专属卡直接替换";
         if (focus != null) hint = edit && focus == _profile.Partner && _pointer.Y < 110
             ? _profile.Combo : $"{focus.Name}   ·   {focus.Text}";
+        if (focus?.Support is { } support)
+            hint += edit && !HasSupport(support) ? $"    ·    队内缺少{support.ColorName}色英雄，仍可使用基础效果"
+                : $"    ·    己方{support.ColorName}色英雄在场时触发{support.Label}";
         if (_drag && edit) hint = DeckDragHint();
         else if (_pendingCopy != null) hint = "选择同英雄的另一张牌换出   ·   右键取消";
         Text(hint, 564, 868, 19, _drag ? Aqua : focus?.Tint ?? Mist, false, 990);

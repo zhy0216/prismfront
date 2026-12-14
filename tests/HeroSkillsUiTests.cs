@@ -4,6 +4,55 @@ namespace Prismfront;
 
 public partial class Front
 {
+    private IEnumerable<int> ExerciseAlliance()
+    {
+        _deckIndex = Array.IndexOf(Presets, "concentrated");
+        _seed = 1791;
+        yield return 0;
+        foreach (int step in DeployHotseatCorners()) yield return step;
+        _seed = 7001;
+        var horse = Held("PF1_R26");
+        Check(_hits.Any(h => h.Card?.Id == "PF1_G26" && h.Source > 0) &&
+            _hits.Any(h => h.Card?.Id == "PF1_B27" && h.ColorLocked),
+            "missing blue support leaves a green play legal but blue cards stay locked");
+        _GuiInput(new InputEventMouseMotion { Position = horse });
+        for (int i = 0; i < 8; i++) yield return 0;
+        Capture("alliance-hand");
+        _GuiInput(new InputEventMouseButton { Position = horse, ButtonIndex = MouseButton.Right, Pressed = true });
+        yield return 0;
+        Check(_detail?.Id == "PF1_R26" && _detail.Support?.Faction == "green", "inspect green support on a red minion");
+        Capture("alliance-detail");
+        Back();
+        yield return 0;
+        var slot = Lane(true, 1).GetCenter();
+        BeginDrag(horse, slot);
+        yield return 0;
+        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 1, Amount: 5, Open: true }),
+            "preview combines a green bonus and the khan's red aura");
+        Capture("alliance-entry");
+        Release();
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(_quick && Seat == 0 && (int)Entity(5)["tags"]!["atk"]! == 5, "courser retains the turn");
+        var dance = Held("PF1_G27");
+        Click(dance.X, dance.Y);
+        yield return 0;
+        _GuiInput(new InputEventMouseMotion { Position = slot });
+        yield return 0;
+        Check(MyPrompt && _forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 1, Amount: 7 }) &&
+            _forecast.BeforeCombat.Count(e => (string?)e["name"] == "buffed") == 4,
+            "red support previews both armor and attack for the horse and khan");
+        Capture("alliance-dance");
+        Click(slot.X, slot.Y);
+        while (Busy && !_handover) yield return 0;
+        Check(_handover && Seat == 1 && (int)Entity(5)["tags"]!["atk"]! == 7 &&
+            (int)Entity(63)["armorLeft"]! == 1, "red and green combo plays through hotseat handover");
+        Check(_history.Any(item => item.Card?.Id == "PF1_R26" && item.Title.Contains("绿援")) &&
+            _history.Any(item => item.Card?.Id == "PF1_G27" && item.Title.Contains("红援")),
+            "the history marks the support color on each resolved play");
+        Go(Page.Home);
+    }
+
     private IEnumerable<int> ExerciseHeroSkills()
     {
         Vector2 ButtonFor(string name) => _hits.Single(h => h.Skill && h.Card!.Name == name).Box.GetCenter();

@@ -13,6 +13,7 @@ public partial class Front : Control
     private LineEdit _address = null!;
     private string _mode = "", _notice = "";
     private int _deckIndex, _seed;
+    private (string Preset, int Seed)? _practice;
     private static readonly string[] Presets = ["concentrated", "spread", "mixed", "breakthrough", "frostfire"];
     private static readonly string[] DeckNames = ["疾袭", "万象", "均衡", "破阵", "霜火"];
     private static readonly string[] DeckNotes = ["邻位快攻", "沉默包抄", "攻城决斗", "狼群集火", "冰火连击"];
@@ -156,13 +157,17 @@ public partial class Front : Control
         }
     }
 
-    private void Start(string mode)
+    private void Start(string mode, (string Preset, int Seed)? practice = null)
     {
         ClearBoard();
         _mode = mode;
         Go(Page.Waiting);
-        _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed,
-            _address.Text, IsPreset ? null : CurrentDeck.Cards);
+        _practice = practice;
+        if (practice is { } opening)
+            _session.Start(mode, opening.Preset, opening.Seed);
+        else
+            _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed,
+                _address.Text, IsPreset ? null : CurrentDeck.Cards);
     }
 
     private void Notify(string message, float seconds = 2.6f)

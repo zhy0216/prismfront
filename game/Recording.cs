@@ -9,18 +9,22 @@ public sealed record ReplayFrame(JsonObject View, JsonObject Legal, JsonArray Ev
 public sealed record Recording(string Name, string Scenario, List<ReplayFrame> Frames)
 {
     private const string Archive = "res://replays/golden";
+    internal (string Preset, int Seed)? Opening { get; init; }
 
     // Lessons play two rounds of a real preset. The perspective, combat
     // events and forecasts stay in sync with the rules without stored snapshots.
     public static Recording Breakthrough(int seat) => Lesson("breakthrough", seat);
     public static Recording Signature(int seat) => Lesson("signature", seat);
+    public static Recording Alliance(int seat) => Lesson("alliance", seat);
 
     private static Recording Lesson(string name, int seat)
     {
         if (seat is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(seat));
         var lesson = JsonNode.Parse(Godot.FileAccess.GetFileAsString($"res://data/{name}-demo.json"))!;
         string title = (string)lesson["title"]!;
-        var game = new GameMatch((string)lesson["preset"]!, (int)lesson["seed"]!);
+        string preset = (string)lesson["preset"]!;
+        int seed = (int)lesson["seed"]!;
+        var game = new GameMatch(preset, seed);
         var frames = new List<ReplayFrame>();
         foreach (var step in lesson["steps"]!.AsArray().OfType<JsonObject>())
         {
@@ -28,7 +32,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
             if (!result.Ok) throw new InvalidDataException($"{title} 第 {game.Seq + 1} 步 · {result.Reason}");
             frames.Add(new(game.View(seat), game.Legal(seat), game.ProjectEvents(seat, result.Events), (string)step["caption"]!));
         }
-        return new(name, title, frames);
+        return new(name, title, frames) { Opening = (preset, seed) };
     }
 
     public static Recording FromMatch(JsonObject record, int seat)

@@ -18,6 +18,7 @@ const siteAssets = [
 const shared = {
   'prism.svg': 'assets/prism.svg',
   'OFL.txt': 'assets/fonts/OFL.txt',
+  'hero-cards.pdf': 'docs/英雄与专属卡.pdf',
 };
 
 export const siteFiles = ['index.html', ...siteAssets, ...Object.keys(shared)];

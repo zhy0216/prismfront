@@ -118,6 +118,7 @@ public partial class Front
         Header("玩法指引");
         Button(new(222, 48, 149, 51), "基本规则", () => _keywordGuide = false, !_keywordGuide, size: 20);
         Button(new(383, 48, 149, 51), "破阵机制", () => _keywordGuide = true, _keywordGuide, size: 20);
+        Button(new(967, 48, 264, 51), "观看三色联动   ›", () => Watch("alliance", 0), size: 21);
         if (_keywordGuide)
             Button(new(1248, 48, 292, 51), "观看破阵战例   ›", () => Watch("breakthrough", 0), true, size: 21);
         else
@@ -149,7 +150,7 @@ public partial class Front
             Text(lines[i], 852, y + 20, 22, Ivory, false, 1240);
         }
         Rule(800, 743, 820);
-        Text("任选三位不同英雄，每位带 10 张专属卡。默认带 3 张招牌卡，所有卡均可调整，同名最多 3 张。", 800, 788, 21, Ivory, false);
+        Text("任选三位不同英雄，每位从 7 种专属卡中带 10 张，同名最多 3 张。己方有绿色英雄在场时，绿援额外生效，红援、蓝援同理。", 800, 788, 20, Ivory, false);
         Text("右键查看卡牌或取消选择     ·     空格确认部署或让过     ·     Esc 返回     ·     F11 全屏", 800, 840, 20, Mist, false);
     }
 
@@ -179,6 +180,7 @@ public partial class Front
         Paragraph(card.Text, 1139, 564, 22, 18);
         string note = CardNote(card);
         if (note.Length > 0) Text(note, 1139, 616, 18, Mist, false, 515);
+        if (card.Support is { } support) Text(support.Rule, 1139, 661, 18, support.Tint, false, 515);
         Button(new(1039, 704, 200, 56), "关闭", () => _detail = null, true);
     }
 
@@ -240,6 +242,24 @@ public partial class Front
         "PF1_B17" => "即使阵亡，仍按已锁定的攻击次数抽牌。",
         "PF1_B20" => "先用静默洞见或封咒环沉默敌军，再对准它。",
         "PF1_B23" => "战前检查正面的敌军。未眩晕时不受这次伤害。",
+        "PF1_R26" or "PF1_R32" or "PF1_B34" => "入场时检查援色一次。获得的成长在援助英雄离场后保留。",
+        "PF1_R28" => "眩晕正面敌军，自己仍向右出击。越过右边界会直攻基地。",
+        "PF1_R29" => "只能选择尚未斜攻的友军。方向和攻击加成都在本轮结束时消失。",
+        "PF1_R30" => "攻击随从时，敌方基地受1伤。与熔城督军的围城叠加。",
+        "PF1_R31" => "有蓝援时先打目标两侧，即使中间的敌军阵亡也能波及两边。",
+        "PF1_R33" or "PF1_B33" => "攻击羸弱单位时，超过护甲和剩余生命的伤害打到其基地。",
+        "PF1_R34" => "只在己方法术结算后触发，主动技能不算施法。",
+        "PF1_R35" or "PF1_B30" => "先沉默再造成伤害，可以移除圣盾和附魔护甲。",
+        "PF1_G26" or "PF1_G27" => "护甲永久保留。只影响施放或入场时的相邻友军。",
+        "PF1_G28" => "攻击单位后存活才会成长。林间决斗也能触发。",
+        "PF1_G29" or "PF1_B28" or "PF1_B29" => "冷却减到零就能再次施放，仍须支付光晶。不能储存多余轮数。",
+        "PF1_G30" or "PF1_G31" => "嘲讽会引来正面和两翼的攻击，每次受击都能触发反击能力。",
+        "PF1_G32" => "先在最左空格召唤。红援也强化刚入场的幼狼。",
+        "PF1_G34" => "每次战斗结束，仍在两侧的友军永久增加1点生命上限。",
+        "PF1_G35" or "PF1_B31" => "灵芽为1攻2血，当轮可出击。满场时只结算基础效果。",
+        "PF1_B26" => "左边有单位或超出边界时无法拉动，红援伤害仍然生效。",
+        "PF1_B27" => "两名友军换位后都能触发折光幕，绿援的成长永久保留。",
+        "PF1_B32" => "羸弱和全队护甲都只持续本轮。",
         _ => ""
     };
 
@@ -260,7 +280,7 @@ public partial class Front
     {
         _replays = [Recording.Load(0), Recording.Load(1)];
         for (int seat = 0; seat < 2; seat++)
-            _replays[seat].InsertRange(0, [Recording.Signature(seat), Recording.Breakthrough(seat)]);
+            _replays[seat].InsertRange(0, [Recording.Signature(seat), Recording.Breakthrough(seat), Recording.Alliance(seat)]);
     }
 
     private void ReplayList()
@@ -269,7 +289,7 @@ public partial class Front
         for (int i = 0; i < _replays[_replaySeat].Count; i++)
         {
             var replay = _replays[_replaySeat][i];
-            Button(new(398, 130 + 64 * i, 804, 53), replay.Scenario, () => Watch(replay.Name, _replaySeat),
+            Button(new(398, 130 + 58 * i, 804, 49), replay.Scenario, () => Watch(replay.Name, _replaySeat),
                 replay.Frames[0].Caption != null);
         }
         Button(new(398, 788, 383, 55), $"切换视角   ·   玩家 {_replaySeat + 1}", () => _replaySeat = 1 - _replaySeat);

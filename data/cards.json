@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@e6bc1a7a6a75b6c8",
+  "bundleId": "pf1@92fd959af865d404",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.buff",
@@ -18,6 +18,7 @@
     "act.silence",
     "act.strike",
     "act.summon",
+    "act.support",
     "act.swap",
     "act.when",
     "cond.and",
@@ -4672,6 +4673,1699 @@
           }
         ]
       }
+    },
+    "PF1_R26": {
+      "id": "PF1_R26",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "赤鬃烈驹",
+          "en": "Embermane Courser"
+        },
+        "text": {
+          "zh": "迅捷。绿援入场获得+1/+1。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r26-embermane-courser",
+        "collectible": true,
+        "hero": "PF1_HERO_RED",
+        "tags": {
+          "atk": 3,
+          "health": 2
+        },
+        "quick": true
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R27": {
+      "id": "PF1_R27",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "疾风号角",
+          "en": "Gale Horn"
+        },
+        "text": {
+          "zh": "友军本轮+2攻。蓝援抽1张。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r27-gale-horn",
+        "collectible": true,
+        "hero": "PF1_HERO_RED"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_R16_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R28": {
+      "id": "PF1_R28",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "右翼猎隼",
+          "en": "Rightwing Falcon"
+        },
+        "text": {
+          "zh": "向右斜攻。蓝援眩晕正面敌军。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r28-rightwing-falcon",
+        "collectible": true,
+        "hero": "PF1_HERO_FALCON",
+        "tags": {
+          "atk": 2,
+          "health": 2,
+          "direction": 1
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.set_flag",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "flag": "stunned",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R29": {
+      "id": "PF1_R29",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "赤羽振翅",
+          "en": "Crimson Pinions"
+        },
+        "text": {
+          "zh": "直攻友军本轮右斜攻。绿援再+2攻。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r29-crimson-pinions",
+        "collectible": true,
+        "hero": "PF1_HERO_FALCON"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "diagonal": false
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_RIGHT_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_R16_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R30": {
+      "id": "PF1_R30",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "熔炉战羊",
+          "en": "Forge Ram"
+        },
+        "text": {
+          "zh": "攻击随从时攻城1。绿援入场+1甲。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r30-forge-ram",
+        "collectible": true,
+        "hero": "PF1_HERO_FORGE",
+        "tags": {
+          "atk": 4,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ],
+        "triggers": [
+          {
+            "on": "struck",
+            "filter": {
+              "source": {
+                "op": "sel.self"
+              }
+            },
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.when",
+                "cond": {
+                  "op": "cond.is_kind",
+                  "of": {
+                    "op": "sel.event",
+                    "field": "target"
+                  },
+                  "kind": "minion"
+                },
+                "then": [
+                  {
+                    "op": "act.hit",
+                    "target": {
+                      "op": "sel.zone",
+                      "side": "enemy",
+                      "zone": "base"
+                    },
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R31": {
+      "id": "PF1_R31",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "熔炉迸裂",
+          "en": "Furnace Burst"
+        },
+        "text": {
+          "zh": "敌军受3伤。蓝援两侧各受2伤。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r31-furnace-burst",
+        "collectible": true,
+        "hero": "PF1_HERO_FORGE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.target"
+                  }
+                },
+                "amount": 2
+              }
+            ]
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    },
+    "PF1_R32": {
+      "id": "PF1_R32",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "铁鬃野牛",
+          "en": "Ironmane Bison"
+        },
+        "text": {
+          "zh": "嘲讽。绿援入场获得+1/+1。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r32-ironmane-bison",
+        "collectible": true,
+        "hero": "PF1_HERO_BREACH",
+        "tags": {
+          "atk": 4,
+          "health": 4
+        },
+        "flags": [
+          "taunt"
+        ]
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R33": {
+      "id": "PF1_R33",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "裂地震波",
+          "en": "Seismic Rift"
+        },
+        "text": {
+          "zh": "迅捷。敌军本轮羸弱。蓝援眩晕。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r33-seismic-rift",
+        "collectible": true,
+        "hero": "PF1_HERO_BREACH",
+        "quick": true
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_FEEBLE_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.set_flag",
+                "target": {
+                  "op": "sel.target"
+                },
+                "flag": "stunned",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R34": {
+      "id": "PF1_R34",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "赤阳灵狐",
+          "en": "Sunfire Fox"
+        },
+        "text": {
+          "zh": "己方施法后敌基地受1伤。绿援+2血。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r34-sunfire-fox",
+        "collectible": true,
+        "hero": "PF1_HERO_SUN",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G12_ENCH"
+              }
+            ]
+          }
+        ],
+        "triggers": [
+          {
+            "on": "spell_resolved",
+            "zone": "board",
+            "filter": {
+              "target": {
+                "op": "sel.controller"
+              }
+            },
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "base"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R35": {
+      "id": "PF1_R35",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "碎日",
+          "en": "Shatter the Sun"
+        },
+        "text": {
+          "zh": "敌军受3伤。蓝援先沉默目标。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "art": "pf1/r35-shatter-the-sun",
+        "collectible": true,
+        "hero": "PF1_HERO_SUN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.silence",
+                "target": {
+                  "op": "sel.target"
+                }
+              }
+            ]
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    },
+    "PF1_G26": {
+      "id": "PF1_G26",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "蜜铃蜂鸟",
+          "en": "Honeybell Hummer"
+        },
+        "text": {
+          "zh": "入场相邻友军+1甲。蓝援抽1张。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g26-honeybell-hummer",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G27": {
+      "id": "PF1_G27",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "连枝战舞",
+          "en": "Ivy Dance"
+        },
+        "text": {
+          "zh": "友军及两侧+1甲。红援本轮+2攻。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g27-ivy-dance",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_R16_ENCH"
+              },
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.target"
+                  }
+                },
+                "ench": "PF1_R16_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G28": {
+      "id": "PF1_G28",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "青锋螳螂",
+          "en": "Emerald Mantis"
+        },
+        "text": {
+          "zh": "攻击敌军后+1/+1。红援+1甲。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g28-emerald-mantis",
+        "collectible": true,
+        "hero": "PF1_HERO_DUEL",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ],
+        "triggers": [
+          {
+            "on": "struck",
+            "zone": "board",
+            "filter": {
+              "source": {
+                "op": "sel.self"
+              },
+              "target": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              }
+            },
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G29": {
+      "id": "PF1_G29",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "月泉洗剑",
+          "en": "Moonlit Spring"
+        },
+        "text": {
+          "zh": "友方英雄+2/+2。蓝援冷却减1轮。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g29-moonlit-spring",
+        "collectible": true,
+        "hero": "PF1_HERO_DUEL"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G10_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.refresh_skill",
+                "target": {
+                  "op": "sel.target"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G30": {
+      "id": "PF1_G30",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "蔷薇巨蜥",
+          "en": "Roseback Drake"
+        },
+        "text": {
+          "zh": "受攻击反击2伤。蓝援本轮嘲讽。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g30-roseback-drake",
+        "collectible": true,
+        "hero": "PF1_HERO_BRIAR",
+        "tags": {
+          "atk": 1,
+          "health": 5
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_TAUNT_ENCH"
+              }
+            ]
+          }
+        ],
+        "triggers": [
+          {
+            "on": "struck",
+            "filter": {
+              "target": {
+                "op": "sel.self"
+              }
+            },
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.event",
+                  "field": "source"
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G31": {
+      "id": "PF1_G31",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "荆棘花冠",
+          "en": "Briar Crown"
+        },
+        "text": {
+          "zh": "友军嘲讽并+1甲。红援再+1/+1。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g31-briar-crown",
+        "collectible": true,
+        "hero": "PF1_HERO_BRIAR"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G22_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G32": {
+      "id": "PF1_G32",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "月林猎手",
+          "en": "Moonwood Tracker"
+        },
+        "text": {
+          "zh": "入场召唤幼狼。红援幼狼本轮+2攻。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g32-moonwood-tracker",
+        "collectible": true,
+        "hero": "PF1_HERO_MOON",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.summon",
+            "player": {
+              "op": "sel.controller"
+            },
+            "card": "PF1_WOLF",
+            "count": 1
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "card": "PF1_WOLF"
+                },
+                "ench": "PF1_R16_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G33": {
+      "id": "PF1_G33",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "月林守望",
+          "en": "Moonwood Vigil"
+        },
+        "text": {
+          "zh": "本轮全体友军+2甲。蓝援抽1张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g33-moonwood-vigil",
+        "collectible": true,
+        "hero": "PF1_HERO_MOON"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "ench": "PF1_B15_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G34": {
+      "id": "PF1_G34",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "百花灵熊",
+          "en": "Garland Bear"
+        },
+        "text": {
+          "zh": "战后两侧+1血。红援本轮自身+2攻。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g34-garland-bear",
+        "collectible": true,
+        "hero": "PF1_HERO_SPRING",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_R16_ENCH"
+              }
+            ]
+          }
+        ],
+        "triggers": [
+          {
+            "on": "combat_ended",
+            "zone": "board",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "ench": "PF1_G34_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G35": {
+      "id": "PF1_G35",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "春雨",
+          "en": "Spring Rain"
+        },
+        "text": {
+          "zh": "全体友军恢复3血。蓝援召唤灵芽。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g35-spring-rain",
+        "collectible": true,
+        "hero": "PF1_HERO_SPRING"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "amount": 3
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.summon",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "card": "PF1_BUD",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B26": {
+      "id": "PF1_B26",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "穿镜貂",
+          "en": "Mirror Marten"
+        },
+        "text": {
+          "zh": "入场左拉正面敌军。红援先打2伤。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b26-mirror-marten",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 2
+              }
+            ]
+          },
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": -1
+          }
+        ]
+      }
+    },
+    "PF1_B27": {
+      "id": "PF1_B27",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "双生镜",
+          "en": "Twin Mirrors"
+        },
+        "text": {
+          "zh": "交换两名友军。绿援各+1/+1。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b27-twin-mirrors",
+        "collectible": true,
+        "hero": "PF1_HERO_BLUE"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_G08_ENCH"
+              },
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.chosen"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B28": {
+      "id": "PF1_B28",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "星晷鸮",
+          "en": "Sundial Owl"
+        },
+        "text": {
+          "zh": "入场相邻英雄冷却减1轮。绿援+1甲。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b28-sundial-owl",
+        "collectible": true,
+        "hero": "PF1_HERO_STAR",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.refresh_skill",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "hero"
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B29": {
+      "id": "PF1_B29",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "星轨交汇",
+          "en": "Convergence"
+        },
+        "text": {
+          "zh": "迅捷。抽1张。红援全队冷却减1轮。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b29-convergence",
+        "collectible": true,
+        "hero": "PF1_HERO_STAR",
+        "quick": true
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.refresh_skill",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.zone",
+                    "side": "friendly",
+                    "zone": "board"
+                  },
+                  "kind": "hero"
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B30": {
+      "id": "PF1_B30",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "缄言黑猫",
+          "en": "Hush Cat"
+        },
+        "text": {
+          "zh": "入场沉默正面敌军。红援再打2伤。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b30-hush-cat",
+        "collectible": true,
+        "hero": "PF1_HERO_VOID",
+        "tags": {
+          "atk": 1,
+          "health": 2
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.silence",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            }
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B31": {
+      "id": "PF1_B31",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "静谧帷幕",
+          "en": "Veil of Stillness"
+        },
+        "text": {
+          "zh": "沉默一名敌军。绿援召唤灵芽。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b31-veil-of-stillness",
+        "collectible": true,
+        "hero": "PF1_HERO_VOID"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.silence",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.summon",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "card": "PF1_BUD",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B32": {
+      "id": "PF1_B32",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "镜海龙驹",
+          "en": "Mirror Seahorse"
+        },
+        "text": {
+          "zh": "本轮正面敌军羸弱。绿援全队+1甲。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b32-mirror-seahorse",
+        "collectible": true,
+        "hero": "PF1_HERO_MIRROR",
+        "tags": {
+          "atk": 3,
+          "health": 4
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "ench": "PF1_FEEBLE_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "ench": "PF1_GUARD_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B33": {
+      "id": "PF1_B33",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "碎镜潮",
+          "en": "Shattertide"
+        },
+        "text": {
+          "zh": "敌军受2点穿刺。红援本轮羸弱。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b33-shattertide",
+        "collectible": true,
+        "hero": "PF1_HERO_MIRROR"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_FEEBLE_ENCH"
+              }
+            ]
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2,
+            "piercing": true
+          }
+        ]
+      }
+    },
+    "PF1_B34": {
+      "id": "PF1_B34",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "霜原雪兔",
+          "en": "Frostfield Hare"
+        },
+        "text": {
+          "zh": "入场眩晕正面敌军。绿援+1/+1。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b34-frostfield-hare",
+        "collectible": true,
+        "hero": "PF1_HERO_FROST",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        }
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G08_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B35": {
+      "id": "PF1_B35",
+      "set": "alliance",
+      "data": {
+        "name": {
+          "zh": "霜火交织",
+          "en": "Frostfire Weave"
+        },
+        "text": {
+          "zh": "眩晕敌军。红援两侧各受1伤。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/b35-frostfire-weave",
+        "collectible": true,
+        "hero": "PF1_HERO_FROST"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.set_flag",
+            "target": {
+              "op": "sel.target"
+            },
+            "flag": "stunned",
+            "value": true
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.target"
+                  }
+                },
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
     }
   },
   "enchantments": {
@@ -4802,6 +6496,14 @@
         "armor": 3
       },
       "duration": "end_of_round"
+    },
+    "PF1_G34_ENCH": {
+      "id": "PF1_G34_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "health": 1
+      },
+      "duration": "permanent"
     }
   }
 }

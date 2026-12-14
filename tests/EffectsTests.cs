@@ -19,6 +19,7 @@ public static partial class EffectsTests
         Breakthrough();
         HeroCards();
         HeroSkills();
+        Alliance();
     }
 
     private static void Check(bool ok, string reason)

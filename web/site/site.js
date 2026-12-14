@@ -64,6 +64,8 @@ function showHero(id) {
   paint(get('.painting'), hero);
   get('.identity h3').textContent = hero.name;
   get('.identity span').textContent = hero.theme;
+  const guidePages = { red: 1, green: 2, blue: 3 };
+  get('.card-guide').hash = 'page=' + guidePages[hero.color];
   const { atk, armor = 0, health } = hero.stats;
   get('.stats').textContent = '攻击 ' + atk + '     护甲 ' + armor + '     生命 ' + health;
   const skills = get('.bio dl');

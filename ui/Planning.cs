@@ -269,6 +269,7 @@ public partial class Front
             "healed" => $"+{effect["amount"]}",
             "buffed" => BuffLabel((string)effect["ench"]!),
             "skill_refreshed" => "技能刷新",
+            "skill_cooled" => $"冷却−{effect["amount"]}",
             "stunned" => "眩晕",
             "silenced" => "沉默",
             "destroyed" => "消灭",
@@ -276,7 +277,7 @@ public partial class Front
             _ => ""
         };
         if (value == "") return;
-        var hue = kind == "armor_absorbed" ? Steel : kind is "healed" or "buffed" or "skill_refreshed" && value != "羸弱" ? Aqua : Coral;
+        var hue = kind == "armor_absorbed" ? Steel : kind is "healed" or "buffed" or "skill_refreshed" or "skill_cooled" && value != "羸弱" ? Aqua : Coral;
         if (!_previewLabels.TryGetValue(id, out var labels)) _previewLabels[id] = labels = [];
         labels.Add((value, hue));
     }

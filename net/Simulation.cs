@@ -10,6 +10,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
     private sealed class CardStats
     {
         public int Played { get; set; }
+        public int Supported { get; set; }
         public int Drawn { get; set; }
         public int Added { get; set; }
         public int Games { get; set; }
@@ -22,6 +23,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
         public int Casts { get; set; }
         public int Triggers { get; set; }
         public int Refreshes { get; set; }
+        public int RoundsSaved { get; set; }
     }
 
     private JsonObject RunPair(string first, string second, int count)
@@ -61,7 +63,11 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
                             case "hero_deployed": hero.Deployed++; break;
                             case "skill_used": hero.Casts++; break;
                             case "skill_triggered": hero.Triggers++; break;
-                            case "skill_refreshed": hero.Refreshes++; break;
+                            case "skill_cooled":
+                            case "skill_refreshed":
+                                if ((string?)entry["name"] == "skill_refreshed") hero.Refreshes++;
+                                hero.RoundsSaved += (int)entry["amount"]!;
+                                break;
                         }
                         continue;
                     }
@@ -69,6 +75,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
                     switch (entry["name"]!.ToString())
                     {
                         case "card_played": card.Played++; break;
+                        case "support_activated": card.Supported++; continue;
                         case "card_drawn": card.Drawn++; break;
                         case "card_added_to_hand": card.Added++; break;
                         default: continue;
@@ -93,6 +100,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
         var perCard = stats.ToDictionary(x => x.Key, x => new
         {
             played = x.Value.Played,
+            supported = x.Value.Supported,
             drawn = x.Value.Drawn,
             added = x.Value.Added,
             games = x.Value.Games,
@@ -121,6 +129,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
                 casts = x.Value.Casts,
                 triggers = x.Value.Triggers,
                 refreshes = x.Value.Refreshes,
+                cooldownRoundsSaved = x.Value.RoundsSaved,
                 signature = GameMatch.SignatureCards[x.Key],
                 signaturePlays = stats.GetValueOrDefault(GameMatch.SignatureCards[x.Key])?.Played ?? 0
             })

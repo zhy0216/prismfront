@@ -17,8 +17,8 @@ public sealed class Entity(int id, string cardId, int owner, string zone, Dictio
     public int PlayOrder { get; set; }
     public int? RespawnAt { get; set; }
     public int SkillCooldown { get; set; }
-    public bool SkillUsed => SkillCooldown > 0 &&
-        SkillCooldown == GameMatch.ActiveSkills[CardId].GetProperty("cooldown").GetInt32();
+    // A partial cooldown reduction can leave a skill used this round on 1.
+    public bool SkillUsed { get; internal set; }
     public int Damage { get; set; }
     // Spending armor survives Refresh(), including movement and changes to buffs.
     public int ArmorSpent { get; set; }
@@ -59,7 +59,7 @@ public sealed partial class GameMatch
     public static JsonElement Presets { get; } = LoadData("presets");
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
     public const int RulesVersion = 4;
-    public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 5, MaxCopies = 3;
+    public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 7, MaxCopies = 3;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
     internal static readonly IReadOnlyDictionary<string, string> HeroColors = Cards.EnumerateObject()
         .Where(c => c.Value.GetProperty("data").GetProperty("kind").ValueEquals("hero"))
@@ -128,14 +128,14 @@ public sealed partial class GameMatch
 
     internal static IReadOnlyList<string> ExclusiveCards(string hero) => HeroPools[hero];
 
-    // Highlight the signature without locking it in a saved deck. Use every
-    // support card, with a single copy of the most expensive non-signature.
+    // Start with all seven options, three signatures and a second copy of
+    // the cheapest other card. None of the copies are mandatory in a save.
     internal static IEnumerable<string> DefaultHeroCards(string hero)
     {
         var pool = ExclusiveCards(hero);
         string signature = SignatureCards[hero];
-        string single = pool.Last(id => id != signature);
-        return pool.SelectMany(id => Enumerable.Repeat(id, id == signature ? MaxCopies : id == single ? 1 : 2));
+        string extra = pool.First(id => id != signature);
+        return pool.SelectMany(id => Enumerable.Repeat(id, id == signature ? MaxCopies : id == extra ? 2 : 1));
     }
 
     public static string[] BuildDeck(params string[] heroes)

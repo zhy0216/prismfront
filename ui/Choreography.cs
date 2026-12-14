@@ -10,7 +10,7 @@ public partial class Front
     {
         public float End => Begin + Span;
         public float Progress(float time) => Clamp((time - Begin) / Span);
-        public bool Impact => Kind is "damaged" or "healed" or "buffed" or "skill_refreshed" or "silenced"
+        public bool Impact => Kind is "damaged" or "healed" or "buffed" or "skill_refreshed" or "skill_cooled" or "silenced"
             or "stunned" or "destroyed" or "shield_broken" or "armor_absorbed";
     }
     private readonly List<Cue> _cues = [];
@@ -32,7 +32,7 @@ public partial class Front
         "damaged" => (string?)Entity(cue.Id)?["cardId"] == "__base" ? Sound.Base : Sound.Hit,
         "shield_broken" or "armor_absorbed" => Sound.Shield,
         "healed" => Sound.Heal,
-        "buffed" or "skill_refreshed" => cue.Label == "羸弱" ? Sound.Curse : Sound.Buff,
+        "buffed" or "skill_refreshed" or "skill_cooled" => cue.Label == "羸弱" ? Sound.Curse : Sound.Buff,
         "silenced" or "stunned" or "destroyed" => Sound.Curse,
         "unit_died" => Sound.Death,
         "hero_died" => Sound.Return,
@@ -167,6 +167,7 @@ public partial class Front
                 case "healed":
                 case "buffed":
                 case "skill_refreshed":
+                case "skill_cooled":
                 case "silenced":
                 case "stunned":
                 case "destroyed":
@@ -393,7 +394,7 @@ public partial class Front
                     var step = new Vector2(cue.Amount * LaneStep, Site(cue.Id).Y > AxisY ? -246 : 246);
                     Trail(Site(cue.Id), Site(cue.Id) + step, 0, Gold, t);
                     break;
-                case "damaged": case "healed": case "buffed": case "skill_refreshed": case "silenced":
+                case "damaged": case "healed": case "buffed": case "skill_refreshed": case "skill_cooled": case "silenced":
                 case "stunned": case "destroyed": case "shield_broken": case "armor_absorbed":
                     Impact(cue, t);
                     break;
@@ -613,7 +614,7 @@ public partial class Front
         { Label: "溢伤" } or { Kind: "shield_broken" } => Gold,
         { Kind: "armor_absorbed" } => Steel,
         { Label: "羸弱" } or { Kind: "damaged" } => Coral,
-        { Kind: "buffed" or "skill_refreshed" or "healed" } => new("83ffb8"),
+        { Kind: "buffed" or "skill_refreshed" or "skill_cooled" or "healed" } => new("83ffb8"),
         _ => new("97deff")
     };
 
@@ -623,7 +624,7 @@ public partial class Front
         bool damage = cue.Kind == "damaged";
         bool shield = cue.Kind == "shield_broken";
         bool armor = cue.Kind == "armor_absorbed";
-        bool aid = cue.Kind is "buffed" or "skill_refreshed" or "healed" && cue.Label != "羸弱";
+        bool aid = cue.Kind is "buffed" or "skill_refreshed" or "skill_cooled" or "healed" && cue.Label != "羸弱";
         bool withHeal = cue.Kind == "buffed" && _cues.Exists(c => c.Id == cue.Id && c.Kind == "healed");
         Color hue = ImpactColor(cue);
         float radius = 60 * Ease(t);
@@ -676,6 +677,7 @@ public partial class Front
         {
             "buffed" => cue.Label.Length > 0 ? cue.Label : "强化",
             "skill_refreshed" => "技能刷新",
+            "skill_cooled" => $"冷却−{cue.Amount}",
             "armor_absorbed" => $"甲−{cue.Amount}",
             "silenced" => "沉默",
             "stunned" => "眩晕",

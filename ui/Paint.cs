@@ -202,6 +202,14 @@ public partial class Front
             Panel(Center(tag, new Vector2(54, 27) * k), new("503114"), Gold, 4 * k);
             Text("招牌", tag.X, tag.Y, (int)(17 * k), Ivory);
         }
+        if (c.Support is { } support)
+        {
+            bool missing = _page == Page.DeckEditor && !HasSupport(support);
+            Color tint = missing ? Mist : support.Tint;
+            var tag = art.End - new Vector2(27, 14) * k;
+            Panel(Center(tag, new Vector2(54, 27) * k), Ink, tint, 4 * k);
+            Text(support.Label, tag.X, tag.Y, (int)(17 * k), tint);
+        }
         if (!c.Hero && !c.Collectible)
         {
             var tag = tl + new Vector2(23, 14) * k;

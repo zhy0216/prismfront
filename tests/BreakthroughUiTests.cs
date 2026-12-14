@@ -29,7 +29,7 @@ public partial class Front
         {
             Click(220 + i * 344, 160);
             yield return 0;
-            Check(_hits.Count(h => h.Card is { Collectible: true } c && CurrentDeck.Cards.Contains(c.Id)) == 5,
+            Check(_hits.Count(h => h.Card is { Collectible: true } c && CurrentDeck.Cards.Contains(c.Id)) == 7,
                 "all new collectibles visible for faction");
             Capture("gallery-" + Factions[i] + "-new");
             if (i == 1)
@@ -57,7 +57,7 @@ public partial class Front
         Check(!_hits.Any(h => h.Card?.Id == "PF1_WOLF"), "tokens cannot be added");
         Click(156, 316);
         yield return 0;
-        Click(1450, 597);
+        Click(1450, HeroGroupBox(2).Position.Y + 17);
         yield return 0;
         var deck = _composition.Build();
         Check(deck.Contains("PF1_G01") && !deck.Contains("PF1_G14") && deck.Contains("PF1_B15") &&

@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 92 && bundle["enchantments"]!.AsObject().Count == 15,
+        Check(bundle["cards"]!.AsObject().Count == 122 && bundle["enchantments"]!.AsObject().Count == 16,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -36,9 +36,18 @@ public static class CardToolsTests
         Reject("PF1_G02", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_BLUE");
         Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_G01");
         Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "UNKNOWN");
-        Reject("5 种专属卡", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_MOON");
-        Reject("主题重复", (b, _, _) => b["cards"]!["PF1_HERO_BLUE"]!["data"]!["theme"] =
-            b["cards"]!["PF1_HERO_FROST"]!["data"]!["theme"]!.DeepClone());
+        Reject("7 种专属卡", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_MOON");
+        var shared = bundle.DeepClone().AsObject();
+        shared["cards"]!["PF1_HERO_BLUE"]!["data"]!["theme"] =
+            shared["cards"]!["PF1_HERO_FROST"]!["data"]!["theme"]!.DeepClone();
+        shared["bundleId"] = CardTools.BundleId(shared);
+        CardValidator.Validate(shared, presets, descriptions);
+        static JsonObject Aid(JsonObject b) => b["cards"]!["PF1_R26"]!["script"]!["play"]![0]!.AsObject();
+        Reject("未知援色", (b, _, _) => Aid(b)["color"] = "orange");
+        Reject("不能与卡牌同色", (b, _, _) => Aid(b)["color"] = "red");
+        Reject("至多有一种援色", (b, _, _) => Aid(b).Parent!.AsArray().Add(Aid(b).DeepClone()));
+        Reject("援色只能", (b, _, _) => Aid(b)["do"]![0] = Aid(b).DeepClone());
+        Reject("冷却缩减", (b, _, _) => b["cards"]!["PF1_B28"]!["script"]!["play"]![0]!["amount"] = 0);
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_HERO_RED");
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_R03");
         foreach (var bad in new[] { "PF1_B01", "PF1_R20", "PF1_WOLF", "PF1_HERO_RED", "UNKNOWN" })
@@ -117,9 +126,9 @@ public static class CardToolsTests
             "print shared summon dependency once");
 
         var garden = CardTools.Select(bundle, descriptions, ["PF1_HERO_SPRING", "PF1_G24"]);
-        Check(garden["cards"]!.AsObject().Count == 7 && garden["cards"]!["PF1_G25"] != null &&
+        Check(garden["cards"]!.AsObject().Count == 9 && garden["cards"]!["PF1_G25"] != null &&
             garden["descriptions"]!["PF1_BUD"] != null && garden["enchantments"]!["PF1_G08_ENCH"] != null,
-            "a hero expands into its five exclusive cards and their dependencies");
+            "a hero expands into its seven exclusive cards and their dependencies");
 
         var next = bundle.DeepClone().AsObject();
         next["createdAt"] = "changed metadata";

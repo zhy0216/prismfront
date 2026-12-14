@@ -75,6 +75,13 @@ public partial class Front
                     var card = _library.Get((string)e["cardId"]!);
                     if (card.Spell) Add(card, "施放" + card.Name, card.Text);
                     break;
+                case "support_activated":
+                    // A token summoned by the card may already follow it in the log.
+                    var aided = Face((int)e["source"]!);
+                    int row = _history.FindLastIndex(item => item.Card == aided);
+                    if (row >= 0 && aided.Support is { } support)
+                        _history[row] = _history[row] with { Title = $"{_history[row].Title} · {support.Label}" };
+                    break;
                 case "skill_used":
                     var profile = _library.Heroes[(string)e["cardId"]!];
                     string effect = e["chosen"] is JsonValue chosen && chosen.TryGetValue<int>(out int target)

@@ -123,5 +123,19 @@ internal static class BotTests
             priest.SkillCooldown == 0 && game.Priority == 0 && game.Players[0].Crystals == 2,
             "refresh the priest for a guaranteed follow-up instead of just armoring the front line");
         Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0 && priest.SkillUsed, "recast for lethal");
+
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_STAR", "PF1_HERO_SUN", "PF1_HERO_GREEN"));
+        foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
+        game.Create(0, "PF1_B29", "hand");
+        for (int seat = 0; seat < 2; seat++)
+            Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy convergence lineup");
+        game.Entities[63].SkillCooldown = game.Entities[64].SkillCooldown = 1;
+        nexus = game.Entities[game.Players[1].BaseId];
+        nexus.Damage = nexus.Tags["health"] - 2;
+        var convergence = Choose(game);
+        Check((string?)convergence["t"] == "play_card" && game.Submit(0, convergence).Ok &&
+            game.Entities[63].SkillCooldown == 0 && game.Entities[64].SkillCooldown == 0 && game.Priority == 0 &&
+            game.Submit(0, Choose(game)).Ok && game.Winner is 0 && game.Entities[64].SkillUsed,
+            "convergence can win through the second refreshed hero");
     }
 }

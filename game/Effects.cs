@@ -307,6 +307,19 @@ public sealed class Effects
                     if (options.Length == 0) continue;
                     Ask(game, new(ctx, Input.Chosen, actions, i + 1), Choices(options));
                     return;
+                case "act.support":
+                    var card = game.Entities[ctx.Source];
+                    var color = Text(action, "color");
+                    if (!game.HasHeroColor(card.Owner, color)) break;
+                    // Keep the selected target in the public record even when
+                    // the bonus hits its neighbors first.
+                    game.EventLog.Add(new JsonObject
+                    {
+                        ["name"] = "support_activated", ["source"] = card.Id, ["target"] = ctx.Target,
+                        ["cardId"] = card.CardId, ["color"] = color
+                    });
+                    Run(game, ctx, action.GetProperty("do"));
+                    break;
                 case "act.when":
                     if (Condition(game, ctx, action.GetProperty("cond")))
                         Run(game, ctx, action.GetProperty("then"), deferDeaths: deferDeaths);
@@ -374,13 +387,20 @@ public sealed class Effects
             {
                 case "act.refresh_skill":
                     if (unit.Slot == null || unit.SkillCooldown == 0) break;
-                    unit.SkillCooldown = 0;
+                    int reduction = action.TryGetProperty("amount", out var rounds)
+                        ? Math.Min(rounds.GetInt32(), unit.SkillCooldown) : unit.SkillCooldown;
+                    unit.SkillCooldown -= reduction;
+                    if (unit.SkillCooldown == 0) unit.SkillUsed = false;
                     game.EventLog.Add(new JsonObject
                     {
-                        ["name"] = "skill_refreshed", ["source"] = ctx.Source, ["target"] = id, ["cardId"] = unit.CardId
+                        ["name"] = unit.SkillCooldown == 0 ? "skill_refreshed" : "skill_cooled",
+                        ["source"] = ctx.Source, ["target"] = id, ["cardId"] = unit.CardId, ["amount"] = reduction
                     });
                     break;
                 case "act.hit":
+                    // Removing a health buff (e.g. by silence) may already have
+                    // sent the chosen target to the graveyard or fountain.
+                    if (unit.Slot == null && unit.CardId != "__base") break;
                     Hit(game, new Strike(ctx.Source, id, Number(ctx, action.GetProperty("amount"))),
                         piercing: action.TryGetProperty("piercing", out var pierce) && pierce.GetBoolean());
                     break;

@@ -62,9 +62,10 @@ public partial class Front
         else
         {
             Hud(card.Text, 800, y + 57, 20, Bright, 468);
-            Hud(CardNote(card), 800, y + 102, 16, Muted, 468);
+            Hud(CardNote(card), 800, y + 93, 16, Muted, 468);
+            if (card.Support is { } support) Hud(support.Rule, 800, y + 122, 16, support.Tint, 468);
             if (card.HeroId is { } owner)
-                Hud($"{_library.Get(owner).Name}  ·  {(card.Signature ? "招牌卡" : "专属卡")}", 800, y + 141,
+                Hud($"{_library.Get(owner).Name}  ·  {(card.Signature ? "招牌卡" : "专属卡")}", 800, y + 151,
                     16, card.Signature ? Gold : Tone(card));
         }
     }
@@ -168,7 +169,7 @@ public partial class Front
         Hud($"第 {View["round"]} 回合   ·   对局结束", 800, 476, 22, Muted);
         if (_mode is "hotseat" or "pve")
         {
-            CommandButton(new(520, 536, 258, 64), "再来一局", () => Start(_mode), true);
+            CommandButton(new(520, 536, 258, 64), _practice == null ? "再来一局" : "再练一次", () => Start(_mode, _practice), true);
             CommandButton(new(822, 536, 258, 64), "返回主菜单", Back);
         }
         else CommandButton(new(655, 542, 290, 60), "返回主菜单", Back, true);

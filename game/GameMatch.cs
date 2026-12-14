@@ -136,6 +136,7 @@ public sealed partial class GameMatch
         bool quick = skill.TryGetProperty("quick", out var speed) && speed.GetBoolean();
         TakeAction(seat, "use_skill", skill.GetProperty("cost").GetInt32(), quick);
         hero.SkillCooldown = skill.GetProperty("cooldown").GetInt32();
+        hero.SkillUsed = true;
         EventLog.Add(new JsonObject
         {
             ["name"] = "skill_used", ["player"] = Players[seat].BaseId, ["source"] = hero.Id,
@@ -145,15 +146,17 @@ public sealed partial class GameMatch
         return null;
     }
 
-    // Both Legal() and Submit() use the effective cost and the colors of living heroes.
+    // Unlocks and support bonuses use the same heroes. Stun and silence
+    // affect skills, but never remove the hero's color.
+    internal bool HasHeroColor(int seat, string color) => Zones[$"p{seat}:board"].Any(id =>
+        !Entities[id].IsDead && HeroColors.GetValueOrDefault(Entities[id].CardId) == color);
+
     private string? CardError(Entity unit, int slot, out string[] missing)
     {
         int seat = unit.Owner;
         static IEnumerable<string> Colors(Entity e) =>
             Data(e).GetProperty("colors").EnumerateArray().Select(c => c.GetString()!);
-        var available = Zones[$"p{seat}:board"].Select(id => Entities[id])
-            .Where(e => !e.IsDead && HeroColors.ContainsKey(e.CardId)).Select(e => HeroColors[e.CardId]);
-        missing = Colors(unit).Except(available).ToArray();
+        missing = Colors(unit).Where(color => !HasHeroColor(seat, color)).ToArray();
         if (missing.Length != 0) return "color_locked";
         if (Players[seat].Crystals < unit.Tags["cost"]) return "not_enough_crystals";
         if (Kind(unit) != "spell" && SlotError(seat, slot) is string error) return error;
@@ -193,6 +196,7 @@ public sealed partial class GameMatch
         foreach (var unit in Entities.Values)
         {
             // Time in the fountain counts. Returning never resets a long cooldown.
+            unit.SkillUsed = false;
             if (unit.SkillCooldown > 0) unit.SkillCooldown--;
             if (unit.Slot != null) unit.ArmorSpent = 0;
         }

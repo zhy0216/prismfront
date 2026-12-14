@@ -27,7 +27,8 @@ public partial class Front
     private void Rack()
     {
         int[] hand = Zone(Seat, "hand");
-        var colors = DeploymentStage ? DeploymentColors() : null;
+        var colors = DeploymentStage ? DeploymentColors() :
+            Zone(Seat, "board").Select(Face).Where(c => c.Hero).Select(c => c.Faction).ToHashSet();
         if (hand.Length == 0) Hud("暂无手牌", 800, 745, 20, Muted);
         int hovered = -1;
         if (!_drag && _detail == null && !_historyOpen && !_confirm && At(_pointer) is not { Unit: > 0 })
@@ -61,9 +62,10 @@ public partial class Front
             var box = HandBox(i, hand.Length);
             float angle = Tilt(i, hand.Length);
             bool selected = id == _selected;
-            bool locked = colors != null ? !colors.Contains(card.Faction) :
+            bool locked = DeploymentStage ? !colors.Contains(card.Faction) :
                 (string?)option?["reason"] == "color_locked";
-            bool dim = colors != null ? locked : !enabled && !Watching;
+            bool supported = card.Support is { } support && colors.Contains(support.Faction);
+            bool dim = DeploymentStage ? locked : !enabled && !Watching;
             var dest = RackMotion(id, box);
             float draw = DrawProgress(id);
             Rect2? extension = null;
@@ -73,19 +75,19 @@ public partial class Front
                 if (draw < 1)
                 {
                     center = new Vector2(255, 832).Lerp(center, Ease(draw)) - Vector2.Down * (80 * Mathf.Sin(draw * Mathf.Pi));
-                    Palm(card, center, angle * Ease(draw), .2f + .8f * Ease(draw), dim: dim, locked: locked);
+                    Palm(card, center, angle * Ease(draw), .2f + .8f * Ease(draw), dim: dim, locked: locked, supported: supported);
                 }
                 else if (i == hovered)
                 {
                     var top = LiftedCenter(i, hand.Length);
                     if (!Choosing) extension = Center(top, PalmSize * 1.22f);
                     float t = Ease((_clock - _liftStarted) / .16f);
-                    raised = () => Palm(card, center.Lerp(top, t), angle * (1 - t), 1 + .22f * t, lit: true, locked: locked);
+                    raised = () => Palm(card, center.Lerp(top, t), angle * (1 - t), 1 + .22f * t, lit: true, locked: locked, supported: supported);
                 }
                 else
                 {
                     if (selected) center.Y -= 9;
-                    Palm(card, center, angle, selected ? 1.025f : 1, selected, dim || _drag && selected, locked);
+                    Palm(card, center, angle, selected ? 1.025f : 1, selected, dim || _drag && selected, locked, supported);
                 }
             }
             _hits.Add(new(box, () =>
@@ -97,7 +99,8 @@ public partial class Front
         raised?.Invoke();
     }
 
-    private void Palm(Card card, Vector2 center, float angle, float scale, bool lit = false, bool dim = false, bool locked = false)
+    private void Palm(Card card, Vector2 center, float angle, float scale, bool lit = false, bool dim = false,
+        bool locked = false, bool? supported = null)
     {
         DrawSetTransform(center - (PalmSize * (scale * .5f)).Rotated(angle), angle, new(scale, scale));
         var box = new Rect2(Vector2.Zero, PalmSize);
@@ -125,6 +128,13 @@ public partial class Front
             Plate(new(40, 4, 46, 24), new("503114"), Gold);
             Hud("招牌", 63, 16, 15, Ivory);
         }
+        if (card.Support is { } support)
+        {
+            Color tint = supported == false ? Muted : support.Tint;
+            Plate(new(40, 4, 76, 25), Ink, tint);
+            string status = supported switch { true => "生效", false => "未启", _ => "" };
+            Hud(support.Label + status, 78, 16, 15, tint);
+        }
         DrawPolyline([.. corners, corners[0]], new("789cab73"), 1, true);
         DrawColoredPolygon([new(0, 0), new(143, 0), new(146, 3), new(0, 3)], hue);
         DrawRect(new(0, 231, 158, 3), new("456071"));
@@ -151,7 +161,11 @@ public partial class Front
         if (Watching)
         {
             bool end = LastReplayFrame;
-            CommandButton(ShiftButton, "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
+            if (LessonEnded && _recording?.Opening is { } opening)
+                CommandButton(ShiftButton, Seat == 0 ? "用相同起手牌练习" : "练习玩家 1 的开局",
+                    () => Start("pve", opening), size: 19);
+            else
+                CommandButton(ShiftButton, "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
             CommandButton(PassButton, end ? "重新播放" : _paused ? "继续" : "暂停", PrimaryAction, true, !Busy, 25);
             Hud($"{_index + 1}  /  {_recording!.Frames.Count}", x, 832, 17, Muted);
             return;

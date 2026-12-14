@@ -54,6 +54,7 @@ public partial class Front
         ResetPlanning();
         _selected = 0;
         _recording = null;
+        _practice = null;
         _action = "";
         ResetDeployment();
         _cues.Clear();

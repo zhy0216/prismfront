@@ -84,7 +84,7 @@ public static class RulesTests
         {
             var cards = preset.Value.EnumerateArray().Select(v => v.GetString()!).ToArray();
             GameMatch.ValidateDeck(cards);
-            Check(cards.Length == 30 && cards.Distinct().Count() == 15, preset.Name);
+            Check(cards.Length == 30 && cards.Distinct().Count() == 21, preset.Name);
             var heroes = cards.GroupBy(key => GameMatch.Cards.GetProperty(key).GetProperty("data").GetProperty("hero").GetString());
             Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10 &&
                 g.Count(key => key == GameMatch.SignatureCards[g.Key!]) == 3), "preset signatures and quota");
@@ -125,6 +125,8 @@ public static class RulesTests
             p.Value.EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
         Check(heroes.Length == 15 && presets.SelectMany(GameMatch.DeckHeroes).Order().SequenceEqual(heroes.Order()),
             "the five starter decks feature every hero once");
+        Check(presets.SelectMany(d => d).ToHashSet().SetEquals(heroes.SelectMany(GameMatch.ExclusiveCards)),
+            "all 105 exclusive cards are in the starter decks");
         Check(presets.All(d => new DeckDraft(d).Build().SequenceEqual(d)), "editing preserves curated preset order");
         int tested = 0;
         for (int a = 0; a < heroes.Length; a++)
@@ -138,10 +140,10 @@ public static class RulesTests
             Check(Fountain(0).SequenceEqual(roster) &&
                 Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_SPRING"]),
                 "each seat deploys only its own heroes");
-            Check(deck.Length == 30 && deck.Distinct().Count() == 15 && roster.All(hero =>
+            Check(deck.Length == 30 && deck.Distinct().Count() == 21 && roster.All(hero =>
                 deck.Count(c => c == GameMatch.SignatureCards[hero]) == 3 &&
                 GameMatch.ExclusiveCards(hero).Where(id => id != GameMatch.SignatureCards[hero])
-                    .Select(id => deck.Count(c => c == id)).SequenceEqual([2, 2, 2, 1])),
+                    .Select(id => deck.Count(c => c == id)).SequenceEqual([2, 1, 1, 1, 1, 1])),
                 "all signatures start at three, with seven flexible support cards");
         }
         Check(tested == 455, "every possible roster");
@@ -169,6 +171,11 @@ public static class RulesTests
         Open("mixed", 70, "G11", "G11", "B18");
         Open("mixed", 142, "R06", "G10", "G11");
         Open("breakthrough", 55, "G17", "R16", "B13");
+        Open("concentrated", 1791, "R26", "G27", "G26", "B27");
+        Open("spread", 1457, "G30", "R29", "R28", "B30");
+        Open("mixed", 849, "G29", "G28", "B28");
+        Open("breakthrough", 84, "B33", "R12", "R33");
+        Open("frostfire", 27, "B35", "R25", "R34");
         var game = Open("frostfire", 61, "R25", "B25", "G24");
         Apply(game, 0, Deploy((63, 0), (64, 8)));
         Apply(game, 1, Deploy((66, 0), (67, 8)));

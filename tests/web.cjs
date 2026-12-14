@@ -48,11 +48,16 @@ async function testSite(browser) {
       await expect(find('.bio')).toContainText(script.passive.text);
       await expect(find('.bio')).toContainText(cards[data.signature].data.name.zh);
       await expect(find('.bio')).toContainText(descriptions[data.signature]);
+      const guide = new URL(await find('.card-guide').getAttribute('href'), root);
+      assert.equal(guide.href, new URL('hero-cards.pdf#page=' + ({ red: 1, green: 2, blue: 3 })[data.colors[0]], root).href);
     }
   }
   assert.deepEqual(ids, new Set(Object.keys(cards).filter(id => cards[id].data.kind === 'hero')));
+  const pdf = await page.request.get(new URL('hero-cards.pdf', root).href);
+  assert.equal((await pdf.body()).subarray(0, 5).toString(), '%PDF-');
 
   await find('nav a[href="#guide"]').click();
+  await expect(find('[data-shot="deck-editor"] p')).toContainText('7 种专属卡');
   for (const step of await find('.steps details').all()) {
     if (!await step.evaluate(element => element.open)) await step.locator('summary').click();
     const path = 'images/' + await step.getAttribute('data-shot') + '.webp';

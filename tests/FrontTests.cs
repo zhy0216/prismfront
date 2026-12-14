@@ -28,6 +28,12 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
+        Check(cards.All.Values.Count(c => c.Collectible) == 105 &&
+            cards.Heroes.Values.All(h => h.Cards.Length == GameMatch.KindsPerHero &&
+                h.Cards.Count(c => c.Support != null && c.Spell) == 1 &&
+                h.Cards.Where(c => c.Support != null).Select(c => c.Support!.Faction).Order()
+                    .SequenceEqual(Factions.Where(f => f != h.Hero.Faction).Order())),
+            "each hero has one card supported by each other color");
         Check(cards.Heroes.Count == 15 && cards.All.Values.Count(c => c.Signature) == 15 &&
             cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && h.Active.Cooldown >= 1),
             "gallery and hand agree on one signature and a cooldown per hero");
@@ -35,8 +41,13 @@ public partial class Front
         {
             if (card.Region.Size.X != card.Region.Size.Y || card.Region.Size.X <= 0)
                 throw new InvalidDataException($"Expected square artwork for {card.Id}");
+            Check(new Rect2(Vector2.Zero, card.Art.GetSize()).Encloses(card.Region), $"atlas boundaries for {card.Id}");
             Check(string.Concat(card.HandCaption) == card.Text && card.HandCaption.Length <= 2 &&
                 card.HandCaption.All(s => s[0] is not ('，' or '。')), $"full hand caption for {card.Id}");
+            if (card.Support is { } support)
+                Check(card.Caption.Length is 2 or 3 && card.Caption[^1].StartsWith(support.Label) &&
+                    string.Concat(card.Caption).Replace("。", "") == card.Text.Replace("。", ""),
+                    $"the bonus gets a separate line on {card.Id}");
         }
         foreach (var replay in Recording.Load(0).Concat(Recording.Load(1)))
             foreach (var frame in replay.Frames)
@@ -141,25 +152,27 @@ public partial class Front
         while (Age < .6f) yield return 0;
         Check(_page == Page.DeckEditor && !DeckChanged && _roster.SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
             "edit selected heroes");
+        _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(5).GetCenter() });
+        yield return 0;
         Capture("deck-editor");
-        Click(1450, 237);
-        Click(1450, 237);
+        Click(1450, HeroGroupBox(0).Position.Y + 17);
+        Click(1450, HeroGroupBox(0).Position.Y + 17);
         yield return 0;
         Check(_roster.Count == 2, "a rapid click cannot remove the next row");
         Click(974, 508);
         yield return 0;
         Check(DeckChanged && _roster[2] == "PF1_HERO_RED", "rejoining at the end changes the deployment order");
-        Click(1218, 596, HeroGroupBox(0).GetCenter());
+        Click(1218, HeroGroupBox(2).Position.Y + 17, HeroGroupBox(0).GetCenter());
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_BLUE", "PF1_HERO_GREEN"]) &&
             GameMatch.DeckHeroes(_composition.Build()).SequenceEqual(_roster), "drag header to put blue in the opening pair");
         Capture("deck-order");
-        Click(1218, 596, HeroGroupBox(1).GetCenter());
+        Click(1218, HeroGroupBox(2).Position.Y + 17, HeroGroupBox(1).GetCenter());
         yield return 0;
         Check(!DeckChanged, "dragging back restores the original deck and copies");
-        Click(1450, 597);
+        Click(1450, HeroGroupBox(2).Position.Y + 17);
         yield return 0;
-        Click(1317, 814);
+        Click(1317, 833);
         Check(_roster.Count == 2 && _deckDialog == DeckDialog.None, "incomplete deck cannot be saved");
         Click(915, 160);
         yield return 0;
@@ -168,43 +181,43 @@ public partial class Front
         Check(!DeckChanged, "adding back the same hero restores the draft");
         Click(220, 160);
         yield return 0;
-        Check(_hits.Count(h => h.Card is { Collectible: true } && h.Box.Position.X > 1100) == 15,
-            "each roster member lists five exclusive cards");
-        Click(105, 818);
+        Check(_hits.Count(h => h.Card is { Collectible: true } && h.Box.Position.X > 1100) == 21,
+            "each roster member lists seven exclusive cards");
+        Click(88, 818);
         yield return 0;
         Check(DeckChanged && !_composition.Ready && _composition.Copies("PF1_R01") == 1 &&
             _composition.Total("PF1_HERO_RED") == 9, "remove one copy under the card");
-        Click(1317, 814);
+        Click(1317, 833);
         yield return 0;
         Check(_deckDialog == DeckDialog.None, "incomplete ten-card allocation disables save");
         Capture("deck-short");
-        Click(1489, CopyRowBox(0, 4).GetCenter().Y);
+        Click(1489, CopyRowBox(0, 6).GetCenter().Y);
         yield return 0;
-        Check(_composition.Ready && _composition.Copies("PF1_R03") == 3 && DeckChanged, "add third copy in the list");
+        Check(_composition.Ready && _composition.Copies("PF1_R03") == 2 && DeckChanged, "add a second copy from the seventh row");
         Back();
         yield return 0;
         Check(_deckDialog == DeckDialog.Confirm, "changing only copies needs discard confirmation");
         Back();
         yield return 0;
-        Click(156, 646, CopyRowBox(0, 4).GetCenter());
+        Click(132, 646, CopyRowBox(0, 6).GetCenter());
         yield return 0;
         Check(!DeckChanged && _composition.Build().SequenceEqual(CurrentDeck.Cards), "undo a count change by dragging");
-        Click(1023, 818);
+        Click(1040, 818);
         yield return 0;
         Check(_pendingCopy?.Id == "PF1_R03" && !DeckChanged, "plus at capacity asks for a card to trade out");
         Capture("deck-swap-choice");
         Click(974, 508);
         yield return 0;
         Check(_pendingCopy == null && !DeckChanged && _page == Page.DeckEditor, "cancel exchange");
-        Click(1489, CopyRowBox(0, 4).GetCenter().Y);
+        Click(1489, CopyRowBox(0, 6).GetCenter().Y);
         yield return 0;
-        Click(156, 646);
+        Click(132, 646);
         yield return 0;
-        Check(_pendingCopy == null && _composition.Copies("PF1_R01") == 1 && _composition.Copies("PF1_R03") == 3 &&
+        Check(_pendingCopy == null && _composition.Copies("PF1_R01") == 1 && _composition.Copies("PF1_R03") == 2 &&
             _composition.Ready, "exchange one without dragging");
-        Click(207, 818);
+        Click(176, 818);
         yield return 0;
-        Click(1401, CopyRowBox(0, 4).GetCenter().Y);
+        Click(1401, CopyRowBox(0, 6).GetCenter().Y);
         yield return 0;
         Check(!DeckChanged, "undo via row exchange");
         Click(360, 316);
@@ -219,8 +232,13 @@ public partial class Front
         Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_BLUE"]) &&
             !CurrentDeck.Cards.Contains("PF1_R18"), "two red heroes, draft isolated");
         Check(_profile.Signature.Id == "PF1_R20" &&
-            _profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([3, 2, 2, 2, 1]),
+            _profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([3, 2, 1, 1, 1, 1, 1]),
             "new heroes start with three signatures and every support card");
+        Check(HasSupport(_library.Get("PF1_R28").Support!) && !HasSupport(_library.Get("PF1_R29").Support!),
+            "deck support follows the replacement hero's color");
+        _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(1).GetCenter() });
+        yield return 0;
+        Capture("deck-missing-green");
         var beforeInvalid = _composition.Build();
         Click(972, 646, CopyRowBox(0, 0).GetCenter());
         yield return 0;
@@ -230,7 +248,7 @@ public partial class Front
         Capture("deck-exchange");
         Release();
         yield return 0;
-        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 2, 2, 2, 2]) &&
+        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 2, 1, 1, 1, 1, 2]) &&
             _composition.Copies("PF1_R01") == 2, "direct swap within a full group preserves other heroes");
         Back();
         yield return 0;
@@ -241,11 +259,11 @@ public partial class Front
         yield return 0;
         Check(_profile.Hero.Faction == "green", "change faction");
         Capture("deck-green");
-        Click(1218, 237, HeroGroupBox(2).GetCenter());
+        Click(1218, HeroGroupBox(0).Position.Y + 17, HeroGroupBox(2).GetCenter());
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON", "PF1_HERO_RED"]),
             "move the third hero into the opening pair before saving");
-        Click(1317, 814);
+        Click(1317, 833);
         yield return 0;
         Check(_deckDialog == DeckDialog.Name && _deckName.Visible, "name deck");
         Click(940, 570);
@@ -260,7 +278,7 @@ public partial class Front
         yield return 0;
         Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == "烈焰前线", "saved and selected");
         var saved = CurrentDeck.Cards;
-        Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R18") == 2 &&
+        Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R29") == 2 &&
             saved.Count(id => id == "PF1_R19") == 2 && saved.Count(id => id == "PF1_R20") == 2,
             "save uses the custom quantities for all thirty cards");
         Click(540, 594);
@@ -291,7 +309,7 @@ public partial class Front
         Click(230, 664);
         yield return 0;
         Check(!DeckChanged && _composition.Build().SequenceEqual(saved), "load the exact saved allocation");
-        Click(1317, 814);
+        Click(1317, 833);
         yield return 0;
         Click(940, 570);
         yield return 0;
@@ -589,6 +607,21 @@ public partial class Front
         Check((int)DisplayUnit(seedling.Id)["damage"]! == 2, "lethal ember appears after the move");
         Advance(3);
         Go(Page.Home);
+
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_FORGE", "PF1_HERO_STAR", "PF1_HERO_DUEL"));
+        _mode = "pve";
+        var burst = game.Create(0, "PF1_R31", "hand");
+        for (int seat = 0; seat < 2; seat++)
+            Step(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
+        Advance(3);
+        Step(0, PlayAt(burst));
+        Advance(3);
+        Step(0, new() { ["t"] = "respond", ["chosen"] = 67 });
+        Advance(3);
+        Check(_history[^1].Title.Contains("蓝援") && _history[^1].Detail.Contains("星图馆长") &&
+            game.Entities[66].Damage == 1 && game.Entities[67].Damage == 3,
+            "burst records the chosen hero even when its first hit is on the neighboring general");
+        Go(Page.Home);
     }
 
     // Step on rendered frames so input is tested against the actual visible hit regions.
@@ -606,6 +639,13 @@ public partial class Front
         Click(1380, 74);
         yield return 0;
         Check(Watching && _recording?.Name == "signature" && LessonCaption != null, "hero lesson from guide");
+        Back();
+        yield return 0;
+        Click(517, 772);
+        while (Age < .5f) yield return 0;
+        Click(1100, 74);
+        yield return 0;
+        Check(Watching && _recording?.Name == "alliance" && LessonCaption != null, "alliance lesson from guide");
         Back();
         yield return 0;
         foreach (int step in ExerciseDeckEditor()) yield return step;
@@ -643,7 +683,7 @@ public partial class Front
             {
                 Click(156 + i * 204, 316);
                 yield return 0;
-                Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 5, "five exclusive cards visible");
+                Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 7, "seven exclusive cards visible");
                 viewed.Add(_profile.Hero.Id);
                 foreach (var hit in _hits.Where(h => h.Card is { Hero: false })) viewed.Add(hit.Card!.Id);
                 Capture("hero-" + _profile.Hero.Id);
@@ -760,6 +800,7 @@ public partial class Front
         foreach (int step in ExerciseBreakthrough()) yield return step;
         foreach (int step in ExerciseFrostfire()) yield return step;
         foreach (int step in ExerciseHeroSkills()) yield return step;
+        foreach (int step in ExerciseAlliance()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
         foreach (var replay in _replays[0])
         {
@@ -769,6 +810,12 @@ public partial class Front
             while (_index < replay.Frames.Count - 1)
             {
                 Advance(3);
+                if (replay.Name == "alliance" && _index is 3 or 10 or 13)
+                {
+                    yield return 0;
+                    Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");
+                    Capture($"alliance-{_index}");
+                }
                 if (replay.Name == "signature" && _index is 5 or 12 or 16)
                 {
                     yield return 0;
@@ -794,6 +841,24 @@ public partial class Front
                 yield return 0;
                 Check(LessonEnded && _forecast == null, "lesson finishes without predicting an unplayed third round");
                 Capture("lesson-end");
+            }
+            if (replay.Name == "alliance")
+            {
+                Advance(4);
+                yield return 0;
+                Capture("alliance-end");
+                int original = _deckIndex;
+                var play = ShiftButton.GetCenter();
+                Click(play.X, play.Y);
+                yield return 0;
+                Check(_mode == "pve" && !Watching && Deploying && _practice == ("mixed", 849) &&
+                    Zone(Seat, "hand").Select(id => Face(id).Id).SequenceEqual(
+                        ["PF1_G29", "PF1_B28", "PF1_G11", "PF1_G28", "PF1_G11"]),
+                    "play the lesson's exact opening against a live bot");
+                Go(Page.Home);
+                yield return 0;
+                Check(_practice == null && _deckIndex == original && _seed == 7001,
+                    "practice preserves the selected deck and the default seed");
             }
         }
     }

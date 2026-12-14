@@ -261,3 +261,90 @@ UPPER RIGHT: A gigantic armored polar bear guardian with pale blue eyes and anti
 LOWER LEFT: A circular wave of great translucent ice spires exploding up around three distant cloaked figures on a frozen lake at midnight. Moonlight on razor sharp facets, deep Prussian blue, powerful sweeping landscape.
 LOWER RIGHT: A single six-pointed star of ice in a night sky, deep sculpted crystalline facets, one corner trailing a swift serpentine tail of blue-white frost. Silver and deep indigo, minimal and iconic. No other objects.
 ```
+
+## 三色联动
+
+30 张新专属卡使用内置 imagegen 绘制，以 [oath.png](../assets/cards/oath.png) 为画风和构图参考。前七张图集共用下方提示词，再分别追加各自的场景描述。四幅画按左上、右上、左下、右下排列。最后一张为横向两格，列出完整提示词。
+
+```text
+Use case: stylized-concept. Original Prismfront fantasy strategy game card art. Repaint this reference art atlas with FOUR entirely new subjects. The input is a guide to surface, palette, legibility and exact layout only. Keep the square, full-bleed 2 by 2 grid. Four separate SQUARE paintings meeting precisely at the horizontal and vertical 50% centerlines. NO gutter, border, frame, vignette edge, UI, icon, letters, signature, text, logo or watermark. No subject or light crosses from one painting into another. All four must be different.
+Old master fantasy oil paintings on linen, raking pearly light from the upper left, deep luminous shadows, sweeping naturalistic brushwork and spare impasto glints at the focal point. Readable at postage stamp size, intimate close composition with one strong central silhouette filling its square, keep the top left uncluttered, no busy landscapes. Restrained and dramatic. No modern objects, no digital effects.
+```
+
+### [R26 · R27 · R28 · R29](../assets/cards/cavalry.png)
+
+```text
+Four paintings in warm antique bronze and scarlet against deep oxblood and volcanic smoke.
+TOP LEFT: A noble chestnut stallion racing into the wind, close head and powerful neck. Streaming copper mane, gilded bridle with fresh green laurel, broad white blaze, dark scarlet cloth tossing to the right. Face toward left, soulful bright eye. No rider.
+TOP RIGHT: A great curling golden ox horn engraved with clouds, wrapped with a rich red silk cord and one long flowing azure tassel in a fierce golden beam of dawn. Dynamic diagonal still life against dark crimson, no person.
+BOTTOM LEFT: A peregrine falcon banked sharply to the right. Amber eye, striped falcon face, swept wings, streak of scarlet plumage and a blue jewel on the leather collar. Talons tucked, a bold fast profile in flight.
+BOTTOM RIGHT: Enormous crimson and gold pinions of a rising firebird arc around a sprouting green branch, an uplifting fan of luminous feathers sweeping toward the right in the golden light. No birds' heads or people.
+```
+
+### [R30 · R31 · R32 · R33](../assets/cards/breach.png)
+
+```text
+Four paintings of the volcanic steppe with oxblood skies and antique bronze.
+TOP LEFT: An immense dark ram with gilded curled horns lowering its powerful head to charge, wreath of green bay leaves caught in its hammered brass headpiece, fiery breath and red pennant.
+TOP RIGHT: A domed ancient forge of black basalt splitting open in a burst of molten golden cinders. Falling embers arc outwards to either side. One vivid blue-white spark in the heart of the blast.
+BOTTOM LEFT: A noble red-furred bison bellowing, scarlet knotted cloth and copper rings woven through its iron-grey bearded mane, oxlike horns and golden eyes, three-quarter profile lit against deep terracotta clouds.
+BOTTOM RIGHT: A low angle view along a deep zig-zag fissure of incandescent red-orange lava opening across black volcanic stone towards a distant ridge. A jagged bolt of ice-blue lightning shoots down into the middle of the rift.
+```
+
+### [R34 · R35 · G26 · G27](../assets/cards/sunrise.png)
+
+```text
+TOP LEFT: A proud red fox with luminous golden eyes turning back to look at us, copper fur outlined against a blazing solar corona, a green sprig behind its ear, crimson sky.
+TOP RIGHT: The shattered sun. Centered in a smoky scarlet sky, a white hot golden disc split down the middle by a brilliant blue icy crystalline sliver. Pieces of the disc glow incandescent yellow and scatter apart, bold and almost abstract.
+BOTTOM LEFT: A brilliant emerald hummingbird hovering beside a white bellflower with a single pearl-like blue dewdrop. Its tiny fanned tail and shimmering blue throat catch the slanting sun in a dark green wood.
+BOTTOM RIGHT: A loop of twisted green ivy, flourishing with thick fresh leaves and vivid scarlet dancing ribbons, billowing around a bronze oak leaf brooch in a glade. A shaft of golden light and a deep forest-green background.
+```
+
+### [G28 · G29 · G30 · G31](../assets/cards/briars.png)
+
+```text
+Four forest scenes with muted deep green shadows, honey gold light.
+TOP LEFT: An extraordinary giant emerald praying mantis raising its two leaf-like forelimbs like a duelist in a poised stance. A ruby-red silken sash tied at the shoulder, triangular face with startlingly alert eyes.
+TOP RIGHT: In the depths of a mossy green forest, a glowing silver crescent moon reflected at the center of an intense turquoise pool, bold circular ripples spreading around a single vertical glimmer of light. Fern fronds frame the water.
+BOTTOM LEFT: An enormous moss-green horned lizard with rough natural thorny scales, amber eye, bristling ivory spines. A single rose in bloom and tiny dark blue blossoms curl around his back as he looks sternly to the right.
+BOTTOM RIGHT: A floating circular crown of intertwining thorny vines bound with crimson ribbons, one glorious red rose in front. Dark green shadows, distant sunlight on the vicious looking thorns and a hint of green leaves.
+```
+
+### [G32 · G33 · G34 · G35](../assets/cards/verdure.png)
+
+```text
+Four oil paintings of old moonlit woods and sunlit glades.
+TOP LEFT: A solitary elegant adult elven tracker with warm brown skin and raven-black hair. His serious weathered face in three-quarter view framed by a dark leaf-green cloak and a wolf-pelt hood, grey wolf ears above the brow. Red jasper clasp on his cloak.
+TOP RIGHT: A luminous large silver full moon over a dark emerald pine forest. Hugging the tops of the silhouetted pines, a sweeping, distinct, dome-like arc of beautiful blue-green northern lights covers the whole valley.
+BOTTOM LEFT: A great honey-colored bear, gentle, seated in deep forest shade, turning his broad face up into warm sunlight. A wreath of pink and red wild peonies with golden centers rests around his neck.
+BOTTOM RIGHT: Close view of one fresh green two-leaf sprout rising in a beam of pale golden sunlight, a single fat luminous raindrop rolls from the near leaf. Strong silvery blue diagonal rain in the background, honey highlights on wet moss. Deep green shadows.
+```
+
+### [B26 · B27 · B28 · B29](../assets/cards/orrery.png)
+
+```text
+Four scenes of the midnight-blue academy with silver and sapphire accents.
+TOP LEFT: A sable marten with gleaming dark-brown fur and a pale bib peering through a cobalt-blue oval glass hoop. A long vermilion streamer curls over one side, its whiskers and eyes catch the light, snout protruding in front of the hoop.
+TOP RIGHT: Two tall silver oval hand mirrors turned towards each other above a dark blue lake, reflecting the light of the same bright star. One emerald ivy tendril winds around both handles. Deep ultramarine, silver leaf and green.
+BOTTOM LEFT: A silver barn owl with heart-shaped face and speckled wings peering down from a golden armillary sphere. Fresh ivy drapes along the lower arc. Moonlight on tawny feathers, near-black indigo behind.
+BOTTOM RIGHT: An intricate celestial orrery of bright gold and copper with two nested elliptical orbits crossing on the diagonal. A striking red planet and a smaller pearl-like blue one in conjunction against the midnight blue sky. No markings or writing.
+```
+
+### [B30 · B31 · B32 · B33](../assets/cards/undertow.png)
+
+```text
+All four scenes are in deep navy and midnight blue, illuminated by pearly silver.
+TOP LEFT: A slim black cat with sharp golden eyes, framed by a hood and mantle of lapis blue velvet. A little red wax seal on a silver chain hangs from its collar. Ears high, eyes staring directly at the viewer.
+TOP RIGHT: A deep blue velvet curtain flowing across a quiet, empty arcaded stone cloister, suffused by the light of the moon. An emerald vine with white flowers curls across the fabric. One strong diagonal from bottom left to upper right.
+BOTTOM LEFT: A majestic enormous sapphire seahorse in profile, iridescent sea-green scales and silvery mirror-like plates on its chest, curving leafy fins, little crown of shining silver spines, caught in swirling shafts of light beneath the sea.
+BOTTOM RIGHT: A surging deep blue wave smashing into a round silver mirror. Large sharp silver shards fly upwards dramatically, reflecting sunset red. One twisting sweeping wave crest and the broken circle of glass dominate the picture.
+```
+
+### [B34 · B35](../assets/cards/glacier.png)
+
+```text
+Use case: stylized-concept. Original Prismfront fantasy strategy game card art. Repaint this reference art atlas with TWO entirely new subjects. The input is a guide to surface, palette, legibility and exact layout only. Use a wide LANDSCAPE 2:1 aspect ratio canvas. Exactly TWO independent SQUARE paintings side by side, in ONE ROW meeting at the 50% vertical midline. NO gutter, border, frame, vignette edge, UI, icon, letters, signature, text, logo or watermark. No subject or light crosses from one painting into another. Both must be different.
+Old master fantasy oil paintings on linen, raking pearly light from the upper left, deep luminous shadows, sweeping naturalistic brushwork and spare impasto glints at the focal point. Readable at postage stamp size, intimate close composition with one strong central silhouette filling its square, keep the top left uncluttered, no busy landscapes. Restrained and dramatic. No modern objects, no digital effects.
+LEFT: A magical white arctic hare bounding across deep blue snow, intense blue eyes, long white ears swept back, tiny fresh emerald leaves woven through a collar of blue silk, silver rim light on warm fur. Against midnight-blue shadow.
+RIGHT: A heavy six-pointed geometric ice crystal of translucent pale blue frost suspended before a backdrop of deep indigo. Two dramatic vivid orange flame plumes burst outward to the left and right. The crystal dominates the center, dazzling light caught inside its facets.
+```

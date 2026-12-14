@@ -9,7 +9,7 @@ public static partial class EffectsTests
         var deck = GameMatch.Presets.GetProperty("breakthrough").EnumerateArray().Select(c => c.GetString()!).ToArray();
         var expansion = GameMatch.Cards.EnumerateObject().Where(c => c.Value.GetProperty("set").ValueEquals("breakthrough")
             && c.Value.GetProperty("data").GetProperty("collectible").GetBoolean()).Select(c => c.Name).ToHashSet();
-        Check(expansion.Count == 15 && expansion.SetEquals(deck) &&
+        Check(expansion.Count == 15 && expansion.IsSubsetOf(deck) && deck.Distinct().Count() == 21 &&
             GameMatch.DeckHeroes(deck).All(hero => deck.Count(c => c == GameMatch.SignatureCards[hero]) == 3),
             "breakthrough includes every new card and three copies of each signature");
         ArmorAndPiercing();

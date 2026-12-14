@@ -155,15 +155,18 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                 // A quick refresh guarantees the next action. Only credit a
                 // recast we can actually afford, using the same public trial.
                 double followUp = double.NegativeInfinity;
-                if (trial.Priority == seat && trial.EventLog.FirstOrDefault(e =>
-                    (string?)e!["name"] == "skill_refreshed")?["target"] is { } refreshed)
-                    foreach (var skill in Skills(trial.Legal(seat)).Where(s => (int)s["hero"]! == (int)refreshed))
+                if (trial.Priority == seat && trial.EventLog.Any(e => (string?)e!["name"] == "skill_refreshed"))
+                {
+                    var refreshed = trial.EventLog.Where(e => (string?)e!["name"] == "skill_refreshed")
+                        .Select(e => (int)e!["target"]!).ToHashSet();
+                    foreach (var skill in Skills(trial.Legal(seat)).Where(s => refreshed.Contains((int)s["hero"]!)))
                     {
                         var copy = Resolve();
                         if (!copy.Submit(seat, skill).Ok) continue;
                         int cost = trial.Players[seat].Crystals - copy.Players[seat].Crystals;
                         followUp = Math.Max(followUp, Score(copy) - .65 * cost);
                     }
+                }
                 double score = Score(trial);
                 // Most candidates spend one action. Discount the extra action
                 // unless it wins immediately or changes the combat outcome.

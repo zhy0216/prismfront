@@ -538,6 +538,8 @@ dl { margin-top: 20px; border-top: 1px solid var(--line); }
 dt { font: 700 18px var(--serif); color: var(--gold); margin-top: 16px; }
 dt small { font: 14px system-ui, sans-serif; margin-left: 16px; color: var(--accent); }
 dd { color: #cbd3dd; margin-top: 4px; }
+.card-guide { display: inline-block; margin-top: 18px; font-size: 15px; color: var(--gold); }
+.card-guide:hover, .card-guide:focus-visible { text-decoration: underline; text-underline-offset: .3em; }
 .roster { gap: clamp(30px, 4vw, 76px); margin-top: 40px; }
 .roster button { font: 700 16px var(--serif); letter-spacing: .08em; color: #bbc4cf; flex: 0 1 100px; }
 .roster span {
