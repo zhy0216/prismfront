@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>战斗界面 · 棱镜前线</title>
+<link rel="icon" href="../assets/prism.svg">
+<link rel="stylesheet" href="battle-ui.css">
+<script defer src="battle-demo.js"></script>
+<script defer src="battle-ui.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+<defs>
+  <linearGradient id="gilt" x1=".1" x2=".86" y2="1">
+    <stop stop-color="#8e5a2d"/><stop offset=".16" stop-color="#fff1b4"/>
+    <stop offset=".32" stop-color="#bc8641"/><stop offset=".48" stop-color="#f1cc87"/>
+    <stop offset=".65" stop-color="#835426"/><stop offset=".83" stop-color="#f7d994"/>
+    <stop offset="1" stop-color="#a06b2c"/>
+  </linearGradient>
+  <linearGradient id="blue" x2=".6" y2="1">
+    <stop stop-color="#b5fffb"/><stop offset=".46" stop-color="#19cee7"/><stop offset="1" stop-color="#03609e"/>
+  </linearGradient>
+  <linearGradient id="ruby" x2=".35" y2="1">
+    <stop stop-color="#ffab77"/><stop offset=".44" stop-color="#ef4242"/><stop offset="1" stop-color="#770e28"/>
+  </linearGradient>
+  <linearGradient id="amber" x2=".6" y2="1">
+    <stop stop-color="#fff8b7"/><stop offset=".56" stop-color="#ffa735"/><stop offset="1" stop-color="#974014"/>
+  </linearGradient>
+  <symbol id="mark" viewBox="0 0 44 48">
+    <g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="22" cy="24" r="17"/>
+    <path d="M22 1 37 24 22 47 7 24Z M22 7 12 24 22 41 32 24Z"/></g>
+    <path fill="currentColor" d="M22 9 25 21 44 24 25 27 22 39 19 27 0 24 19 21Z"/>
+  </symbol>
+  <symbol id="crystal" viewBox="0 0 20 28">
+    <path fill="url(#blue)" stroke="#bcfcff" d="M10 1 19 12 10 27 1 12Z"/>
+    <path fill="#d8fffc" d="M10 1 1 12 7 10Z"/><path fill="#0083ba" d="M10 1 13 10 19 12Z"/>
+    <path fill="#045793" d="M1 12 7 10 10 26Z"/><path fill="#66ebff" d="M19 12 13 10 10 26Z"/>
+    <path fill="#deffff" d="M10 4 11 11 9 15 8 11Z"/>
+  </symbol>
+  <symbol id="crown" viewBox="0 0 60 26">
+    <path d="M1 9 17 12 11 3 25 10 30 1 35 10 49 3 43 12 59 9 37 20 30 25 23 20Z" fill="url(#gilt)" stroke="#57351a"/>
+    <path fill="#5c3615" d="M10 12 24 15 30 5 36 15 50 12 30 22Z"/>
+    <path d="M30 5 36 14 30 23 24 14Z" fill="currentColor" stroke="#ffecb3" stroke-width="1.6"/>
+    <path fill="#fff" opacity=".7" d="M30 6 25 14 30 12Z"/>
+  </symbol>
+  <symbol id="crest" viewBox="0 0 100 110">
+    <g stroke="url(#gilt)" fill="#241c16">
+      <path d="M50 1 76 14 98 10 91 32 95 43 87 46 95 62 72 89 50 109 28 89 5 62 13 46 5 43 9 32 2 10 24 14Z" stroke-width="2"/>
+      <path d="M50 6 81 20 93 18 84 61 Q78 81 50 101 Q22 81 16 61 L7 18 19 20Z" fill="currentColor" stroke-width="4"/>
+      <path d="M50 13 77 25 87 24 79 60 Q74 77 50 95 Q26 77 21 60 L13 24 23 25Z"/>
+    </g>
+    <path d="M50 14 77 26 86 25 78 60 Q72 77 50 94 Q28 77 22 60 L14 25 23 26Z" fill="currentColor"/>
+    <path fill="#fff" opacity=".32" d="M50 14 23 26 14 25 27 35Z M50 14 72 35 86 25 77 26Z M78 60 50 94 71 76Z"/>
+    <path fill="#000" opacity=".28" d="M50 94 22 60 14 25 27 35 32 61Z M50 94 78 60 86 25 73 35 68 61Z"/>
+    <path fill="url(#gilt)" d="M50 0 56 10 50 22 44 10Z M50 84 54 91 50 102 46 91Z M2 26 15 40 17 53 6 37Z M98 26 85 40 83 53 94 37Z"/>
+  </symbol>
+  <symbol id="sword" viewBox="0 0 24 24">
+    <path d="M21.8 2.2 20.8 9 9.6 18 6 14.4 15 3.2Z M4.6 16 2 20 4 22 8 19Z M3 11 13 21 15 19 5 9Z" stroke="#3f230d" stroke-width="1.1" fill="url(#amber)"/>
+    <path fill="#fff8e5" d="M21 3 8.3 15.5 7 14.4 15.5 4Z"/>
+  </symbol>
+  <symbol id="heart" viewBox="0 0 24 24">
+    <path d="M12 22 2.5 12 1 7 5 3 9 3 12 6 15 3 20 3 23 7 21.5 12Z" fill="url(#ruby)" stroke="#ffc0a1" stroke-width=".9"/>
+    <path d="M12 7 5 4 2 8 8 7 12 21 15 7 21 8 19 4Z" fill="#fff" opacity=".32"/>
+  </symbol>
+  <symbol id="shield" viewBox="0 0 24 24">
+    <path d="M12 1 22 5 20 16 12 23 4 16 2 5Z" fill="#25559c" stroke="#bdefff" stroke-width="1.5"/>
+    <path d="M12 4 5 7 7 15 12 20Z" fill="#87d9ff"/>
+  </symbol>
+  <symbol id="border" viewBox="0 0 140 180" preserveAspectRatio="none">
+    <path d="M13 2H127L138 13V167L127 178H13L2 167V13Z" fill="none" stroke="#21160b" stroke-width="5"/>
+    <path d="M13 2H127L138 13V167L127 178H13L2 167V13Z" fill="none" stroke="url(#gilt)" stroke-width="2.5"/>
+    <path d="M15 5H125L135 15V165L125 175H15L5 165V15Z" fill="none" stroke="#edce83" stroke-opacity=".61"/>
+    <path d="M2 36V2H36L15 6 6 15Z M104 2H138V36L134 15 125 6Z M2 144V178H36L15 174 6 165Z M104 178H138V144L134 165 125 174Z" fill="url(#gilt)"/>
+    <path d="M11 5 5 11V5Z M129 5 135 11V5Z M11 175 5 169V175Z M129 175 135 169V175Z" fill="#402411"/>
+  </symbol>
+  <symbol id="wing" viewBox="0 0 170 20">
+    <path d="M0 10 138 9 148 3 161 10 148 17 138 11Z" fill="url(#gilt)"/>
+    <path d="M62 6 133 5 142 1 134 7Z M62 14 133 15 142 19 134 13Z M158 10 164 4 170 10 164 16Z" fill="currentColor"/>
+    <path d="M142 10 148 6 154 10 148 14Z" fill="#44301e"/>
+  </symbol>
+  <symbol id="flare" viewBox="0 0 48 48">
+    <path d="M24 0 27 20 48 24 27 28 24 48 21 28 0 24 21 20Z" fill="currentColor"/>
+    <path d="M24 7 41 24 24 41 7 24Z" fill="none" stroke="currentColor"/>
+  </symbol>
+</defs>
+</svg>
+<header class="toolbar">
+  <div class="brand"><svg><use href="#mark"/></svg>棱镜前线<span>战斗界面</span></div>
+  <nav aria-label="设计方案">
+    <button data-theme="all" title="对比全部方案" aria-label="方案总览">总览</button>
+    <button data-theme="a"><i>A</i>暮光王庭</button>
+    <button data-theme="b"><i>B</i>棱镜战术</button>
+    <button data-theme="c"><i>C</i>浮城绘卷</button>
+    <button data-theme="d" aria-pressed="true"><i>D</i>暮光战术</button>
+  </nav>
+  <div class="tools">
+    <button data-cmd="reset" title="重置战局 (R)" aria-label="重置战局"></button>
+    <button data-cmd="help" title="操作说明 (?)" aria-label="操作说明"></button>
+    <button data-cmd="expand" title="全屏预览 (F)" aria-label="全屏预览"></button>
+  </div>
+</header>
+<main class="scene">
+  <section id="stage" class="stage" aria-label="第 4 回合战场"></section>
+  <button class="leave" data-cmd="expand" title="退出全屏预览 (F)" aria-label="退出全屏预览"></button>
+</main>
+<section id="gallery" aria-label="方案总览" hidden></section>
+<div id="tip" hidden></div>
+<dialog aria-labelledby="heading"></dialog>
+<div id="status" class="sr" aria-live="polite"></div>
+</body>
+</html>
