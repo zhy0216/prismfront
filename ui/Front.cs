@@ -23,7 +23,6 @@ public partial class Front : Control
         "邻位突击", "沉默包抄", "攻城决斗", "狼群集火", "冰火连击",
         "负伤追击", "换位成长", "重甲反攻", "灵芽雷暴", "弹回直攻", "英雄攻城", "随从守线", "回晶清场"
     ];
-    private static readonly string[] FactionNames = ["燎火汗庭 · 英雄成长与攻城", "翠冠议会 · 随从防守与强化", "折光学府 · 回晶补牌与清场"];
     private float _clock, _entered, _noticeUntil;
     private float Age => _clock - _entered;
     private Card? _detail;
@@ -139,6 +138,7 @@ public partial class Front : Control
     private void Go(Page page)
     {
         _hits.Clear();
+        _heroGrab = null;
         _pressed = null;
         _confirm = _handover = _drag = false;
         _page = page;
@@ -189,6 +189,7 @@ public partial class Front : Control
         _clock += dt;
         _hoverTime += dt;
         if (_page == Page.Match) Advance(dt);
+        if (_page is Page.DeckEditor or Page.Gallery) SettleHeroes(dt);
         _audio.Update(dt, _page == Page.Match, _page == Page.Match && !Busy && View["winner"] != null);
         if (_testing) RunUiTest();
         if (LastReplayFrame && !Busy && _clock >= _nextFrame + 1.8f && _args.Contains("--quit-on-end"))
@@ -216,6 +217,7 @@ public partial class Front : Control
             if (At(mouse.Position)?.Card != At(_pointer)?.Card) _hoverTime = 0;
             _pointer = mouse.Position;
         }
+        if (_page is Page.DeckEditor or Page.Gallery && HeroScrollInput(ev)) return;
         if (_page == Page.DeckEditor && DeckScrollInput(ev)) return;
         if (ev is InputEventMouseMotion && !_drag && _pressed is { Source: > 0 } or { DeckDrag: true }
             && _pointer.DistanceTo(_pressPoint) > 9)
@@ -318,7 +320,8 @@ public partial class Front : Control
             _hits.Clear();
             _pressed = null;
         }
-        if (_historyOpen) CloseHistory();
+        if (_heroGrab != null) { _heroGrab = null; _pressed = null; }
+        else if (_historyOpen) CloseHistory();
         else if (_detail != null) _detail = null;
         else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();

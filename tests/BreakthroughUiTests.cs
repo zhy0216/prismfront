@@ -55,7 +55,7 @@ public partial class Front
         Click(770, 160);
         yield return 0;
         Check(!_hits.Any(h => h.Card?.Id == "PF1_WOLF"), "tokens cannot be added");
-        ClickBox(EditorHeroBox(0));
+        ClickBox(StripHero(0));
         yield return 0;
         Click(1470, HeroGroupBox(2).Position.Y + 22);
         yield return 0;

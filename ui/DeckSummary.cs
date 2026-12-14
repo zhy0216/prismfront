@@ -142,7 +142,7 @@ public partial class Front
         DrawTextureRectRegion(hero.Art, new(x + 7, y - 19, 38, 38), hero.Region);
         Text(index < 2 ? "首轮" : "次轮", x + 77, y - 1, 17, index < 2 ? Gold : Mist, false);
         Text($"{total} / {GameMatch.CardsPerHero}", x + 138, y - 1, 18, total == GameMatch.CardsPerHero ? hero.Tint : Coral, false);
-        _hits.Add(new(header, () => _profile = member, hero, DeckDrag: true));
+        _hits.Add(new(header, () => SelectHero(member), hero, DeckDrag: true));
         string? candidate = replacing ? _profile.Hero.Id : null;
         Button(new(x + 180, y - 16, 78, 32), replacing ? "替换" : "移除",
             () => ChangeHero(index, candidate), replacing, size: 17);
@@ -163,7 +163,7 @@ public partial class Front
             if (card.Signature) Text("招牌", x + 105, cy - 1, 15, Gold);
             if (card.Support is { } support)
                 Text(support.Label, x + 105, cy - 1, 15, HasSupport(support) && !unused ? support.Tint : Mist, false);
-            _hits.Add(new(line, () => _profile = member, card));
+            _hits.Add(new(line, () => SelectHero(member), card));
             CopyControls(card, new(x + 132, line.Position.Y, 128, line.Size.Y), line);
         }
     }
@@ -225,7 +225,7 @@ public partial class Front
             if (delta > 0) DrawLine(center - Vector2.Down * radius, center + Vector2.Down * radius, hue, 2, true);
             if (enabled) _hits.Add(new(hit, () =>
             {
-                _profile = _library.Heroes[hero];
+                SelectHero(_library.Heroes[hero]);
                 if (exchange)
                 {
                     _pendingCopy = card;

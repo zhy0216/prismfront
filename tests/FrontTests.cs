@@ -152,6 +152,13 @@ public partial class Front
     private void AdjustRow(int group, int row, int delta) =>
         Click(1448 + delta * 44, CopyRowBox(group, row).GetCenter().Y);
 
+    private Rect2 StripHero(int column) => _hits
+        .Where(h => h.Card is { Hero: true } && HeroRow.HasPoint(h.Box.GetCenter()))
+        .ElementAt(column).Box;
+
+    private void WheelHeroes(MouseButton button) => _GuiInput(new InputEventMouseButton
+        { Position = HeroRow.GetCenter(), ButtonIndex = button, Pressed = true });
+
     private IEnumerable<int> ExerciseDeckPreview()
     {
         IEnumerable<string> VisibleCards() => _hits
@@ -298,11 +305,11 @@ public partial class Front
         AdjustRow(0, 6, -1);
         yield return 0;
         Check(!DeckChanged, "undo via row exchange");
-        ClickBox(EditorHeroBox(1));
+        ClickBox(StripHero(1));
         yield return 0;
         Check(!DeckChanged && _profile.Hero.Id == "PF1_HERO_FALCON", "inspect before replacing");
         Capture("deck-replace");
-        BeginDrag(EditorHeroBox(1).GetCenter(), HeroGroupBox(1).GetCenter());
+        BeginDrag(StripHero(1).GetCenter(), HeroGroupBox(1).GetCenter());
         yield return 0;
         Capture("deck-drag-hero");
         Release();
@@ -455,27 +462,71 @@ public partial class Front
         yield return 0;
         Check(_roster.Count == 0, "new empty deck");
         Capture("deck-empty");
-        ClickBox(HeroPageBox(1));
-        yield return 0;
-        Check(_profile.Hero.Id == "PF1_HERO_TIGER", "second page opens with the tiger");
-        ClickBox(EditorHeroBox(0), HeroGroupBox(0).GetCenter());
-        yield return 0;
-        Check(_roster.Count == 1 && _composition.Total(_roster[0]) == 10, "drag from collection into empty deck");
-        for (int i = 1; i < 3; i++)
-        {
-            ClickBox(EditorHeroBox(i));
-            yield return 0;
-            ClickBox(EditorAction);
-            yield return 0;
-        }
-        Check(_roster.SequenceEqual(["PF1_HERO_TIGER", "PF1_HERO_RIDER", "PF1_HERO_BULL"]) &&
-            _composition.Build().Length == 30, "three different same-color heroes from the second page");
-        Capture("deck-mono");
+        foreach (int step in ExerciseHeroStrip()) yield return step;
         Back();
         yield return 0;
         Click(940, 570);
         yield return 0;
         Check(_page == Page.Home && _deckIndex == 0, "discard returns to menu");
+    }
+
+    private IEnumerable<int> ExerciseHeroStrip()
+    {
+        var first = StripHero(0).GetCenter();
+        var last = StripHero(VisibleHeroes - 1).GetCenter();
+        BeginDrag(last, last - new Vector2(270, 0));
+        yield return 0;
+        Capture("deck-hero-scroll");
+        _GuiInput(new InputEventMouseMotion { Position = last - new Vector2(320, 0) });
+        Release();
+        for (int i = 0; i < 10; i++) yield return 0;
+        Check(StripHero(0).GetCenter() == first && At(first)?.Card?.Id == "PF1_HERO_FORGE" &&
+            _profile.Hero.Id == "PF1_HERO_RED" && !DeckChanged,
+            "swiping over heroes scrolls without selecting or adding one");
+        WheelHeroes(MouseButton.WheelLeft);
+        yield return 0;
+        Check(At(first)?.Card?.Id == "PF1_HERO_FALCON", "horizontal wheel scrolls back one hero");
+        _GuiInput(new InputEventPanGesture { Position = first, Delta = new(-12, 0) });
+        yield return 0;
+        Check(At(first)?.Card?.Id == "PF1_HERO_RED", "trackpad stops at the first hero");
+        Click(1190, 490);
+        yield return 0;
+        Check(At(first)?.Card?.Id == "PF1_HERO_FALCON", "right arrow advances one hero");
+        _GuiInput(new InputEventMouseButton { Position = first, ButtonIndex = MouseButton.Right, Pressed = true });
+        WheelHeroes(MouseButton.WheelDown);
+        yield return 0;
+        Check(_detail?.Id == "PF1_HERO_FALCON", "inspect a hero after scrolling");
+        Back();
+        yield return 0;
+        Check(At(first)?.Card?.Id == "PF1_HERO_FALCON", "details block scrolling the row underneath");
+        ClickBox(HeroThumb, HeroTrack.End);
+        yield return 0;
+        Check(At(first)?.Card?.Id == "PF1_HERO_TIGER" && At(last)?.Card?.Id == "PF1_HERO_LIONESS",
+            "dragging the scrollbar reaches the last hero");
+        BeginDrag(first, first + new Vector2(180, 0));
+        yield return 0;
+        _GuiInput(new InputEventMouseMotion { Position = HeroGroupBox(0).GetCenter() });
+        Release();
+        yield return 0;
+        Check(_roster.SequenceEqual(["PF1_HERO_TIGER"]) && _composition.Total(_roster[0]) == 10,
+            "dragging across the row into the deck adds the original hero");
+        for (int i = 1; i < 3; i++)
+        {
+            ClickBox(StripHero(i));
+            yield return 0;
+            ClickBox(EditorAction);
+            yield return 0;
+        }
+        Check(_roster.SequenceEqual(["PF1_HERO_TIGER", "PF1_HERO_RIDER", "PF1_HERO_BULL"]) &&
+            _composition.Build().Length == 30, "three different same-color heroes after scrolling");
+        Capture("deck-mono");
+        Click(770, 160);
+        yield return 0;
+        Check(At(first)?.Card?.Id == "PF1_HERO_GREEN", "changing colors starts a fresh row");
+        Click(1278, HeroGroupBox(2).Position.Y + 22);
+        yield return 0;
+        Check(_profile.Hero.Id == _roster[2] && At(last)?.Card == _profile.Hero,
+            "the deck link brings an offscreen hero into view");
     }
 
     private Vector2 Held(string key) => _hits.Single(h => h.Source > 0 && h.Card?.Id == key).Box.GetCenter();
@@ -984,12 +1035,12 @@ public partial class Front
             yield return 0;
             for (int i = 0; i < GameMatch.HeroesPerColor; i++)
             {
-                if (i % HeroesPerPage == 0)
+                if (i >= VisibleHeroes)
                 {
-                    ClickBox(HeroPageBox(i / HeroesPerPage));
+                    WheelHeroes(MouseButton.WheelDown);
                     yield return 0;
                 }
-                Click(156 + i % HeroesPerPage * 204, 316);
+                ClickBox(StripHero(Math.Min(i, VisibleHeroes - 1)));
                 yield return 0;
                 Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 7, "seven exclusive cards visible");
                 viewed.Add(_profile.Hero.Id);

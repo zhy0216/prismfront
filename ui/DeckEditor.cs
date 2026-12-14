@@ -7,7 +7,6 @@ public partial class Front
     private SavedDeck? _sourceDeck;
     private DeckDraft _composition = new();
     private List<string> _roster => _composition.Heroes;
-    private HeroProfile _profile = null!;
     private bool DeckChanged => _sourceDeck == null ? _roster.Count > 0 : _composition.Changed;
     private bool HasSupport(CardSupport support) => _roster.Any(id => GameMatch.HeroColors[id] == support.Faction);
 
@@ -18,7 +17,8 @@ public partial class Front
         _deckScrollGrab = null;
         _sourceDeck = source;
         _composition = new(source?.Cards);
-        _profile = _roster.Count > 0 ? _library.Heroes[_roster[0]] : _library.Heroes.Values.First();
+        _heroScroll = 0;
+        SelectHero(_roster.Count > 0 ? _library.Heroes[_roster[0]] : _library.Heroes.Values.First());
     }
 
     private void EditDeck(SavedDeck? source)
@@ -33,7 +33,7 @@ public partial class Front
         if (!_composition.ChangeHero(index, heroId)) return;
         _deckScroll = Math.Min(_deckScroll, LastDeckRow);
         _hits.Clear(); // A second click before redraw must not reuse a stale row.
-        if (heroId != null) _profile = _library.Heroes[heroId];
+        if (heroId != null) SelectHero(_library.Heroes[heroId]);
     }
 
     private void LeaveEditor(Action action)
@@ -42,18 +42,8 @@ public partial class Front
         else action();
     }
 
-    private void SelectFaction(string faction)
-    {
-        if (_profile.Hero.Faction == faction) return;
-        _profile = _roster.Select(id => _library.Heroes[id]).FirstOrDefault(p => p.Hero.Faction == faction)
-            ?? _library.Heroes.Values.First(p => p.Hero.Faction == faction);
-    }
-
-    private static Rect2 EditorHeroBox(int index) => Center(new(410 + 180 * index, 331), new(154, 220));
     private static Rect2 EditorCardBox(int index) => Center(new(386 + 128 * index, 633), new(116, 178));
     private static readonly Rect2 EditorAction = new(77, 795, 206, 49);
-    private const int HeroesPerPage = 5;
-    private static Rect2 HeroPageBox(int page) => new(730 + page * 156, 48, 144, 51);
 
     private void HeroBrowser()
     {
@@ -66,7 +56,7 @@ public partial class Front
             DrawTextureRectRegion(partner.Art, new(232, 49, 48, 48), partner.Region);
             string label = _roster.Contains(partner.Id) ? "队内联动" : "推荐搭档";
             Text($"{label}   ·   {partner.Name}   ›", 410, 73, 20, link.HasPoint(_pointer) ? Ivory : partner.Tint);
-            _hits.Add(new(link, () => _profile = _library.Heroes[partner.Id], partner));
+            _hits.Add(new(link, () => SelectHero(_library.Heroes[partner.Id]), partner));
             Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));
             Button(new(1385, 48, 155, 51), "载入牌组", OpenDeckList);
         }
@@ -77,48 +67,14 @@ public partial class Front
             Button(new(1385, 48, 155, 51), "编辑牌组", () => Go(Page.DeckEditor));
         }
 
+        HeroStrip(edit);
         var hero = _profile.Hero;
-        for (int i = 0; i < Factions.Length; i++)
-        {
-            string faction = Factions[i];
-            Rect2 tab = edit ? new(326 + i * 300, 135, 288, 52) : new(60 + i * 344, 135, 320, 52);
-            Button(tab, FactionNames[i], () => SelectFaction(faction), faction == hero.Faction, size: 20);
-        }
-        // Opening a teammate or a suggested partner also selects their page.
-        var profiles = _library.Heroes.Values.Where(p => p.Hero.Faction == hero.Faction).ToArray();
-        int page = Array.IndexOf(profiles, _profile) / HeroesPerPage;
-        for (int start = 0; start < profiles.Length; start += HeroesPerPage)
-        {
-            int index = start / HeroesPerPage;
-            var first = profiles[start];
-            Button(HeroPageBox(index), $"英雄 {start + 1}–{Math.Min(start + HeroesPerPage, profiles.Length)}",
-                () => _profile = first, index == page, size: 20);
-        }
-        int column = 0;
-        foreach (var profile in profiles.Skip(page * HeroesPerPage).Take(HeroesPerPage))
-        {
-            var box = edit ? EditorHeroBox(column) : Center(new(156 + column * 204, 316), new(146, 208));
-            column++;
-            var hit = box.GrowSide(Side.Bottom, 42);
-            bool selected = _profile == profile;
-            bool hover = hit.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
-            if (selected) Panel(box.Grow(7), Alpha(hero.Tint, .16f), hero.Tint, 14, 2);
-            PaintCard(profile.Hero, box, lit: selected || hover);
-            if (edit && _roster.Contains(profile.Hero.Id))
-            {
-                Panel(new(box.End.X - 62, box.Position.Y + 7, 68, 28), Ink, Aqua, 6);
-                Text("已入队", box.End.X - 28, box.Position.Y + 21, 16, Aqua);
-            }
-            Text(profile.Theme, box.GetCenter().X, box.End.Y + 26, 20, selected ? hero.Tint : Mist);
-            _hits.Add(new(hit, () => _profile = profile, profile.Hero, DeckDrag: edit));
-        }
-
         bool joined = _roster.Contains(hero.Id);
         bool full = _roster.Count == GameMatch.HeroesPerDeck;
         if (edit) EditorProfile(joined, full);
         else GallerySkills();
 
-        column = 0;
+        int column = 0;
         foreach (var card in _profile.Cards)
         {
             var box = edit ? EditorCardBox(column) : Center(new(132 + 144 * column, 661), new(130, 198));
@@ -205,7 +161,6 @@ public partial class Front
         else if (joined) Button(EditorAction, "恢复默认", () => _composition.Reset(hero.Id), size: 20);
         else if (!full) Button(EditorAction, "加入队伍", () => ChangeHero(_roster.Count, hero.Id), true, size: 20);
         else Text("拖至右侧替换 ›", x, EditorAction.GetCenter().Y, 19, Aqua);
-        Rule(770, 508, 860);
     }
 
     private void GallerySkills()
@@ -256,7 +211,7 @@ public partial class Front
         var row = new Rect2(1135, y + 8, 372, 60);
         DrawTextureRectRegion(partner.Art, new(1152, y + 15, 46, 46), partner.Region);
         Text($"推荐搭档   ·   {partner.Name}   ›", 1351, y + 37, 21, row.HasPoint(_pointer) ? Ivory : partner.Tint);
-        _hits.Add(new(row, () => _profile = _library.Heroes[partner.Id], partner));
+        _hits.Add(new(row, () => SelectHero(_library.Heroes[partner.Id]), partner));
         string combo = _profile.Combo;
         int split = combo.IndexOf('，') + 1;
         Text(combo[..split], 1321, y + 86, 18, Ivory, false, 383);

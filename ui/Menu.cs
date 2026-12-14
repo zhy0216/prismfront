@@ -48,7 +48,7 @@ public partial class Front
             _hits.Add(new(box, () =>
             {
                 Go(Page.Gallery);
-                _profile = _library.Heroes[hero.Id];
+                SelectHero(_library.Heroes[hero.Id]);
             }, hero));
         }
         MenuButtonFace(new(119, 664, 224, 54), "编辑牌组", MenuIcon.Quill, () => EditDeck(CurrentDeck));

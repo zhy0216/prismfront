@@ -109,12 +109,13 @@ public partial class Front
         Diamond(mid, 6, Ink, Gold, 1.5f);
     }
 
-    private void Button(Rect2 box, string label, Action click, bool primary = false, bool enabled = true, int size = 22)
+    private void Button(Rect2 box, string label, Action click, bool primary = false, bool enabled = true, int size = 22,
+        Color? accent = null)
     {
         bool hover = enabled && box.HasPoint(_pointer) && _detail == null;
         Color edge = !enabled ? Alpha(Mist, .4f) : hover ? Ivory : primary ? Gold : Alpha(Gold, .76f);
-        Color fill = !enabled ? Alpha(Ink, .85f) : primary ? new("146571") : Alpha(new("0a1c2c"), .94f);
-        if (primary && enabled) Glow(box.GetCenter(), box.Size.X * 1.55f, box.Size.Y * 2, Alpha(Aqua, .22f));
+        Color fill = !enabled ? Alpha(Ink, .85f) : primary ? accent?.Darkened(.56f) ?? new("146571") : Alpha(new("0a1c2c"), .94f);
+        if (primary && enabled) Glow(box.GetCenter(), box.Size.X * 1.55f, box.Size.Y * 2, Alpha(accent ?? Aqua, .22f));
         Panel(Offset(box, 0, 4), Alpha(Shadow, .64f), default, 12);
         Panel(box, hover ? fill.Lightened(.13f) : fill, edge, 12, primary ? 2 : 1);
         if (primary || hover)
