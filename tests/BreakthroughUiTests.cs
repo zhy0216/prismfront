@@ -48,7 +48,7 @@ public partial class Front
         Check(_profile.Hero.Id == "PF1_HERO_BLUE" && _hits.Any(h => h.Card?.Id == "PF1_B01"), "browse base collection");
         Back();
         yield return 0;
-        Click(230, 664);
+        Click(231, 691);
         while (Age < .5f) yield return 0;
         Check(_page == Page.DeckEditor && _profile.Hero.Id == "PF1_HERO_BREACH", "edit expansion preset");
         Capture("deck-breakthrough");

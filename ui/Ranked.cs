@@ -49,7 +49,7 @@ public partial class Front
     {
         var client = _session.Ranked;
         var board = client?.Board;
-        _rankedAddress.Visible = _nickname.Visible = board == null;
+        _rankedAddress.Visible = _nickname.Visible = board == null && _deckDialog == DeckDialog.None;
         Header("联机对战");
         // ENet needs UDP sockets, which the browser cannot open.
         if (!OperatingSystem.IsBrowser())
@@ -102,7 +102,8 @@ public partial class Front
             PaintCard(heroes[i], box);
         }
         Button(new(x - 230, controlsY - 22, 52, 44), "‹", () => CycleDeck(-1), enabled: enabled, size: 30);
-        Text(CurrentDeck.Name, x, controlsY - 2, 24, Ivory, width: 327);
+        Button(new(x - 163, controlsY - 22, 326, 44), $"{CurrentDeck.Name}   ·   更换牌组", () => PickDeck(),
+            enabled: enabled, size: 21);
         Button(new(x + 178, controlsY - 22, 52, 44), "›", () => CycleDeck(1), enabled: enabled, size: 30);
     }
 

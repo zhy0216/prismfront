@@ -54,11 +54,14 @@ internal static partial class SessionTests
         }
     }
 
-    private static void Local(string mode, string preset = "mixed")
+    private static void Local(string mode, string preset = "mixed", string[]? deck = null, string[]? opponent = null)
     {
         using var peer = new Peer();
         var bot = new MatchBot();
-        peer.Session.Start(mode, preset, 7001);
+        peer.Session.Start(mode, preset, 7001, deck: deck, opponentDeck: opponent);
+        var opening = new GameMatch(preset, 7001, deck: deck, opponentDeck: opponent);
+        Check(JsonNode.DeepEquals(peer.View, opening.View(0)), "local match uses both selected decks");
+        if (opponent != null) Array.Clear(opponent);
         Check(peer.Seat == 0 && peer.MyTurn, "initial seat");
         peer.Session.Tick(long.MaxValue);
         peer.Session.Submit(new() { ["t"] = "deploy", ["picks"] = new JsonArray("bad") });
@@ -73,6 +76,16 @@ internal static partial class SessionTests
         }
         Check(peer.Record != null, $"{mode} stalled · {peer.Status}");
         Simulation.Replay(peer.Record!, false);
+        if (opponent != null)
+        {
+            var record = JsonNode.Parse(peer.Record!.ToJsonString())!.AsObject();
+            var replay = Recording.FromMatch(record, 1);
+            Check(JsonNode.DeepEquals(replay.Frames[0].View, opening.View(1)), "opponent's exact initial hand and roster");
+            record["opponentDeck"]![0] = "UNKNOWN";
+            try { Recording.Replay(record); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidOperationException("accepted invalid opponent deck in recording");
+        }
     }
 
     private static void PumpUntil(Func<bool> condition, params Peer[] peers)
@@ -264,6 +277,9 @@ internal static partial class SessionTests
         Local("hotseat");
         Local("pve", "breakthrough");
         Local("hotseat", "breakthrough");
+        Local("pve", "red", opponent: GameMatch.BuildDeck("PF1_HERO_MOON", "PF1_HERO_STAR", "PF1_HERO_BLUE"));
+        Local("hotseat", deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_DUEL"),
+            opponent: GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_FORGE", "PF1_HERO_BREACH"));
         foreach (string preset in GameMatch.ColorPresets) Local("pve", preset);
         int port = Random.Shared.Next(22000, 48000);
         Hosted(port);

@@ -6,15 +6,27 @@ public partial class Front
 {
     private IEnumerable<int> ExerciseRanked()
     {
-        Click(460, 505);
+        Click(473, 450);
         while (Age < .7f) yield return 0;
         Check(_page == Page.Ranked && _nickname.Visible && _rankedAddress.Visible, "ranked sign in");
         _nickname.Text = "星河";
         yield return 0;
         Capture("ranked-login");
+        Click(1122, 622);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Pick && !_nickname.Visible && !_rankedAddress.Visible, "ranked deck list");
+        Click(516, 178);
+        yield return 0;
+        Check(CurrentDeck.Name == "纯红" && _nickname.Visible && _nickname.Text == "星河", "choose before login");
         Click(1450, 74);
         yield return 0;
         Check(_page == Page.Online && _address.Visible && !_nickname.Visible, "LAN room still available");
+        Click(920, 375);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Pick && !_address.Visible, "LAN host deck list");
+        Click(460, 250);
+        yield return 0;
+        Check(_deckIndex == 0 && _address.Visible, "host can select a deck before opening the room");
         Back();
         yield return 0;
         _nickname.Text = "bad name";
@@ -32,6 +44,11 @@ public partial class Front
             Check(client.Board?.Me.Name == _nickname.Text && !_nickname.Visible, "connected lobby " + _notice);
             Capture("ranked-lobby");
             int selected = _deckIndex;
+            Click(428, 598);
+            yield return 0;
+            Check(_deckDialog == DeckDialog.Pick, "choose from the lobby deck list");
+            Back();
+            yield return 0;
             Click(633, 598);
             yield return 0;
             Check(selected != _deckIndex, "choose ranked deck");
@@ -43,7 +60,8 @@ public partial class Front
             Check(client.Board!.Queued, "entered queue");
             Capture("ranked-matching");
             Click(633, 598);
-            Check(selected == _deckIndex, "queued deck locked");
+            Click(428, 598);
+            Check(selected == _deckIndex && _deckDialog == DeckDialog.None, "queued deck locked");
             Click(427, 681);
             while (client.Pending) yield return 0;
             yield return 0;

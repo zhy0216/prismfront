@@ -33,13 +33,14 @@ public partial class MatchSession : Node
     private int _seat, _seq;
     private JsonObject _record = new();
 
-    public void Start(string mode, string preset, int seed, string address = "127.0.0.1", string[]? deck = null)
+    public void Start(string mode, string preset, int seed, string address = "127.0.0.1",
+        string[]? deck = null, string[]? opponentDeck = null)
     {
         Close();
         _mode = mode;
         if (mode != "join")
         {
-            _authority = new(new GameMatch(preset, seed, deck: deck), mode,
+            _authority = new(new GameMatch(preset, seed, deck: deck, opponentDeck: opponentDeck), mode,
                 mode == "pve" ? new MatchBot(seed: seed ^ 0x5a5a5a5a) : null) { BotDelayMs = BotDelayMs };
             _authority.Output += (seat, packet) =>
             {
@@ -58,6 +59,7 @@ public partial class MatchSession : Node
             // Save the exact pre-shuffle order so replays survive edits and deleted saves.
             if (deck == null) _record["preset"] = preset;
             else _record["deck"] = JsonSerializer.SerializeToNode(deck);
+            if (opponentDeck != null) _record["opponentDeck"] = JsonSerializer.SerializeToNode(opponentDeck);
         }
         if (mode is "pve" or "hotseat")
         {

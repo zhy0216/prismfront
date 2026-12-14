@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private enum DeckDialog { None, List, Name, Confirm }
+    private enum DeckDialog { None, List, Pick, PickOpponent, Name, Confirm }
     private DeckDialog _deckDialog, _previousDialog;
     private (string Prompt, string Label, Action Accept) _deckConfirmation;
     private LineEdit _deckName = null!;
@@ -80,6 +80,7 @@ public partial class Front
         _deckDialog = dialog;
         _deckError = "";
         _deckName.Visible = dialog == DeckDialog.Name;
+        if (_page == Page.Online) _address.Visible = dialog == DeckDialog.None;
         if (_deckName.Visible)
         {
             _deckName.GrabFocus();
@@ -104,8 +105,31 @@ public partial class Front
         _deckPage = IsPreset ? 0 : (_deckIndex - Presets.Length) / DecksPerPage;
     }
 
+    private int? HighlightedDeck => _deckDialog switch
+    {
+        DeckDialog.PickOpponent => _lineup!.Opponent,
+        DeckDialog.Pick => _lineup?.Player ?? _deckIndex,
+        _ => _deckIndex
+    };
+
+    private void PickDeck(bool opponent = false)
+    {
+        ShowDeckDialog(opponent ? DeckDialog.PickOpponent : DeckDialog.Pick);
+        // Both local players pick from the same snapshot, even if saves change on disk.
+        if (_lineup == null) ReadDecks();
+        _deckPage = Math.Max(0, (HighlightedDeck ?? 0) - Presets.Length) / DecksPerPage;
+    }
+
     private void ChooseDeck(int index)
     {
+        if (_deckDialog is DeckDialog.Pick or DeckDialog.PickOpponent)
+        {
+            if (_lineup == null) _deckIndex = index;
+            else if (_deckDialog == DeckDialog.PickOpponent) _lineup.Opponent = index;
+            else _lineup.Player = index;
+            ShowDeckDialog(DeckDialog.None);
+            return;
+        }
         void Select()
         {
             ShowDeckDialog(DeckDialog.None);
@@ -184,7 +208,7 @@ public partial class Front
     {
         _hits.Clear();
         DrawRect(ScreenRect, Alpha(Shadow, .84f));
-        if (_deckDialog == DeckDialog.List)
+        if (_deckDialog is DeckDialog.List or DeckDialog.Pick or DeckDialog.PickOpponent)
         {
             DeckList();
             return;
@@ -212,20 +236,24 @@ public partial class Front
 
     private void DeckList()
     {
+        bool manage = _deckDialog == DeckDialog.List;
+        int? selected = HighlightedDeck;
+        string title = manage ? "载入牌组" : _lineup == null ? "选择出战牌组" :
+            LineupTitle(_deckDialog == DeckDialog.PickOpponent);
         Panel(new(348, 52, 904, 768), Ink, Gold, 24, 2);
-        Text("载入牌组", 800, 103, 36, Ivory);
+        Text(title, 800, 103, 36, Ivory);
         for (int i = 0; i < Factions.Length; i++)
         {
             int index = GameMatch.MixedPresets.Length + i;
             var box = new Rect2(380 + i * 284, 150, 272, 57);
-            Button(box, $"{DeckNames[index]} · {DeckNotes[index]}", () => ChooseDeck(index), index == _deckIndex, size: 21);
+            Button(box, $"{DeckNames[index]} · {DeckNotes[index]}", () => ChooseDeck(index), index == selected, size: 21);
             Diamond(new(box.Position.X + 28, box.GetCenter().Y), 7, Card.FactionTint(Factions[i]), Ivory, 1);
         }
         for (int i = 0; i < GameMatch.MixedPresets.Length; i++)
         {
             int index = i;
             Button(new(380 + i * 170, 223, 160, 54), $"{DeckNames[i]} · {DeckNotes[i]}", () => ChooseDeck(index),
-                i == _deckIndex, size: 18);
+                i == selected, size: 18);
         }
         int count = _decks.Count - Presets.Length;
         Text($"我的牌组   ·   {count}", 800, 326, 23, Gold);
@@ -240,12 +268,12 @@ public partial class Front
             if (index >= _decks.Count) break;
             int y = 365 + row * 64;
             var deck = _decks[index];
-            string lineup = string.Join(" · ", GameMatch.DeckHeroes(deck.Cards).Select(id => _library.Get(id).Name));
-            var box = new Rect2(407, y, 649, 52);
-            Button(box, "", () => ChooseDeck(index), _deckIndex == index);
-            Text(deck.Name, 558, y + 25, 22, Ivory, width: 266);
-            Text(lineup, 868, y + 25, 18, Mist, false, 338);
-            Button(new(1074, y, 119, 52), "删除", () => DeleteDeck(index), size: 19);
+            string lineup = string.Join(" · ", DeckPortraits(deck).Select(hero => hero.Name));
+            var box = new Rect2(407, y, manage ? 649 : 786, 52);
+            Button(box, "", () => ChooseDeck(index), selected == index);
+            Text(deck.Name, manage ? 558 : 600, y + 25, 22, Ivory, width: manage ? 266 : 352);
+            Text(lineup, manage ? 868 : 978, y + 25, 18, Mist, false, manage ? 338 : 390);
+            if (manage) Button(new(1074, y, 119, 52), "删除", () => DeleteDeck(index), size: 19);
         }
         if (_deckError != "") Text(_deckError, 800, 703, 19, Coral, false);
         if (count > DecksPerPage)
@@ -253,6 +281,11 @@ public partial class Front
             Button(new(407, 735, 132, 53), "上一页", () => _deckPage--, enabled: _deckPage > 0, size: 19);
             Button(new(1061, 735, 132, 53), "下一页", () => _deckPage++, enabled: (_deckPage + 1) * DecksPerPage < count, size: 19);
         }
-        Button(new(678, 735, 244, 53), "取消", CancelDeckDialog);
+        if (_deckDialog == DeckDialog.PickOpponent && _mode == "pve")
+        {
+            Button(new(604, 735, 208, 53), "随机牌组", RandomizeOpponent, selected == null);
+            Button(new(828, 735, 168, 53), "取消", CancelDeckDialog);
+        }
+        else Button(new(678, 735, 244, 53), "取消", CancelDeckDialog);
     }
 }

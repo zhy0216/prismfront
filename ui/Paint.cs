@@ -24,6 +24,7 @@ public partial class Front
         _serif = GD.Load<Font>("res://assets/fonts/Serif-Bold.otf");
         _sans = GD.Load<Font>("res://assets/fonts/Sans-Regular.otf");
         _world = GD.Load<Texture2D>("res://assets/citadel.png");
+        _menuArt = GD.Load<Texture2D>("res://assets/menu.svg");
         SetupBattleArt();
         _glow = new GradientTexture2D
         {
@@ -72,14 +73,14 @@ public partial class Front
         if (edge.A > 0) DrawPolyline([.. poly, poly[0]], edge, weight, true);
     }
 
-    private void Diamond(Vector2 p, float radius, Color fill, Color border, float height = 1)
+    private void Diamond(Vector2 p, float radius, Color fill, Color border, float height = 1, float highlight = .38f)
     {
         var top = p - Vector2.Down * radius * height;
         var bottom = p + Vector2.Down * radius * height;
         var left = p - Vector2.Right * radius;
         var right = p + Vector2.Right * radius;
         DrawColoredPolygon([top, left, bottom, right], fill);
-        DrawColoredPolygon([top, left, p], fill.Lightened(.38f));
+        DrawColoredPolygon([top, left, p], fill.Lightened(highlight));
         DrawColoredPolygon([bottom, right, p], fill.Darkened(.42f));
         DrawPolyline([top, left, bottom, right, top], border, 1.3f, true);
     }

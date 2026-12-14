@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front : Control
 {
-    private enum Page { Home, Guide, Gallery, DeckEditor, Replays, Ranked, Online, Waiting, Match }
+    private enum Page { Home, Lineup, Guide, Gallery, DeckEditor, Replays, Ranked, Online, Waiting, Match }
     private Page _page;
     private CardLibrary _library = null!;
     private GameAudio _audio = null!;
@@ -152,6 +152,7 @@ public partial class Front : Control
         }
         if (page == Page.Home)
         {
+            _lineup = null;
             _session.Close();
             ClearBoard();
         }
@@ -167,7 +168,7 @@ public partial class Front : Control
             _session.Start(mode, opening.Preset, opening.Seed);
         else
             _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed,
-                _address.Text, IsPreset ? null : CurrentDeck.Cards);
+                _address.Text, IsPreset ? null : CurrentDeck.Cards, OpponentCards());
     }
 
     private void Notify(string message, float seconds = 2.6f)
@@ -343,6 +344,7 @@ public partial class Front : Control
         switch (_page)
         {
             case Page.Home: Home(); break;
+            case Page.Lineup: DrawLineup(); break;
             case Page.Ranked: RankedLobby(); break;
             case Page.Online: case Page.Waiting: Online(); break;
             case Page.Guide: Guide(); break;

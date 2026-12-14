@@ -1,0 +1,120 @@
+using Godot;
+
+namespace Prismfront;
+
+public partial class Front
+{
+    // A null opponent means a fresh draw at the start of each game, including rematches.
+    private sealed class MatchSelection(int player, int? opponent)
+    {
+        public int Player = player;
+        public int? Opponent = opponent;
+    }
+
+    private MatchSelection? _lineup;
+
+    private void PrepareMatch(string mode)
+    {
+        Go(Page.Lineup);
+        _mode = mode;
+        _deckError = "";
+        ReadDecks();
+        if (_deckError != "") Notify(_deckError);
+        _lineup = new(_deckIndex, mode == "pve" ? null : _deckIndex);
+    }
+
+    private string[]? OpponentCards()
+    {
+        // Direct launches and LAN rooms retain the original shared deck.
+        if (_lineup == null) return null;
+        int first = _decks.Count > Presets.Length ? Presets.Length : 0;
+        int index = _lineup.Opponent ?? Random.Shared.Next(first, _decks.Count);
+        return _decks[index].Cards;
+    }
+
+    private string LineupTitle(bool opponent) => _mode == "hotseat"
+        ? $"玩家 {(opponent ? 2 : 1)} 的牌组" : opponent ? "AI 牌组" : "我的牌组";
+
+    private void RandomizeOpponent()
+    {
+        _lineup!.Opponent = null;
+        ShowDeckDialog(DeckDialog.None);
+    }
+
+    private void DrawLineup()
+    {
+        Header(_mode == "pve" ? "人机对战" : "同屏双人");
+        LineupSide(410, false);
+        LineupSide(1190, true);
+
+        var middle = new Vector2(800, 394);
+        Glow(middle, 213, 207, Alpha(Gold, .23f));
+        Diamond(middle, 54, Ink, Gold, 1.25f, .06f);
+        Text("VS", middle.X, middle.Y, 31, Ivory);
+
+        BattleButton(new(576, 747, 448, 82), "开 始 对 战", () =>
+        {
+            _deckIndex = _lineup!.Player;
+            Start(_mode);
+        });
+        if (_clock < _noticeUntil) Text(_notice, 800, 860, 19, Coral, false);
+    }
+
+    private void LineupSide(int x, bool opponent)
+    {
+        var picks = _lineup!;
+        int? index = opponent ? picks.Opponent : picks.Player;
+        bool ai = opponent && _mode == "pve";
+        Color accent = opponent ? Gold : Aqua;
+        var box = new Rect2(x - 324, 160, 648, 534);
+        Panel(box, Alpha(Ink, .93f), accent, 28, 1.5f);
+        Panel(box.Grow(-6), default, Alpha(accent, .38f), 24);
+        Glow(new(x, 330), 688, 530, Alpha(accent, .12f));
+        Text(LineupTitle(opponent), x, 211, 30, accent);
+        Rule(x, 245, 320);
+
+        if (index is int selected)
+        {
+            var deck = _decks[selected];
+            var heroes = DeckPortraits(deck);
+            for (int i = 0; i < heroes.Length; i++)
+            {
+                var hero = heroes[i];
+                var card = Center(new(x + (i - 1) * 194, 394), new(172, 241));
+                PaintCard(hero, card, MenuHover(card));
+                _hits.Add(new(card, () => _detail = hero, hero));
+            }
+            Text(deck.Name, x, 552, 29, Ivory, width: 396);
+            Text(selected < Presets.Length ? $"预构筑   ·   {DeckNotes[selected]}" : "已保存的牌组",
+                x, 592, 19, Mist, false);
+        }
+        else
+        {
+            for (int i = -1; i <= 1; i++)
+            {
+                var card = Center(new(x + i * 194, 394), new(172, 241));
+                CardBack(card);
+                _hits.Add(new(card, () => PickDeck(true)));
+            }
+            Text("随机牌组", x, 552, 29, Ivory);
+            int count = _decks.Count - Presets.Length;
+            Text(count > 0 ? $"从「我的牌组」中随机选择   ·   共 {count} 套" : "还没有保存的牌组，将从预构筑中随机选择",
+                x, 592, 19, Mist, false);
+        }
+
+        void Cycle(int delta)
+        {
+            int count = _decks.Count + (ai ? 1 : 0);
+            int next = ((index ?? _decks.Count) + delta + count) % count;
+            if (opponent) picks.Opponent = next == _decks.Count ? null : next;
+            else picks.Player = next;
+            _hits.Clear();
+        }
+
+        DeckArrow(x - 247, 563, -1, () => Cycle(-1));
+        DeckArrow(x + 247, 563, 1, () => Cycle(1));
+        MenuButtonFace(new(x - (ai ? 207 : 123), 621, 246, 52), "选择牌组", MenuIcon.Cards, () => PickDeck(opponent));
+        if (ai)
+            MenuButtonFace(new(x + 53, 621, 154, 52), "随机", MenuIcon.Shuffle, RandomizeOpponent, index == null);
+    }
+}

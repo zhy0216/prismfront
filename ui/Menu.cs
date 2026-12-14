@@ -5,60 +5,66 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private SavedDeck? _shownDeck;
-    private Card[] _homeHeroes = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SavedDeck, Card[]> _deckPortraits = new();
 
-    private Card[] SelectedHeroes()
-    {
-        if (_shownDeck != CurrentDeck)
-        {
-            _shownDeck = CurrentDeck;
-            _homeHeroes = GameMatch.DeckHeroes(CurrentDeck.Cards).Select(_library.Get).ToArray();
-        }
-        return _homeHeroes;
-    }
+    private Card[] DeckPortraits(SavedDeck deck) => _deckPortraits.GetValue(deck,
+        d => GameMatch.DeckHeroes(d.Cards).Select(_library.Get).ToArray());
+
+    private Card[] SelectedHeroes() => DeckPortraits(CurrentDeck);
 
     private void Home()
     {
         AudioControls(1290, 830);
         const int center = 352;
         float rise = 26 * (1 - Ease(Age / .9f));
-        Rule(center, 145 + rise, 318);
-        Text("棱 镜 前 线", center, 223 + rise, 86, Ivory);
-        Text("P R I S M F R O N T", center, 306 + rise, 29, Gold);
-        Button(new(139, 381, 426, 78), "人 机 对 战", () => Start("pve"), true, size: 28);
-        Button(new(139, 478, 205, 62), "同屏双人", () => Start("hotseat"));
-        Button(new(360, 478, 205, 62), "联机对战", () => Go(Page.Ranked));
-        Button(new(139, 573, 49, 43), "‹", () => CycleDeck(-1), size: 30);
-        Button(new(516, 573, 49, 43), "›", () => CycleDeck(1), size: 30);
+        TitleCrest(new(center, 83 + rise));
+        Text("棱 镜 前 线", center, 183 + rise, 86, Ivory);
+        Text("P R I S M F R O N T", center, 263 + rise, 28, Gold);
+        BattleButton(new(109, 316, 486, 82), "人 机 对 战", () => PrepareMatch("pve"));
+        MenuButtonFace(new(119, 419, 224, 62), "同屏双人", MenuIcon.Players, () => PrepareMatch("hotseat"));
+        MenuButtonFace(new(361, 419, 224, 62), "联机对战", MenuIcon.Globe, () => Go(Page.Ranked));
+
+        DeckArrow(145, 529, -1, () => CycleDeck(-1));
+        DeckArrow(559, 529, 1, () => CycleDeck(1));
+        var selector = new Rect2(176, 505, 352, 48);
         string label = IsPreset ? $"牌组   {CurrentDeck.Name}   ·   {DeckNotes[_deckIndex]}" : CurrentDeck.Name;
-        Text(label, center, 594, 21, IsPreset ? Ivory : Aqua, false, 301);
-        Button(new(139, 637, 205, 55), "编辑牌组", () => EditDeck(CurrentDeck));
-        Button(new(360, 637, 205, 55), "载入牌组", OpenDeckList);
+        Text(label, center, 529, 22, MenuHover(selector) ? Gold : IsPreset ? Ivory : Aqua, width: 344);
+        _hits.Add(new(selector, OpenDeckList));
         var heroes = SelectedHeroes();
         for (int i = 0; i < heroes.Length; i++)
         {
             var hero = heroes[i];
-            int x = center + (i - 1) * 142;
-            var box = new Rect2(x - 69, 700, 138, 40);
-            Text(hero.Name, x, 720, 19, box.HasPoint(_pointer) ? Ivory : hero.Tint, false, 130);
-            if (i > 0) Spark(new(x - 71, 720), 4, Gold);
+            int x = center + (i - 1) * 158;
+            var box = new Rect2(x - 75, 564, 150, 84);
+            bool hover = MenuHover(box);
+            var region = hero.Region;
+            region.Position += Vector2.Down * region.Size.Y * .09f;
+            region.Size = new(region.Size.X, region.Size.X * box.Size.Y / box.Size.X);
+            DrawTextureRectRegion(hero.Art, box, region);
+            GradientBar(new(box.Position.X, 591, 150, 57), Alpha(Shadow, 0), Shadow, true);
+            DrawRect(box, hover ? Ivory : Alpha(Gold, .72f), false, hover ? 2 : 1);
+            DrawRect(new(box.Position.X, 646, 150, 3), hero.Tint);
+            Text(hero.Name, x, 628, 19, hover ? Ivory : Tone(hero), width: 138);
             _hits.Add(new(box, () =>
             {
                 Go(Page.Gallery);
                 _profile = _library.Heroes[hero.Id];
             }, hero));
         }
+        MenuButtonFace(new(119, 664, 224, 54), "编辑牌组", MenuIcon.Quill, () => EditDeck(CurrentDeck));
+        MenuButtonFace(new(361, 664, 224, 54), "载入牌组", MenuIcon.Cards, OpenDeckList);
         MenuLink(187, "卡牌图鉴", Page.Gallery);
         MenuLink(center, "战例回放", Page.Replays);
         MenuLink(517, "玩法指引", Page.Guide);
+        Diamond(new(270, 772), 3, Ink, Gold, 1.6f);
+        Diamond(new(434, 772), 3, Ink, Gold, 1.6f);
         if (_notice.Length > 0 && _clock < _noticeUntil) Text(_notice, center, 837, 19, Aqua, false, 495);
         else
         {
             int index = Array.IndexOf(Presets, "breakthrough");
             var link = new Rect2(189, 812, 326, 48);
             bool selected = _deckIndex == index;
-            Color hue = link.HasPoint(_pointer) ? Ivory : Aqua;
+            Color hue = MenuHover(link) ? Ivory : Aqua;
             Text(selected ? "查看破阵英雄   ›" : "选用牌组   ·   破阵   ›", center, 836, 20, hue);
             _hits.Add(new(link, () =>
             {
@@ -77,7 +83,7 @@ public partial class Front
     private void MenuLink(int x, string label, Page page)
     {
         Rect2 b = new(x - 76, 742, 152, 60);
-        bool hover = b.HasPoint(_pointer);
+        bool hover = MenuHover(b);
         Text(label, x, 772, 23, hover ? Ivory : Gold);
         if (hover) Spark(new(x, 803), 6, Gold);
         _hits.Add(new(b, () => Go(page)));
@@ -98,7 +104,8 @@ public partial class Front
         bool waiting = _page == Page.Waiting;
         if (!waiting)
         {
-            Text($"双方使用房主的牌组   ·   本机已选「{CurrentDeck.Name}」", 800, 382, 19, Mist, false, 720);
+            Text("双方使用房主的牌组", 624, 375, 19, Mist, false);
+            Button(new(750, 353, 339, 44), $"{CurrentDeck.Name}   ·   更换牌组", () => PickDeck(), size: 20);
             Text("默认端口 27355   ·   可填写 IP:端口", 800, 491, 18, Mist, false);
             Button(new(531, 529, 253, 58), "创建房间", () => Start("host"));
             Button(new(816, 529, 253, 58), "加入房间", () => Start("join"), true);

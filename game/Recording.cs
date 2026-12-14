@@ -52,15 +52,16 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         if ((int?)record["rulesVersion"] != GameMatch.RulesVersion)
             throw new InvalidDataException("战报与当前对局规则版本不一致");
         int seed = (int)record["seed"]!;
+        var opponent = record.TryGetPropertyValue("opponentDeck", out var other) ? CardValidator.ReadDeck(other) : null;
         GameMatch game;
         if (record.TryGetPropertyValue("deck", out var deck))
-            game = new GameMatch(seedValue: seed, deck: CardValidator.ReadDeck(deck));
+            game = new GameMatch(seedValue: seed, deck: CardValidator.ReadDeck(deck), opponentDeck: opponent);
         else
         {
             string? preset = (string?)record["preset"];
             if (preset == null || !GameMatch.Presets.TryGetProperty(preset, out _))
                 throw new InvalidDataException($"战报包含未知预构筑 {preset}");
-            game = new GameMatch(preset, seed);
+            game = new GameMatch(preset, seed, opponentDeck: opponent);
         }
         onStep?.Invoke(game, null, []);
         foreach (var step in record["intents"]!.AsArray())

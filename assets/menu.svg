@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="384" viewBox="0 0 256 96">
+  <defs>
+    <linearGradient id="gold" x1="0" x2=".8" y2="1">
+      <stop stop-color="#a26f3d"/><stop offset=".24" stop-color="#ffe7a6"/>
+      <stop offset=".48" stop-color="#ac713f"/><stop offset=".7" stop-color="#fff1c0"/>
+      <stop offset="1" stop-color="#ad7035"/>
+    </linearGradient>
+  </defs>
+  <!-- Five 32-unit icons and the prism from the title screen. -->
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+    <path d="M13 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM2 26v-2a6.5 6.5 0 0 1 13 0v2ZM27 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM17 26v-2a6.5 6.5 0 0 1 13 0v2Z"/>
+    <g transform="translate(32)">
+      <circle cx="16" cy="16" r="12"/>
+      <ellipse cx="16" cy="16" rx="5.5" ry="12"/>
+      <path d="M5.5 11Q16 15 26.5 11M5.5 21Q16 17 26.5 21"/>
+    </g>
+    <path transform="translate(64)" d="M4 29 21 12 M8 25l1-8 4-5-.3 4L16 9q6-5 13-5-1 7-5 12l-6 3h4l-6 5-8 1Z"/>
+    <path transform="translate(96)" d="M7 24 3 8l14-4 .7 2M10 26l3-18 15 2.5-3 18Z M19 14l2.4 4.4-3.6 3.4-2.4-4.5Z"/>
+    <path transform="translate(128)" d="M4 8h2c10 0 10 16 20 16h2m-4-4 4 4-4 4M4 24h2q4 0 7-5M19 13q3-5 7-5h2m-4 4 4-4-4-4"/>
+  </g>
+  <g transform="translate(160)">
+    <g stroke="url(#gold)" fill="none">
+      <circle cx="48" cy="48" r="32" stroke-width="1.5"/>
+      <circle cx="48" cy="48" r="28" stroke-width=".8"/>
+      <ellipse cx="48" cy="48" rx="44" ry="12" transform="rotate(-23 48 48)" stroke-width="1.4"/>
+      <path d="M48 3 72 48 48 93 24 48Z" stroke-width="2"/>
+    </g>
+    <path fill="#102538" d="M48 7 70 48 48 89 26 48Z"/>
+    <path fill="#ff9469" d="M48 8 27 48 39 41Z"/>
+    <path fill="#ffdfa3" d="M48 8 39 41 48 35Z"/>
+    <path fill="#ffeec0" d="M48 8 48 35 58 41Z"/>
+    <path fill="#94e5ff" d="M48 8 58 41 69 48Z"/>
+    <path fill="#3fc2be" d="M27 48 39 56 48 88Z"/>
+    <path fill="#93fce1" d="M39 56 48 61 48 88Z"/>
+    <path fill="#65beec" d="M48 61 58 56 48 88Z"/>
+    <path fill="#4384c8" d="M58 56 69 48 48 88Z"/>
+    <path fill="#fff8d6" d="M48 22 51 44 84 48 51 52 48 74 45 52 12 48 45 44Z"/>
+    <g fill="#fff3c4"><circle cx="12" cy="54" r="2"/><circle cx="75" cy="27" r="2"/></g>
+  </g>
+</svg>

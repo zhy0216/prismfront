@@ -227,7 +227,7 @@ public partial class Front
 
     private IEnumerable<int> ExerciseDeckEditor()
     {
-        Click(230, 664);
+        Click(231, 691);
         while (Age < .6f) yield return 0;
         Check(_page == Page.DeckEditor && !DeckChanged && _roster.SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
             "edit selected heroes");
@@ -359,10 +359,10 @@ public partial class Front
         Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R29") == 2 &&
             saved.Count(id => id == "PF1_R19") == 2 && saved.Count(id => id == "PF1_R20") == 2,
             "save uses the custom quantities for all thirty cards");
-        Click(540, 594);
+        Click(559, 529);
         yield return 0;
         Check(IsPreset, "cycle back to presets");
-        Click(466, 664);
+        Click(473, 691);
         yield return 0;
         Check(_deckDialog == DeckDialog.List, "load dialog");
         Capture("deck-load");
@@ -370,21 +370,64 @@ public partial class Front
         yield return 0;
         Check(!IsPreset && CurrentDeck.Cards != saved && CurrentDeck.Cards.SequenceEqual(saved), "reload from disk");
         Capture("deck-home");
-        Click(352, 720);
+        Click(352, 606);
         yield return 0;
         Check(_page == Page.Gallery && _profile.Hero.Id == "PF1_HERO_FALCON", "open a custom hero from the menu");
         Back();
         yield return 0;
-        Click(320, 441);
+        Click(352, 357);
+        while (Age < .5f) yield return 0;
+        Check(_page == Page.Lineup && _lineup!.Player == _deckIndex && _lineup.Opponent == null,
+            "open with the selected save and a random AI");
+        Capture("match-setup-saved");
+        Click(410, 647);
         yield return 0;
-        var expected = new GameMatch(seedValue: _seed, deck: saved);
-        Check(_page == Page.Match && System.Text.Json.Nodes.JsonNode.DeepEquals(View, expected.View(0)), "custom match");
-        Check(DeploymentOrder.Select(id => Face(id).Id).SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON"]),
-            "saved deployment order survives loading and shuffling");
-        Check(!System.Text.Json.Nodes.JsonNode.DeepEquals(View, new GameMatch(seedValue: _seed).View(0)), "hand differs from preset");
+        Click(516, 178);
+        yield return 0;
+        Click(800, 788);
+        yield return 0;
+        Check(CurrentDeck.Name == "纯红" && JsonNode.DeepEquals(View,
+            new GameMatch("red", _seed, opponentDeck: saved).View(0)), "random AI uses the only save, not a preset");
         Go(Page.Home);
         yield return 0;
-        Click(230, 664);
+        Click(352, 357);
+        yield return 0;
+        Click(410, 647);
+        yield return 0;
+        Click(812, 392);
+        yield return 0;
+        Click(1106, 647);
+        while (Age < .5f) yield return 0;
+        Check(_deckDialog == DeckDialog.PickOpponent, "pick for the AI");
+        Capture("match-pick-ai");
+        Click(812, 392);
+        yield return 0;
+        Check(_lineup!.Opponent == Presets.Length, "pick a saved opponent explicitly");
+        Click(1106, 647);
+        yield return 0;
+        Click(708, 761);
+        yield return 0;
+        Check(_lineup.Opponent == null && _deckDialog == DeckDialog.None, "random option in the AI list");
+        Click(1106, 647);
+        yield return 0;
+        Click(1084, 178);
+        yield return 0;
+        Capture("match-setup-fixed");
+        Click(800, 788);
+        yield return 0;
+        var expected = new GameMatch(seedValue: _seed, deck: saved, opponentPreset: "blue");
+        Check(_page == Page.Match && JsonNode.DeepEquals(View, expected.View(0)), "custom deck against a chosen AI preset");
+        Check(DeploymentOrder.Select(id => Face(id).Id).SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON"]),
+            "saved deployment order survives loading and shuffling");
+        Send(new() { ["t"] = "concede" });
+        while (Busy || View["winner"] == null) yield return 0;
+        yield return 0;
+        Click(655, 560);
+        yield return 0;
+        Check(JsonNode.DeepEquals(View, expected.View(0)), "rematch keeps the chosen AI preset and custom deck");
+        Go(Page.Home);
+        yield return 0;
+        Click(231, 691);
         yield return 0;
         Check(!DeckChanged && _composition.Build().SequenceEqual(saved), "load the exact saved allocation");
         Click(1390, 833);
@@ -395,7 +438,7 @@ public partial class Front
         Click(940, 570);
         yield return 0;
         Check(_page == Page.Home && _decks.Count == Presets.Length + 1, "overwrite without duplicate");
-        Click(466, 664);
+        Click(473, 691);
         yield return 0;
         Click(1134, 392);
         yield return 0;
@@ -405,7 +448,7 @@ public partial class Front
         Back();
         yield return 0;
         foreach (int step in ExerciseLegacyDeckName(saved)) yield return step;
-        Click(230, 664);
+        Click(231, 691);
         yield return 0;
         Click(1287, 74);
         while (Age < .5f) yield return 0;
@@ -591,7 +634,9 @@ public partial class Front
 
     private IEnumerable<int> DeployHotseatCorners()
     {
-        Click(242, 510);
+        Click(231, 450);
+        yield return 0;
+        Click(800, 788);
         while (Age < .8f) yield return 0;
         Check(_mode == "hotseat" && Required == 2, "start three-hero hotseat");
         Click(200, 429);
@@ -616,11 +661,11 @@ public partial class Front
     private IEnumerable<int> ExerciseFrostfire()
     {
         yield return 0;
-        Click(466, 664);
+        Click(473, 691);
         yield return 0;
         Click(1140, 250);
         yield return 0;
-        Check(CurrentDeck.Name == "霜火" && _homeHeroes[1].Id == "PF1_HERO_FROST", "select the fifth preset");
+        Check(CurrentDeck.Name == "霜火" && SelectedHeroes()[1].Id == "PF1_HERO_FROST", "select the fifth preset");
         _seed = 61;
         foreach (int step in DeployHotseatCorners()) yield return step;
         _seed = 7001;
@@ -661,7 +706,7 @@ public partial class Front
         while (Age < .5f) yield return 0;
         for (int i = 0; i < Factions.Length; i++)
         {
-            Click(466, 664);
+            Click(473, 691);
             yield return 0;
             if (i == 0) Capture("color-decks");
             Click(516 + i * 284, 178);
@@ -809,12 +854,72 @@ public partial class Front
         Go(Page.Home);
     }
 
+    private IEnumerable<int> ExerciseMatchSetup()
+    {
+        Click(352, 357);
+        while (Age < .5f) yield return 0;
+        Check(_page == Page.Lineup && _lineup!.Opponent == null && !_session.CanSubmit, "choose decks before playing");
+        Capture("match-setup");
+        Click(800, 788);
+        yield return 0;
+        Check(_page == Page.Match && Presets.Any(id => JsonNode.DeepEquals(View,
+            new GameMatch(Presets[0], _seed, id).View(0))), "without saves a random preset is playable");
+        Go(Page.Home);
+        yield return 0;
+
+        Click(352, 357);
+        yield return 0;
+        Click(163, 563);
+        yield return 0;
+        Click(1437, 563);
+        yield return 0;
+        Check(_lineup!.Player == Presets.Length - 1 && _lineup.Opponent == 0, "cycle each side independently");
+        Click(1320, 647);
+        yield return 0;
+        Check(_lineup.Opponent == null, "return to random");
+        Click(1190, 394);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.PickOpponent, "pick from a card back");
+        Back();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && _page == Page.Lineup, "escape closes the picker first");
+        Back();
+        yield return 0;
+        Check(_page == Page.Home && _deckIndex == 0, "cancel leaves the home deck intact");
+
+        Click(231, 450);
+        yield return 0;
+        Click(410, 647);
+        yield return 0;
+        Click(516, 178);
+        yield return 0;
+        Click(1190, 647);
+        yield return 0;
+        Click(800, 178);
+        while (Age < .5f) yield return 0;
+        yield return 0;
+        Capture("match-setup-hotseat");
+        Click(800, 788);
+        yield return 0;
+        var hotseat = new GameMatch("red", _seed, "green");
+        Check(_mode == "hotseat" && JsonNode.DeepEquals(View, hotseat.View(0)), "different hotseat decks");
+        var deployment = MatchBot.Fallback(View, Legal);
+        hotseat.Submit(0, deployment);
+        Send(deployment);
+        yield return 0;
+        Check(_handover && JsonNode.DeepEquals(View, hotseat.View(1)), "second player gets the selected deck");
+        Go(Page.Home);
+        _deckIndex = 0;
+        yield return 0;
+    }
+
     // Step on rendered frames so input is tested against the actual visible hit regions.
     private IEnumerable<int> ExerciseUi()
     {
         while (Age < 1.1f) yield return 0;
         Capture("home");
         foreach (int step in ExerciseAudio()) yield return step;
+        foreach (int step in ExerciseMatchSetup()) yield return step;
         foreach (int step in ExerciseTwilight()) yield return step;
         foreach (int step in ExerciseRanked()) yield return step;
         Click(517, 772);
@@ -879,7 +984,14 @@ public partial class Front
         Check(viewed.SetEquals(_library.All.Keys), "every hero, card and token reachable");
         Back();
         yield return 0;
-        Click(320, 441);
+        Click(352, 357);
+        yield return 0;
+        Click(1106, 647);
+        yield return 0;
+        Click(460, 250);
+        yield return 0;
+        Check(_lineup!.Opponent == 0, "choose a fixed AI preset");
+        Click(800, 788);
         while (Age < 1) yield return 0;
         Check(_page == Page.Match && Required == 2, "initial deployment");
         Check(GetNode<AudioStreamPlayer>("Arena").Playing && !GetNode<AudioStreamPlayer>("Citadel").Playing,
@@ -965,7 +1077,8 @@ public partial class Front
         foreach (int step in ExerciseHistory()) yield return step;
         Click(655, 560);
         yield return 0;
-        Check(_page == Page.Match && Required == 2 && View["winner"] == null, "rematch");
+        Check(_page == Page.Match && Required == 2 && View["winner"] == null &&
+            JsonNode.DeepEquals(View, new GameMatch(seedValue: _seed).View(0)), "rematch keeps the selected opponent");
         Go(Page.Home);
         Start("hotseat");
         yield return 0;
