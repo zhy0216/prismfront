@@ -24,6 +24,7 @@ internal abstract record EffectAction
     internal sealed record Hit(Selector Target, int Amount, bool Piercing) : Targeted(Target);
     internal sealed record Heal(Selector Target, int Amount) : Targeted(Target);
     internal sealed record Destroy(Selector Target) : Targeted(Target);
+    internal sealed record Bounce(Selector Target) : Targeted(Target);
     internal sealed record Buff(Selector Target, string Enchantment) : Targeted(Target);
     internal sealed record Silence(Selector Target) : Targeted(Target);
     internal sealed record SetFlag(Selector Target, UnitFlag Flag, bool Value) : Targeted(Target);

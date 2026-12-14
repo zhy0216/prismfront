@@ -1,8 +1,9 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@1c013dc90b962f73",
+  "bundleId": "pf1@fd6d957706b9565c",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
+    "act.bounce",
     "act.buff",
     "act.destroy",
     "act.draw",
@@ -4409,7 +4410,7 @@
           "en": "Return Current"
         },
         "text": {
-          "zh": "迅捷。一名友军移至最左空格。抽1张。"
+          "zh": "迅捷。弹回一名友军，抽1张。"
         },
         "kind": "spell",
         "cost": 1,
@@ -4430,13 +4431,9 @@
         },
         "play": [
           {
-            "op": "act.move_to",
+            "op": "act.bounce",
             "target": {
               "op": "sel.target"
-            },
-            "to": {
-              "op": "slot.first_empty",
-              "side": "friendly"
             }
           },
           {
@@ -4558,7 +4555,7 @@
           "en": "Rift Provost"
         },
         "text": {
-          "zh": "入场时沉默正面敌军。"
+          "zh": "入场沉默正面敌军，已沉默则改为弹回。"
         },
         "kind": "minion",
         "cost": 3,
@@ -4577,13 +4574,39 @@
       "script": {
         "play": [
           {
-            "op": "act.silence",
-            "target": {
-              "op": "sel.opposite",
+            "op": "act.when",
+            "cond": {
+              "op": "cond.has_flag",
               "of": {
-                "op": "sel.self"
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "flag": "silenced"
+            },
+            "then": [
+              {
+                "op": "act.bounce",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                }
               }
-            }
+            ],
+            "else": [
+              {
+                "op": "act.silence",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                }
+              }
+            ]
           }
         ]
       }

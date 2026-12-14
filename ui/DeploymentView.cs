@@ -73,16 +73,18 @@ public partial class Front
             CommandButton(PassButton, "等待对手", PrimaryAction, true, false, 24);
             return;
         }
-        bool full = _draft.Count == Required;
-        Hud($"本轮部署    {_draft.Count} / {Required}", x, 642, 19, full ? Cyan : Muted);
-        CommandButton(new(1302, 668, 119, 52), "自动补齐", FillDeployment, enabled: CanArrange && !full, size: 18);
+        bool ready = DraftReady;
+        bool defer = ready && NextHero != 0;
+        Hud($"本轮部署    {_draft.Count} / {DeploymentOrder.Count()}", x, 642, 19, ready ? Cyan : Muted);
+        CommandButton(new(1302, 668, 119, 52), "自动补齐", FillDeployment, enabled: CanArrange && !ready, size: 18);
         CommandButton(new(1431, 668, 119, 52), "全部撤回", () =>
         {
             ResetDeployment();
             _selected = 0;
         }, enabled: CanArrange && _draft.Count > 0, size: 18);
-        CommandButton(PassButton, "确认部署", PrimaryAction, true, CanArrange && full && _selected == 0, 25);
-        Hud(full ? "空格确认   ·   同时揭示" : "补齐后仍可调整站位", x, 832, 16, Muted);
+        CommandButton(PassButton, defer && _draft.Count == 0 ? "暂缓部署" : "确认部署", PrimaryAction,
+            true, CanArrange && ready && _selected == 0, 25);
+        Hud(defer ? "确认后未部署英雄顺延" : ready ? "空格确认   ·   同时揭示" : "补齐后仍可调整站位", x, 832, 16, Muted);
     }
 
     // The public pair stays in a separate panel until both sides reveal their positions.
@@ -109,12 +111,12 @@ public partial class Front
         }
     }
 
-    private void DeploymentSlot(int lane, Rect2 box)
+    private void DeploymentSlot(int lane, Rect2 box, int occupant)
     {
         var area = DeploymentHit(lane);
         int actual = _draft.GetValueOrDefault(lane);
         int shown = _projected.GetValueOrDefault(lane);
-        bool canDrop = _selected > 0 ? CanStage(_selected, lane) : CanArrange && _draft.Count < Required;
+        bool canDrop = CanStage(StagingHero, lane);
         bool hover = area.HasPoint(_pointer) && CanArrange;
         bool preview = _landing?.Lane == lane;
         if (shown != 0)
@@ -134,8 +136,15 @@ public partial class Front
                 Hud(preview ? "预览" : "撤回", tag.X, tag.Y, 16, Cyan);
             }
         }
+        else if (occupant != 0) UnitCard(Face(occupant), box, DisplayUnit(occupant), hover);
         else EmptySlot(box, canDrop);
-        Card? card = actual > 0 ? Face(actual) : null;
-        _hits.Add(new(area, () => ChooseLane(lane), card, CanArrange ? actual : 0, Slot: lane));
+        if (occupant != 0)
+        {
+            string label = shown == 0 ? "可顶替" : $"弹回{Face(occupant).Name}";
+            Hud(label, box.GetCenter().X, box.End.Y + 21, 16, shown == 0 ? Cyan : Gold, box.Size.X);
+        }
+        Card? card = actual > 0 ? Face(actual) : occupant > 0 ? Face(occupant) : null;
+        _hits.Add(new(area, () => ChooseLane(lane), card, CanArrange ? actual : 0, Slot: lane,
+            Unit: actual == 0 ? occupant : 0));
     }
 }

@@ -533,6 +533,62 @@ public partial class Front
         Capture("deploy-ready");
     }
 
+    private IEnumerable<int> ExerciseReplacementDeployment()
+    {
+        // Finish the hotseat opening with no opposing pairs. Keep a minion beside the two heroes.
+        ClickBox(Lane(true, 0));
+        yield return 0;
+        ClickBox(Lane(true, 8));
+        PrimaryAction();
+        yield return 0;
+        Click(800, 575);
+        Advance(3);
+        yield return 0;
+        ClickBox(_hits.First(hit => hit.Hand && hit.Source > 0 && hit.Card is { Spell: false }).Box,
+            Lane(true, 6).GetCenter());
+        yield return 0;
+        for (int i = 0; i < 2; ++i)
+        {
+            Click(800, 575);
+            Advance(3);
+            PrimaryAction();
+            yield return 0;
+        }
+        Advance(3);
+        yield return 0;
+        Check(Seat == 0 && NextHero == 65 && !CanStage(65, 6), "the scout blocks deployment");
+        var tray = PortraitBox(true, 0, 1);
+        var lane = Lane(true, 4);
+        BeginDrag(tray.GetCenter(), lane.GetCenter());
+        yield return 0;
+        Check(_projected[4] == 65 && _draft.Count == 0 && DeploymentHint().Contains("弹回") &&
+            DeploymentColors().SetEquals(["red", "blue"]), "preview the displaced sage and loss of green");
+        Capture("deploy-bounce");
+        Release();
+        yield return 0;
+        Check(_draft[4] == 65 && (int)View["slots"]![0]![4]! == 64, "staging keeps the old hero on the public board");
+        ClickBox(lane);
+        yield return 0;
+        Check(_draft.Count == 0 && DeploymentColors().SetEquals(["red", "green", "blue"]),
+            "withdraw the replacement and recover green");
+        ClickBox(tray, Lane(true, 6).GetCenter());
+        yield return 0;
+        Check(_draft.Count == 0 && _selected == 0, "dropping onto a minion cancels the drag");
+        ClickBox(lane);
+        yield return 0;
+        Check(_draft[4] == 65 && DraftReady, "clicking a live hero stages its replacement");
+        PrimaryAction();
+        yield return 0;
+        Click(800, 575);
+        yield return 0;
+        Check(Seat == 1 && (int)View["slots"]![0]![4]! == 64, "the opponent still sees the old hero");
+        ClickBox(Lane(true, 5));
+        PrimaryAction();
+        yield return 0;
+        Check((int)View["slots"]![0]![4]! == 65 && (int)Entity(64)["respawnAt"]! == 3 &&
+            _cues.Any(c => c.Kind == "unit_bounced" && c.Id == 64), "reveal bounces the replaced hero");
+    }
+
     private IEnumerable<int> DeployHotseatCorners()
     {
         Click(242, 510);
@@ -876,12 +932,9 @@ public partial class Front
         Check(Required == 1, "third hero joins on the next round");
         var readyHero = (int)Legal["deploy"]!["heroes"]![0]!;
         var bench = Zone(Seat, "fountain");
-        var tray = PortraitBox(true, Array.IndexOf(bench, readyHero), bench.Length).GetCenter();
-        int occupied = View["slots"]![Seat]!.AsArray().ToList().FindIndex(id => id != null);
-        Check(occupied >= 0 && !CanStage(readyHero, occupied), "deployed allies cannot be replaced");
-        Click(tray.X, tray.Y, Lane(true, occupied).GetCenter());
-        yield return 0;
-        Check(_draft.Count == 0 && _selected == 0, "occupied slot rejects deployment");
+        foreach (int id in Zone(Seat, "board"))
+            Check(CanStage(readyHero, (int)Entity(id)["slot"]!) == Face(id).Hero,
+                "only on-board heroes can be replaced");
         foreach (var id in bench.Where(id => id != readyHero))
             Check(!Eligible(id) && _hits.All(h => h.Source != id), "resting heroes are not interactive deployment sources");
         // Run through the result dialog with both bot turns and queued animation batches.
@@ -926,6 +979,7 @@ public partial class Front
         Click(800, 575);
         yield return 0;
         Check(!_handover && _hits.Count > 1, "next seat");
+        foreach (int step in ExerciseReplacementDeployment()) yield return step;
         Go(Page.Home);
         foreach (int step in ExerciseSpellEffects()) yield return step;
         foreach (int step in ExerciseBreakthrough()) yield return step;

@@ -106,6 +106,7 @@ internal static partial class CardCompiler
             "act.hit" => new EffectAction.Hit(Subject(), Number("amount"), OptionalBool(node, "piercing") ?? false),
             "act.heal" => new EffectAction.Heal(Subject(), Number("amount")),
             "act.destroy" => new EffectAction.Destroy(Subject()),
+            "act.bounce" => new EffectAction.Bounce(Subject()),
             "act.buff" => new EffectAction.Buff(Subject(), Text(node, "ench")),
             "act.silence" => new EffectAction.Silence(Subject()),
             "act.set_flag" => new EffectAction.SetFlag(Subject(), UnitFlags.Parse(Text(node, "flag")),

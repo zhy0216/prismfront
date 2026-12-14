@@ -28,7 +28,7 @@ public partial class Front
     private bool Choosing => _selected != 0 || _selectMover || _skillPrompt != null;
     private bool GroupSpell => (string?)_cardPrompt?["kind"] == "group";
     private bool MyPrompt => (int?)Prompt?["player"] == Seat;
-    private bool Deploying => (string?)View["phase"] == "deploy" && Required > 0;
+    private bool Deploying => (string?)View["phase"] == "deploy" && Legal["deploy"]!["heroes"]!.AsArray().Count > 0;
     private bool CanPass => _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
     private bool Active => !Busy && _pending.Count == 0 && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover &&
         !_historyOpen && _detail == null && _plannedSpell == null;
@@ -182,10 +182,10 @@ public partial class Front
             return;
         }
         if (!Active) return;
-        if (Deploying && _draft.Count == Required && !_drag && _selected == 0)
+        if (Deploying && DraftReady && !_drag && _selected == 0)
         {
             var picks = new JsonArray();
-            foreach (int hero in DeploymentOrder)
+            foreach (int hero in DeploymentOrder.Take(_draft.Count))
                 picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = Location(_draft, hero) });
             Send(new() { ["t"] = "deploy", ["picks"] = picks });
         }
@@ -283,9 +283,9 @@ public partial class Front
     {
         Rect2 box = Lane(mine, lane);
         int id = (int?)View["slots"]![mine ? Seat : 1 - Seat]![lane] ?? 0;
-        if (DeploymentStage && mine && id == 0)
+        if (DeploymentStage && mine && (id == 0 || _draft.ContainsKey(lane) || CanStage(StagingHero, lane)))
         {
-            DeploymentSlot(lane, box);
+            DeploymentSlot(lane, box, id);
             return;
         }
         bool hover = box.HasPoint(_pointer) && _detail == null && !_historyOpen;

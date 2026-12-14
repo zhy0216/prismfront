@@ -13,6 +13,8 @@ public static class RulesTests
         StarterHands();
         HiddenInformation();
         DeploymentAndGates();
+        DeploymentBounce();
+        OptionalDeployments();
         ShiftAndInitiative();
         SpellsAndFullRows();
         TriggerCombatAndRevive();
@@ -335,6 +337,90 @@ public static class RulesTests
         Pass(game);
         Apply(game, 0, Play(21, 3));
         Check(game.ConsecutivePasses == 0 && game.FirstPasser == 1, "play resets pass streak");
+    }
+
+    private static void DeploymentBounce()
+    {
+        var game = new GameMatch();
+        var actions = new JsonArray();
+        JsonArray Step(int seat, JsonObject intent)
+        {
+            intent["player"] = seat;
+            actions.Add(intent);
+            return Apply(game, seat, intent);
+        }
+        Step(0, Deploy((63, 0), (64, 1)));
+        Step(1, Deploy((66, 6), (67, 7)));
+        Step(0, Play(4, 2));
+        Step(1, new() { ["t"] = "pass" });
+        Step(0, new() { ["t"] = "pass" });
+        var slots = game.Legal(0)["deploy"]!["slots"]!.AsArray();
+        Check(slots.Any(s => (int)s! == 0) && slots.All(s => (int)s! != 2),
+            "heroes can replace heroes but not minions");
+        Reject(game, 0, Deploy((65, 2)), "slot_occupied");
+        Check(Step(1, Deploy((68, 6))).Count == 0 && game.Slots[1][6] == 66 && game.Entities[66].RespawnAt == null,
+            "a committed replacement does not reveal or bounce its target");
+        var reveal = Step(0, Deploy((65, 1)));
+        int revealFrame = game.Seq;
+        Check(reveal.Select(e => (string)e!["name"]!).SequenceEqual(
+            ["unit_bounced", "hero_deployed", "unit_bounced", "hero_deployed"]) &&
+            reveal.Select(e => (int)e!["target"]!).SequenceEqual([64, 65, 66, 68]) &&
+            (int)reveal[0]!["source"]! == 65 && (int)reveal[0]!["slot"]! == 1 &&
+            game.Entities[64].RespawnAt == 3 && game.Entities[66].RespawnAt == 3 &&
+            game.Slots[0][1] == 65 && game.Slots[1][6] == 68 &&
+            !game.HasHeroColor(0, "green") && game.HasHeroColor(0, "blue"),
+            "both replacements reveal in seat order and immediately switch colors");
+        Step(1, new() { ["t"] = "pass" });
+        Step(0, Play(31));
+        Step(0, Respond(4));
+        int recallFrame = game.Seq;
+        Step(0, Play(4, 2));
+        Check(game.Entities[65].Attack == game.Entities[65].BaseStats.Attack + 1,
+            "the returned scout replays its entry effect beside the new hero");
+        Step(1, new() { ["t"] = "pass" });
+        Step(0, new() { ["t"] = "pass" });
+        Check(JsonNode.DeepEquals(game.Legal(0)["deploy"]!["heroes"], new JsonArray(64)),
+            "the replaced hero can deploy next round");
+        Step(0, new() { ["t"] = "concede" });
+        var record = new JsonObject
+        {
+            ["bundleId"] = GameMatch.BundleId, ["rulesVersion"] = GameMatch.RulesVersion,
+            ["preset"] = "concentrated", ["seed"] = 7001, ["intents"] = actions,
+            ["winner"] = 1, ["seq"] = game.Seq, ["round"] = game.Round
+        };
+        var replay = Recording.FromMatch(record, 1);
+        Check(JsonNode.DeepEquals(replay.Frames[revealFrame].Events, reveal) &&
+            replay.Frames[recallFrame].View["entities"]!["4"] == null &&
+            (string?)replay.Frames[recallFrame].Events[0]!["destination"] == "hand" &&
+            JsonNode.DeepEquals(replay.Frames[^1].View, game.View(1)), "replay preserves bounce events and queue");
+    }
+
+    private static void OptionalDeployments()
+    {
+        var game = new GameMatch();
+        Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Apply(game, 1, Deploy((66, 7), (67, 8)));
+        for (int slot = 2; slot < 9; slot++) game.Move(game.Create(0, "PF1_G13", "hand").Id, "board", slot);
+        game.EventLog.Clear();
+        Pass(game);
+        Pass(game);
+        Check((int)game.Legal(0)["deploy"]!["required"]! == 0, "full row permits deferral");
+        Apply(game, 0, Deploy((65, 0)));
+        Apply(game, 1, Deploy((68, 6)));
+        Check(game.Slots[0][0] == 65 && game.Entities[63].RespawnAt == 3, "full row also permits a replacement");
+
+        Apply(game, 0, Play(31));
+        Apply(game, 0, Respond(64));
+        Pass(game);
+        Pass(game);
+        var offer = game.Legal(0)["deploy"]!;
+        Check((int)offer["required"]! == 1 && JsonNode.DeepEquals(offer["heroes"], new JsonArray(63, 64)),
+            "one empty slot and one hero offer two arrivals with only the first mandatory");
+        Reject(game, 0, Deploy((64, 0)), "wrong_zone");
+        var picks = MatchBot.CompleteDeployment(game.View(0), game.Legal(0), new Dictionary<int, int> { [1] = 64 });
+        Apply(game, 0, new() { ["t"] = "deploy", ["picks"] = picks.DeepClone() });
+        Check(game.Slots[0][0] == 63 && game.Slots[0][1] == 64 && game.Entities[65].RespawnAt == 4,
+            "auto-fill respects a later pick and fills the gap with a replacement");
     }
 
     private static void ShiftAndInitiative()

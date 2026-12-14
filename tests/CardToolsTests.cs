@@ -50,6 +50,8 @@ public static class CardToolsTests
         Reject("冷却缩减", (b, _, _) => b["cards"]!["PF1_B28"]!["script"]!["play"]![0]!["amount"] = 0);
         Reject("回复光晶", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["amount"] = 0);
         Reject("己方光晶", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["player"]!["op"] = "sel.self");
+        Reject("不支持字段", (b, _, _) => b["cards"]!["PF1_B16"]!["script"]!["play"]![0]!["amount"] = 1);
+        Reject("target", (b, _, _) => b["cards"]!["PF1_B16"]!["script"]!["play"]![0]!.AsObject().Remove("target"));
         Reject("未知状态", (b, _, _) => b["cards"]!["PF1_B20"]!["script"]!["target"]!["hasFlag"] = "unknown");
         Reject("纯色牌组", (_, p, _) => p["red"] = p["mixed"]!.DeepClone());
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_HERO_RED");

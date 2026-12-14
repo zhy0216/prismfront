@@ -92,7 +92,10 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             {
                 var nexus = trial.Entities[trial.Players[side].BaseId];
                 int drawn = (int)view["zoneCounts"]![$"p{side}:deck"]! - trial.ProjectedDeckCounts![side];
-                double value = hpWeight * nexus.CurrentHealth + 3 * drawn;
+                // A returned card or a hero ready next round still has value.
+                int saved = trial.EventLog.Count(e => (string?)e!["name"] == "unit_bounced" &&
+                    (int?)e["player"] == nexus.Id && (string?)e["destination"] != "graveyard");
+                double value = hpWeight * nexus.CurrentHealth + 3 * (drawn + saved);
                 foreach (int id in trial.Zones[$"p{side}:board"])
                 {
                     var unit = trial.Entities[id];
@@ -109,28 +112,38 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
         {
             var picks = new JsonArray();
             var row = view["slots"]![seat]!.AsArray();
-            var empty = Enumerable.Range(0, row.Count).Where(i => row[i] == null).ToList();
+            var slots = deploy["slots"]!.AsArray().Select(i => (int)i!).ToList();
+            int[] heroes = deploy["heroes"]!.AsArray().Select(id => (int)id!).ToArray();
+            int required = (int)deploy["required"]!;
             if (placed != null)
+            {
                 foreach (var (slot, hero) in placed)
                 {
-                    empty.Remove(slot);
+                    slots.Remove(slot);
                     picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = slot });
+                    // Withdrawing an earlier hero can leave a gap in the queue.
+                    required = Math.Max(required, Array.IndexOf(heroes, hero) + 1);
                 }
-            foreach (var next in deploy["heroes"]!.AsArray())
+            }
+            foreach (int hero in heroes)
             {
-                int hero = (int)next!;
                 if (placed?.Values.Contains(hero) == true) continue;
-                int slot = empty.MaxBy(i =>
+                if (placed != null && picks.Count >= required) break;
+                double EvaluatePlacement(int? at)
                 {
                     var trial = new GameMatch(view);
-                    // Returning heroes use printed stats, never lethal damage or old buffs.
-                    void Place(int id, int at) => trial.Move(trial.Create(seat, Key(id), "fountain").Id, "board", at);
+                    void Place(int id, int lane) => trial.DeployHero(trial.Create(seat, Key(id), "fountain"), lane);
                     foreach (var pick in picks) Place((int)pick!["hero"]!, (int)pick["slot"]!);
-                    Place(hero, i);
-                    trial.Effects.RefreshStats();
-                    return Score(trial) + random.NextDouble() * .1;
-                });
-                empty.Remove(slot);
+                    if (at.HasValue) Place(hero, at.Value);
+                    trial.ResolveDeaths();
+                    return Score(trial);
+                }
+                // Auto-fill around a human draft never replaces a hero if a vacancy will do.
+                var choices = placed != null && slots.Any(i => row[i] == null)
+                    ? slots.Where(i => row[i] == null) : slots;
+                int slot = choices.MaxBy(i => EvaluatePlacement(i) + random.NextDouble() * .1);
+                if (picks.Count >= required && EvaluatePlacement(slot) <= EvaluatePlacement(null)) break;
+                slots.Remove(slot);
                 picks.Add(new JsonObject { ["hero"] = hero, ["slot"] = slot });
             }
             return new() { ["t"] = "deploy", ["picks"] = picks };

@@ -53,9 +53,9 @@ public sealed class Entity
         RestoreBaseStats();
     }
 
-    internal void ResetForDeployment()
+    internal void ResetToPrintedStats()
     {
-        // Skill cooldown continues through death and revival.
+        // The hero's skill clock continues through both death and bounce.
         RespawnAt = null;
         Damage = ArmorSpent = 0;
         Enchantments.Clear();

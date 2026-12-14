@@ -88,15 +88,15 @@ public sealed partial class EffectExecutor(GameMatch game)
 
     private void ApplyToUnit(int source, Entity unit, EffectAction.Targeted action)
     {
+        // A bound target may already have died or returned to hand during this script.
+        if (unit.Slot == null && !unit.IsBase) return;
         switch (action)
         {
             case EffectAction.RefreshSkill refresh:
                 RefreshSkill(source, unit, refresh.Rounds);
                 break;
             case EffectAction.Hit hit:
-                // Silence can remove a health buff and kill a target before a later hit.
-                if (unit.Slot != null || unit.IsBase)
-                    ApplyHit(new Strike(source, unit.Id, hit.Amount), piercing: hit.Piercing);
+                ApplyHit(new Strike(source, unit.Id, hit.Amount), piercing: hit.Piercing);
                 break;
             case EffectAction.Heal heal:
                 Heal(source, unit, heal.Amount);
@@ -104,6 +104,9 @@ public sealed partial class EffectExecutor(GameMatch game)
             case EffectAction.Destroy:
                 unit.Damage = Math.Max(unit.Damage, unit.MaxHealth);
                 game.EventLog.Add(new JsonObject { ["name"] = "destroyed", ["source"] = source, ["target"] = unit.Id });
+                break;
+            case EffectAction.Bounce:
+                game.Bounce(source, unit);
                 break;
             case EffectAction.Buff buff:
                 Attach(source, unit, GameMatch.EnchantmentDefinitions[buff.Enchantment]);

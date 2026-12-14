@@ -19,7 +19,9 @@ public partial class Front
     {
         var entity = Before(id) ?? Entity(id);
         if ((string?)entity["cardId"] == "__base") return BaseName((int)entity["owner"]!);
-        return entity["slot"] is { } slot ? $"{Face(id).Name} · 第 {(int)slot + 1} 格" : Face(id).Name;
+        // A bounced opponent is public in the old lane but hidden in the new hand.
+        string name = _library.Get((string)entity["cardId"]!).Name;
+        return entity["slot"] is { } slot ? $"{name} · 第 {(int)slot + 1} 格" : name;
     }
 
     // A targeted spell is played and resolved in separate snapshots. Amend
@@ -37,6 +39,8 @@ public partial class Front
             if ((int?)effect["source"] != source && (string?)effect["name"] is not ("unit_moved" or "struck")) continue;
             string detail = HistoryTarget(target);
             if (first != null) detail = $"{HistoryTarget(first.Value)}  →  {detail}";
+            if ((string?)effect["name"] == "unit_bounced")
+                detail += $" · {BounceLabel((string)effect["destination"]!)}";
             _history[^1] = play with { Detail = detail };
             return;
         }
@@ -62,8 +66,15 @@ public partial class Front
                 case "action_taken": shift = (string?)e["kind"] == "shift"; break;
                 case "hero_deployed":
                 case "unit_summoned":
-                    var entry = Face((int)e["target"]!);
-                    Add(entry, (kind == "hero_deployed" ? "部署" : "召唤") + entry.Name, $"第 {(int)e["slot"]! + 1} 格");
+                    int id = (int)e["target"]!;
+                    var entry = Face(id);
+                    string position = $"第 {(int)e["slot"]! + 1} 格";
+                    // Replacement precedes deployment, while an entry effect follows the summon.
+                    var bounce = batch.OfType<JsonObject>().FirstOrDefault(v =>
+                        (string?)v["name"] == "unit_bounced" && (int?)v["source"] == id);
+                    if (bounce != null)
+                        position += $" · {_library.Get((string)bounce["cardId"]!).Name}{BounceLabel((string)bounce["destination"]!)}";
+                    Add(entry, (kind == "hero_deployed" ? "部署" : "召唤") + entry.Name, position);
                     break;
                 case "unit_moved" when shift:
                     var unit = Face((int)e["target"]!);

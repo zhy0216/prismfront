@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Prismfront;
 
 public static partial class EffectsTests
@@ -5,6 +7,9 @@ public static partial class EffectsTests
     private static void HeroCards()
     {
         NeighborsAndFlanks();
+        ReturnCurrent();
+        BouncedHero();
+        RiftProvost();
         SiegeAndDuel();
         TauntAndDraw();
         AfterCombatGarden();
@@ -32,13 +37,93 @@ public static partial class EffectsTests
         Check(enemy.Slot == 7, "push on entry");
         Cast(game, "R20", enemy.Id);
         Check(enemy.Slot == 6 && enemy.Damage == 1, "quick pull deals damage before displacement");
-        var bird = Place(game, "R18", 0, 5);
-        var hand = game.Zones["p0:hand"];
-        int before = hand.Count;
-        Cast(game, "B16", bird.Id);
-        Check(bird.Slot == 0 && hand.Count == before + 1, "move to the leftmost empty slot and draw");
+        Place(game, "R18", 0, 0);
         var line = GameMatch.Predict(game.View(0))!.Attacks.Single(l => l.Seat == 0 && l.Slot == 0);
         Check(line.Open && line.Direction == -1, "a leftward attack over the edge goes straight to the base");
+    }
+
+    private static void ReturnCurrent()
+    {
+        var game = SkillField("BLUE");
+        var scholar = Place(game, "B07", 0, 2);
+        int order = scholar.PlayOrder;
+        Cast(game, "G22", scholar.Id);
+        scholar.Damage = 2;
+        scholar.ArmorSpent = 1;
+        Play(game, "B16");
+        Check(Options(game).SequenceEqual([scholar.Id, 63, 64]), "return current targets only friendly units");
+        var hand = game.Zones["p0:hand"];
+        int before = hand.Count;
+        var preview = GameMatch.Predict(game.View(0), choice: scholar.Id)!;
+        Check(scholar.Slot == 2 && preview.Resources[0] == new ResourcePreview(1, 0, 4) &&
+            !preview.Fallen.Contains(scholar.Id) && !preview.Attacks.Any(a => a.Seat == 0 && a.Slot == 2),
+            "returning a card is not a draw or death in the forecast");
+        var batch = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = scholar.Id });
+        var bounce = batch.Single(e => (string?)e!["name"] == "unit_bounced")!;
+        Check(JsonNode.DeepEquals(bounce, preview.BeforeCombat.Single(e => (string?)e["name"] == "unit_bounced")) &&
+            (string?)bounce["destination"] == "hand" && game.Priority == 0 && hand.Count == before + 2 &&
+            hand.Contains(scholar.Id) && game.Slots[0][2] == null && scholar.Damage == 0 && scholar.ArmorSpent == 0 &&
+            !scholar.HasTaunt && scholar.Enchantments.Count == 0, "quick return clears the old unit and draws once");
+        var replay = Step(game, 0, new() { ["t"] = "play_card", ["card"] = scholar.Id, ["slot"] = 3 });
+        Check(scholar.Slot == 3 && scholar.PlayOrder > order && game.Players[0].Crystals == 1 &&
+            replay.Count(e => (string?)e!["name"] == "card_drawn") == 1, "replaying costs full price and repeats entry");
+
+        Cast(game, "G17");
+        int wolf = game.Slots[0][0]!.Value;
+        before = hand.Count;
+        game.EventLog.Clear();
+        Cast(game, "B16", wolf);
+        Check(game.Zones["p0:graveyard"].Contains(wolf) && hand.Count == before + 1 &&
+            !game.EventLog.Any(e => (string?)e!["name"] == "unit_died") &&
+            (string?)game.EventLog.Single(e => (string?)e!["name"] == "unit_bounced")!["destination"] == "graveyard",
+            "a summon-only token disappears without dying or becoming a free hand card");
+    }
+
+    private static void BouncedHero()
+    {
+        var game = SkillField("STAR", "RED");
+        var hero = game.Entities[63];
+        Use(game);
+        Cast(game, "R17", hero.Id);
+        hero.Damage = 3;
+        Play(game, "B16");
+        var batch = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = hero.Id });
+        var bounce = batch.Single(e => (string?)e!["name"] == "unit_bounced")!;
+        Check((string?)bounce["destination"] == "fountain" && (int?)bounce["respawnAt"] == 2 &&
+            !batch.Any(e => (string?)e!["name"] is "hero_died" or "unit_moved") &&
+            hero.Zone == "p0:fountain" && hero.RespawnAt == 2 && hero.SkillCooldown == 3 &&
+            !game.HasHeroColor(0, "blue"), "bouncing the only blue hero immediately locks blue cards");
+        Pass(game);
+        Pass(game);
+        for (int side = 0; side < 2; side++) Step(game, side, MatchBot.Fallback(game.View(side), game.Legal(side)));
+        Check(game.Round == 2 && hero.Slot != null && hero.RespawnAt == null && hero.Damage == 0 &&
+            hero.Attack == hero.BaseStats.Attack && hero.SkillCooldown == 2 && !hero.SkillUsed &&
+            game.Submit(0, Skill(hero.Id)).Reason == "skill_cooldown",
+            "the bounced hero redeploys next round at printed stats while cooldown ticks normally");
+    }
+
+    private static void RiftProvost()
+    {
+        var game = SkillField("VOID");
+        var guard = Place(game, "R13", 1, 2);
+        Play(game, "B03");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = guard.Id });
+        Pass(game);
+        var provost = game.Create(0, "PF1_B19", "hand");
+        var preview = GameMatch.Predict(game.View(0), provost.Id, 2)!;
+        Check(preview.Attacks.Any(a => a is { Seat: 0, Slot: 2, Open: true }) && !preview.Fallen.Contains(guard.Id),
+            "the provost clears a silenced blocker before combat");
+        var batch = Step(game, 0, new() { ["t"] = "play_card", ["card"] = provost.Id, ["slot"] = 2 });
+        var bounce = batch.Single(e => (string?)e!["name"] == "unit_bounced")!;
+        Check((int?)bounce["source"] == provost.Id && (int?)bounce["target"] == guard.Id && (int?)bounce["slot"] == 2 &&
+            (int?)bounce["player"] == game.Players[1].BaseId && guard.Zone == "p1:hand" && guard.HasTaunt &&
+            !guard.IsSilenced && !batch.Any(e => (string?)e!["name"] is "unit_died" or "silenced"),
+            "an already silenced enemy returns to its owner with printed abilities");
+        var view = game.View(0);
+        Check(view["entities"]![guard.Id.ToString()] == null &&
+            view["zones"]!["p1:hand"]!.AsArray().All(id => (int)id! < 0 && view["entities"]![id!.ToString()]!["cardId"] == null) &&
+            (string?)game.View(1)["entities"]![guard.Id.ToString()]!["cardId"] == guard.CardId,
+            "only the owner can see the returned card in hand");
     }
 
     private static void SiegeAndDuel()

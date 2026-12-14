@@ -7,23 +7,32 @@ public sealed partial class GameMatch
     private void PrepareDeployment()
     {
         for (int seat = 0; seat < 2; seat++)
-            Deployed[seat] = Deployment(seat).Length == 0;
+            Deployed[seat] = Deployment(seat).Heroes.Length == 0;
         Phase = Deployed.All(ready => ready) ? "actions" : "deploy";
     }
 
-    // The fountain starts in deck order. Fallen heroes rejoin at the back.
-    // A full row defers the remaining heroes without losing their place.
-    private int[] Deployment(int seat) => Zones[$"p{seat}:fountain"]
-        .Where(id => Entities[id].RespawnAt <= Round)
-        .Take(Slots[seat].Count(id => id == null)).ToArray();
+    private readonly record struct DeploymentOptions(int[] Heroes, int[] Slots, int Required);
+
+    // Empty slots determine the minimum. Replacing a hero is always optional,
+    // even on a full row. Deferred heroes keep their place in the queue.
+    private DeploymentOptions Deployment(int seat)
+    {
+        var row = Slots[seat];
+        int[] slots = Enumerable.Range(0, row.Length)
+            .Where(i => row[i] is not int id || Entities[id].IsHero).ToArray();
+        int[] heroes = Zones[$"p{seat}:fountain"].Where(id => Entities[id].RespawnAt <= Round)
+            .Take(slots.Length).ToArray();
+        return new(heroes, slots, Math.Min(heroes.Length, row.Count(id => id == null)));
+    }
 
     private string? Deploy(int seat, JsonArray? picks)
     {
         if (Phase != "deploy") return "wrong_phase";
         if (Deployed[seat]) return "invalid_choice";
 
-        var available = Deployment(seat);
-        if (picks == null || picks.Count != available.Length) return "invalid_choice";
+        var offer = Deployment(seat);
+        if (picks == null || picks.Count < offer.Required || picks.Count > offer.Heroes.Length) return "invalid_choice";
+        var available = offer.Heroes[..picks.Count];
         var slotsByHero = new Dictionary<int, int>();
         foreach (var node in picks)
         {
@@ -31,7 +40,8 @@ public sealed partial class GameMatch
                 return "unknown_entity";
             if (!available.Contains(hero)) return "wrong_zone";
             if (Number(pick["slot"]) is not int slot) return "invalid_slot";
-            if (SlotError(seat, slot) is string error) return error;
+            if (slot < 0 || slot >= Slots[seat].Length) return "invalid_slot";
+            if (!offer.Slots.Contains(slot)) return "slot_occupied";
             if (slotsByHero.ContainsKey(hero) || slotsByHero.ContainsValue(slot)) return "slot_occupied";
             slotsByHero.Add(hero, slot);
         }
@@ -45,19 +55,24 @@ public sealed partial class GameMatch
 
     private void RevealDeployments()
     {
+        Phase = "actions";
+        if (_picks.All(placements => placements.Count == 0)) return;
         // Reveal in seat order so the faster submission has no trigger advantage.
         foreach (var placements in _picks)
         {
-            foreach (var (hero, slot) in placements)
-            {
-                var unit = Entities[hero];
-                unit.ResetForDeployment();
-                Move(hero, "board", slot);
-            }
+            foreach (var (hero, slot) in placements) DeployHero(Entities[hero], slot);
             placements.Clear();
         }
-        Phase = "actions";
-        Effects.RefreshStats();
+        ResolveDeaths();
         Effects.TriggerEvent("hero_deployed");
+    }
+
+    // Both players' choices stay private until reveal. Planning copies use the
+    // same replacement rule when scoring a tentative deployment.
+    internal void DeployHero(Entity hero, int slot)
+    {
+        if (Slots[hero.Owner][slot] is int previous) Bounce(hero.Id, Entities[previous]);
+        hero.ResetToPrintedStats();
+        Move(hero.Id, "board", slot);
     }
 }

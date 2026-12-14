@@ -248,7 +248,13 @@ public static partial class EffectsTests
         game.Move(game.Slots[1][0]!.Value, "board", 2);
         Check(game.ConsecutivePasses == 1, "failed summon leaves the earlier pass intact");
         Pass(game);
-        Check(game.Deployed[0] && !game.Deployed[1], "full board defers last hero");
+        var optional = game.Legal(0)["deploy"]!;
+        Check(!game.Deployed[0] && (int)optional["required"]! == 0 &&
+            JsonNode.DeepEquals(optional["heroes"], new JsonArray(65)) &&
+            JsonNode.DeepEquals(optional["slots"], new JsonArray(0, 8)),
+            "a full board offers only hero replacements");
+        Step(game, 0, MatchBot.Fallback(game.View(0), game.Legal(0)));
+        Check(game.Deployed[0] && !game.Deployed[1], "timeout defers the last hero without forcing a bounce");
         Step(game, 1, MatchBot.Fallback(game.View(1), game.Legal(1)));
         game.Move(game.Slots[0][7]!.Value, "graveyard");
         Pass(game);

@@ -184,7 +184,7 @@ public sealed partial class GameMatch
             foreach (var move in shifts.OfType<JsonObject>())
                 actions.Add(new JsonObject { ["t"] = "shift", ["legal"] = true, ["intent"] = move.DeepClone() });
         }
-        int[] available = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : [];
+        var deploy = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : new DeploymentOptions([], [], 0);
         return new()
         {
             ["player"] = seat,
@@ -193,7 +193,10 @@ public sealed partial class GameMatch
             ["shift"] = shifts,
             ["pass"] = pass,
             ["actions"] = actions,
-            ["deploy"] = new JsonObject { ["required"] = available.Length, ["heroes"] = Json(available) }
+            ["deploy"] = new JsonObject
+            {
+                ["required"] = deploy.Required, ["heroes"] = Json(deploy.Heroes), ["slots"] = Json(deploy.Slots)
+            }
         };
     }
 }

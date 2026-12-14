@@ -210,6 +210,50 @@ public partial class Front
             "one play plus two responses swap both allies, charge once and log once");
         Go(Page.Home);
         yield return 0;
+
+        // Keep the caster's perspective even after the opponent gets priority.
+        _mode = "pve";
+        var game = new GameMatch();
+        TwilightPosition(game);
+        int recall = game.Create(0, "PF1_B16", "hand").Id;
+        int provost = game.Create(0, "PF1_B19", "hand").Id;
+        int ally = game.Slots[0][1]!.Value, rival = game.Slots[1][1]!.Value;
+        int hero = game.Slots[0][3]!.Value, wolf = game.Create(0, "PF1_WOLF", "hand").Id;
+        game.Move(wolf, "board", 5);
+        game.Entities[rival].BaseFlags.Add(UnitFlag.Silenced);
+        game.Effects.RefreshStats();
+        game.EventLog.Clear();
+        Receive(game.View(0), game.Legal(0), 0, []);
+        void Step(JsonObject intent)
+        {
+            var result = game.Submit(0, intent);
+            Check(result.Ok, result.Reason);
+            Receive(game.View(0), game.Legal(0), 0, game.ProjectEvents(0, result.Events));
+        }
+        Step(new() { ["t"] = "play_card", ["card"] = recall });
+        Advance(2);
+        foreach (var (id, label) in new[] { (hero, "下轮归队"), (wolf, "消散"), (ally, "弹回手牌") })
+        {
+            Hover(Lane(true, (int)Entity(id)["slot"]!).GetCenter());
+            yield return 0;
+            Check(ShowPrediction && _previewLabels[id].Any(l => l.Text == label) &&
+                !_forecast!.Fallen.Contains(id) && _forecast.Resources[0].Drawn == 1,
+                $"bounce preview distinguishes {label} from death and drawing");
+        }
+        Step(new() { ["t"] = "respond", ["chosen"] = ally });
+        Check(Returning(ally) && _cues.Count(c => c.Kind == "card_drawn") == 1 &&
+            _history.Single().Detail.Contains("弹回手牌"), "one public return and one separate draw");
+        Advance(.18f);
+        yield return 0;
+        Advance(2);
+        Check(!Returning(ally) && Zone(0, "hand").Contains(ally), "returned ally joins the hand");
+        Step(new() { ["t"] = "play_card", ["card"] = provost, ["slot"] = 1 });
+        Advance(.42f);
+        yield return 0;
+        Check(Returning(rival) && Entity(rival) == null && _history[^1].Detail.Contains("弹回手牌"),
+            "animate a public opponent leaving for a hidden hand");
+        Go(Page.Home);
+        yield return 0;
     }
 
     private IEnumerable<int> ExerciseHistory()

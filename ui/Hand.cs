@@ -56,6 +56,7 @@ public partial class Front
         for (int i = 0; i < hand.Length; i++)
         {
             int id = hand[i];
+            if (Returning(id)) continue;
             Card card = Face(id);
             var option = Option(id);
             bool enabled = Active && View["pendingInput"] == null && (bool?)option?["legal"] == true;

@@ -77,6 +77,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
                         case "card_played": card.Played++; break;
                         case "support_activated": card.Supported++; continue;
                         case "card_drawn": card.Drawn++; break;
+                        case "unit_bounced" when (string?)entry["destination"] == "hand":
                         case "card_added_to_hand": card.Added++; break;
                         default: continue;
                     }

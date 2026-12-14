@@ -21,7 +21,7 @@ public sealed partial class GameMatch
     internal static readonly string[] MixedPresets = ["concentrated", "spread", "mixed", "breakthrough", "frostfire"];
     internal static readonly string[] ColorPresets = ["red", "green", "blue"];
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
-    public const int RulesVersion = 4;
+    public const int RulesVersion = 5;
     public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 7, MaxCopies = 3;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
 

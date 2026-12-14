@@ -269,6 +269,14 @@ public partial class Front
         return pos == null ? null : Lane((int)unit["owner"]! == Seat, pos.Value);
     }
 
+    private static string BounceLabel(string destination) => destination switch
+    {
+        "fountain" => "下轮归队",
+        "hand" => "弹回手牌",
+        "graveyard" => "消散",
+        _ => "弹回"
+    };
+
     private void CollectEffect(JsonObject effect)
     {
         if ((int?)effect["target"] is not int id) return;
@@ -285,11 +293,18 @@ public partial class Front
             "stunned" => "眩晕",
             "silenced" => "沉默",
             "destroyed" => "消灭",
+            "unit_bounced" => BounceLabel((string)effect["destination"]!),
             "shield_broken" => "破盾",
             _ => ""
         };
         if (value == "") return;
-        var hue = kind == "armor_absorbed" ? Steel : kind is "healed" or "buffed" or "skill_refreshed" or "skill_cooled" && value != "羸弱" ? Aqua : Coral;
+        var hue = kind switch
+        {
+            "armor_absorbed" => Steel,
+            "unit_bounced" => Cyan,
+            "healed" or "buffed" or "skill_refreshed" or "skill_cooled" when value != "羸弱" => Aqua,
+            _ => Coral
+        };
         if (!_previewLabels.TryGetValue(id, out var labels)) _previewLabels[id] = labels = [];
         labels.Add((value, hue));
     }

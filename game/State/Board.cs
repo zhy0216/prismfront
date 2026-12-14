@@ -58,6 +58,27 @@ public sealed partial class GameMatch
         return true;
     }
 
+    internal void Bounce(int source, Entity unit)
+    {
+        if (unit.Slot is not int slot || unit.IsDead) return;
+        // Summon-only minions have no printed cost and cannot be played from hand.
+        string destination = unit.IsHero ? "fountain" : unit.Definition!.Cost == null ? "graveyard" : "hand";
+        Move(unit.Id, destination);
+        unit.ResetToPrintedStats();
+        var entry = new JsonObject
+        {
+            ["name"] = "unit_bounced", ["source"] = source, ["target"] = unit.Id,
+            ["player"] = Players[unit.Owner].BaseId, ["cardId"] = unit.CardId,
+            ["slot"] = slot, ["destination"] = destination
+        };
+        if (unit.IsHero)
+        {
+            unit.RespawnAt = Round + 1;
+            entry["respawnAt"] = unit.RespawnAt;
+        }
+        EventLog.Add(entry);
+    }
+
     internal void Moved(Entity unit, int from)
     {
         EventLog.Add(new JsonObject

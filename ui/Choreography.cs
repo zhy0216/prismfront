@@ -25,7 +25,7 @@ public partial class Front
     {
         "hero_deployed" => Sound.Deploy,
         "unit_summoned" => Sound.Summon,
-        "unit_moved" or "direction_changed" => Sound.Move,
+        "unit_moved" or "unit_bounced" or "direction_changed" => Sound.Move,
         "card_played" or "skill_used" => Sound.Cast,
         "bolt" => Sound.Bolt,
         "struck" => Sound.Strike,
@@ -87,7 +87,8 @@ public partial class Front
         return Entity(id);
     }
 
-    private bool Returning(int id) => Busy && _cues.Any(c => c.Id == id && c.Kind == "hero_died" && c.End > _elapsed);
+    private bool Returning(int id) => Busy && _cues.Any(c => c.Id == id && c.End > _elapsed &&
+        c.Kind is "hero_died" or "unit_bounced");
 
     // A server batch may span an attack wave, reactions, deaths and the next
     // draw. Only the presentation is delayed, never the simulation or network.
@@ -112,7 +113,8 @@ public partial class Front
             int source = (int?)e["source"] ?? 0;
             Cue Add(float begin, float span, string? effect = null, int? from = null)
             {
-                string label = e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? "穿刺" :
+                string label = kind == "unit_bounced" ? (string)e["destination"]! :
+                    e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? "穿刺" :
                     kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.EnchantmentDefinitions.ContainsKey(ench)
                         ? BuffLabel(ench) : "";
                 var summon = kind == "unit_summoned" && e["attack"] != null
@@ -202,10 +204,15 @@ public partial class Front
                     Add(Math.Max(impact, _cues.FindLast(c => c.Id == id && c.Impact)?.Begin ?? 0) + .15f,
                         kind == "hero_died" ? .56f : .41f);
                     break;
+                case "unit_bounced":
+                    Add(Math.Max(impact, reveal), .56f);
+                    break;
                 case "hero_deployed":
                 case "unit_summoned":
                     reveal = Math.Max(reveal, afterCombat);
-                    Add(reveal, .43f);
+                    // Give the outgoing hero time to clear this slot before revealing the replacement.
+                    bool replacing = kind == "hero_deployed" && _cues.Any(c => c.Kind == "unit_bounced" && c.Source == id);
+                    Add(reveal + (replacing ? .28f : 0), .43f);
                     reveal += kind == "hero_deployed" ? .07f : .29f;
                     break;
                 case "unit_moved":
@@ -360,6 +367,9 @@ public partial class Front
                 case "hero_died":
                     Departure(cue, t);
                     break;
+                case "unit_bounced":
+                    Bounce(cue, t);
+                    break;
                 case "hero_deployed":
                 case "unit_summoned":
                     if (t > 0 && !_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_moved" && c.Begin <= _elapsed))
@@ -510,6 +520,35 @@ public partial class Front
             if (!move) Shards(dest, hue, land);
             Plate(slot.Grow(18 * Ease(land)), default, Alpha(hue, 1 - land), 2);
         }
+    }
+
+    private void Bounce(Cue cue, float t)
+    {
+        // The last public snapshot supplies the face even if its ID is now hidden.
+        if (Before(cue.Id) is not { } unit) return;
+        int owner = (int)unit["owner"]!;
+        bool mine = owner == Seat;
+        var slot = Lane(mine, cue.Lane);
+        var origin = slot.GetCenter();
+        var dest = origin + Vector2.Up * 48;
+        if (cue.Label == "hand" && !mine) dest = new(1129, 59); // Public hand counter.
+        else if (cue.Label is "hand" or "fountain")
+        {
+            var row = Zone(owner, cue.Label);
+            int i = Array.IndexOf(row, cue.Id);
+            if (i >= 0) dest = (mine && cue.Label == "hand" ? HandBox(i, row.Length) : PortraitBox(mine, i, row.Length)).GetCenter();
+        }
+        float progress = Ease(t);
+        float arch = mine ? -78 : 52;
+        var at = ArcPoint(origin, dest, arch, progress);
+        if (t > 0) Trail(origin, dest, arch, Cyan, progress);
+        float scale = 1 - progress * (cue.Label == "hand" && mine ? .08f : .80f);
+        if (cue.Label != "graveyard" || t < .65f)
+            UnitCard(_library.Get((string)unit["cardId"]!), Center(at, slot.Size * scale), unit);
+        if (t <= 0) return;
+        float alpha = Clamp((1 - t) * 4);
+        Plate(Center(origin, new(103, 36)), Alpha(Ink, .93f * alpha), Alpha(Cyan, alpha));
+        Hud(BounceLabel(cue.Label), origin.X, origin.Y, 20, Alpha(Cyan, alpha));
     }
 
     private void Departure(Cue cue, float t)

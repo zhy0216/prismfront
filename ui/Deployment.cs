@@ -15,6 +15,9 @@ public partial class Front
     private bool CanArrange => Active && Deploying && _detail == null;
     private IEnumerable<int> DeploymentOrder => Legal["deploy"]!["heroes"]!.AsArray().Select(id => (int)id!);
     private int NextHero => DeploymentOrder.FirstOrDefault(id => !_draft.ContainsValue(id));
+    private int StagingHero => _selected > 0 ? _selected : NextHero;
+    // Withdrawing an earlier hero leaves the rest in place, but a submitted queue cannot skip anyone.
+    private bool DraftReady => _draft.Count >= Required && DeploymentOrder.Take(_draft.Count).All(_draft.ContainsValue);
 
     private void ResetDeployment(bool keepDraft = false)
     {
@@ -37,8 +40,9 @@ public partial class Front
 
     private bool Eligible(int hero) => CanArrange && hero > 0 && (hero == NextHero || _draft.ContainsValue(hero));
 
-    private bool CanStage(int hero, int lane) => lane >= 0 && View["slots"]![Seat]![lane] == null && Eligible(hero) &&
-        (!_draft.ContainsKey(lane) || _draft.ContainsValue(hero));
+    private bool CanStage(int hero, int lane) => lane >= 0 && Eligible(hero) &&
+        (!_draft.ContainsKey(lane) || _draft.ContainsValue(hero)) &&
+        Legal["deploy"]!["slots"]!.AsArray().Any(slot => (int)slot! == lane);
 
     private static int Location(Dictionary<int, int> plan, int hero)
     {
@@ -78,7 +82,7 @@ public partial class Front
             _projected.Remove(Location(_draft, _selected));
             return;
         }
-        int hero = _selected > 0 ? _selected : NextHero;
+        int hero = StagingHero;
         int to = LaneUnderPointer();
         if (!CanStage(hero, to)) return;
         _landing = (hero, to);
@@ -129,7 +133,7 @@ public partial class Front
         {
             if (lane >= 0)
             {
-                Notify("这里已有友军，请选择空位");
+                Notify(_draft.ContainsKey(lane) ? "这里已有暂放英雄" : "不能顶替随从，请选空位或己方英雄");
                 _audio.Play(Sound.Invalid);
             }
             else _audio.Play(Sound.Back);
@@ -139,16 +143,17 @@ public partial class Front
 
     private void FillDeployment()
     {
-        if (!CanArrange || _draft.Count >= Required) return;
+        if (!CanArrange || DraftReady) return;
         foreach (var pick in MatchBot.CompleteDeployment(View, Legal, _draft))
             _draft[(int)pick!["slot"]!] = (int)pick["hero"]!;
         _selected = 0;
         _audio.Play(Sound.Place);
     }
 
-    // All scheduled heroes must enter. Their colors are known before placing
-    // the first one and remain visible while waiting for the other player.
-    private HashSet<string> DeploymentColors() => Zone(Seat, "board").Concat(DeploymentOrder).Concat(_draft.Values)
+    // Required arrivals always contribute. A replacement preview removes the outgoing hero's color.
+    private HashSet<string> DeploymentColors() => Zone(Seat, "board")
+        .Where(id => !_projected.ContainsKey((int)Entity(id)["slot"]!))
+        .Concat(DeploymentOrder.Take(Required)).Concat(_projected.Values)
         .Select(Face).Where(c => c.Hero).Select(c => c.Faction).ToHashSet();
 
     private string DeploymentHint()
@@ -159,11 +164,17 @@ public partial class Front
             string name = Face(preview.Hero).Name;
             if (_draft.TryGetValue(preview.Lane, out int other) && other != preview.Hero)
                 return $"{name}与{Face(other).Name}交换位置";
+            if (View["slots"]![Seat]![preview.Lane] is { } occupant)
+                return $"{name}顶替{Face((int)occupant).Name}   ·   原英雄弹回复燃泉，下轮可重新部署";
             return $"{name}   ·   第 {preview.Lane + 1} 格   ·   {(_drag ? "松开" : "点击")}部署";
         }
         if (_drag && _draft.ContainsValue(_selected))
-            return ReserveArea.HasPoint(_pointer) ? "松开撤回英雄" : "拖到空位移动，拖到另一位英雄上换位";
+            return ReserveArea.HasPoint(_pointer) ? "松开撤回英雄" : "拖到空位移动，拖到另一位暂放英雄上换位";
         int hero = NextHero;
+        if (hero > 0 && DraftReady)
+            return $"{Face(hero).Name}可顶替己方英雄，直接确认则顺延";
+        if (hero > 0 && Zone(Seat, "board").Any(id => Face(id).Hero))
+            return $"{Face(hero).Name}   ·   选空位部署，或顶替己方英雄将其弹回";
         if (hero > 0)
             return $"{Face(hero).Name}   ·   点击下排空位部署，或拖动左侧头像";
         return "拖动换位，点击撤回   ·   确认后双方同时揭示";

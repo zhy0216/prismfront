@@ -407,6 +407,9 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     if (node.ContainsKey("amount")) Require(Int(node, "amount") > 0, node, "冷却缩减须为正");
                     break;
                 case "act.destroy" or "act.silence": break;
+                case "act.bounce":
+                    Only(node, "op", "target");
+                    break;
                 case "act.shift":
                     Require(Int(node, "delta") != 0, node, "位移量不能为零");
                     break;
