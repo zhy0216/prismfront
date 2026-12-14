@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="2dog.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GodotProjectDir>..</GodotProjectDir>
+    <TwoDogRemoveDuplicateGodotAnalyzers>true</TwoDogRemoveDuplicateGodotAnalyzers>
+    <WasmEnableThreads>false</WasmEnableThreads>
+    <WasmNativeDebugSymbols>false</WasmNativeDebugSymbols>
+    <!-- libgodot is already optimized. Avoid a second high-memory optimization pass. -->
+    <EmccLinkOptimizationFlag>-O1</EmccLinkOptimizationFlag>
+    <TwoDogWebPrecompressFormats>gz</TwoDogWebPrecompressFormats>
+    <TwoDogWebPrecompressKeepOriginals>false</TwoDogWebPrecompressKeepOriginals>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="2dog.engine" Version="[$(TwoDogVersion)]" />
+    <PackageReference Include="2dog.browser-wasm" Version="[$(TwoDogVersion)]" />
+    <ProjectReference Include="../Prismfront.csproj" />
+    <!-- Godot scripts and the game's JSON models are loaded by reflection. -->
+    <TrimmerRootAssembly Include="Prismfront" />
+    <TrimmerRootAssembly Include="Prismfront.Web" />
+  </ItemGroup>
+</Project>

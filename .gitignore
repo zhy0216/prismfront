@@ -17,6 +17,8 @@ server/storage/
 /.omo/
 /output/
 /tmp/
+/.wrangler/
+/web/AppBundle/
 
 # 旧版 TypeScript 项目的依赖、缓存和生成文件
 node_modules/

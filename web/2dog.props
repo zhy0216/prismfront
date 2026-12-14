@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <TwoDogVersion>4.7.2.225</TwoDogVersion>
+    <!-- Required by the generated TwoDogWebBoot initializer. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="2dog.godotsharp" Version="[$(TwoDogVersion)]" />
+  </ItemGroup>
+</Project>

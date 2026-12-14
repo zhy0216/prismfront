@@ -139,6 +139,8 @@ public partial class Front
             try
             {
                 _deckStore.Save(deck, existing >= 0);
+                // System.IO bypasses Godot's FileAccess notifications for IndexedDB.
+                if (OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
                 if (existing >= 0) _decks.RemoveAt(existing);
                 _deckIndex = Presets.Length;
                 _decks.Insert(_deckIndex, deck);
@@ -161,6 +163,7 @@ public partial class Front
             try
             {
                 _deckStore.Delete(name);
+                if (OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
                 if (_deckIndex == index) _deckIndex = 0;
                 else if (_deckIndex > index) _deckIndex--;
                 _decks.RemoveAt(index);

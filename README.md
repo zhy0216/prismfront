@@ -53,6 +53,30 @@ godot --headless --import
 godot
 ```
 
+### 网页版与 Cloudflare Pages
+
+网页版使用 [2dog 4.7.2.225](https://2dog.dev/hosts/web) 运行同一套 Godot 场景和 C# 代码。准备 Bash、.NET 10 SDK、Python 3、Node.js 22 或更高版本和 Godot 4.7.2 .NET。可用 `GODOT_BIN` 指定 Godot 可执行文件。脚本会在临时副本中压缩贴图并生成单线程 WebAssembly 包，不会改动桌面版资源。首次使用先安装 `wasm-tools`。
+
+```sh
+dotnet workload install wasm-tools
+./scripts/deploy-web.sh --build-only
+python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web
+```
+
+用支持 WebGL 2、WebAssembly 和 gzip 解压的新版浏览器打开 [本地游戏](http://127.0.0.1:8080/)。请通过 localhost、127.0.0.1 或 HTTPS 访问。游戏会自行解压 `.gz` 文件，静态服务器应原样返回这些文件。构建日志在 `build/web-publish.log`。
+
+脚本在构建后和单独发布前会按 2dog 和 .NET 的清单校验资源，检查每个文件是否符合 Pages 的 25 MiB 上限。发布时优先用已安装的 `wrangler`，找不到时通过 `npx` 调用 Wrangler 4。第一次发布会创建名为 `prismfront` 的 Pages 项目，生产分支为 `main`。
+
+```sh
+npx wrangler@4 login --device
+./scripts/deploy-web.sh --deploy-only  # 上传刚才测试的 build/web
+./scripts/deploy-web.sh                # 以后直接构建并发布
+```
+
+可通过 `CLOUDFLARE_PAGES_PROJECT_NAME` 指定项目，用 `CLOUDFLARE_PAGES_BRANCH` 指定预览分支。无人值守发布可设置 `CLOUDFLARE_ACCOUNT_ID` 和有 Pages 编辑权限的 `CLOUDFLARE_API_TOKEN`。只在本机环境或密钥管理器中配置，切勿提交令牌。
+
+Pages 只托管游戏客户端。人机、同屏双人、牌组编辑和回放均可在浏览器中运行。牌组、战报和排位凭据保存在当前站点的浏览器数据中，清除站点数据也会清除这些存档。网页版不提供 ENet 局域网房间。排位需要[另行启动服务器](docs/联机与模拟.md#排位服务器)，在公网网页中填写 `wss://` 地址。
+
 ### 操作
 
 实战与回放使用[「暮光战术」战斗界面](plan-docs/battle-ui.html#d)。上排是对手，下排是己方，中线的 1 至 9 对应双方战位。双方基地、光晶、手牌和牌库数量分列在战场两端。
@@ -128,6 +152,7 @@ godot --headless --export-release Windows
 | [net](net) | 共用对局裁判、排位客户端、局域网联机、重连、机器人与批量模拟 |
 | [server](server) | 独立排位服务器、持久化积分榜与 [systemd 和 Caddy 配置](server/deploy) |
 | [ui](ui) | [主场景](ui/main.tscn)、菜单、图鉴、战场、输入与[按事件播放的动画](ui/Choreography.cs) |
+| [web](web) | 2dog WebAssembly 启动程序、网页加载界面与 [Cloudflare Pages 发布脚本](scripts/deploy-web.sh) |
 | [assets/audio](assets/audio) | 主菜单和战场各有一首循环配乐，另有 22 个操作与战斗音效及胜、负、平三段结算曲。素材通过 GenMedia 调用 `elevenlabs/music/v2.5` 生成，经过剪辑、分层混音和响度调整。实战与回放共用[动画时间轴](ui/Choreography.cs) |
 | [assets](assets) | 古典油画风格的 [92 张卡图](assets/cards)、[浮空城](assets/citadel.png)和[暮色战场](assets/arena.png)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
 | [tests](tests) | 命令行回归和窗口交互测试 |

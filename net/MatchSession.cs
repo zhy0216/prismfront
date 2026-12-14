@@ -182,6 +182,7 @@ public partial class MatchSession : Node
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}-{_record["seed"]}.json");
             File.WriteAllText(path, _record.ToJsonString(new() { WriteIndented = true }));
+            if (OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
+output="$PWD/build/web"
+project="${CLOUDFLARE_PAGES_PROJECT_NAME:-prismfront}"
+branch="${CLOUDFLARE_PAGES_BRANCH:-main}"
+
+usage() {
+    cat <<'EOF'
+用法  scripts/deploy-web.sh [--build-only | --deploy-only]
+
+  默认构建游戏并发布到 Cloudflare Pages，首次发布自动创建项目。
+  --build-only   只构建并检查 build/web，无需 Cloudflare 账号
+  --deploy-only  检查并上传已有的 build/web，跳过重新构建
+
+可用 CLOUDFLARE_PAGES_PROJECT_NAME 指定项目（默认 prismfront），
+用 CLOUDFLARE_PAGES_BRANCH 指定分支（默认 main，其他分支用于预览）。
+EOF
+}
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+[[ $# -le 1 ]] || { usage >&2; exit 2; }
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    ''|--build-only|--deploy-only) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+command -v node >/dev/null || fail '请安装 Node.js 22 或更高版本。'
+check_bundle() {
+    node scripts/check-web.mjs "$1" || fail '网页版校验失败，请用 --build-only 重新构建。'
+}
+
+if [[ "${1:-}" != --deploy-only ]]; then
+    command -v dotnet >/dev/null || fail "请安装 .NET 10 SDK 和 wasm-tools。"
+    mkdir -p build
+    touch build/.gdignore
+    work="$(mktemp -d "$PWD/build/.web.XXXXXXXX")"
+    trap 'rm -r -- "$work"' EXIT
+    trap 'exit 143' TERM
+
+    # 只在独立的导出副本中更改纹理导入参数，保留桌面版的无损贴图和 .godot 缓存。
+    cp -R assets data game net replays tests ui project.godot default_bus_layout.tres \
+        export_presets.cfg Prismfront.csproj Prismfront.sln web/global.json "$work/"
+    mkdir "$work/web"
+    cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
+    cp assets/prism.svg "$work/web/wwwroot/"
+    for texture in assets/*.png.import assets/cards/*.png.import; do
+        sed -e 's|^compress/mode=0$|compress/mode=1|' \
+            -e 's|^compress/lossy_quality=.*$|compress/lossy_quality=0.88|' "$texture" > "$work/$texture"
+    done
+
+    printf '%s\n' '正在用 2dog 构建网页版，详细日志见 build/web-publish.log。'
+    # 使用本机同版本编辑器预导入，避免 2dog 内嵌编辑器首次批量导入时崩溃。
+    godot="${GODOT_BIN:-godot}"
+    if [[ "$("$godot" --version 2>/dev/null || true)" == 4.7.2.* ]]; then
+        "$godot" --headless --path "$work" --import >build/web-import.log 2>&1 || {
+            tail -n 20 build/web-import.log >&2
+            fail 'Godot 资源导入失败，详见 build/web-import.log。'
+        }
+    fi
+    if ! (cd "$work" && dotnet publish web/Prismfront.Web.csproj -c Release \
+            -p:GodotTargetPlatform=web --nologo) >build/web-publish.log 2>&1; then
+        tail -n 40 build/web-publish.log >&2
+        fail '网页版构建失败，详见 build/web-publish.log。首次构建请确认已安装 wasm-tools。'
+    fi
+    # 只发布浏览器需要的文件，排除构建标记、运行配置和重复的压缩副本。
+    app="$work/web/AppBundle"
+    bundle="$work/public"
+    mkdir -p "$bundle/_framework"
+    cp "$app"/{index.html,prism.svg,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/"
+    cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/_framework/"
+    cp assets/fonts/OFL.txt "$bundle/"
+    check_bundle "$bundle"
+    if [[ -e "$output" ]]; then mv "$output" "$work/previous"; fi
+    mv "$bundle" "$output"
+    printf '网页版已生成  %s\n' "$output"
+    [[ "${1:-}" != --build-only ]] || exit 0
+else
+    check_bundle "$output"
+fi
+
+if command -v wrangler >/dev/null; then
+    wrangler_cmd=(wrangler)
+else
+    command -v npx >/dev/null || fail '请安装 Wrangler 4 或提供 npx。'
+    wrangler_cmd=(npx --yes wrangler@4.173.1)
+fi
+
+projects="$("${wrangler_cmd[@]}" pages project list --json)" ||
+    fail '无法列出 Cloudflare Pages 项目。请检查账号权限或运行 wrangler login --device，再用 --deploy-only 重试。'
+exists="$(node -e '
+    const projects = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    console.log(projects.some(p => (p["Project Name"] ?? p.name) === process.argv[1]));
+' "$project" <<< "$projects")"
+if [[ "$exists" == false ]]; then
+    "${wrangler_cmd[@]}" pages project create "$project" --production-branch main
+fi
+"${wrangler_cmd[@]}" pages deploy "$output" --project-name "$project" --branch "$branch"

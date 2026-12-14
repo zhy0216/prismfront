@@ -51,11 +51,13 @@ public partial class Front
         var board = client?.Board;
         _rankedAddress.Visible = _nickname.Visible = board == null;
         Header("联机对战");
-        Button(new(1342, 48, 194, 51), "局域网房间   ›", () =>
-        {
-            _session.Close();
-            Go(Page.Online);
-        }, enabled: board?.Queued != true && client?.Pending != true, size: 20);
+        // ENet needs UDP sockets, which the browser cannot open.
+        if (!OperatingSystem.IsBrowser())
+            Button(new(1342, 48, 194, 51), "局域网房间   ›", () =>
+            {
+                _session.Close();
+                Go(Page.Online);
+            }, enabled: board?.Queued != true && client?.Pending != true, size: 20);
         Panel(new(117, 151, 622, 657), Alpha(Ink, .94f), Gold, 22);
         Panel(new(775, 151, 694, 657), Alpha(Ink, .94f), Gold, 22);
         if (board == null)

@@ -33,6 +33,7 @@ internal sealed class RankedClient : IDisposable
                 ["version"] = RankedProtocol.Version, ["bundle"] = GameMatch.BundleId
             }.ToJsonString();
             profile.Remember(directory);
+            if (OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
             Open();
         }
         catch (InvalidDataException error) { Fail(error.Message); }

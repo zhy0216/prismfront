@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08131e">
+  <title>棱镜前线 · Prismfront</title>
+  <link rel="icon" href="prism.svg" type="image/svg+xml">
+  <link rel="preload" href="godot.wasm.gz" as="fetch" crossorigin>
+  <link rel="preload" href="godot.pck.gz" as="fetch" crossorigin>
+  <link rel="modulepreload" href="_framework/dotnet.js">
+  <style>
+    body { margin: 0; background: #08131e; color: #fff4db; overflow: hidden; }
+    canvas { display: block; outline: none; touch-action: none; }
+    #boot {
+      position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+      background: radial-gradient(ellipse at center, #15364c, #08131e 70%);
+      text-align: center; font: 15px/1.5 system-ui, sans-serif;
+    }
+    img { width: clamp(60px, 14vmin, 108px); }
+    h1 { margin: .4em 0 0; font: bold clamp(28px, 6vmin, 48px) serif; letter-spacing: .2em; text-indent: .2em; }
+    small { color: #e6be79; letter-spacing: .46em; text-indent: .46em; }
+    progress { margin: 2rem 0 1rem; width: min(72vw, 336px); height: 5px; accent-color: #e6be79; }
+    #status { margin: 0; color: #c6dce4; max-width: min(85vw, 480px); }
+    button { border: 1px solid #e6be79; background: #0b1a2b; color: inherit; font: inherit;
+      padding: .5rem 2rem; margin-top: 1rem; border-radius: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="棱镜前线"></canvas>
+  <section id="boot">
+    <img src="prism.svg" alt="">
+    <h1>棱镜前线</h1>
+    <small>PRISMFRONT</small>
+    <progress aria-label="载入进度"></progress>
+    <p id="status" role="status">正在载入游戏…</p>
+    <button hidden onclick="location.reload()">重新载入</button>
+    <noscript>请启用 JavaScript 后重新载入游戏。</noscript>
+  </section>
+  <script src="godot.js"></script>
+  <script>
+    // These two constants are set by the 2dog publish targets.
+    const GODOT_THREADS_ENABLED = false;
+    const TWODOG_PCK_GZ = false;
+    const boot = document.querySelector('#boot');
+    const bar = boot.querySelector('progress');
+    const message = boot.querySelector('#status');
+    const retry = boot.querySelector('button');
+
+    function fail(error, hint = '游戏加载失败，请检查网络后重试。') {
+      console.error(error);
+      if (!retry.hidden) return;
+      if (!boot.isConnected) document.body.append(boot);
+      bar.hidden = true;
+      message.textContent = hint;
+      retry.hidden = false;
+    }
+
+    async function start() {
+      const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+      if (missing.length || !window.DecompressionStream || !window.WebAssembly) {
+        return fail(missing, '请通过 HTTPS 或 localhost 打开游戏，并使用支持 WebGL 2 和 WebAssembly 的新版浏览器。');
+      }
+      const response = await fetch('twodog.sizes.json');
+      if (!response.ok) throw Error('twodog.sizes.json ' + response.status);
+      const engine = new Engine({
+        executable: 'godot',
+        canvas: document.querySelector('#canvas'),
+        canvasResizePolicy: 2,
+        focusCanvas: true,
+        experimentalVK: true,
+        ensureCrossOriginIsolationHeaders: false,
+        precompressedSuffix: TWODOG_PCK_GZ ? '.gz' : '',
+        fileSizes: await response.json(),
+        onProgress(loaded, total) {
+          if (!total || !retry.hidden) return;
+          bar.value = loaded / total;
+          message.textContent = loaded >= total ? '正在启动游戏…' : '正在载入游戏 · ' + Math.floor(bar.value * 100) + '%';
+        },
+        onExit(code) { fail(code, '游戏已退出，请重新载入。'); },
+      });
+      window.addEventListener('2dog:frame', function ready(event) {
+        if (event.detail < 2) return;
+        window.removeEventListener('2dog:frame', ready);
+        document.title = '棱镜前线 · Prismfront';
+        if (retry.hidden) boot.remove();
+      });
+      await engine.startGame({});
+    }
+    window.addEventListener('unhandledrejection', event => {
+      if (boot.isConnected) fail(event.reason);
+    });
+    start().catch(error => fail(error));
+  </script>
+</body>
+</html>
