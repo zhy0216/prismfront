@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>卡牌编辑器 · 棱镜前线</title>
+  <link rel="icon" href="/assets/prism.svg">
+  <link rel="stylesheet" href="/editor.css">
+  <script type="module" src="/editor.js"></script>
+</head>
+<body>
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h12l5 5v12l-1 1H4l-1-1V4zM8 3v6h8V3M7 21v-8h10v8"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1.2 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="8" y="3" width="13" height="17" rx="2"/><path d="m5 5-3 1 3 15 3-.5M14.5 8l2.5 3.5-2.5 3.5-2.5-3.5Z"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 16-5-5L6 21"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m6 7-5 5 5 5m12-10 5 5-5 5M15 3 9 21"/></symbol>
+    <symbol id="i-cost" viewBox="0 0 24 24"><path d="m12 1 8.5 11L12 23 3.5 12Z" fill="currentColor" stroke="none"/><path d="m12 5 4.5 7L12 19l-4.5-7Z" stroke="none" fill="#151724" opacity=".55"/></symbol>
+    <symbol id="i-atk" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m21.8 1.5-1.3 6L10 17.1l2 2-1.5 1.5-3-3-3.8 4.2-2-2L6 16l-3-3 1.7-1.6 2.1 2.1L16.2 3z"/></symbol>
+    <symbol id="i-health" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 21C9 18 1 13.5 1 8a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 5.5-8 10-11 13"/></symbol>
+    <symbol id="i-armor" viewBox="0 0 24 24"><path d="M12 1 2.7 5v6q0 7 9.3 12 9.3-5 9.3-12V5L12 1zm0 3 6.5 3v4q0 5-6.5 9Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <header>
+    <button id="menu" class="square" aria-label="打开卡牌库"><svg><use href="#i-cards"/></svg></button>
+    <img src="/assets/prism.svg" alt="" width="37" height="37">
+    <b class="brand">棱镜前线</b><h1>卡牌编辑器</h1>
+    <span id="status" role="status">读取中…</span>
+    <button id="reset" class="action" disabled><svg><use href="#i-reset"/></svg>重置</button>
+    <button id="save" class="action primary" disabled><svg><use href="#i-save"/></svg>保存卡牌<kbd>⌘ S</kbd></button>
+  </header>
+  <main>
+    <button id="scrim" aria-label="关闭卡牌库"></button>
+    <aside id="library" aria-label="卡牌库">
+      <div class="filters">
+        <h2><svg><use href="#i-cards"/></svg>卡牌库 <span id="total"></span>
+          <button class="square" id="close" aria-label="收起卡牌库"><svg><use href="#i-close"/></svg></button>
+        </h2>
+        <label class="search"><svg><use href="#i-search"/></svg>
+          <input type="search" aria-label="搜索卡牌" id="query" placeholder="搜索卡名、效果或 ID" autocomplete="off"><kbd>/</kbd>
+        </label>
+        <div id="colors" class="row">
+          <button data-color="" aria-pressed="true">全部</button>
+          <button data-color="red" aria-pressed="false">红</button>
+          <button data-color="green" aria-pressed="false">绿</button>
+          <button data-color="blue" aria-pressed="false">蓝</button>
+        </div>
+        <div class="row">
+          <select id="type" aria-label="筛选类型">
+            <option value="">全部类型</option><option value="hero">英雄</option><option value="minion">随从</option>
+            <option value="spell">法术</option><option value="token">衍生随从</option><option value="signature">招牌卡</option>
+          </select>
+          <select id="hero" aria-label="筛选所属英雄"><option value="">全部英雄</option></select>
+        </div>
+      </div>
+      <div id="list"></div>
+      <div id="empty" hidden>没有匹配的卡牌<button id="clear">清空筛选</button></div>
+    </aside>
+    <section id="preview" aria-label="卡面预览">
+      <div id="glow"></div>
+      <svg id="orbit" viewBox="-300 -300 600 600" aria-hidden="true">
+        <circle r="279"/><circle r="268" stroke-dasharray="1 6"/><circle r="233"/>
+        <path d="M0-290 290 0 0 290-290 0Z M-197-197H197V197H-197Z"/>
+        <path d="M-279-6l6 6-6 6-6-6ZM279-6l6 6-6 6-6-6Z" fill="currentColor"/>
+      </svg>
+      <div class="stage-bar">
+        <span id="cardId"></span>
+        <button id="compare" hidden aria-pressed="false">对比原卡</button>
+        <button id="art" aria-pressed="false"><svg><use href="#i-image"/></svg><span>查看原画</span></button>
+      </div>
+      <div id="canvas">
+        <article id="card" hidden>
+          <div class="face">
+            <div id="painting"></div>
+            <div id="cost"></div><div id="badges"></div>
+            <div class="caption">
+              <h2 id="name"></h2>
+              <div class="kind"><i></i><span></span><i></i></div>
+              <div id="text"></div>
+              <div id="stats"></div>
+            </div>
+          </div>
+        </article>
+        <div id="owner"></div>
+      </div>
+      <nav aria-label="切换卡牌">
+        <button class="square" id="prev" aria-label="上一张" title="上一张 (←)"><svg><use href="#i-prev"/></svg></button>
+        <span id="position"></span>
+        <button class="square" id="next" aria-label="下一张" title="下一张 (→)"><svg><use href="#i-next"/></svg></button>
+      </nav>
+    </section>
+    <section id="editor" aria-label="编辑卡牌">
+      <div id="tabs">
+        <button aria-pressed="true" data-panel="properties"><svg><use href="#i-edit"/></svg>卡牌属性</button>
+        <button aria-pressed="false" data-panel="script"><svg><use href="#i-code"/></svg>效果脚本</button>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <div id="properties"></div>
+      <div id="script" hidden>
+        <h3>卡效 JSON<button id="format">格式化</button></h3>
+        <p>编辑当前卡的 script。修改效果后，请同步检查卡面文案。</p>
+        <textarea id="code" aria-label="效果脚本 JSON" autocomplete="off" spellcheck="false" autocapitalize="off"></textarea>
+        <p id="syntax"></p>
+        <div id="references"></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="confirm">
+    <h2>有尚未保存的修改</h2>
+    <p></p>
+    <form method="dialog">
+      <button class="action" value="cancel" autofocus>取消</button>
+      <button class="action" value="discard">放弃修改</button>
+      <button class="action primary" value="save">保存并切换</button>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -65,6 +65,10 @@ dotnet run --project server -c Release
 
 详细卡面与组合见[破阵卡表](docs/卡表.md#破阵)。当前数值供试玩，仍需实战检验。
 
+## 本地卡牌编辑器
+
+在项目根目录运行 `./scripts/dev-card.sh`，浏览器会打开[卡牌编辑器](http://127.0.0.1:4178/)。可以按卡名、ID 或效果搜索，对照插画调整属性、中文文案和卡效。点击「保存卡牌」会校验并写入项目的 JSON 文件。需要 Node.js 22+、.NET 10 SDK 和 Godot 4.7.2 .NET。详见[编辑与保存](docs/卡表.md#编辑与保存)。
+
 ## 启动
 
 已导出的桌面版请完整解压后运行 Windows 下的 `Prismfront.exe` 或 Linux 下的 `Prismfront.x86_64`，同目录的 PCK 文件和 data 目录需要一起保留。
