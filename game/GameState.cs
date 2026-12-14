@@ -16,7 +16,9 @@ public sealed class Entity(int id, string cardId, int owner, string zone, Dictio
     public int? Slot { get; set; }
     public int PlayOrder { get; set; }
     public int? RespawnAt { get; set; }
-    public bool SkillUsed { get; set; }
+    public int SkillCooldown { get; set; }
+    public bool SkillUsed => SkillCooldown > 0 &&
+        SkillCooldown == GameMatch.ActiveSkills[CardId].GetProperty("cooldown").GetInt32();
     public int Damage { get; set; }
     // Spending armor survives Refresh(), including movement and changes to buffs.
     public int ArmorSpent { get; set; }
@@ -27,6 +29,7 @@ public sealed class Entity(int id, string cardId, int owner, string zone, Dictio
     public HashSet<string> Flags { get; set; } = [];
     public List<Attached> Enchantments { get; set; } = [];
     public bool IsDead => Damage >= Tags["health"];
+    internal bool CanStrike => Tags["atk"] > 0 && !Flags.Contains("stunned");
 }
 
 public sealed class Player(int baseId)
@@ -55,7 +58,7 @@ public sealed partial class GameMatch
     public static JsonElement Enchantments { get; } = Bundle.GetProperty("enchantments");
     public static JsonElement Presets { get; } = LoadData("presets");
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
-    public const int RulesVersion = 3;
+    public const int RulesVersion = 4;
     public const int HeroesPerColor = 5, HeroesPerDeck = 3, KindsPerHero = 5, MaxCopies = 3;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
     internal static readonly IReadOnlyDictionary<string, string> HeroColors = Cards.EnumerateObject()
@@ -63,6 +66,8 @@ public sealed partial class GameMatch
         .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("colors")[0].GetString()!);
     internal static readonly IReadOnlyDictionary<string, JsonElement> ActiveSkills = HeroColors.Keys
         .ToDictionary(id => id, id => Cards.GetProperty(id).GetProperty("script").GetProperty("active"));
+    internal static readonly IReadOnlyDictionary<string, string> SignatureCards = HeroColors.Keys
+        .ToDictionary(id => id, id => Cards.GetProperty(id).GetProperty("data").GetProperty("signature").GetString()!);
     private static readonly Dictionary<string, string> CardOwners = Cards.EnumerateObject()
         .Where(c => c.Value.GetProperty("data").GetProperty("collectible").GetBoolean())
         .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("hero").GetString()!);
@@ -123,8 +128,15 @@ public sealed partial class GameMatch
 
     internal static IReadOnlyList<string> ExclusiveCards(string hero) => HeroPools[hero];
 
-    internal static IEnumerable<string> DefaultHeroCards(string hero) =>
-        ExclusiveCards(hero).SelectMany(id => Enumerable.Repeat(id, MaxCopies)).Take(CardsPerHero);
+    // Highlight the signature without locking it in a saved deck. Use every
+    // support card, with a single copy of the most expensive non-signature.
+    internal static IEnumerable<string> DefaultHeroCards(string hero)
+    {
+        var pool = ExclusiveCards(hero);
+        string signature = SignatureCards[hero];
+        string single = pool.Last(id => id != signature);
+        return pool.SelectMany(id => Enumerable.Repeat(id, id == signature ? MaxCopies : id == single ? 1 : 2));
+    }
 
     public static string[] BuildDeck(params string[] heroes)
     {

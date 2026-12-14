@@ -53,18 +53,24 @@ internal record Card(string Id, string Name, string English, string Kind, string
 
     public bool Hero => Kind == "hero";
     public bool Spell => Kind == "spell";
+    public bool Signature => HeroId != null && GameMatch.SignatureCards[HeroId] == Id;
     public string Type => Hero ? "承光者" : Spell ? "法术" : Collectible ? "随从" : "衍生随从";
     public Color Tint => new(Faction switch { "red" => "ff805d", "green" => "67ebb1", _ => "7cbdff" });
 }
 
-internal sealed record HeroSkill(string Name, string Text, int Cost)
+internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldown)
 {
+    public string Timing => $"冷却 {Cooldown} 轮";
     public static HeroSkill Read(JsonElement skill) => new(skill.GetProperty("name").GetString()!,
-        skill.GetProperty("text").GetString()!, skill.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0);
+        skill.GetProperty("text").GetString()!, skill.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,
+        skill.TryGetProperty("cooldown", out var cooldown) ? cooldown.GetInt32() : 0);
 }
 
 internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string Combo, Card[] Cards, Card[] Tokens,
-    HeroSkill Passive, HeroSkill Active);
+    HeroSkill Passive, HeroSkill Active)
+{
+    public Card Signature { get; } = Cards.Single(card => card.Signature);
+}
 
 internal sealed class CardLibrary
 {

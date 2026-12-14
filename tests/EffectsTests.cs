@@ -148,9 +148,13 @@ public static partial class EffectsTests
         Cast(game, "B04", enemy.Id);
         Check(enemy.Slot == 7 && enemy.Flags.Contains("stunned"), "occupied destination blocks only movement");
         var rival = Place(game, "G01", 0, 8);
+        var kite = Place(game, "B17", 1, 2);
+        kite.Base["atk"] = 0;
+        game.Effects.Refresh(game);
         var duel = game.Create(1, "PF1_G11", "graveyard");
         game.Effects.Play(game, duel.Id);
-        Check(!Options(game).Contains(enemy.Id), "stunned units cannot start a duel");
+        Check(!Options(game).Contains(enemy.Id) && !Options(game).Contains(kite.Id),
+            "stunned and zero-attack units cannot start a duel");
         game.Effects.Respond(game, Options(game).First());
         game.Effects.Respond(game, rival.Id);
         game.Effects.Expire(game, "end_of_combat");
@@ -226,7 +230,7 @@ public static partial class EffectsTests
         Check(hand.Count == before + 3 && bloom.Tags["atk"] == 3, "play draws only");
         game.Effects.Event(game, "combat_ended");
         game.Effects.Event(game, "combat_ended");
-        Check(hand.Count == before + 5 && bloom.Tags["atk"] == 5 && bloom.Tags["health"] == 6,
+        Check(hand.Count == before + 5 && bloom.Tags["atk"] == 5 && bloom.Tags["health"] == 7,
             "draw and growth repeat after combat");
     }
 

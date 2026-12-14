@@ -8,9 +8,11 @@ public partial class Front
     private JsonNode? SkillOption(int hero) =>
         Legal["useSkill"]?.AsArray().FirstOrDefault(row => (int)row!["hero"]! == hero);
 
-    private static string SkillReason(JsonNode? option) => (string?)option?["reason"] switch
+    private string CooldownStatus(int rounds) => $"冷却中  ·  第 {(int)View["round"]! + rounds} 轮恢复";
+
+    private string SkillReason(JsonNode? option) => (string?)option?["reason"] switch
     {
-        "skill_used" => "本轮已用",
+        "skill_used" or "skill_cooldown" => CooldownStatus((int)option["cooldown"]!),
         "not_enough_crystals" => "光晶不足",
         "no_target" => "暂无可用目标",
         "silenced" => "已沉默",
@@ -24,23 +26,28 @@ public partial class Front
         if (SkillOption(id) is not { } option) return;
         var hero = Face(id);
         var skill = _library.Heroes[hero.Id].Active;
-        bool ready = Active && (bool)option["legal"]!;
-        bool used = (bool?)Entity(id)["skillUsed"] == true;
+        bool ready = (Watching || Active) && (bool)option["legal"]!;
+        int remaining = (int?)option["cooldown"] ?? 0;
         bool selected = (int?)_skillPrompt?["source"] == id;
         var box = SkillBox(card);
         var center = box.GetCenter();
         bool hover = box.HasPoint(_pointer) && _detail == null && !_drag && !_historyOpen;
-        bool lit = selected || hover && ready;
+        bool lit = selected || !Watching && hover && ready;
         if (lit) Glow(center, 194, 69, Alpha(Ally, .3f));
         Plate(box, !ready ? new("132128") : lit ? new("1c474b") : new("143639"),
             !ready ? new("38505a") : lit ? new("9affe9") : new("318f84"));
         Color text = ready ? lit ? Bright : new("92fff1") : new("7897a6");
         Hud(skill.Name, center.X - 20, center.Y, 17, text, 71);
-        if (used) Hud("已用", center.X + 34, center.Y, 15, Slate);
+        if (remaining > 0) Hud($"冷却{remaining}", center.X + 31, center.Y, 15, Gold);
         else
         {
             Icon(Glyph.Crystal, center + new Vector2(18, 0), 19, ready ? Colors.White : Slate);
             Figure(skill.Cost, center.X + 33, center.Y, 16, ready ? new("b6f9ff") : text);
+        }
+        if (Watching)
+        {
+            _hits.Add(new(box, () => _detail = hero, hero, Unit: id, Skill: true));
+            return;
         }
         _hits.Add(new(box, () =>
         {

@@ -9,8 +9,9 @@ public static partial class EffectsTests
         var deck = GameMatch.Presets.GetProperty("breakthrough").EnumerateArray().Select(c => c.GetString()!).ToArray();
         var expansion = GameMatch.Cards.EnumerateObject().Where(c => c.Value.GetProperty("set").ValueEquals("breakthrough")
             && c.Value.GetProperty("data").GetProperty("collectible").GetBoolean()).Select(c => c.Name).ToHashSet();
-        Check(expansion.Count == 15 && expansion.SetEquals(deck) && deck.GroupBy(c => c).All(g => g.Count() == 2),
-            "new preset contains each new collectible twice");
+        Check(expansion.Count == 15 && expansion.SetEquals(deck) &&
+            GameMatch.DeckHeroes(deck).All(hero => deck.Count(c => c == GameMatch.SignatureCards[hero]) == 3),
+            "breakthrough includes every new card and three copies of each signature");
         ArmorAndPiercing();
         QuickRetainsPriority();
         TauntAndOverflow();
@@ -278,7 +279,7 @@ public static partial class EffectsTests
 
         game = Field(first: 1);
         mother = Place(game, "G14", 0, 3);
-        mother.Damage = 2;
+        mother.Damage = mother.Tags["health"] - 2;
         Place(game, "B12", 1, 3);
         var early = GameMatch.Predict(game.View(0))!;
         Pass(game);
@@ -294,6 +295,7 @@ public static partial class EffectsTests
         {
             var game = Field();
             int before = game.Zones["p0:hand"].Count;
+            var armor = game.Zones["p0:board"].ToDictionary(id => id, id => game.Entities[id].ArmorLeft);
             Play(game, "B15");
             Check(game.View(1)["pendingInput"]!["options"]!.AsArray().All(o => o == null), "branch list stays private");
             Check(game.Submit(0, new() { ["t"] = "respond", ["chosen"] = "right" }).Reason == "invalid_choice",
@@ -301,7 +303,7 @@ public static partial class EffectsTests
             var preview = GameMatch.Predict(game.View(0), choice: branch)!;
             Step(game, 0, new() { ["t"] = "respond", ["chosen"] = branch });
             Check(game.Zones["p0:hand"].Count == before + (branch == "draw" ? 2 : 0) &&
-                game.Zones["p0:board"].All(id => game.Entities[id].ArmorLeft == (branch == "guard" ? 2 : 0)),
+                armor.All(unit => game.Entities[unit.Key].ArmorLeft == unit.Value + (branch == "guard" ? 2 : 0)),
                 "resolve only the chosen spell branch");
             Check(preview.Fallen.SetEquals(GameMatch.Predict(game.View(0))!.Fallen) &&
                 preview.Fallen.Contains(game.Slots[0][0]!.Value) == (branch == "draw"), "branch changes predicted casualties");

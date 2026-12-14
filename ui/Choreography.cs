@@ -10,7 +10,7 @@ public partial class Front
     {
         public float End => Begin + Span;
         public float Progress(float time) => Clamp((time - Begin) / Span);
-        public bool Impact => Kind is "damaged" or "healed" or "buffed" or "silenced"
+        public bool Impact => Kind is "damaged" or "healed" or "buffed" or "skill_refreshed" or "silenced"
             or "stunned" or "destroyed" or "shield_broken" or "armor_absorbed";
     }
     private readonly List<Cue> _cues = [];
@@ -32,7 +32,7 @@ public partial class Front
         "damaged" => (string?)Entity(cue.Id)?["cardId"] == "__base" ? Sound.Base : Sound.Hit,
         "shield_broken" or "armor_absorbed" => Sound.Shield,
         "healed" => Sound.Heal,
-        "buffed" => cue.Label == "羸弱" ? Sound.Curse : Sound.Buff,
+        "buffed" or "skill_refreshed" => cue.Label == "羸弱" ? Sound.Curse : Sound.Buff,
         "silenced" or "stunned" or "destroyed" => Sound.Curse,
         "unit_died" => Sound.Death,
         "hero_died" => Sound.Return,
@@ -66,7 +66,7 @@ public partial class Front
     {
         if (Busy && Before(id) is { } old && old["slot"] != null)
         {
-            if (ResolvingCombat)
+            if (ResolvingCombat || (Entity(id)?["slot"] == null && Animating(id)))
             {
                 // The server may already have refreshed armor and removed this
                 // round's buffs. Show each actual deduction before the round sweep.
@@ -118,7 +118,8 @@ public partial class Front
                 var summon = kind == "unit_summoned" && e["attack"] != null
                     ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
-                    (int?)e["amount"] ?? (int?)e["to"] ?? 0, (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label, summon);
+                    (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? 0,
+                    (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label, summon);
                 _cues.Add(cue);
                 if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
                 _duration = Math.Max(_duration, cue.End);
@@ -165,6 +166,7 @@ public partial class Front
                 case "damaged":
                 case "healed":
                 case "buffed":
+                case "skill_refreshed":
                 case "silenced":
                 case "stunned":
                 case "destroyed":
@@ -176,6 +178,12 @@ public partial class Front
                         // All reactions fly together after the last strike. A heal
                         // and a buff from the same source share one projectile.
                         float start = strike > 0 ? impact + .04f : reveal;
+                        // Post-spell damage uses the new position of both the
+                        // caster and its target, after a swap or displacement.
+                        if (kind == "damaged" && strike == 0)
+                            foreach (var move in _cues)
+                                if (move.Kind == "unit_moved" && (move.Id == source || move.Id == id))
+                                    start = Math.Max(start, move.End);
                         var bolt = _cues.Find(c => c.Kind == "bolt" && c.Id == id && c.Source == source)
                             ?? Add(start, .21f, "bolt");
                         hit = bolt.End;
@@ -385,7 +393,7 @@ public partial class Front
                     var step = new Vector2(cue.Amount * LaneStep, Site(cue.Id).Y > AxisY ? -246 : 246);
                     Trail(Site(cue.Id), Site(cue.Id) + step, 0, Gold, t);
                     break;
-                case "damaged": case "healed": case "buffed": case "silenced":
+                case "damaged": case "healed": case "buffed": case "skill_refreshed": case "silenced":
                 case "stunned": case "destroyed": case "shield_broken": case "armor_absorbed":
                     Impact(cue, t);
                     break;
@@ -449,7 +457,8 @@ public partial class Front
         var unit = Entity(cue.Id);
         bool mine = (int)unit["owner"]! == Seat;
         var start = Lane(mine, cue.Lane).GetCenter();
-        var dest = Lane(mine, (int)unit["slot"]!).GetCenter();
+        // A post-spell trigger can kill the displaced unit in this same batch.
+        var dest = Lane(mine, cue.Amount).GetCenter();
         float t = cue.Progress(_elapsed);
         return new(start, dest, Math.Sign(start.X - dest.X) * 42, t * t * (3 - 2 * t));
     }
@@ -458,12 +467,12 @@ public partial class Front
     {
         int id = cue.Id;
         var unit = Entity(id);
-        if (unit == null || unit["slot"] == null && cue.Kind != "unit_summoned") return;
+        if (unit == null) return;
         var face = Face(id);
         bool mine = (int)unit["owner"]! == Seat;
         bool move = cue.Kind == "unit_moved";
         Color hue = face.Hero ? Gold : face.Tint;
-        var slot = Lane(mine, move ? (int)unit["slot"]! : cue.Lane);
+        var slot = Lane(mine, move ? cue.Amount : cue.Lane);
         var dest = slot.GetCenter();
         Vector2 at;
         if (move)
@@ -489,7 +498,7 @@ public partial class Front
             at = ArcPoint(start, dest, -26, Ease(t));
         }
         float zoom = (move || face.Hero && mine && !Watching ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
-        UnitCard(face, Center(at, slot.Size * zoom), unit["slot"] == null ? null : DisplayUnit(id), true,
+        UnitCard(face, Center(at, slot.Size * zoom), unit["slot"] == null && !move ? null : DisplayUnit(id), true,
             summon: cue.Summon);
         if (t > .46f)
         {
@@ -501,6 +510,7 @@ public partial class Front
 
     private void Departure(Cue cue, float t)
     {
+        if (_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_moved" && _elapsed < c.End)) return;
         // A summoned wolf can arrive, attack and die in a single snapshot.
         var dead = Before(cue.Id);
         bool spawned = dead?["cardId"] == null;
@@ -603,7 +613,7 @@ public partial class Front
         { Label: "溢伤" } or { Kind: "shield_broken" } => Gold,
         { Kind: "armor_absorbed" } => Steel,
         { Label: "羸弱" } or { Kind: "damaged" } => Coral,
-        { Kind: "buffed" or "healed" } => new("83ffb8"),
+        { Kind: "buffed" or "skill_refreshed" or "healed" } => new("83ffb8"),
         _ => new("97deff")
     };
 
@@ -613,7 +623,7 @@ public partial class Front
         bool damage = cue.Kind == "damaged";
         bool shield = cue.Kind == "shield_broken";
         bool armor = cue.Kind == "armor_absorbed";
-        bool aid = cue.Kind is "buffed" or "healed" && cue.Label != "羸弱";
+        bool aid = cue.Kind is "buffed" or "skill_refreshed" or "healed" && cue.Label != "羸弱";
         bool withHeal = cue.Kind == "buffed" && _cues.Exists(c => c.Id == cue.Id && c.Kind == "healed");
         Color hue = ImpactColor(cue);
         float radius = 60 * Ease(t);
@@ -665,6 +675,7 @@ public partial class Front
         string value = cue.Kind switch
         {
             "buffed" => cue.Label.Length > 0 ? cue.Label : "强化",
+            "skill_refreshed" => "技能刷新",
             "armor_absorbed" => $"甲−{cue.Amount}",
             "silenced" => "沉默",
             "stunned" => "眩晕",

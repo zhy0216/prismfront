@@ -50,10 +50,11 @@ public static partial class EffectsTests
         var hunter = Place(game, "G19", 0, 3);
         var hand = game.Zones["p0:hand"];
         int before = hand.Count;
+        Cast(game, "G16", hunter.Id);
         Cast(game, "G11", hunter.Id, leader.Id);
-        Check(hand.Count == before, "dueling a hero grants no card");
+        Check(hand.Count == before && hunter.Damage == 1, "the hero strikes back but grants no card");
         Cast(game, "G11", hunter.Id, enemy.Id);
-        Check(hand.Count == before + 1, "dueling a minion draws a card");
+        Check(hand.Count == before + 1 && hunter.Slot == null, "a lethal duel with a minion still draws a card");
         var siege = Place(game, "R06", 0, 4);
         Cast(game, "G11", siege.Id, enemy.Id);
         Check(enemy.Slot == null && nexus.Damage == 1, "a duel triggers siege before normal combat");
@@ -70,7 +71,7 @@ public static partial class EffectsTests
         var left = Place(game, "G02", 1, 2);
         var right = Place(game, "G02", 1, 4);
         game.ResolveRound();
-        Check(guard.Damage == left.Tags["atk"] + right.Tags["atk"] - 2 && guard.ArmorLeft == 0
+        Check(guard.Damage == left.Tags["atk"] + right.Tags["atk"] - 3 && guard.ArmorLeft == 0
             && left.Damage == 1 && right.Damage == 1, "armor absorbs once, taunt retaliates against each attacker");
 
         game = new GameMatch();
@@ -144,15 +145,19 @@ public static partial class EffectsTests
         game.Effects.Event(game, "combat_began");
         Check(line[1].Damage == 4 && line[4].Damage == 0, "the warden needs a stunned enemy");
         Cast(game, "R25", line[4].Id);
-        Check(line[4].Damage == 3 && nexus.Damage == 0, "no burn bonus without frost");
+        Check(line[4].Damage == 3 && nexus.Damage == 0, "the first hit cannot prime its own bonus");
+        Cast(game, "R25", line[4].Id);
+        Check(line[4].Damage == 6 && nexus.Damage == 2, "the next brand recognizes an existing wound");
         var small = Place(game, "G01", 1, 7);
         Cast(game, "B25", small.Id);
         Cast(game, "R25", small.Id);
-        Check(small.Slot == null && nexus.Damage == 2, "frostfire bonus survives a lethal first hit");
+        Check(small.Slot == null && nexus.Damage == 4, "frostfire bonus survives a lethal first hit");
+        Cast(game, "R25", line[1].Id);
+        Check(line[1].Slot == null && nexus.Damage == 6, "wound plus stun grants just one bonus, even on lethal");
         game.Effects.Expire(game, "end_of_combat");
         Check(line.All(e => !e.Flags.Contains("stunned")), "frost wears off after combat");
         Place(game, "R23", 0, 6);
-        Check(nexus.Damage == 3, "raven hits the base on entry");
+        Check(nexus.Damage == 7, "raven hits the base on entry");
         Place(game, "R24", 0, 8);
         nexus.Damage = nexus.Tags["health"] - 1;
         var forecast = GameMatch.Predict(game.View(0))!;

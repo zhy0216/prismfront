@@ -56,7 +56,7 @@ public partial class Front
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
         if (source.Id == "PF1_B01") return second ? "选择另一名友军交换位置" : "选择第一名友军";
-        if (source.Id == "PF1_G11") return second ? "选择要攻击的敌军" : "选择出击的友军";
+        if (source.Id == "PF1_G11") return second ? "选择与之互击的敌军" : "选择发起决斗的友军";
         if ((string?)prompt["kind"] == "choose_one") return "选择效果";
         var targets = prompt["options"]!.AsArray().Select(o => Entity((int)o!)).ToArray();
         bool allies = targets.Any(e => (int)e["owner"]! == Seat);
@@ -65,6 +65,7 @@ public partial class Front
         if (targets.Any(e => e["slot"] == null)) return "选择单位或基地";
         if (allies && enemies) return "选择一名单位";
         if (source.Id == "PF1_HERO_SPRING") return "选择受伤友军";
+        if (source.Id == "PF1_HERO_RED") return "选择正面有敌军的随从";
         return allies ? "选择一名友军" : "选择一名敌军";
     }
 
@@ -267,6 +268,7 @@ public partial class Front
             "armor_absorbed" => $"甲−{effect["amount"]}",
             "healed" => $"+{effect["amount"]}",
             "buffed" => BuffLabel((string)effect["ench"]!),
+            "skill_refreshed" => "技能刷新",
             "stunned" => "眩晕",
             "silenced" => "沉默",
             "destroyed" => "消灭",
@@ -274,7 +276,7 @@ public partial class Front
             _ => ""
         };
         if (value == "") return;
-        var hue = kind == "armor_absorbed" ? Steel : kind is "healed" or "buffed" && value != "羸弱" ? Aqua : Coral;
+        var hue = kind == "armor_absorbed" ? Steel : kind is "healed" or "buffed" or "skill_refreshed" && value != "羸弱" ? Aqua : Coral;
         if (!_previewLabels.TryGetValue(id, out var labels)) _previewLabels[id] = labels = [];
         labels.Add((value, hue));
     }

@@ -43,21 +43,29 @@ public partial class Front
         float y = art.End.Y + 35;
         string type = card.Type + (card.Cost > 0 ? $"    {card.Cost} 光晶" : "");
         Hud(type, card.Spell ? 800 : 710, y, 18, Tone(card));
-        if (!card.Spell) Stats(card, Center(new(895, y + 19), new(166, 76)), unit);
+        if (!card.Spell) Stats(card, Center(new(895, y), new(166, 38 * 166 / LaneWidth)), unit);
         if (skills)
         {
             var profile = _library.Heroes[card.Id];
             Hud($"被动 · {profile.Passive.Name}", 800, y + 49, 18, Cyan);
             Hud(profile.Passive.Text, 800, y + 80, 18, Bright, 465);
-            Hud($"主动 · {profile.Active.Name}    {profile.Active.Cost} 光晶", 800, y + 128, 18, Cyan);
+            Hud($"主动 · {profile.Active.Name}    {profile.Active.Cost} 光晶    {profile.Active.Timing}", 800, y + 128, 18, Cyan);
             Hud(profile.Active.Text, 800, y + 159, 18, Bright, 465);
-            Hud("眩晕时不能使用主动技能，沉默时两项技能都失效。", 800, y + 209, 16, Muted, 481);
+            string status = (int?)unit?["skillCooldown"] is > 0 and int remaining
+                ? CooldownStatus(remaining) : card.Text;
+            var link = Center(new(800, y + 206), new(486, 44));
+            bool hover = link.HasPoint(_pointer);
+            Plate(link, new("2c2820"), hover ? Gold : new("736345"));
+            Hud($"招牌 · {profile.Signature.Name}    {status}    ›", 800, link.GetCenter().Y, 16, hover ? Ivory : Gold, 465);
+            _hits.Add(new(link, () => _detail = profile.Signature, profile.Signature));
         }
         else
         {
             Hud(card.Text, 800, y + 57, 20, Bright, 468);
             Hud(CardNote(card), 800, y + 102, 16, Muted, 468);
-            if (card.HeroId is { } owner) Hud($"{_library.Get(owner).Name}专属", 800, y + 141, 16, Tone(card));
+            if (card.HeroId is { } owner)
+                Hud($"{_library.Get(owner).Name}  ·  {(card.Signature ? "招牌卡" : "专属卡")}", 800, y + 141,
+                    16, card.Signature ? Gold : Tone(card));
         }
     }
 
@@ -72,10 +80,14 @@ public partial class Front
             var profile = _library.Heroes[card.Id];
             lines.Add(($"被动 · {profile.Passive.Name}", Cyan));
             lines.Add((profile.Passive.Text, Bright));
-            lines.Add(($"主动 · {profile.Active.Name}   {profile.Active.Cost} 光晶", Cyan));
+            lines.Add(($"主动 · {profile.Active.Name}   {profile.Active.Cost} 光晶   {profile.Active.Timing}", Cyan));
             lines.Add((profile.Active.Text, Bright));
+            lines.Add(($"招牌 · {profile.Signature.Name}", Gold));
+            if ((int?)unit?["skillCooldown"] is > 0 and int remaining)
+                lines.Add((CooldownStatus(remaining), Gold));
             if (unit == null) lines.Add(($"攻击 {card.Attack}   护甲 {card.Armor}   生命 {card.Health}", Muted));
-            else if (hit.Skill && SkillReason(SkillOption(hit.Unit)) is { Length: > 0 } reason)
+            else if (hit.Skill && SkillReason(SkillOption(hit.Unit)) is { Length: > 0 } reason &&
+                (int?)unit["skillCooldown"] == 0)
                 lines.Add((reason, Coral));
         }
         else lines.Add((card.Text, Bright));

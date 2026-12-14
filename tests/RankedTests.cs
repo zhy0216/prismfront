@@ -105,14 +105,16 @@ internal static partial class SessionTests
         first.Session.Submit(skill.AsObject());
         Wait(() => (bool?)a.View["entities"]![hero]!["skillUsed"] == true &&
             (bool?)b.View["entities"]![hero]!["skillUsed"] == true);
+        int cooldown = (int)a.View["entities"]![hero]!["skillCooldown"]!;
         // The server closes only this socket for an oversized frame. Keep the
         // game client alive to exercise its actual automatic reconnect loop.
         int beforeDrop = b.Count;
         b.Client.Send(new() { ["padding"] = new string('x', 4096) });
         Wait(() => !a.Session.CanSubmit && !b.Session.CanSubmit);
         Wait(() => a.Session.CanSubmit && b.Session.CanSubmit && b.Count > beforeDrop);
-        Check((bool)a.View["deployed"]![a.Seat]! && (bool)b.View["entities"]![hero]!["skillUsed"]!,
-            "automatic reconnect retained deployment and the used skill");
+        Check((bool)a.View["deployed"]![a.Seat]! && (bool)b.View["entities"]![hero]!["skillUsed"]! &&
+            cooldown > 0 && (int)b.View["entities"]![hero]!["skillCooldown"]! == cooldown,
+            "automatic reconnect retained deployment and skill cooldown");
         var bot = new MatchBot();
         for (int i = 0; i < 512 && a.View["winner"] == null; i++)
         {

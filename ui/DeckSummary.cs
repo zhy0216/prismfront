@@ -78,7 +78,8 @@ public partial class Front
             DrawTextureRectRegion(card.Art, new(1141, cy - 11, 22, 22), card.Region, unused ? Alpha(Mist, .4f) : Colors.White);
             Diamond(new(1187, cy), 10, hero.Tint.Darkened(.7f), Alpha(hero.Tint, unused ? .35f : .9f), 1.12f);
             Text(card.Cost.ToString(), 1187, cy - 1, 15, unused ? Mist : Ivory);
-            Text(card.Name, 1281, cy - 1, 17, unused ? Alpha(Mist, .62f) : Ivory, false);
+            Text(card.Name, 1281, cy - 1, 17, unused ? Alpha(Mist, .62f) : card.Signature ? Gold : Ivory, false);
+            if (card.Signature) Spark(new(1218, cy), 5, Gold);
             _hits.Add(new(line, () => _profile = member, card));
             CopyControls(card, new(1381, cy - 13, 128, 26), line);
         }

@@ -78,11 +78,14 @@ internal static class BotTests
         game = Position("G11");
         int attacker = game.Slots[0][0]!.Value;
         int enemy = game.Slots[1][0]!.Value;
+        game.Entities[enemy].BaseFlags.Add("stunned");
+        game.Effects.Refresh(game);
         var duel = game.Zones["p0:hand"].Single();
         Check(game.Submit(0, new() { ["t"] = "play_card", ["card"] = duel, ["slot"] = 0 }).Ok, "duel");
         Check((int)Choose(game)["chosen"]! == attacker && game.Submit(0, Choose(game)).Ok, "duel attacker");
         Check((int)Choose(game)["chosen"]! == enemy && game.Submit(0, Choose(game)).Ok
-            && game.Entities[enemy].Slot == null, "duel removes a threat");
+            && game.Entities[enemy].Slot == null && game.Entities[attacker].Damage == 0,
+            "duel removes a stunned threat without taking a return hit");
 
         game = Position("R15");
         foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
@@ -104,5 +107,21 @@ internal static class BotTests
         var branches = Enumerable.Range(1, 12).Select(seed =>
             (string)new MatchBot("random", seed).Choose(game.View(0), game.Legal(0))["chosen"]!).ToHashSet();
         Check(branches.SetEquals(["draw", "guard"]), "random games exercise both spell branches");
+
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_STAR", "PF1_HERO_SUN", "PF1_HERO_GREEN"));
+        foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
+        game.Create(0, "PF1_B18", "hand");
+        for (int seat = 0; seat < 2; seat++)
+            Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy refresh lineup");
+        var priest = game.Entities[64];
+        priest.SkillCooldown = 1;
+        var nexus = game.Entities[game.Players[1].BaseId];
+        nexus.Damage = nexus.Tags["health"] - 2;
+        game.Players[0].Crystals = 4;
+        Check(game.Submit(0, Choose(game)).Ok && game.PendingInput != null &&
+            (int)Choose(game)["chosen"]! == priest.Id && game.Submit(0, Choose(game)).Ok &&
+            priest.SkillCooldown == 0 && game.Priority == 0 && game.Players[0].Crystals == 2,
+            "refresh the priest for a guaranteed follow-up instead of just armoring the front line");
+        Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0 && priest.SkillUsed, "recast for lethal");
     }
 }

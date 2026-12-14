@@ -198,8 +198,8 @@ public partial class Front
         Tap(left);
         yield return 0;
         Tap(right);
-        while (!_handover) yield return 0;
-        Check(_plannedSpell == null && (int)View["seq"]! == (int)before["seq"]! + 3 &&
+        while (Busy || _pending.Count > 0) yield return 0;
+        Check(!_handover && Seat == 0 && CanPass && _plannedSpell == null && (int)View["seq"]! == (int)before["seq"]! + 3 &&
             (int)View["players"]![0]!["crystals"]! == 9 && (int)View["slots"]![0]![6]! == first &&
             (int)View["slots"]![0]![1]! == second && _history.Count == 1 && _history[0].Detail.Contains('→'),
             "one play plus two responses swap both allies, charge once and log once");

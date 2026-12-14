@@ -16,6 +16,12 @@ public partial class Front
         yield return 0;
         Check(_detail?.Id == "PF1_HERO_FROST" && !MyPrompt, "right-click a skill to inspect the hero");
         Capture("skill-detail");
+        var signature = _hits.Single(hit => hit.Card?.Id == "PF1_B25").Box.GetCenter();
+        Click(signature.X, signature.Y);
+        yield return 0;
+        Check(_detail is { Id: "PF1_B25", Signature: true } && (int)View["seq"]! == before,
+            "hero detail links to the signature without spending an action");
+        Capture("skill-signature");
         Back();
         yield return 0;
         var scorch = ButtonFor("焚日祭司");
@@ -110,7 +116,8 @@ public partial class Front
         Click(800, 575);
         Advance(2);
         yield return 0;
-        Check(SkillReason(SkillOption(63)) == "本轮已用", "visible cooldown after handover");
+        Check(SkillReason(SkillOption(63)).Contains("第 3 轮恢复") && (int)Entity(63)["skillCooldown"]! == 2,
+            "the caster can see when the skill will be ready");
         Capture("skill-spent");
         Go(Page.Home);
     }

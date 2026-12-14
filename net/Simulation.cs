@@ -21,6 +21,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
         public int Deployed { get; set; }
         public int Casts { get; set; }
         public int Triggers { get; set; }
+        public int Refreshes { get; set; }
     }
 
     private JsonObject RunPair(string first, string second, int count)
@@ -60,6 +61,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
                             case "hero_deployed": hero.Deployed++; break;
                             case "skill_used": hero.Casts++; break;
                             case "skill_triggered": hero.Triggers++; break;
+                            case "skill_refreshed": hero.Refreshes++; break;
                         }
                         continue;
                     }
@@ -117,7 +119,10 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
             {
                 deployed = x.Value.Deployed,
                 casts = x.Value.Casts,
-                triggers = x.Value.Triggers
+                triggers = x.Value.Triggers,
+                refreshes = x.Value.Refreshes,
+                signature = GameMatch.SignatureCards[x.Key],
+                signaturePlays = stats.GetValueOrDefault(GameMatch.SignatureCards[x.Key])?.Played ?? 0
             })
         })!.AsObject();
     }

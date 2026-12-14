@@ -41,7 +41,7 @@ public sealed class Effects
         _ => throw new InvalidDataException($"Unknown PF1 event field {field}")
     };
 
-    private static bool MatchesUnit(Entity unit, JsonElement filter)
+    private static bool MatchesUnit(GameMatch game, Entity unit, JsonElement filter)
     {
         if (!GameMatch.Cards.TryGetProperty(unit.CardId, out var card)) return false;
         var data = card.GetProperty("data");
@@ -50,6 +50,8 @@ public sealed class Effects
             && (!filter.TryGetProperty("maxCost", out var max) ||
                 data.TryGetProperty("cost", out var cost) && cost.GetInt32() <= max.GetInt32())
             && (!filter.TryGetProperty("diagonal", out var diagonal) || (unit.Tags["direction"] != 0) == diagonal.GetBoolean())
+            && (!filter.TryGetProperty("blocked", out var blocked) ||
+                (unit.Slot is int pos && game.Slots[1 - unit.Owner][pos] != null) == blocked.GetBoolean())
             && (!filter.TryGetProperty("damaged", out var damaged) || (unit.Damage > 0) == damaged.GetBoolean())
             && (!filter.TryGetProperty("withoutFlag", out var absent) || !unit.Flags.Contains(absent.GetString()!));
     }
@@ -94,7 +96,7 @@ public sealed class Effects
                     .Except(Select(game, ctx, selector.GetProperty("exclude"))).ToArray();
             case "sel.filter":
                 return Select(game, ctx, selector.GetProperty("of"))
-                    .Where(id => MatchesUnit(game.Entities[id], selector)).ToArray();
+                    .Where(id => MatchesUnit(game, game.Entities[id], selector)).ToArray();
             case "sel.adjacent":
             case "sel.opposite":
                 foreach (var origin in Select(game, ctx, selector.GetProperty("of")))
@@ -134,6 +136,8 @@ public sealed class Effects
         {
             case "cond.and":
                 return condition.GetProperty("of").EnumerateArray().All(part => Condition(game, ctx, part));
+            case "cond.or":
+                return condition.GetProperty("of").EnumerateArray().Any(part => Condition(game, ctx, part));
             case "cond.gt":
                 return Number(ctx, condition.GetProperty("l")) > Number(ctx, condition.GetProperty("r"));
             case "cond.exists":
@@ -163,10 +167,10 @@ public sealed class Effects
     private static int[] Targets(GameMatch game, Context ctx, JsonElement target, JsonElement actions)
     {
         var options = Select(game, ctx, target);
-        // A stunned unit cannot be commanded to strike, even outside combat.
-        if (actions.EnumerateArray().Any(a => Text(a, "op") == "act.strike" &&
+        // Orders and duels use the same eligibility as a normal combat strike.
+        if (actions.EnumerateArray().Any(a => Text(a, "op") is "act.strike" or "act.duel" &&
             Text(a.GetProperty("attacker"), "op") == "sel.target"))
-            options = options.Where(id => !game.Entities[id].Flags.Contains("stunned")).ToArray();
+            options = options.Where(id => game.Entities[id].CanStrike).ToArray();
         // For two-target spells offer only choices with a legal follow-up.
         if (actions.GetArrayLength() > 0 && Text(actions[0], "op") == "act.select_target")
         {
@@ -184,9 +188,20 @@ public sealed class Effects
         return !HasScript(unit, "target", out var target) || Targets(game, new Context(id), target, actions).Length > 0;
     }
 
-    private static bool SummonBlocked(GameMatch game, Entity unit, JsonElement actions) =>
-        actions.GetArrayLength() == 1 && Text(actions[0], "op") == "act.summon" &&
-        !game.Slots[unit.Owner].Contains(null);
+    private static bool SummonBlocked(GameMatch game, Entity unit, JsonElement actions)
+    {
+        if (game.Slots[unit.Owner].Contains(null)) return false;
+        // A full row still permits howling for existing wolves or healing an
+        // ally. Reject only if every remaining effect has an empty domain.
+        bool summons = false;
+        foreach (var action in actions.EnumerateArray())
+        {
+            if (Text(action, "op") == "act.summon") summons = true;
+            else if (Text(action, "op") != "act.buff" ||
+                Select(game, new Context(unit.Id), action.GetProperty("target")).Length != 0) return false;
+        }
+        return summons;
+    }
 
     // A group hit declares its entire domain directly as its action target.
     private static bool GroupTarget(JsonElement actions, JsonElement target) =>
@@ -249,7 +264,7 @@ public sealed class Effects
                 return;
             }
         }
-        Run(game, ctx, actions);
+        ResolvePlay(game, ctx, actions);
     }
 
     public void Respond(GameMatch game, JsonNode? chosen)
@@ -261,12 +276,23 @@ public sealed class Effects
         if (state.Binding == Input.Branch)
         {
             var branch = state.Actions.EnumerateArray().Single(b => Text(b, "id") == chosen!.GetValue<string>());
-            Run(game, state.Context, branch.GetProperty("play"));
+            ResolvePlay(game, state.Context, branch.GetProperty("play"));
             return;
         }
         var id = chosen!.GetValue<int>();
         var ctx = state.Binding == Input.Target ? state.Context with { Target = id } : state.Context with { Chosen = id };
-        Run(game, ctx, state.Actions, state.Next);
+        ResolvePlay(game, ctx, state.Actions, state.Next);
+    }
+
+    // All spell paths converge here, including the last step of a suspended
+    // two-target spell. Never announce a cast on payment or on the first pick.
+    private void ResolvePlay(GameMatch game, Context ctx, JsonElement actions, int start = 0)
+    {
+        Run(game, ctx, actions, start);
+        if (game.PendingInput != null || game.Winner != null) return;
+        var card = game.Entities[ctx.Source];
+        if (GameMatch.Cards.GetProperty(card.CardId).GetProperty("data").GetProperty("kind").ValueEquals("spell"))
+            Event(game, "spell_resolved", game.Players[card.Owner].BaseId);
     }
 
     private void Run(GameMatch game, Context ctx, JsonElement actions, int start = 0, bool deferDeaths = false)
@@ -284,6 +310,8 @@ public sealed class Effects
                 case "act.when":
                     if (Condition(game, ctx, action.GetProperty("cond")))
                         Run(game, ctx, action.GetProperty("then"), deferDeaths: deferDeaths);
+                    else if (action.TryGetProperty("else", out var otherwise))
+                        Run(game, ctx, otherwise, deferDeaths: deferDeaths);
                     break;
                 default:
                     Apply(game, ctx, action);
@@ -323,9 +351,18 @@ public sealed class Effects
                     Swap(game, game.Entities[a], game.Entities[b]);
                 return;
             case "act.strike":
+            case "act.duel":
                 if (Select(game, ctx, action.GetProperty("attacker")) is [var attacker]
                     && Select(game, ctx, action.GetProperty("target")) is [var defender])
-                    Strikes(game, [new Strike(attacker, defender, game.Entities[attacker].Tags["atk"])]);
+                {
+                    // Both sides of a duel use the same pre-hit snapshot, even
+                    // when the first hit is lethal. Stun prevents the return hit.
+                    List<Strike> attacks = [new(attacker, defender, game.Entities[attacker].Tags["atk"])];
+                    var rival = game.Entities[defender];
+                    if (op == "act.duel" && rival.CanStrike)
+                        attacks.Add(new(defender, attacker, rival.Tags["atk"]));
+                    Strikes(game, attacks);
+                }
                 return;
         }
 
@@ -335,6 +372,14 @@ public sealed class Effects
             var unit = game.Entities[id];
             switch (op)
             {
+                case "act.refresh_skill":
+                    if (unit.Slot == null || unit.SkillCooldown == 0) break;
+                    unit.SkillCooldown = 0;
+                    game.EventLog.Add(new JsonObject
+                    {
+                        ["name"] = "skill_refreshed", ["source"] = ctx.Source, ["target"] = id, ["cardId"] = unit.CardId
+                    });
+                    break;
                 case "act.hit":
                     Hit(game, new Strike(ctx.Source, id, Number(ctx, action.GetProperty("amount"))),
                         piercing: action.TryGetProperty("piercing", out var pierce) && pierce.GetBoolean());
@@ -359,7 +404,13 @@ public sealed class Effects
                     // A queued reaction cannot grant a fallen attacker a growth bonus.
                     if (unit.Slot == null) break;
                     var key = Text(action, "ench");
-                    var duration = Text(GameMatch.Enchantments.GetProperty(key), "duration");
+                    var grant = GameMatch.Enchantments.GetProperty(key);
+                    var duration = Text(grant, "duration");
+                    // An early skill refresh may redirect a formation twice.
+                    // A second order replaces the first, never a two-slot arrow.
+                    if (grant.TryGetProperty("mods", out var mods) && mods.TryGetProperty("direction", out _))
+                        unit.Enchantments.RemoveAll(e => GameMatch.Enchantments.GetProperty(e.Ench)
+                            .TryGetProperty("mods", out var oldMods) && oldMods.TryGetProperty("direction", out _));
                     unit.Enchantments.Add(new Attached(key, ctx.Source, duration));
                     game.EventLog.Add(new JsonObject
                     {

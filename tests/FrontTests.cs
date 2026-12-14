@@ -28,6 +28,9 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
+        Check(cards.Heroes.Count == 15 && cards.All.Values.Count(c => c.Signature) == 15 &&
+            cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && h.Active.Cooldown >= 1),
+            "gallery and hand agree on one signature and a cooldown per hero");
         foreach (var card in cards.All.Values)
         {
             if (card.Region.Size.X != card.Region.Size.Y || card.Region.Size.X <= 0)
@@ -215,8 +218,9 @@ public partial class Front
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_BLUE"]) &&
             !CurrentDeck.Cards.Contains("PF1_R18"), "two red heroes, draft isolated");
-        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([3, 3, 3, 1, 0]),
-            "new hero defaults follow the five displayed cards");
+        Check(_profile.Signature.Id == "PF1_R20" &&
+            _profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([3, 2, 2, 2, 1]),
+            "new heroes start with three signatures and every support card");
         var beforeInvalid = _composition.Build();
         Click(972, 646, CopyRowBox(0, 0).GetCenter());
         yield return 0;
@@ -226,7 +230,7 @@ public partial class Front
         Capture("deck-exchange");
         Release();
         yield return 0;
-        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 3, 3, 1, 1]) &&
+        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 2, 2, 2, 2]) &&
             _composition.Copies("PF1_R01") == 2, "direct swap within a full group preserves other heroes");
         Back();
         yield return 0;
@@ -256,8 +260,8 @@ public partial class Front
         yield return 0;
         Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == "烈焰前线", "saved and selected");
         var saved = CurrentDeck.Cards;
-        Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R18") == 1 &&
-            saved.Count(id => id == "PF1_R19") == 1 && saved.Count(id => id == "PF1_R04") == 3,
+        Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R18") == 2 &&
+            saved.Count(id => id == "PF1_R19") == 2 && saved.Count(id => id == "PF1_R20") == 2,
             "save uses the custom quantities for all thirty cards");
         Click(540, 594);
         yield return 0;
@@ -479,7 +483,9 @@ public partial class Front
             yield return 0;
             if (key == "PF1_R25")
             {
-                Check(_forecast!.BaseDamage[1] == 4, "preview two burn damage now and two from the priest before combat");
+                Check(_forecast!.BaseDamage[1] == 2 && _forecast.BeforeCombat.Any(e =>
+                    (string?)e["name"] == "skill_triggered" && (int?)e["source"] == 63),
+                    "preview burn against a stunned and wounded target plus the priest's spell trigger");
                 Capture("frostfire");
             }
             Click(enemy.X, enemy.Y);
@@ -553,6 +559,36 @@ public partial class Front
         Capture("blessing");
         Advance(3);
         Go(Page.Home);
+
+        // A quick pull and the priest's passive can move and kill a unit in
+        // one batch. The renderer must use its recorded landing slot.
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_FALCON", "PF1_HERO_GREEN"),
+            opponentDeck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"));
+        _mode = "pve";
+        var wind = game.Create(0, "PF1_R20", "hand");
+        var seedling = game.Create(1, "PF1_G01", "hand");
+        Step(0, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
+            new JsonObject { ["hero"] = 63, ["slot"] = 4 }, new JsonObject { ["hero"] = 64, ["slot"] = 7 }) });
+        Step(1, MatchBot.Fallback(game.View(1), game.Legal(1)));
+        Advance(3);
+        Step(0, new() { ["t"] = "pass" });
+        Step(1, PlayAt(seedling, 5));
+        Advance(3);
+        Step(0, PlayAt(wind));
+        Advance(3);
+        Step(0, new() { ["t"] = "respond", ["chosen"] = seedling.Id });
+        var pull = _cues.Single(c => c.Kind == "unit_moved");
+        var embers = _cues.Single(c => c.Kind == "damaged" && c.Source == 63);
+        Check(seedling.Slot == null && Movement(pull).End == Lane(false, 4).GetCenter() && embers.Begin > pull.End,
+            "ember impact waits for the target to reach its destination");
+        Advance(pull.Begin + .14f);
+        yield return 0;
+        Check((int)DisplayUnit(seedling.Id)["damage"]! == 1, "first hit is visible during the pull");
+        Advance(embers.Begin - _elapsed + .08f);
+        yield return 0;
+        Check((int)DisplayUnit(seedling.Id)["damage"]! == 2, "lethal ember appears after the move");
+        Advance(3);
+        Go(Page.Home);
     }
 
     // Step on rendered frames so input is tested against the actual visible hit regions.
@@ -567,6 +603,9 @@ public partial class Front
         while (Age < .5f) yield return 0;
         Check(_page == Page.Guide, "guide");
         Capture("guide");
+        Click(1380, 74);
+        yield return 0;
+        Check(Watching && _recording?.Name == "signature" && LessonCaption != null, "hero lesson from guide");
         Back();
         yield return 0;
         foreach (int step in ExerciseDeckEditor()) yield return step;
@@ -730,6 +769,13 @@ public partial class Front
             while (_index < replay.Frames.Count - 1)
             {
                 Advance(3);
+                if (replay.Name == "signature" && _index is 5 or 12 or 16)
+                {
+                    yield return 0;
+                    Check(Hint() == LessonCaption && _hits.Any(h => h.Skill && h.Unit == 64 && h.Source == 0),
+                        "the hero lesson shows the champion's skill in read-only mode");
+                    Capture($"signature-{_index}");
+                }
                 if (replay.Name == "breakthrough" && (_index == 6 || _index == 12 || _index == replay.Frames.Count - 2))
                 {
                     yield return 0;

@@ -93,7 +93,7 @@ public partial class Front
 
         Panel(new(60, 471, 1008, 69), Alpha(Ink, .88f), Alpha(hero.Tint, .54f), 9);
         var heroLink = new Rect2(66, 475, 136, 61);
-        Text(hero.Name, 134, 505, 23, heroLink.HasPoint(_pointer) ? Ivory : hero.Tint, width: 128);
+        Text(hero.Name, 134, 490, 22, heroLink.HasPoint(_pointer) ? Ivory : hero.Tint, width: 128);
         _hits.Add(new(heroLink, () => _detail = hero, hero));
         if (_pendingCopy == null)
         {
@@ -109,7 +109,9 @@ public partial class Front
         bool full = _roster.Count == GameMatch.HeroesPerDeck;
         int total = _composition.Total(hero.Id);
         Text(edit && joined ? $"已选 {total} / {GameMatch.CardsPerHero} 张" : $"同名最多 {GameMatch.MaxCopies} 张",
-            792, 508, 19, edit && joined && total < GameMatch.CardsPerHero ? Coral : Gold, false);
+            134, 520, 16, edit && joined && total < GameMatch.CardsPerHero ? Coral : Mist, false);
+        Text($"招牌  ·  {_profile.Signature.Name}", 790, 490, 17, Gold, width: 185);
+        Text(_profile.Active.Timing, 790, 519, 17, Aqua, false);
         Rect2 action = new(893, 484, 165, 46);
         if (!edit) Button(action, "英雄详情", () => _detail = hero, size: 20);
         else if (_pendingCopy != null) Button(action, "取消换卡", Back, size: 20);
@@ -148,7 +150,7 @@ public partial class Front
         }
         var focus = At(_pointer)?.Card;
         string hint = !edit ? "点击英雄切换专属卡   ·   点击卡牌或右键查看详情" :
-            !joined ? "将英雄拖入右侧牌组   ·   自动从左到右配满 10 张   ·   可选同色英雄" :
+            !joined ? "将英雄拖入右侧牌组   ·   默认带入 3 张招牌卡和 7 张其他专属卡   ·   均可调整" :
             "同名最多 3 张   ·   配满后点加号选择换出的牌，也可拖动专属卡直接替换";
         if (focus != null) hint = edit && focus == _profile.Partner && _pointer.Y < 110
             ? _profile.Combo : $"{focus.Name}   ·   {focus.Text}";

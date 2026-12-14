@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 92 && bundle["enchantments"]!.AsObject().Count == 14,
+        Check(bundle["cards"]!.AsObject().Count == 92 && bundle["enchantments"]!.AsObject().Count == 15,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -41,12 +41,22 @@ public static class CardToolsTests
             b["cards"]!["PF1_HERO_FROST"]!["data"]!["theme"]!.DeepClone());
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_HERO_RED");
         Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_R03");
+        foreach (var bad in new[] { "PF1_B01", "PF1_R20", "PF1_WOLF", "PF1_HERO_RED", "UNKNOWN" })
+            Reject("招牌卡", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["signature"] = bad);
+        Reject("signature", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!.AsObject().Remove("signature"));
+        Reject("招牌卡", (b, _, _) => b["cards"]!["PF1_R17"]!["data"]!["signature"] = "PF1_R17");
         static JsonObject Skills(JsonObject b, string hero) => b["cards"]!["PF1_HERO_" + hero]!["script"]!.AsObject();
         Reject("active", (b, _, _) => Skills(b, "SUN").Remove("active"));
         Reject("passive", (b, _, _) => Skills(b, "SUN").Remove("passive"));
         Reject("不支持字段", (b, _, _) => Skills(b, "SUN")["third"] = new JsonObject());
         Reject("不能同名", (b, _, _) => Skills(b, "SUN")["active"]!["name"] = "余烬");
         Reject("技能费用", (b, _, _) => Skills(b, "FROST")["active"]!["cost"] = 0);
+        Reject("冷却", (b, _, _) => Skills(b, "FROST")["active"]!["cooldown"] = 0);
+        Reject("cooldown", (b, _, _) => Skills(b, "SUN")["active"]!.AsObject().Remove("cooldown"));
+        Reject("布尔字段", (b, _, _) => Skills(b, "RED")["active"]!["target"]!["blocked"] = "yes");
+        Reject("未知动作", (b, _, _) => Skills(b, "FROST")["active"]!["play"]![0]!["else"]![0]!["op"] = "bad");
+        Reject("未知条件", (b, _, _) =>
+            b["cards"]!["PF1_R25"]!["script"]!["play"]![0]!["cond"]!["of"]![1]!["op"] = "bad");
         Reject("主动技能缺少动作", (b, _, _) => Skills(b, "MOON")["active"]!.AsObject().Remove("play"));
         Reject("被动技能", (b, _, _) => Skills(b, "RED")["passive"]!["auras"]!.AsArray().Add(
             Skills(b, "RED")["passive"]!["auras"]![0]!.DeepClone()));

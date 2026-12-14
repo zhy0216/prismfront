@@ -52,7 +52,7 @@ public sealed partial class GameMatch
         {
             Damage = (int)visible["damage"]!,
             ArmorSpent = (int)visible["tags"]!["armor"]! - (int)visible["armorLeft"]!,
-            SkillUsed = (bool?)visible["skillUsed"] == true,
+            SkillCooldown = (int?)visible["skillCooldown"] ?? 0,
             Slot = (int?)visible["slot"],
             PlayOrder = _nextOrder++
         };

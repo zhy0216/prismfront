@@ -70,19 +70,18 @@ internal static class DeckStoreTests
             && draft.ChangeHero(2, blue) && !draft.ChangeHero(1, green), "move a hero between opening and second round");
         Check(GameMatch.ExclusiveCards(red).SequenceEqual(["PF1_R01", "PF1_R07", "PF1_R02", "PF1_R17", "PF1_R03"]),
             "default order is cost then ID");
-        draft.Adjust(red, "PF1_R03", -1);
         draft.Adjust(red, "PF1_R03", 1);
         draft.Exchange(red, "PF1_R03", "PF1_B01");
-        draft.Exchange(red, "PF1_R01", "PF1_R17");
-        Check(draft.Ready && draft.Copies("PF1_R03") == 0 && draft.Copies("PF1_R01") == 3,
-            "guard zero, quota, other owners and fourth copies");
+        draft.Exchange(red, "PF1_R17", "PF1_R01");
+        Check(draft.Ready && draft.Copies("PF1_R03") == 1 && draft.Copies("PF1_R17") == 3,
+            "guard quota, other owners and fourth copies");
         draft.Adjust(red, "PF1_R17", -1);
         Check(!draft.Ready && draft.Total(red) == 9 && !draft.CanAdjust(blue, "PF1_B04", 1),
             "a vacancy belongs to its hero");
         Reject<InvalidDataException>(() => draft.Build());
         draft.Adjust(red, "PF1_R03", 1);
         draft.Exchange(red, "PF1_R03", "PF1_R07");
-        Check(draft.Ready && draft.Copies("PF1_R03") == 2 && draft.Copies("PF1_R07") == 2, "manual and direct exchange");
+        Check(draft.Ready && draft.Copies("PF1_R03") == 3 && draft.Copies("PF1_R07") == 1, "manual and direct exchange");
         var custom = draft.Build().Reverse().ToArray();
         draft = new DeckDraft(custom);
         draft.Adjust(red, "PF1_R07", -1);
@@ -93,7 +92,11 @@ internal static class DeckStoreTests
         draft.Adjust(red, "PF1_R07", 1);
         Check(!draft.Changed && draft.Build().SequenceEqual(custom), "undo restores original order and custom counts");
         draft.Reset(red);
-        Check(draft.Changed && draft.Ready && draft.Copies("PF1_R03") == 0, "reset one hero");
+        Check(draft.Changed && draft.Ready && draft.Copies("PF1_R03") == 1 && draft.Copies("PF1_R17") == 3,
+            "reset one hero and restore the signature");
+        foreach (string id in new[] { "PF1_R01", "PF1_R02", "PF1_R07" }) draft.Exchange(red, id, "PF1_R17");
+        draft.Adjust(red, "PF1_R17", -1);
+        Check(draft.Ready && !draft.Build().Contains("PF1_R17"), "custom builds can still omit the signature");
     }
 
     private static void Reject<T>(Action action) where T : Exception

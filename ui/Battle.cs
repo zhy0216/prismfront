@@ -321,7 +321,7 @@ public partial class Front
             else if (Choosing) Back();
             else _detail = card;
         }, card, movable ? id : 0, Unit: id));
-        if (mine && card.Hero && !Watching && !Animating(id) && !ResolvingCombat && (string?)View["phase"] == "actions")
+        if (mine && card.Hero && !Animating(id) && !ResolvingCombat && (string?)View["phase"] == "actions")
             SkillButton(id, box);
     }
 

@@ -142,10 +142,36 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
         // from a pending prompt evaluates just its remaining branches.
         private Candidate Evaluate(int mover = 0, int slot = -1, JsonNode? first = null, JsonNode? second = null)
         {
-            var trial = GameMatch.Trial(view, mover, slot)!;
-            if (first != null) trial.Effects.Respond(trial, first);
-            if (second != null) trial.Effects.Respond(trial, second);
-            if (trial.PendingInput == null) return new(Score(trial), first);
+            GameMatch Resolve()
+            {
+                var copy = GameMatch.Trial(view, mover, slot)!;
+                if (first != null) copy.Effects.Respond(copy, first);
+                if (second != null) copy.Effects.Respond(copy, second);
+                return copy;
+            }
+            var trial = Resolve();
+            if (trial.PendingInput == null)
+            {
+                // A quick refresh guarantees the next action. Only credit a
+                // recast we can actually afford, using the same public trial.
+                double followUp = double.NegativeInfinity;
+                if (trial.Priority == seat && trial.EventLog.FirstOrDefault(e =>
+                    (string?)e!["name"] == "skill_refreshed")?["target"] is { } refreshed)
+                    foreach (var skill in Skills(trial.Legal(seat)).Where(s => (int)s["hero"]! == (int)refreshed))
+                    {
+                        var copy = Resolve();
+                        if (!copy.Submit(seat, skill).Ok) continue;
+                        int cost = trial.Players[seat].Crystals - copy.Players[seat].Crystals;
+                        followUp = Math.Max(followUp, Score(copy) - .65 * cost);
+                    }
+                double score = Score(trial);
+                // Most candidates spend one action. Discount the extra action
+                // unless it wins immediately or changes the combat outcome.
+                if (followUp > score)
+                    score = Math.Abs(followUp) > 500 || Math.Abs(score) > 500
+                        ? followUp : (score + followUp) / 2;
+                return new(score, first);
+            }
 
             var best = new Candidate(double.NegativeInfinity);
             foreach (var option in trial.PendingInput["options"]!.AsArray())

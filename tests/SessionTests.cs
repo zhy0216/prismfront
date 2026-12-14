@@ -118,6 +118,7 @@ internal static partial class SessionTests
         host.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 66 });
         PumpUntil(() => guest.MyTurn, host, guest);
         Check((bool)guest.View["entities"]!["63"]!["skillUsed"]! &&
+            (int)guest.View["entities"]!["63"]!["skillCooldown"]! == 2 &&
             (bool)guest.View["entities"]!["66"]!["flags"]!["stunned"]!, "guest sees the host's skill and its target");
         int seq = (int)guest.View["seq"]!;
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 66, ["chosen"] = 63 });
@@ -133,6 +134,7 @@ internal static partial class SessionTests
         var replay = Recording.FromMatch(record, 1);
         Check((bool)replay.Frames[^1].View["players"]![1]!["shifted"]!, "replay reproduces guest shift");
         Check(replay.Frames.Sum(f => f.Events.Count(e => (string?)e!["name"] == "skill_used")) == 2 &&
+            (int)replay.Frames[^1].View["entities"]!["67"]!["skillCooldown"]! == 2 &&
             JsonNode.DeepEquals(replay.Frames[^1].View["entities"], guest.View["entities"]),
             "replay reproduces accepted skills, omitting the rejected attempt");
         Check(JsonNode.DeepEquals(replay.Frames[0].View, expected.View(1)), "custom deck replay");

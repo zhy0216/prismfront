@@ -84,9 +84,10 @@ public static class RulesTests
         {
             var cards = preset.Value.EnumerateArray().Select(v => v.GetString()!).ToArray();
             GameMatch.ValidateDeck(cards);
-            Check(cards.Length == 30 && cards.GroupBy(key => key).All(g => g.Count() == 2), preset.Name);
+            Check(cards.Length == 30 && cards.Distinct().Count() == 15, preset.Name);
             var heroes = cards.GroupBy(key => GameMatch.Cards.GetProperty(key).GetProperty("data").GetProperty("hero").GetString());
-            Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10), "per-hero quota");
+            Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10 &&
+                g.Count(key => key == GameMatch.SignatureCards[g.Key!]) == 3), "preset signatures and quota");
         }
 
         var deck = GameMatch.BuildDeck("PF1_HERO_FROST", "PF1_HERO_GREEN", "PF1_HERO_RED").Reverse().ToArray();
@@ -105,7 +106,7 @@ public static class RulesTests
         }
         InvalidDeck(deck[..^1]);
         InvalidDeck([.. deck, "PF1_R11"]);
-        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R02", "PF1_B01", "PF1_BUD", "PF1_G01" })
+        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R17", "PF1_B01", "PF1_BUD", "PF1_G01" })
         {
             deck[9] = id!;
             InvalidDeck(deck);
@@ -137,9 +138,11 @@ public static class RulesTests
             Check(Fountain(0).SequenceEqual(roster) &&
                 Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_SPRING"]),
                 "each seat deploys only its own heroes");
-            Check(deck.Length == 30 && deck.Distinct().Count() == 12 && roster.All(hero =>
-                GameMatch.ExclusiveCards(hero).Select(id => deck.Count(c => c == id)).SequenceEqual([3, 3, 3, 1, 0])),
-                "fill the first displayed cards, never exceeding three copies");
+            Check(deck.Length == 30 && deck.Distinct().Count() == 15 && roster.All(hero =>
+                deck.Count(c => c == GameMatch.SignatureCards[hero]) == 3 &&
+                GameMatch.ExclusiveCards(hero).Where(id => id != GameMatch.SignatureCards[hero])
+                    .Select(id => deck.Count(c => c == id)).SequenceEqual([2, 2, 2, 1])),
+                "all signatures start at three, with seven flexible support cards");
         }
         Check(tested == 455, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],
@@ -162,7 +165,8 @@ public static class RulesTests
             return game;
         }
         Open("concentrated", 1377, "R01", "R01", "G04", "R17");
-        Open("spread", 23, "B21", "B20", "R20");
+        Open("spread", 23, "R04", "B21", "B20", "R20");
+        Open("mixed", 70, "G11", "G11", "B18");
         Open("mixed", 142, "R06", "G10", "G11");
         Open("breakthrough", 55, "G17", "R16", "B13");
         var game = Open("frostfire", 61, "R25", "B25", "G24");
@@ -171,11 +175,12 @@ public static class RulesTests
         int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
         Apply(game, 0, Play(Held("B25")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 0 && game.Entities[66].Flags.Contains("stunned"), "quick frost keeps priority");
+        Check(game.Priority == 0 && game.Entities[66].Flags.Contains("stunned") && game.Entities[66].Damage == 1,
+            "quick frost keeps priority and triggers embers once");
         Apply(game, 0, Play(Held("R25")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 1 && game.Players[0].Crystals == 1 && game.Entities[66].Damage == 3 &&
-            game.Entities[game.Players[1].BaseId].Damage == 2, "four-crystal frostfire opening");
+        Check(game.Priority == 1 && game.Players[0].Crystals == 0 && game.Entities[66].Damage == 5 &&
+            game.Entities[game.Players[1].BaseId].Damage == 2, "five-crystal frostfire opening");
     }
 
     private static void SharedColorUnlocks()

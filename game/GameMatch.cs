@@ -120,6 +120,7 @@ public sealed partial class GameMatch
         if (hero.Flags.Contains("silenced")) return "silenced";
         if (hero.Flags.Contains("stunned")) return "stunned";
         if (hero.SkillUsed) return "skill_used";
+        if (hero.SkillCooldown > 0) return "skill_cooldown";
         if (Players[seat].Crystals < skill.GetProperty("cost").GetInt32()) return "not_enough_crystals";
         options = Effects.SkillOptions(this, hero, skill);
         return options is { Count: 0 } ? "no_target" : null;
@@ -134,7 +135,7 @@ public sealed partial class GameMatch
         var skill = ActiveSkills[hero.CardId];
         bool quick = skill.TryGetProperty("quick", out var speed) && speed.GetBoolean();
         TakeAction(seat, "use_skill", skill.GetProperty("cost").GetInt32(), quick);
-        hero.SkillUsed = true;
+        hero.SkillCooldown = skill.GetProperty("cooldown").GetInt32();
         EventLog.Add(new JsonObject
         {
             ["name"] = "skill_used", ["player"] = Players[seat].BaseId, ["source"] = hero.Id,
@@ -191,7 +192,8 @@ public sealed partial class GameMatch
         Priority = Initiative;
         foreach (var unit in Entities.Values)
         {
-            unit.SkillUsed = false;
+            // Time in the fountain counts. Returning never resets a long cooldown.
+            if (unit.SkillCooldown > 0) unit.SkillCooldown--;
             if (unit.Slot != null) unit.ArmorSpent = 0;
         }
 
@@ -365,7 +367,7 @@ public sealed partial class GameMatch
             {
                 if (id == null) continue;
                 var unit = Entities[id.Value];
-                if (unit.Tags["atk"] <= 0 || unit.Flags.Contains("stunned")) continue;
+                if (!unit.CanStrike) continue;
                 plan.Add(new(unit.Id, CombatTarget(unit), unit.Tags["atk"]));
             }
         }

@@ -53,7 +53,11 @@ public sealed partial class GameMatch
                     ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags),
                     ["flags"] = Json(e.Flags.ToDictionary(flag => flag, _ => true))
                 };
-                if (HeroColors.ContainsKey(e.CardId)) entities[id.ToString()]!["skillUsed"] = e.SkillUsed;
+                if (HeroColors.ContainsKey(e.CardId))
+                {
+                    entities[id.ToString()]!["skillUsed"] = e.SkillUsed;
+                    entities[id.ToString()]!["skillCooldown"] = e.SkillCooldown;
+                }
                 if (e.Base["direction"] != e.Tags["direction"])
                     entities[id.ToString()]!["baseDirection"] = e.Base["direction"];
             }
@@ -150,7 +154,7 @@ public sealed partial class GameMatch
             string? reason = gate ?? SkillError(seat, hero, out options);
             skills.Add(new JsonObject
             {
-                ["hero"] = id, ["cost"] = skill.GetProperty("cost").GetInt32(),
+                ["hero"] = id, ["cost"] = skill.GetProperty("cost").GetInt32(), ["cooldown"] = hero.SkillCooldown,
                 ["legal"] = reason == null, ["reason"] = reason, ["options"] = options
             });
             if (reason != null) continue;

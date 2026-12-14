@@ -120,6 +120,8 @@ public partial class Front
         Button(new(383, 48, 149, 51), "破阵机制", () => _keywordGuide = true, _keywordGuide, size: 20);
         if (_keywordGuide)
             Button(new(1248, 48, 292, 51), "观看破阵战例   ›", () => Watch("breakthrough", 0), true, size: 21);
+        else
+            Button(new(1248, 48, 292, 51), "观看英雄连招   ›", () => Watch("signature", 0), true, size: 21);
         string[] headings = _keywordGuide ? ["护甲与穿刺", "嘲讽", "羸弱", "迅捷", "战前与召唤"]
             : ["秘密部署", "英雄技能", "调遣友军", "争夺先手", "战斗预判", "攻破基地"];
         string[] lines = _keywordGuide ?
@@ -132,7 +134,7 @@ public partial class Front
         ] :
         [
             "依次点击下排空位，按牌组顺序首轮上两位英雄，次轮上第三位。英雄解锁同色手牌，阵亡后休整一轮。",
-            "被动自动生效。点击英雄下方的技能名施放主动，每位英雄每轮限一次。眩晕禁用主动，沉默禁用两项。",
+            "点击英雄下方的技能名施放主动。冷却 2 轮的技能首轮用过，第三轮恢复。眩晕禁用主动，沉默禁用两项。",
             "每轮一次，花 1 光晶将友军拖到相邻空位，挡住来袭的敌军，或闪开直攻基地。眩晕时无法调遣或出击。",
             "双方轮流出牌、施放技能、调遣或让过。迅捷可继续行动。最先让过的人获得下轮先手。",
             "按 P 开关预判，也可悬停让过、落点或目标。青色箭头为我方，红色为敌方，数字为基地伤害，红叉为阵亡。",
@@ -147,7 +149,7 @@ public partial class Front
             Text(lines[i], 852, y + 20, 22, Ivory, false, 1240);
         }
         Rule(800, 743, 820);
-        Text("选择三位不同英雄，可同色。每位从 5 种专属卡中配满 10 张，同名最多 3 张，合计 30 张。", 800, 788, 21, Ivory, false);
+        Text("任选三位不同英雄，每位带 10 张专属卡。默认带 3 张招牌卡，所有卡均可调整，同名最多 3 张。", 800, 788, 21, Ivory, false);
         Text("右键查看卡牌或取消选择     ·     空格确认部署或让过     ·     Esc 返回     ·     F11 全屏", 800, 840, 20, Mist, false);
     }
 
@@ -166,7 +168,7 @@ public partial class Front
             return;
         }
         string affiliation = card.Hero ? _library.Heroes[card.Id].Theme :
-            card.HeroId is string owner ? _library.Get(owner).Name + "专属" : "无法加入牌组";
+            card.HeroId is string owner ? _library.Get(owner).Name + (card.Signature ? "招牌卡" : "专属") : "无法加入牌组";
         Text($"{card.Type}   ·   {affiliation}   ·   {card.Id}", 1139, 238, 20, card.Tint, false, 500);
         Text(card.Name, 1139, 315, 54, Ivory);
         Text(card.English, 1139, 386, 24, Gold);
@@ -196,9 +198,11 @@ public partial class Front
             Text(skill.Text, x, y + 20, 21, Ivory, false, 514);
         }
         Skill(profile.Passive, 438, "被动", Gold);
-        Skill(profile.Active, 566, $"主动    {profile.Active.Cost} 光晶    每轮一次", Aqua);
-        Text("眩晕时不能使用主动技能，沉默时两项技能都失效。", x, 666, 18, Mist, false, 555);
-        Text(CardNote(hero), x, 700, 18, Mist, false);
+        Skill(profile.Active, 566, $"主动    {profile.Active.Cost} 光晶    {profile.Active.Timing}", Aqua);
+        var link = Center(new(x, 659), new(376, 48));
+        Text($"招牌卡    ·    {profile.Signature.Name}   ›", x, 659, 22, link.HasPoint(_pointer) ? Ivory : Gold);
+        _hits.Add(new(link, () => _detail = profile.Signature, profile.Signature));
+        Text(hero.Text, x, 704, 19, Mist, false, 555);
         Button(new(x - 100, 754, 200, 56), "关闭", () => _detail = null, true);
     }
 
@@ -208,6 +212,8 @@ public partial class Front
         "PF1_B04" or "PF1_B09" or "PF1_B22" or "PF1_B24" or "PF1_B25" => "眩晕期间无法调遣、出击或使用主动技能，战斗结束时解除。",
         "PF1_G04" => "强化会保留，离开相邻位置也不会消失。",
         "PF1_G09" => "只有紧挨长老的友军才享受光环。",
+        "PF1_G11" => "双方同时出击。眩晕或零攻者无法出手，存活者仍可参加战斗。",
+        "PF1_B18" => "指定友军。英雄再次施放仍要付费，眩晕和沉默不会解除。",
         "PF1_R04" or "PF1_R18" => "目标格为空或超出战线时，直攻敌方基地。",
         "PF1_G06" or "PF1_G20" => "受到致命攻击时也会反击。",
         "PF1_R12" => "打出后继续行动。遭到攻击时，溢伤由我方基地承受。",
@@ -224,10 +230,11 @@ public partial class Front
         "PF1_G18" => "永久提高生命上限。离开相邻位置后依然保留加成。",
         "PF1_R19" or "PF1_R20" => "相邻格被占用或超出战线时，目标留在原位。",
         "PF1_R21" => "战前效果只伤害正面的随从。出击时照常攻击。",
-        "PF1_R25" => "先用寒星眩晕目标，即可额外对敌方基地造成2点伤害。",
+        "PF1_R25" => "命中前已受伤或眩晕才会烧到敌方基地，两个条件同时满足也只算一次。",
         "PF1_G19" => "林间决斗也能触发。攻击英雄和基地时不抽牌。",
         "PF1_G22" => "配合反击或受攻击时抽牌，能在一轮内触发多次。",
-        "PF1_G24" or "PF1_BUD" => "灵芽战后入场，最早在下一轮出击。满场时跳过召唤。",
+        "PF1_G24" => "灵芽战后入场，最早在下一轮出击。满场时跳过召唤。",
+        "PF1_BUD" => "甘露召唤的灵芽当轮可出击，播春树精的灵芽要等到下轮。",
         "PF1_G25" => "只强化施放时在场的友军，之后召唤的灵芽没有加成。",
         "PF1_B16" => "战线已满时，友军留在原位，仍然抽牌。",
         "PF1_B17" => "即使阵亡，仍按已锁定的攻击次数抽牌。",
@@ -253,7 +260,7 @@ public partial class Front
     {
         _replays = [Recording.Load(0), Recording.Load(1)];
         for (int seat = 0; seat < 2; seat++)
-            _replays[seat].Insert(0, Recording.Breakthrough(seat));
+            _replays[seat].InsertRange(0, [Recording.Signature(seat), Recording.Breakthrough(seat)]);
     }
 
     private void ReplayList()
@@ -262,8 +269,8 @@ public partial class Front
         for (int i = 0; i < _replays[_replaySeat].Count; i++)
         {
             var replay = _replays[_replaySeat][i];
-            Button(new(398, 141 + 70 * i, 804, 55), replay.Scenario, () => Watch(replay.Name, _replaySeat),
-                replay.Name == "breakthrough");
+            Button(new(398, 130 + 64 * i, 804, 53), replay.Scenario, () => Watch(replay.Name, _replaySeat),
+                replay.Frames[0].Caption != null);
         }
         Button(new(398, 788, 383, 55), $"切换视角   ·   玩家 {_replaySeat + 1}", () => _replaySeat = 1 - _replaySeat);
         Button(new(820, 788, 382, 55), "最近一局", () =>

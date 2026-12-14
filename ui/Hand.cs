@@ -120,6 +120,11 @@ public partial class Front
         DrawRect(new(1, 43, 37, 2), hue);
         Figure(card.Cost, 19, 22, 25, Colors.White);
         if (card.Quick) Icon(Glyph.Bolt, new(135, 26), 22);
+        if (card.Signature)
+        {
+            Plate(new(40, 4, 46, 24), new("503114"), Gold);
+            Hud("招牌", 63, 16, 15, Ivory);
+        }
         DrawPolyline([.. corners, corners[0]], new("789cab73"), 1, true);
         DrawColoredPolygon([new(0, 0), new(143, 0), new(146, 3), new(0, 3)], hue);
         DrawRect(new(0, 231, 158, 3), new("456071"));
