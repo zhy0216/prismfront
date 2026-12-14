@@ -178,7 +178,7 @@ godot --headless --export-release Windows
 
 | 目录 | 内容 |
 | --- | --- |
-| [game](game) | [规则与投影](docs/规则引擎.md)、卡效解释器、卡表工具和回放读取 |
+| [game](game) | [规则引擎导读](docs/规则引擎.md#从哪里读代码)、[对局状态](game/State)、[回合与战斗](game/Rules)、[卡牌定义](game/Cards)、[卡效执行](game/Effects)和[玩家视图与预判](game/Projection) |
 | [data](data) | [PF1 卡表、文案和预构筑](docs/卡表.md)。当前执行器实现 PF1 实际使用的 37 个 IR 操作，历史 DSL 文档中的其他操作属于设计资料 |
 | [net](net) | 共用对局裁判、排位客户端、局域网联机、重连、机器人与批量模拟 |
 | [server](server) | 独立排位服务器、持久化积分榜与 [systemd 和 Caddy 配置](server/deploy) |

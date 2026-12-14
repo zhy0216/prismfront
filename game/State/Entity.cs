@@ -1,0 +1,80 @@
+namespace Prismfront;
+
+internal sealed record Attached(Enchantment Definition, int Source);
+
+public sealed class Entity
+{
+    public int Id { get; }
+    public int Owner { get; }
+    public string CardId { get; }
+    internal CardDefinition? Definition { get; }
+    public bool IsBase => Definition == null;
+    public bool IsHero => Definition?.Kind == "hero";
+    public int Cost => Definition?.Cost ?? 0;
+    public string Zone { get; set; }
+    public int? Slot { get; set; }
+    public int PlayOrder { get; set; }
+    public int? RespawnAt { get; set; }
+    public int SkillCooldown { get; set; }
+    // A partial cooldown reduction can leave a skill used this round on 1.
+    public bool SkillUsed { get; internal set; }
+
+    public UnitStats BaseStats { get; internal set; }
+    private UnitStats _effective;
+    public int Attack => _effective.Attack;
+    public int Direction => _effective.Direction;
+    public int MaxHealth => _effective.Health;
+    public int Damage { get; set; }
+    public int CurrentHealth => MaxHealth - Damage;
+    public bool IsDead => CurrentHealth <= 0;
+    public int Armor => _effective.Armor;
+    public int ArmorSpent { get; set; }
+    public int ArmorLeft => Math.Max(0, Armor - ArmorSpent);
+
+    internal HashSet<UnitFlag> BaseFlags { get; } = [];
+    internal HashSet<UnitFlag> Flags { get; } = [];
+    internal List<Attached> Enchantments { get; } = [];
+    public bool IsStunned => Flags.Contains(UnitFlag.Stunned);
+    public bool IsSilenced => Flags.Contains(UnitFlag.Silenced);
+    public bool HasTaunt => Flags.Contains(UnitFlag.Taunt);
+    public bool HasDivineShield => Flags.Contains(UnitFlag.DivineShield);
+    public bool IsFeeble => Flags.Contains(UnitFlag.Feeble);
+    internal bool CanStrike => Attack > 0 && !IsStunned;
+
+    internal Entity(int id, string cardId, int owner, string zone, int baseHp)
+    {
+        Id = id;
+        CardId = cardId;
+        Owner = owner;
+        Zone = zone;
+        Definition = cardId == "__base" ? null : GameMatch.Definitions[cardId];
+        BaseStats = Definition?.Stats ?? new UnitStats(0, baseHp, 0, 0);
+        if (Definition != null) BaseFlags.UnionWith(Definition.Flags);
+        RestoreBaseStats();
+    }
+
+    internal void ResetForDeployment()
+    {
+        // Skill cooldown continues through death and revival.
+        RespawnAt = null;
+        Damage = ArmorSpent = 0;
+        Enchantments.Clear();
+        BaseStats = Definition!.Stats;
+        BaseFlags.Clear();
+        BaseFlags.UnionWith(Definition.Flags);
+        RestoreBaseStats();
+    }
+
+    internal void RestoreBaseStats()
+    {
+        _effective = BaseStats;
+        Flags.Clear();
+        Flags.UnionWith(BaseFlags);
+    }
+
+    internal void Grant(Modifier bonus)
+    {
+        _effective += bonus.Stats;
+        Flags.UnionWith(bonus.Flags);
+    }
+}

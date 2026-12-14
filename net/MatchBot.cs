@@ -92,13 +92,13 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             {
                 var nexus = trial.Entities[trial.Players[side].BaseId];
                 int drawn = (int)view["zoneCounts"]![$"p{side}:deck"]! - trial.ProjectedDeckCounts![side];
-                double value = hpWeight * (nexus.Tags["health"] - nexus.Damage) + 3 * drawn;
+                double value = hpWeight * nexus.CurrentHealth + 3 * drawn;
                 foreach (int id in trial.Zones[$"p{side}:board"])
                 {
                     var unit = trial.Entities[id];
-                    value += unit.Tags["atk"] + .65 * (unit.Tags["health"] - unit.Damage + unit.Tags["armor"])
-                        + (unit.Flags.Contains("divine_shield") ? 2 : 0)
-                        + (GameMatch.HeroColors.ContainsKey(unit.CardId) ? 2 : 0);
+                    value += unit.Attack + .65 * (unit.CurrentHealth + unit.Armor)
+                        + (unit.HasDivineShield ? 2 : 0)
+                        + (unit.IsHero ? 2 : 0);
                 }
                 return value;
             }
@@ -127,7 +127,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                     void Place(int id, int at) => trial.Move(trial.Create(seat, Key(id), "fountain").Id, "board", at);
                     foreach (var pick in picks) Place((int)pick!["hero"]!, (int)pick["slot"]!);
                     Place(hero, i);
-                    trial.Effects.Refresh(trial);
+                    trial.Effects.RefreshStats();
                     return Score(trial) + random.NextDouble() * .1;
                 });
                 empty.Remove(slot);
@@ -145,8 +145,8 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             GameMatch Resolve()
             {
                 var copy = GameMatch.Trial(view, mover, slot)!;
-                if (first != null) copy.Effects.Respond(copy, first);
-                if (second != null) copy.Effects.Respond(copy, second);
+                if (first != null) copy.Effects.Respond(first);
+                if (second != null) copy.Effects.Respond(second);
                 return copy;
             }
             var trial = Resolve();
@@ -217,8 +217,8 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             {
                 if (!(bool)play["legal"]!) continue;
                 int card = (int)play["card"]!;
-                var data = GameMatch.Cards.GetProperty(Key(card)).GetProperty("data");
-                IEnumerable<int> slots = data.GetProperty("kind").ValueEquals("spell") ? [0] :
+                var definition = GameMatch.Definitions[Key(card)];
+                IEnumerable<int> slots = definition.Kind == "spell" ? [0] :
                     play["slots"]!.AsArray().Select(i => (int)i!);
                 foreach (int slot in slots)
                 {

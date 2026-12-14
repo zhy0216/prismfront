@@ -1,0 +1,33 @@
+namespace Prismfront;
+
+// PF1 numbers are literals or a reference to the amount of the triggering strike.
+internal readonly record struct EffectAmount(int? Literal)
+{
+    internal int Resolve(EffectContext context) => Literal ?? context.Hit?.Amount ?? 0;
+}
+
+internal abstract record EffectAction
+{
+    internal sealed record SelectTarget(Selector From) : EffectAction;
+    internal sealed record Support(string Color, EffectAction[] Actions) : EffectAction;
+    internal sealed record When(Condition Condition, EffectAction[] Then, EffectAction[] Else) : EffectAction;
+
+    internal sealed record Summon(Selector Player, string Card, int Count) : EffectAction;
+    internal sealed record Draw(Selector Player, int Count) : EffectAction;
+    internal sealed record RestoreCrystals(int Amount) : EffectAction;
+    internal sealed record Swap(Selector First, Selector Second) : EffectAction;
+    internal sealed record Attack(Selector Attacker, Selector Defender, bool Duel) : EffectAction;
+
+    // Resolve the entire target set before applying the first change.
+    internal abstract record Targeted(Selector Target) : EffectAction;
+    internal sealed record RefreshSkill(Selector Target, int? Rounds) : Targeted(Target);
+    internal sealed record Hit(Selector Target, int Amount, bool Piercing) : Targeted(Target);
+    internal sealed record Heal(Selector Target, int Amount) : Targeted(Target);
+    internal sealed record Destroy(Selector Target) : Targeted(Target);
+    internal sealed record Buff(Selector Target, string Enchantment) : Targeted(Target);
+    internal sealed record Silence(Selector Target) : Targeted(Target);
+    internal sealed record SetFlag(Selector Target, UnitFlag Flag, bool Value) : Targeted(Target);
+    internal sealed record SetDirection(Selector Target, int Direction) : Targeted(Target);
+    internal sealed record Shift(Selector Target, int Delta) : Targeted(Target);
+    internal sealed record MoveToFirstEmpty(Selector Target) : Targeted(Target);
+}

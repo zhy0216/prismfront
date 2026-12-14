@@ -155,8 +155,8 @@ public partial class Front
         {
             var unit = game.Create(side, "PF1_" + code, "hand");
             Check(game.Move(unit.Id, "board", slot), "place " + code);
-            game.Effects.Refresh(game);
-            game.Effects.Play(game, unit.Id);
+            game.Effects.RefreshStats();
+            game.Effects.Play(unit.Id);
         }
         Deploy(0, 63, 3, 64, 7);
         Deploy(1, 66, 8, 67, 6);

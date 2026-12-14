@@ -113,7 +113,7 @@ public partial class Front
             Cue Add(float begin, float span, string? effect = null, int? from = null)
             {
                 string label = e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? "穿刺" :
-                    kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.Enchantments.TryGetProperty(ench, out _)
+                    kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.EnchantmentDefinitions.ContainsKey(ench)
                         ? BuffLabel(ench) : "";
                 var summon = kind == "unit_summoned" && e["attack"] != null
                     ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;

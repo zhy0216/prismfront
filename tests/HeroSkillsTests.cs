@@ -119,8 +119,8 @@ public static partial class EffectsTests
         Reject(game, "no_target", Skill(63, ally.Id));
         game.Move(67, "board", 8);
         game.EventLog.Clear();
-        game.Entities[64].BaseFlags.Add("stunned");
-        game.Effects.Refresh(game);
+        game.Entities[64].BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
         Reject(game, "no_target", Skill(63, 64));
         game.Move(66, "board", 4);
         game.EventLog.Clear();
@@ -155,34 +155,34 @@ public static partial class EffectsTests
         var game = SkillField("RED");
         var khan = game.Entities[63];
         var scout = Place(game, "R01", 0, 3);
-        Check(khan.Tags["atk"] == 6 && scout.Tags["atk"] == 1, "the scout empowers the hero");
+        Check(khan.Attack == 6 && scout.Attack == 1, "the scout empowers the hero");
         Cast(game, "R17", khan.Id);
         Use(game, khan.Id);
         Check(game.Entities[66].Slot == null && khan.Damage == 0 && game.Priority == 0 && !game.Entities[64].SkillUsed &&
             game.Submit(0, Skill(63, khan.Id)).Reason == "skill_used", "a hero can charge without a return hit");
-        Check(khan.Tags["atk"] == 9 && khan.Tags["health"] == khan.Base["health"] + 2, "the surviving attacker grows");
+        Check(khan.Attack == 9 && khan.MaxHealth == khan.BaseStats.Health + 2, "the surviving attacker grows");
         Use(game, hero: 64);
         Check(game.Entities[64].SkillUsed, "another hero can act in the same round");
-        game.Effects.Expire(game, "end_of_round");
-        Check(khan.Tags["atk"] == 8, "scout expires, drum and growth remain");
-        game.Effects.Strikes(game, [new(63, 2, 8)]);
-        Check(khan.Tags["atk"] == 8, "an open lane never triggers growth");
+        game.Effects.Expire("end_of_round");
+        Check(khan.Attack == 8, "scout expires, drum and growth remain");
+        game.Effects.ResolveStrikes([new(63, 2, 8)]);
+        Check(khan.Attack == 8, "an open lane never triggers growth");
 
         game = SkillField("FALCON");
         var bird = Place(game, "R18", 0, 0);
         var plain = Place(game, "G03", 0, 1);
         var wing = Place(game, "G03", 0, 3);
         var left = Place(game, "R18", 0, 5);
-        Check(bird.Tags["atk"] == 4 && plain.Tags["atk"] == 4, "aura rewards diagonal allies only");
+        Check(bird.Attack == 4 && plain.Attack == 4, "aura rewards diagonal allies only");
         Use(game, "right");
         var forecast = GameMatch.Predict(game.View(1))!;
-        Check(wing.Tags["direction"] == 1 && wing.Tags["atk"] == 5 && left.Tags["direction"] == -1,
+        Check(wing.Direction == 1 && wing.Attack == 5 && left.Direction == -1,
             "a formation redirects only adjacent straight attackers");
         Check(forecast.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 1, Amount: 6, Open: true }),
             "falcon diagonally attacks once in the reconstructed position");
-        game.Effects.Expire(game, "end_of_round");
-        Check(game.Entities[63].Tags["direction"] == 0 && game.Entities[63].Tags["atk"] == 5 &&
-            wing.Tags["direction"] == 0 && bird.Tags["atk"] == 4, "only temporary diagonal aim expires");
+        game.Effects.Expire("end_of_round");
+        Check(game.Entities[63].Direction == 0 && game.Entities[63].Attack == 5 &&
+            wing.Direction == 0 && bird.Attack == 4, "only temporary diagonal aim expires");
     }
 
     private static void SiegeBreachAndFire()
@@ -191,7 +191,7 @@ public static partial class EffectsTests
         var target = Place(game, "G13", 1, 2);
         Place(game, "R06", 0, 3);
         Use(game);
-        Check(game.Entities[63].Tags["atk"] == 6 && game.Entities[63].ArmorLeft == 3 && game.Priority == 0,
+        Check(game.Entities[63].Attack == 6 && game.Entities[63].ArmorLeft == 3 && game.Priority == 0,
             "tempering improves both attack and armor before a duel");
         Cast(game, "R11", 63, target.Id);
         Check(target.Damage == 3 && game.Entities[63].Damage == 0 && game.Entities[2].Damage == 3,
@@ -202,24 +202,24 @@ public static partial class EffectsTests
         game = SkillField("BREACH");
         Place(game, "G03", 0, 3);
         Place(game, "G03", 0, 5);
-        Check(game.Entities[66].Flags.Contains("feeble"), "the opposing hero is feeble while facing the rhino");
+        Check(game.Entities[66].IsFeeble, "the opposing hero is feeble while facing the rhino");
         Use(game, 66);
         var arrows = GameMatch.Predict(game.View(1))!.Attacks.Where(a => a.Seat == 0 && a.Slot is >= 3 and <= 5);
         Check(arrows.Select(a => a.Direction).SequenceEqual([1, 0, -1]) && arrows.Sum(a => a.Overflow) == 7,
             "encirclement focuses three lanes on the feeble target");
         game.Move(63, "board", 2);
-        game.Effects.Refresh(game);
-        Check(!game.Entities[66].Flags.Contains("feeble") && game.Entities[66].Flags.Contains("taunt"),
+        game.Effects.RefreshStats();
+        Check(!game.Entities[66].IsFeeble && game.Entities[66].HasTaunt,
             "only the passive follows the rhino");
-        game.Effects.Expire(game, "end_of_round");
-        Check(!game.Entities[66].Flags.Contains("taunt"), "temporary enemy taunt expires");
+        game.Effects.Expire("end_of_round");
+        Check(!game.Entities[66].HasTaunt, "temporary enemy taunt expires");
 
         game = SkillField("SUN");
         Cast(game, "B02");
-        Check(game.Entities[63].Tags["atk"] == 5 && game.Entities[66].Damage == 0, "a draw spell builds embers");
+        Check(game.Entities[63].Attack == 5 && game.Entities[66].Damage == 0, "a draw spell builds embers");
         game.Entities[66].Damage = 1;
         Use(game, 66);
-        Check(game.Entities[66].Damage == 5 && game.Entities[2].Damage == 0 && game.Entities[63].Tags["atk"] == 5,
+        Check(game.Entities[66].Damage == 5 && game.Entities[2].Damage == 0 && game.Entities[63].Attack == 5,
             "scorch deals four to wounded units and is not itself a spell");
         game = SkillField("SUN");
         game.Entities[2].Damage = 34;
@@ -235,11 +235,11 @@ public static partial class EffectsTests
         left.Damage = 3;
         game.Entities[64].Damage = 2;
         Use(game);
-        Check(left.Tags["atk"] == 5 && game.Entities[64].Tags["atk"] == 3 && right.Tags["atk"] == 4,
+        Check(left.Attack == 5 && game.Entities[64].Attack == 3 && right.Attack == 4,
             "the sage grows only adjacent minions");
-        game.Effects.Event(game, "combat_ended");
-        Check(left.Damage == 1 && game.Entities[64].Damage == 0 && right.Tags["atk"] == 5 &&
-            game.Entities[63].Tags["atk"] == 3, "sage heals neighbors and spring grows only minions");
+        game.Effects.TriggerEvent("combat_ended");
+        Check(left.Damage == 1 && game.Entities[64].Damage == 0 && right.Attack == 5 &&
+            game.Entities[63].Attack == 3, "sage heals neighbors and spring grows only minions");
         Pass(game);
         Check(game.Submit(0, Skill(64, right.Id)).Reason == "invalid_choice", "cannot waste dew on a healthy ally");
         Use(game, left.Id, 64);
@@ -261,15 +261,15 @@ public static partial class EffectsTests
         Check(game.Priority == 0 && pupil.ArmorLeft == 2, "quick stance before duel");
         Cast(game, "G11", pupil.Id, monster.Id);
         Check(monster.Slot == null && monster.Damage == 6 && pupil.Damage == 2 &&
-            pupil.Tags["atk"] == 7 && pupil.Tags["health"] == pupil.Base["health"] + 1 && game.Entities[63].Tags["atk"] == 3,
+            pupil.Attack == 7 && pupil.MaxHealth == pupil.BaseStats.Health + 1 && game.Entities[63].Attack == 3,
             "the surviving minion earns growth while the teacher stays unchanged");
-        game.Effects.Expire(game, "end_of_round");
-        Check(pupil.Tags["atk"] == 5 && pupil.Tags["armor"] == 0, "stance ends and growth remains");
+        game.Effects.Expire("end_of_round");
+        Check(pupil.Attack == 5 && pupil.Armor == 0, "stance ends and growth remains");
 
         game = SkillField("DUEL");
         pupil = Place(game, "G03", 0, 3);
         var thorns = Place(game, "G06", 1, 3);
-        pupil.Damage = pupil.Tags["health"] - 4;
+        pupil.Damage = pupil.MaxHealth - 4;
         // A paid duel gives the opponent priority, so their thorns resolve first.
         Play(game, "G11");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = pupil.Id });
@@ -285,7 +285,7 @@ public static partial class EffectsTests
         var guard = Place(game, "G06", 0, 3);
         Use(game, guard.Id);
         var lady = game.Entities[63];
-        Check(guard.ArmorLeft == 3 && guard.Flags.Contains("taunt") && !lady.Flags.Contains("taunt"),
+        Check(guard.ArmorLeft == 3 && guard.HasTaunt && !lady.HasTaunt,
             "a guarding minion draws fire away from the hero");
         var lines = GameMatch.Predict(game.View(1))!.Attacks;
         Check(lines.Any(a => a is { Seat: 1, Slot: 4, Direction: -1 }), "taunt redirects the sage");
@@ -295,7 +295,7 @@ public static partial class EffectsTests
             "the guard retaliates even when the second attacker kills it");
         game = SkillField("BRIAR");
         lady = game.Entities[63];
-        game.Effects.Strikes(game, [new(66, lady.Id, 3)]);
+        game.Effects.ResolveStrikes([new(66, lady.Id, 3)]);
         Check(lady.Damage == 2 && game.Entities[66].Damage == 2, "the lady retains her own thorns");
 
         game = SkillField("MOON");
@@ -304,24 +304,24 @@ public static partial class EffectsTests
         var pup = game.Entities[(int)spawn["target"]!];
         Check((int)spawn["source"]! == 63 && forecast.Summons.Single().Key == pup.Id &&
             forecast.Summons[pup.Id] is { Slot: 0, Attack: 2, Armor: 1 } && pup.Slot == 0 &&
-            pup.Flags.Contains("feeble") && pup.ArmorLeft == 1, "the summoned wolf immediately has moon armor");
+            pup.IsFeeble && pup.ArmorLeft == 1, "the summoned wolf immediately has moon armor");
         Cast(game, "G17");
         var wolves = game.Entities.Values.Where(e => e.CardId == "PF1_WOLF").ToList();
         Check(wolves.Count == 3 && wolves.All(e => e.ArmorLeft == 1), "the aura also applies to wolves from cards");
         game.Move(63, "fountain");
-        game.Effects.Refresh(game);
+        game.Effects.RefreshStats();
         Check(wolves.All(e => e.ArmorLeft == 0), "moon armor ends when its source leaves");
 
         game = SkillField("MOON");
         Cast(game, "G17");
         Use(game);
         Check(game.Zones["p0:board"].Select(id => game.Entities[id]).Where(e => e.CardId == "PF1_WOLF")
-            .Select(e => e.Tags["atk"]).SequenceEqual([4, 4, 2]), "howl empowers only wolves already present");
+            .Select(e => e.Attack).SequenceEqual([4, 4, 2]), "howl empowers only wolves already present");
         game = SkillField("MOON");
         var wolf = Place(game, "WOLF", 0, 0);
         for (int i = 1; i < 9; i++) if (game.Slots[0][i] == null) Place(game, "G03", 0, i);
         game.EventLog.Clear();
-        Check(!Use(game).Any(e => (string?)e!["name"] == "unit_summoned") && wolf.Tags["atk"] == 4,
+        Check(!Use(game).Any(e => (string?)e!["name"] == "unit_summoned") && wolf.Attack == 4,
             "howl can rally an existing pack on a full board");
     }
 
@@ -332,7 +332,7 @@ public static partial class EffectsTests
         var keeper = game.Entities[64];
         Check(game.Submit(0, Skill(63, 63)).Reason == "invalid_choice", "swap excludes the caster");
         Use(game, 64);
-        Check(mage.Slot == 8 && keeper.Slot == 4 && mage.ArmorLeft == 1 && keeper.ArmorLeft == 1 && keeper.Tags["atk"] == keeper.Base["atk"] + 2 &&
+        Check(mage.Slot == 8 && keeper.Slot == 4 && mage.ArmorLeft == 1 && keeper.ArmorLeft == 1 && keeper.Attack == keeper.BaseStats.Attack + 2 &&
             !game.Players[0].Shifted, "skill swap protects both units without spending shift");
         Pass(game);
         Step(game, 0, new() { ["t"] = "shift", ["unit"] = 64, ["slot"] = 3 });
@@ -345,9 +345,9 @@ public static partial class EffectsTests
             draws.All(draw => draw!["cardId"] == null && (int)draw["target"]! < 0) &&
             game.FirstPasser == 1 && game.ConsecutivePasses == 0,
             "star skill preserves draw privacy and initiative but breaks the pass streak");
-        game.Effects.Expire(game, "end_of_round");
+        game.Effects.Expire("end_of_round");
         Check(keeper.ArmorLeft == 0, "the movement bonuses expire");
-        game.Effects.Strikes(game, [new(66, 64, 8)]);
+        game.Effects.ResolveStrikes([new(66, 64, 8)]);
         Check(keeper.Slot == null && game.Zones["p0:hand"].Count == hand + 2,
             "even a lethal strike triggers the archivist's passive draw");
     }
@@ -409,11 +409,11 @@ public static partial class EffectsTests
         var armor = Place(game, "G15", 1, 3);
         Check(guardian.ArmorLeft == 1, "enemy enchantment fixture");
         Use(game, 66);
-        Check(guardian.Flags.Contains("silenced") && guardian.ArmorLeft == 0 &&
+        Check(guardian.IsSilenced && guardian.ArmorLeft == 0 &&
             game.Submit(1, Skill(66)).Reason == "silenced", "silence disables active and clears enchantments");
         armor.Damage = 2;
-        game.Effects.Event(game, "combat_began");
-        game.Effects.Event(game, "combat_ended");
+        game.Effects.TriggerEvent("combat_began");
+        game.Effects.TriggerEvent("combat_ended");
         Check(guardian.Damage == 3 && armor.Damage == 2, "condemnation hits a silenced enemy whose passive cannot heal");
         int card = game.Create(1, "PF1_G01", "hand").Id;
         Check((bool)game.Legal(1)["playCard"]!.AsArray().Single(e => (int)e!["card"]! == card)!["legal"]!,
@@ -430,17 +430,17 @@ public static partial class EffectsTests
         var enemy = game.Entities[66];
         Place(game, "G15", 1, 5);
         Use(game, 66);
-        Check(enemy.Flags.Contains("feeble") && enemy.ArmorLeft == 1 && enemy.Damage == 2, "mirror fracture pierces");
-        game.Effects.Event(game, "combat_began");
+        Check(enemy.IsFeeble && enemy.ArmorLeft == 1 && enemy.Damage == 2, "mirror fracture pierces");
+        game.Effects.TriggerEvent("combat_began");
         Check(enemy.ArmorLeft == 1 && enemy.Damage == 4, "shatter follows the mark before combat and pierces armor");
         game = SkillField("MIRROR");
         var row = new[] { Place(game, "G05", 1, 3), game.Entities[66], Place(game, "G05", 1, 5) };
         Play(game, "B13");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
-        Check(game.Priority == 0 && row.All(unit => unit.Flags.Contains("feeble")) &&
-            !game.Entities[67].Flags.Contains("feeble"), "prism marks exactly three lanes and retains priority");
-        game.Effects.Expire(game, "end_of_round");
-        Check(row.All(unit => !unit.Flags.Contains("feeble")), "all three prism marks expire together");
+        Check(game.Priority == 0 && row.All(unit => unit.IsFeeble) &&
+            !game.Entities[67].IsFeeble, "prism marks exactly three lanes and retains priority");
+        game.Effects.Expire("end_of_round");
+        Check(row.All(unit => !unit.IsFeeble), "all three prism marks expire together");
     }
 
     private static void FrostAndRevival()
@@ -449,30 +449,30 @@ public static partial class EffectsTests
         Play(game, "B25");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
         Use(game, 66);
-        Check(game.Entities[66].Flags.Contains("stunned") && game.Entities[66].Damage == 5 &&
+        Check(game.Entities[66].IsStunned && game.Entities[66].Damage == 5 &&
             game.Entities[63].ArmorLeft == 2 && game.Players[0].Crystals == 1,
             "quick frost deals one and sets up four more damage without applying stun or granting frost armor twice");
         game = SkillField("FROST");
         var frost = game.Entities[63];
         var foe = game.Entities[66];
         Use(game, 66);
-        Check(foe.Flags.Contains("stunned") && frost.ArmorLeft == 2 && game.Submit(1, Skill(66)).Reason == "stunned",
+        Check(foe.IsStunned && frost.ArmorLeft == 2 && game.Submit(1, Skill(66)).Reason == "stunned",
             "ice armor and active lock");
         Place(game, "G03", 1, 3);
         Cast(game, "B24", 66);
         Check(frost.ArmorLeft == 3, "only newly stunned enemies trigger armor, including from cards");
         Pass(game);
         Pass(game);
-        Check(!foe.Flags.Contains("stunned") && frost.ArmorLeft == 1 && !frost.SkillUsed, "new round resets usage and armor");
+        Check(!foe.IsStunned && frost.ArmorLeft == 1 && !frost.SkillUsed, "new round resets usage and armor");
         for (int i = 0; i < 2; ++i) Step(game, i, MatchBot.Fallback(game.View(i), game.Legal(i)));
         Check(game.Priority == 1, "passer now has priority");
         var silence = game.Create(1, "PF1_B03", "graveyard");
-        game.Effects.Play(game, silence.Id);
-        game.Effects.Respond(game, 63);
+        game.Effects.Play(silence.Id);
+        game.Effects.Respond(63);
         Pass(game);
         Check(game.Submit(0, Skill(63, 66)).Reason == "silenced", "silence persists until death");
-        frost.Damage = frost.Tags["health"];
-        game.Deaths();
+        frost.Damage = frost.MaxHealth;
+        game.ResolveDeaths();
         Check(game.Submit(0, Skill(63, 66)).Reason == "wrong_zone", "the fountain cannot cast");
         while (game.Round < 4 && game.Winner == null)
         {
@@ -492,7 +492,7 @@ public static partial class EffectsTests
         if (game.Priority == 1) Pass(game);
         var target = game.Zones["p1:board"].First();
         Use(game, target);
-        Check(frost.Slot != null && !frost.Flags.Contains("silenced") && frost.ArmorLeft == 2 && frost.SkillUsed,
+        Check(frost.Slot != null && !frost.IsSilenced && frost.ArmorLeft == 2 && frost.SkillUsed,
             "both skills work again after redeployment");
     }
 
@@ -502,8 +502,8 @@ public static partial class EffectsTests
         var star = game.Entities[63];
         Use(game);
         Check(star.SkillCooldown == 3 && star.SkillUsed, "long cooldown begins immediately");
-        star.Damage = star.Tags["health"];
-        game.Deaths();
+        star.Damage = star.MaxHealth;
+        game.ResolveDeaths();
         while (game.Round < 3 || game.Phase == "deploy")
         {
             int seat = MatchBot.Actor(game);
@@ -539,15 +539,15 @@ public static partial class EffectsTests
         Play(game, "B18");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
         Use(game, "right");
-        Check(game.Entities[63].Tags["direction"] == 1 && game.Entities[63].Tags["atk"] == 6,
+        Check(game.Entities[63].Direction == 1 && game.Entities[63].Attack == 6,
             "a second order changes direction without stacking it");
 
         foreach (string flag in new[] { "silenced", "stunned" })
         {
             game = SkillField("DUEL");
             Use(game, Place(game, "G03", 0, 3).Id);
-            game.Entities[63].BaseFlags.Add(flag);
-            game.Effects.Refresh(game);
+            game.Entities[63].BaseFlags.Add(UnitFlags.Parse(flag));
+            game.Effects.RefreshStats();
             Cast(game, "B18", 63);
             Check(game.Entities[63].SkillCooldown == 0 && game.Submit(0, Skill(63)).Reason == flag,
                 $"refresh does not remove {flag}");
@@ -588,26 +588,26 @@ public static partial class EffectsTests
         var view = game.View(0);
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = swap.Id });
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
-        Check(game.Entities[63].Tags["atk"] == 4,
+        Check(game.Entities[63].Attack == 4,
             "neither paying nor choosing a first target triggers embers");
         var planned = GameMatch.Predict(view, swap.Id, choice: 64, firstTarget: 63)!;
         var pending = GameMatch.Predict(game.View(0), choice: 64)!;
         var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 64 });
-        Check(game.Entities[63].Tags["atk"] == 5 && game.Entities[63].Slot == 8 &&
+        Check(game.Entities[63].Attack == 5 && game.Entities[63].Slot == 8 &&
             events.Count(e => (string?)e!["name"] == "skill_triggered" && (int?)e["source"] == 63) == 1 &&
             planned.BeforeCombat.Count(e => (string?)e["name"] == "buffed" && (int?)e["target"] == 63 && (int?)e["source"] == 63) == 1 &&
             planned.Attacks.SequenceEqual(pending.Attacks), "one trigger after the swap, from the new position");
         Play(game, "B15");
-        Check(game.Entities[63].Tags["atk"] == 5, "a branch is not a completed spell");
+        Check(game.Entities[63].Attack == 5, "a branch is not a completed spell");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = "wave" });
-        Check(game.Entities[63].Tags["atk"] == 6, "a completed branch triggers exactly once");
-        game.Effects.Play(game, game.Create(1, "PF1_B02", "graveyard").Id);
+        Check(game.Entities[63].Attack == 6, "a completed branch triggers exactly once");
+        game.Effects.Play(game.Create(1, "PF1_B02", "graveyard").Id);
         Place(game, "R01", 0, 0);
-        Check(game.Entities[63].Tags["atk"] == 6, "enemy spells and friendly minions never trigger embers");
-        game.Entities[63].BaseFlags.Add("silenced");
-        game.Effects.Refresh(game);
+        Check(game.Entities[63].Attack == 6, "enemy spells and friendly minions never trigger embers");
+        game.Entities[63].BaseFlags.Add(UnitFlag.Silenced);
+        game.Effects.RefreshStats();
         Cast(game, "B02");
-        Check(game.Entities[63].Tags["atk"] == 6, "silence disables embers");
+        Check(game.Entities[63].Attack == 6, "silence disables embers");
         game = SkillField("SUN", "FALCON");
         game.Move(66, "board", 2);
         var weak = Place(game, "G01", 1, 5);
@@ -617,7 +617,7 @@ public static partial class EffectsTests
         var batch = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = weak.Id });
         Check((int)batch.Single(e => (string?)e!["name"] == "unit_moved")!["toSlot"]! == 4 &&
             prediction.Fallen.Contains(weak.Id) && weak.Slot == 4 && weak.Damage == 1 && game.Priority == 0 &&
-            game.Entities[63].Tags["atk"] == 5,
+            game.Entities[63].Attack == 5,
             "the wind sets up an empowered combat strike, leaving the defender alive until combat");
     }
 

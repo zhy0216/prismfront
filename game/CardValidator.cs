@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
-/// <summary>Checks the PF1 subset supported by Effects, including the scope of selector bindings.</summary>
+/// <summary>Checks the PF1 subset supported by EffectExecutor, including the scope of selector bindings.</summary>
 internal sealed partial class CardValidator(JsonObject cards, JsonObject enchantments)
 {
     [Flags]

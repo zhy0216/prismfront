@@ -20,11 +20,11 @@ public static partial class EffectsTests
         Cast(game, "R17", hero.Id);
         Cast(game, "G18");
         var sprout = game.Entities[game.Slots[0][0]!.Value];
-        Check(hero.Tags["atk"] == hero.Base["atk"] + 2 && hero.Tags["health"] == hero.Base["health"] + 1 &&
-            ally.Tags["atk"] == ally.Base["atk"] && ally.Tags["health"] == ally.Base["health"] + 1 &&
-            sprout.CardId == "PF1_BUD" && sprout.Tags["health"] == 3, "drum grows the hero, boughs grow even the new sprout");
-        game.Effects.Expire(game, "end_of_round");
-        Check(hero.Tags["atk"] == hero.Base["atk"] + 2 && sprout.Tags["health"] == 3, "both investments persist");
+        Check(hero.Attack == hero.BaseStats.Attack + 2 && hero.MaxHealth == hero.BaseStats.Health + 1 &&
+            ally.Attack == ally.BaseStats.Attack && ally.MaxHealth == ally.BaseStats.Health + 1 &&
+            sprout.CardId == "PF1_BUD" && sprout.MaxHealth == 3, "drum grows the hero, boughs grow even the new sprout");
+        game.Effects.Expire("end_of_round");
+        Check(hero.Attack == hero.BaseStats.Attack + 2 && sprout.MaxHealth == 3, "both investments persist");
         game.Move(sprout.Id, "graveyard");
 
         var enemy = Place(game, "G04", 1, 6);
@@ -49,7 +49,7 @@ public static partial class EffectsTests
         var leader = Place(game, "HERO_GREEN", 1, 2);
         Place(game, "R21", 0, 1);
         Place(game, "R21", 0, 2);
-        game.Effects.Event(game, "combat_began");
+        game.Effects.TriggerEvent("combat_began");
         Check(enemy.Damage == 3 && leader.Damage == 0, "pre-combat bombardment hits only minions");
         var hunter = Place(game, "G19", 0, 3);
         var hand = game.Zones["p0:hand"];
@@ -69,7 +69,7 @@ public static partial class EffectsTests
         Cast(game, "R11", khan.Id, minion.Id);
         Check(minion.Slot == null && nexus.Damage == 2, "an adjacent hero also gets siege on a lethal duel");
         Cast(game, "R22", khan.Id);
-        Check(khan.Tags["atk"] == khan.Base["atk"] + 2 && nexus.Damage == 3, "banner and battle growth stack");
+        Check(khan.Attack == khan.BaseStats.Attack + 2 && nexus.Damage == 3, "banner and battle growth stack");
         game.Move(khan.Id, "board", 7);
         var far = Place(game, "G02", 1, 7);
         Cast(game, "R09", khan.Id, far.Id);
@@ -85,7 +85,7 @@ public static partial class EffectsTests
         var left = Place(game, "G02", 1, 2);
         var right = Place(game, "G02", 1, 4);
         game.ResolveRound();
-        Check(guard.Damage == left.Tags["atk"] + right.Tags["atk"] - 3 && guard.ArmorLeft == 0
+        Check(guard.Damage == left.Attack + right.Attack - 3 && guard.ArmorLeft == 0
             && left.Damage == 1 && right.Damage == 1, "armor absorbs once, taunt retaliates against each attacker");
 
         game = new GameMatch();
@@ -95,8 +95,8 @@ public static partial class EffectsTests
         int before = hand.Count;
         Cast(game, "B18", kite.Id);
         Check(hand.Count == before + 1 && kite.ArmorLeft == 3, "both sources of armor stack");
-        game.Effects.Expire(game, "end_of_round");
-        Check(kite.ArmorLeft == 1 && kite.Flags.Contains("taunt"), "only the vines persist");
+        game.Effects.Expire("end_of_round");
+        Check(kite.ArmorLeft == 1 && kite.HasTaunt, "only the vines persist");
         for (int slot = 1; slot <= 3; slot++) Place(game, "G01", 1, slot);
         game.ResolveRound();
         Check(kite.Slot == null && hand.Count == before + 4, "a lethal volley still draws once per strike");
@@ -106,23 +106,23 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var spell = game.Create(0, "PF1_G25", "graveyard");
-        Check(!game.Effects.HasTargets(game, spell.Id), "global growth needs a friendly unit");
+        Check(!game.Effects.HasTargets(spell.Id), "global growth needs a friendly unit");
         var sower = Place(game, "G24", 0, 1);
         var doe = Place(game, "G23", 0, 2);
         var far = Place(game, "G01", 0, 4);
         sower.Damage = 2;
         far.Damage = 1;
-        Check(game.Effects.HasTargets(game, spell.Id), "the occupied row is a legal group target");
-        game.Effects.Play(game, spell.Id);
+        Check(game.Effects.HasTargets(spell.Id), "the occupied row is a legal group target");
+        game.Effects.Play(spell.Id);
         Check(game.PendingInput == null, "global growth needs no individual selection");
         var forecast = GameMatch.Predict(game.View(0))!;
-        int total = sower.Tags["atk"] + doe.Tags["atk"] + far.Tags["atk"];
+        int total = sower.Attack + doe.Attack + far.Attack;
         Check(forecast.Summons.Count == 0 && forecast.BaseDamage[1] == total, "no premature sprout attack");
         game.ResolveRound();
         var bud = game.Entities[game.Slots[0][0]!.Value];
-        Check(bud.CardId == "PF1_BUD" && bud.Tags["atk"] == 1 && bud.Tags["health"] == 2
+        Check(bud.CardId == "PF1_BUD" && bud.Attack == 1 && bud.MaxHealth == 2
             && game.Entities[game.Players[1].BaseId].Damage == total, "the new sprout misses combat and earlier buffs");
-        Check(sower.Damage == 0 && far.Damage == 1 && far.Tags["atk"] == far.Base["atk"] + 1 && far.Tags["health"] == far.Base["health"] + 1,
+        Check(sower.Damage == 0 && far.Damage == 1 && far.Attack == far.BaseStats.Attack + 1 && far.MaxHealth == far.BaseStats.Health + 1,
             "adjacent healing and persistent global growth");
         game.ResolveRound();
         Check(game.Entities[game.Players[1].BaseId].Damage == 2 * total + 1 && game.Slots[0][3] != null,
@@ -135,12 +135,12 @@ public static partial class EffectsTests
         Place(game, "HERO_VOID", 0, 8);
         var guards = Enumerable.Range(1, 5).Select(slot => Place(game, "G20", 1, slot)).ToArray();
         Place(game, "B19", 0, 1);
-        Check(guards[0].Flags.Contains("silenced") && !guards[0].Flags.Contains("taunt"), "strip opposing taunt");
+        Check(guards[0].IsSilenced && !guards[0].HasTaunt, "strip opposing taunt");
         var friendly = Place(game, "G20", 0, 2);
-        friendly.BaseFlags.Add("silenced");
-        game.Effects.Refresh(game);
+        friendly.BaseFlags.Add(UnitFlag.Silenced);
+        game.Effects.RefreshStats();
         Cast(game, "B21", guards[2].Id);
-        Check(guards.Skip(1).Take(3).All(g => g.Flags.Contains("silenced")) && guards[4].Flags.Contains("taunt"),
+        Check(guards.Skip(1).Take(3).All(g => g.IsSilenced) && guards[4].HasTaunt,
             "silence covers only the target and its two neighbors");
         var wipe = game.Create(0, "PF1_B20", "hand");
         var options = GameMatch.SpellPrompt(game.View(0), wipe.Id)!;
@@ -150,7 +150,7 @@ public static partial class EffectsTests
         var preview = GameMatch.Predict(game.View(0), wipe.Id)!;
         Cast(game, "B20");
         Check(guards.Take(4).All(g => g.Slot == null && preview.Fallen.Contains(g.Id)) &&
-            guards[4].Slot != null && friendly.Slot != null && !game.Effects.HasTargets(game, wipe.Id),
+            guards[4].Slot != null && friendly.Slot != null && !game.Effects.HasTargets(wipe.Id),
             "selective wipe spares allies and unsilenced enemies and needs a legal target");
     }
 
@@ -163,9 +163,9 @@ public static partial class EffectsTests
         Place(game, "B23", 0, 2);
         Place(game, "B23", 0, 5);
         Cast(game, "B24", line[2].Id);
-        Check(line.Take(4).All(e => e.Flags.Contains("stunned")) && !line[4].Flags.Contains("stunned"),
+        Check(line.Take(4).All(e => e.IsStunned) && !line[4].IsStunned,
             "entry frost and the three-slot spell combine");
-        game.Effects.Event(game, "combat_began");
+        game.Effects.TriggerEvent("combat_began");
         Check(line[1].Damage == 4 && line[4].Damage == 0, "the warden needs a stunned enemy");
         Cast(game, "R25", line[4].Id);
         Check(line[4].Damage == 3 && nexus.Damage == 0, "the first hit cannot prime its own bonus");
@@ -177,13 +177,13 @@ public static partial class EffectsTests
         Check(small.Slot == null && nexus.Damage == 4, "frostfire bonus survives a lethal first hit");
         Cast(game, "R25", line[1].Id);
         Check(line[1].Slot == null && nexus.Damage == 6, "wound plus stun grants just one bonus, even on lethal");
-        game.Effects.Expire(game, "end_of_combat");
-        Check(line.All(e => !e.Flags.Contains("stunned")), "frost wears off after combat");
+        game.Effects.Expire("end_of_combat");
+        Check(line.All(e => !e.IsStunned), "frost wears off after combat");
         var oracle = Place(game, "HERO_SUN", 0, 7);
         Place(game, "R23", 0, 6);
-        Check(nexus.Damage == 6 && oracle.Tags["atk"] == oracle.Base["atk"] + 1, "raven grows an adjacent hero");
+        Check(nexus.Damage == 6 && oracle.Attack == oracle.BaseStats.Attack + 1, "raven grows an adjacent hero");
         Place(game, "R24", 0, 8);
-        nexus.Damage = nexus.Tags["health"] - 1;
+        nexus.Damage = nexus.MaxHealth - 1;
         var forecast = GameMatch.Predict(game.View(0))!;
         game.ResolveRound();
         Check(game.Winner is 0 && forecast.BaseDamage[1] == 1 && forecast.Attacks.Count == 0,

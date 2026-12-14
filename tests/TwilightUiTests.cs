@@ -56,8 +56,8 @@ public partial class Front
         Place(0, "HERO_FROST", 4);
         Place(0, "R23", 6);
         Place(0, "HERO_SUN", 8);
-        game.Effects.Refresh(game);
-        game.Effects.Play(game, guard.Id);
+        game.Effects.RefreshStats();
+        game.Effects.Play(guard.Id);
     }
 
     private IEnumerable<int> ExerciseTwilight()

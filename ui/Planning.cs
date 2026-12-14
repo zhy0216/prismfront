@@ -74,10 +74,10 @@ public partial class Front
         if (allies && enemies) return "选择一名单位";
         if (source.Id == "PF1_HERO_SPRING") return "选择受伤友军";
         if (source.Id == "PF1_HERO_RED") return "选择正面有敌军的英雄";
-        var script = GameMatch.Cards.GetProperty(source.Id).GetProperty("script");
-        if (source.Hero) script = script.GetProperty("active");
-        if (allies && script.TryGetProperty("target", out var domain) && domain.TryGetProperty("kind", out var kind))
-            return kind.ValueEquals("hero") ? "选择一名友方英雄" : "选择一名友方随从";
+        var definition = GameMatch.Definitions[source.Id];
+        var play = source.Hero ? definition.Active!.Play : definition.Play;
+        if (allies && play.Target is Selector.Filter { Kind: { } kind })
+            return kind == "hero" ? "选择一名友方英雄" : "选择一名友方随从";
         return allies ? "选择一名友军" : "选择一名敌军";
     }
 
@@ -296,19 +296,16 @@ public partial class Front
 
     private static string BuffLabel(string key)
     {
-        var ench = GameMatch.Enchantments.GetProperty(key);
-        if (ench.TryGetProperty("flags", out var flags))
-        {
-            if (flags.EnumerateArray().Any(f => f.ValueEquals("feeble"))) return "羸弱";
-            if (flags.EnumerateArray().Any(f => f.ValueEquals("taunt")))
-                return ench.TryGetProperty("mods", out var stats) ? $"嘲讽 +{stats.GetProperty("armor")}甲" : "嘲讽";
-        }
-        if (!ench.TryGetProperty("mods", out var mods)) return "圣盾";
-        if (mods.TryGetProperty("direction", out var direction)) return direction.GetInt32() < 0 ? "左斜攻" : "右斜攻";
-        if (mods.TryGetProperty("armor", out var armor))
-            return mods.TryGetProperty("atk", out var attack) ? $"+{attack}攻 +{armor}甲" : $"+{armor} 护甲";
-        if (!mods.TryGetProperty("atk", out var atk)) return $"+{mods.GetProperty("health")} 上限";
-        return mods.TryGetProperty("health", out var hp) ? $"+{atk}/+{hp}" : $"+{atk} 攻击";
+        var enchantment = GameMatch.EnchantmentDefinitions[key];
+        var flags = enchantment.Bonus.Flags;
+        var stats = enchantment.Bonus.Stats;
+        if (flags.Contains(UnitFlag.Feeble)) return "羸弱";
+        if (flags.Contains(UnitFlag.Taunt)) return stats.Armor > 0 ? $"嘲讽 +{stats.Armor}甲" : "嘲讽";
+        if (flags.Contains(UnitFlag.DivineShield)) return "圣盾";
+        if (enchantment.SetsDirection) return stats.Direction < 0 ? "左斜攻" : "右斜攻";
+        if (stats.Armor > 0)
+            return stats.Attack != 0 ? $"+{stats.Attack}攻 +{stats.Armor}甲" : $"+{stats.Armor} 护甲";
+        if (stats.Attack == 0) return $"+{stats.Health} 上限";
+        return stats.Health != 0 ? $"+{stats.Attack}/+{stats.Health}" : $"+{stats.Attack} 攻击";
     }
-
 }

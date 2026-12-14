@@ -12,14 +12,8 @@ internal sealed record CardSupport(string Faction)
     public Color Tint => Card.FactionTint(Faction);
     public string Rule => $"{Label}  ·  己方有{ColorName}色英雄在场时，额外效果生效。";
 
-    public static CardSupport? Read(JsonElement script)
-    {
-        if (script.TryGetProperty("play", out var play))
-            foreach (var action in play.EnumerateArray())
-                if (action.GetProperty("op").ValueEquals("act.support"))
-                    return new(action.GetProperty("color").GetString()!);
-        return null;
-    }
+    public static CardSupport? Read(PlayScript play) =>
+        play.Actions.OfType<EffectAction.Support>().FirstOrDefault() is { } support ? new(support.Color) : null;
 }
 
 internal record Card(string Id, string Name, string English, string Kind, string Faction, int Cost,
@@ -148,33 +142,32 @@ internal sealed class CardLibrary
             for (int i = 0; i < quadrants.Length; i++)
             {
                 var id = "PF1_" + quadrants[i];
-                var card = GameMatch.Cards.GetProperty(id);
-                var data = card.GetProperty("data");
+                var definition = GameMatch.Definitions[id];
+                var data = GameMatch.Cards.GetProperty(id).GetProperty("data");
                 var name = data.GetProperty("name");
-                int Stat(string key) => data.TryGetProperty("tags", out var tags) && tags.TryGetProperty(key, out var stat)
-                    ? stat.GetInt32() : 0;
+                var stats = definition.Stats;
                 var crop = new Rect2(new Vector2(i % 2, i / 2) * size, size).Grow(-4);
                 All.Add(id, new(id, name.GetProperty("zh").GetString()!, name.GetProperty("en").GetString()!,
-                    data.GetProperty("kind").GetString()!, data.GetProperty("colors")[0].GetString()!,
-                    data.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,
-                    Stat("atk"), Stat("health"), Stat("armor"), data.GetProperty("collectible").GetBoolean(),
-                    data.TryGetProperty("quick", out var quick) && quick.GetBoolean(),
+                    definition.Kind, definition.Colors[0], definition.Cost ?? 0, stats.Attack, stats.Health, stats.Armor,
+                    data.GetProperty("collectible").GetBoolean(), definition.Quick,
                     data.TryGetProperty("hero", out var owner) ? owner.GetString() : null, text[id], image, crop,
-                    CardSupport.Read(card.GetProperty("script"))));
+                    CardSupport.Read(definition.Play)));
             }
         }
         if (GameMatch.Cards.EnumerateObject().Count() != All.Count) throw new InvalidDataException("卡图数量与卡表不符");
         foreach (var hero in All.Values.Where(c => c.Hero))
         {
-            var data = GameMatch.Cards.GetProperty(hero.Id).GetProperty("data");
+            var card = GameMatch.Cards.GetProperty(hero.Id);
+            var data = card.GetProperty("data");
+            var script = card.GetProperty("script");
             var pool = GameMatch.ExclusiveCards(hero.Id).Select(Get).ToArray();
             var tokens = pool.Append(hero).SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
                     .GetProperty("script").Deserialize<JsonObject>()))
                 .Where(n => (string?)n["op"] == "act.summon").Select(n => Get((string)n["card"]!)).Distinct().ToArray();
             Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!,
                 Get(data.GetProperty("partner").GetString()!), data.GetProperty("combo").GetString()!, pool, tokens,
-                HeroSkill.Read(GameMatch.Cards.GetProperty(hero.Id).GetProperty("script").GetProperty("passive")),
-                HeroSkill.Read(GameMatch.ActiveSkills[hero.Id])));
+                HeroSkill.Read(script.GetProperty("passive")),
+                HeroSkill.Read(script.GetProperty("active"))));
         }
     }
 

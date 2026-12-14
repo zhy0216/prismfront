@@ -51,7 +51,7 @@ internal static class BotTests
 
         game = Position("R22", "G04");
         int enemyBase = game.Players[1].BaseId;
-        game.Entities[enemyBase].Damage = game.Entities[enemyBase].Tags["health"] - 1;
+        game.Entities[enemyBase].Damage = game.Entities[enemyBase].MaxHealth - 1;
         var cast = Choose(game);
         Check((string?)cast["t"] == "play_card" && game.Submit(0, cast).Ok && game.PendingInput != null,
             "prefer immediate lethal");
@@ -61,7 +61,7 @@ internal static class BotTests
         int guard = game.Slots[0][1]!.Value;
         game.Move(game.Slots[1][1]!.Value, "board", 2);
         var home = game.Entities[game.Players[0].BaseId];
-        home.Damage = home.Tags["health"] - 2;
+        home.Damage = home.MaxHealth - 2;
         var move = Choose(game);
         Check((string?)move["t"] == "shift" && (int)move["unit"]! == guard && (int)move["slot"]! == 2
             && game.Submit(0, move).Ok, "shift to block lethal without hand cards");
@@ -81,8 +81,8 @@ internal static class BotTests
         int attacker = game.Slots[0][0]!.Value;
         int enemy = game.Slots[1][0]!.Value;
         game.Move(67, "fountain");
-        game.Entities[enemy].BaseFlags.Add("stunned");
-        game.Effects.Refresh(game);
+        game.Entities[enemy].BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
         var duel = game.Zones["p0:hand"].Single();
         Check(game.Submit(0, new() { ["t"] = "play_card", ["card"] = duel, ["slot"] = 0 }).Ok, "duel");
         Check((int)Choose(game)["chosen"]! == attacker && game.Submit(0, Choose(game)).Ok, "duel attacker");
@@ -126,7 +126,7 @@ internal static class BotTests
             (string?)Choose(game)["t"] == "play_card", "refill for a newly affordable removal spell");
 
         game = Position("B15");
-        foreach (int id in game.Zones["p1:board"]) game.Entities[id].Damage = game.Entities[id].Tags["health"] - 2;
+        foreach (int id in game.Zones["p1:board"]) game.Entities[id].Damage = game.Entities[id].MaxHealth - 2;
         game.Entities[63].SkillCooldown = 1;
         game.Move(65, "board", 4);
         Check(game.Submit(0, Choose(game)).Ok && (string?)game.PendingInput?["kind"] == "choose_one" &&
@@ -143,7 +143,7 @@ internal static class BotTests
         var priest = game.Entities[64];
         priest.SkillCooldown = 1;
         var nexus = game.Entities[game.Players[1].BaseId];
-        nexus.Damage = nexus.Tags["health"] - 2;
+        nexus.Damage = nexus.MaxHealth - 2;
         game.Players[0].Crystals = 4;
         Check(game.Submit(0, Choose(game)).Ok && game.PendingInput != null &&
             (int)Choose(game)["chosen"]! == priest.Id && game.Submit(0, Choose(game)).Ok &&
@@ -158,7 +158,7 @@ internal static class BotTests
             Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy convergence lineup");
         game.Entities[63].SkillCooldown = game.Entities[64].SkillCooldown = 1;
         nexus = game.Entities[game.Players[1].BaseId];
-        nexus.Damage = nexus.Tags["health"] - 2;
+        nexus.Damage = nexus.MaxHealth - 2;
         var convergence = Choose(game);
         Check((string?)convergence["t"] == "play_card" && game.Submit(0, convergence).Ok &&
             game.Entities[63].SkillCooldown == 0 && game.Entities[64].SkillCooldown == 0 && game.Priority == 0 &&

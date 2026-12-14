@@ -10,9 +10,8 @@ public partial class Front
     {
         var card = Face(id);
         if (!card.Spell) return null;
-        var script = GameMatch.Cards.GetProperty(card.Id).GetProperty("script");
-        bool targeted = script.TryGetProperty("target", out _);
-        if (!targeted && !script.TryGetProperty("chooseOne", out _)) return null;
+        var play = GameMatch.Definitions[card.Id].Play;
+        if (play.Target == null && play.Branches.Length == 0) return null;
         return GameMatch.SpellPrompt(View, id);
     }
 
@@ -33,7 +32,7 @@ public partial class Front
         if (first == null)
         {
             var trial = GameMatch.Trial(View, _selected, 0)!;
-            trial.Effects.Respond(trial, choice);
+            trial.Effects.Respond(choice);
             if (trial.PendingInput != null)
             {
                 _cardPrompt = trial.PendingInput;

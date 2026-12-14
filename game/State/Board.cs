@@ -1,0 +1,92 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public sealed partial class GameMatch
+{
+    internal Entity Create(int seat, string key, string zone)
+    {
+        var unit = new Entity(_nextId++, key, seat, $"p{seat}:{zone}", Rules.BaseHp);
+        Entities.Add(unit.Id, unit);
+        Zones[unit.Zone].Add(unit.Id);
+        return unit;
+    }
+
+    internal bool Move(int id, string zone, int slot = -1, int? source = null)
+    {
+        var unit = Entities[id];
+        int seat = unit.Owner;
+        if (zone == "board" && SlotError(seat, slot) != null) return false;
+        int? previous = unit.Slot;
+        if (previous.HasValue) Slots[seat][previous.Value] = null;
+        string destination = $"p{seat}:{zone}";
+        if (unit.Zone != destination)
+        {
+            Zones[unit.Zone].Remove(id);
+            Zones[destination].Add(id);
+            unit.Zone = destination;
+        }
+        unit.Slot = null;
+        if (zone != "board") return true;
+
+        unit.Slot = slot;
+        Slots[seat][slot] = id;
+        if (previous.HasValue)
+        {
+            Moved(unit, previous.Value);
+            return true;
+        }
+        unit.PlayOrder = _nextOrder++;
+        bool hero = unit.IsHero;
+        var entry = new JsonObject
+        {
+            ["name"] = hero ? "hero_deployed" : "unit_summoned",
+            ["player"] = Players[seat].BaseId,
+            ["target"] = id,
+            ["cardId"] = unit.CardId,
+            ["slot"] = slot
+        };
+        if (!hero) entry["source"] = source;
+        if (source != null)
+        {
+            // A token may die and lose its auras before the next visible frame.
+            Effects.RefreshStats();
+            entry["attack"] = unit.Attack;
+            entry["armor"] = unit.ArmorLeft;
+        }
+        EventLog.Add(entry);
+        return true;
+    }
+
+    internal void Moved(Entity unit, int from)
+    {
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "unit_moved", ["target"] = unit.Id, ["fromSlot"] = from, ["toSlot"] = unit.Slot
+        });
+        Effects.TriggerEvent("unit_moved", unit.Id);
+    }
+
+    internal bool Draw(int seat)
+    {
+        // Public planning copies can count potential draws, never see their faces.
+        if (ProjectedDeckCounts != null)
+        {
+            if (ProjectedDeckCounts[seat] == 0) return false;
+            ProjectedDeckCounts[seat]--;
+            return true;
+        }
+        var deck = Zones[$"p{seat}:deck"];
+        if (deck.Count == 0) return false;
+        int id = deck[0];
+        Move(id, "hand");
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "card_drawn",
+            ["player"] = Players[seat].BaseId,
+            ["target"] = id,
+            ["cardId"] = Entities[id].CardId
+        });
+        return true;
+    }
+}

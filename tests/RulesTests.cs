@@ -199,12 +199,12 @@ public static class RulesTests
         int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
         Apply(game, 0, Play(Held("B25")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 0 && game.Entities[66].Flags.Contains("stunned") && game.Entities[66].Damage == 1 &&
-            game.Entities[63].Tags["atk"] == game.Entities[63].Base["atk"] + 1, "quick frost grows the oracle once");
+        Check(game.Priority == 0 && game.Entities[66].IsStunned && game.Entities[66].Damage == 1 &&
+            game.Entities[63].Attack == game.Entities[63].BaseStats.Attack + 1, "quick frost grows the oracle once");
         Apply(game, 0, Play(Held("R25")));
         Apply(game, 0, Respond(66));
         Check(game.Priority == 1 && game.Players[0].Crystals == 0 && game.Entities[66].Damage == 4 &&
-            game.Entities[63].Tags["atk"] == game.Entities[63].Base["atk"] + 2 &&
+            game.Entities[63].Attack == game.Entities[63].BaseStats.Attack + 2 &&
             game.Entities[game.Players[1].BaseId].Damage == 2, "five-crystal frostfire opening");
 
         game = Open("red", 30, "R17", "R06", "R02");
@@ -213,7 +213,7 @@ public static class RulesTests
         Apply(game, 0, Respond(63));
         Pass(game);
         Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 63 });
-        Check(game.Priority == 0 && game.Entities[66].Slot == null && game.Entities[63].Tags["atk"] == 8 &&
+        Check(game.Priority == 0 && game.Entities[66].Slot == null && game.Entities[63].Attack == 8 &&
             game.Players[0].Crystals == 0, "red opens with a permanent buff and a hero strike");
 
         game = Open("green", 35, "G06", "G25", "G21");
@@ -223,17 +223,17 @@ public static class RulesTests
         Apply(game, 0, Play(guard, 1));
         Pass(game);
         Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 64, ["chosen"] = guard });
-        Check(game.Entities[guard].ArmorLeft == 3 && game.Entities[guard].Flags.Contains("taunt") &&
-            !game.Entities[64].Flags.Contains("taunt"), "green turns a retaliating minion into the defender");
+        Check(game.Entities[guard].ArmorLeft == 3 && game.Entities[guard].HasTaunt &&
+            !game.Entities[64].HasTaunt, "green turns a retaliating minion into the defender");
         Pass(game);
         Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 63 });
-        Check(game.Players[0].Crystals == 0 && game.Entities[guard].Tags["health"] == 5 &&
-            game.Entities[guard].Tags["atk"] == 3, "the adjacent sage grows the defender with the last crystal");
+        Check(game.Players[0].Crystals == 0 && game.Entities[guard].MaxHealth == 5 &&
+            game.Entities[guard].Attack == 3, "the adjacent sage grows the defender with the last crystal");
         Pass(game);
         var battle = Pass(game);
         Check(battle.Count(e => (string?)e!["name"] == "struck" && (int?)e["target"] == guard) == 2 &&
             game.Entities[guard].Slot == 1 && game.Entities[guard].Damage == 1 &&
-            game.Entities[guard].Tags["atk"] == 3 && !game.Entities[guard].Flags.Contains("taunt"),
+            game.Entities[guard].Attack == 3 && !game.Entities[guard].HasTaunt,
             "the guard draws both attacks, heals after combat and keeps its permanent growth");
 
         game = Open("blue", 34, "B25", "B10", "B09");
@@ -264,8 +264,8 @@ public static class RulesTests
         Check(game.Entities[65].ArmorLeft == 1, "falcon deploys with printed armor");
         Apply(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 5));
         Pass(game);
-        game.Entities[65].Damage = game.Entities[65].Tags["health"];
-        game.Deaths();
+        game.Entities[65].Damage = game.Entities[65].MaxHealth;
+        game.ResolveDeaths();
         Reject(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 4), "color_locked");
     }
 
@@ -281,7 +281,7 @@ public static class RulesTests
             Check((int)id! < 0 && view["entities"]![id!.ToString()]!["cardId"] == null, "opaque hand tokens");
         view["slots"]![0]![0] = 42;
         view["rules"]!["baseHp"] = 1;
-        Check(game.Slots[0][0] == null && (int)game.Rules["baseHp"]! == 36, "projection detached");
+        Check(game.Slots[0][0] == null && game.Rules.BaseHp == 36, "projection detached");
 
         Start(game);
         Pass(game);
@@ -353,20 +353,20 @@ public static class RulesTests
         game.Players[0].Crystals = 1;
         Pass(game);
         var ally = game.Entities[67];
-        ally.BaseFlags.Add("stunned");
-        game.Effects.Refresh(game);
+        ally.BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
         Reject(game, 1, Shift(67, 2), "stunned");
         Check(game.Legal(1)["shift"]!.AsArray().Count == 0, "no move if blocked or stunned");
         var recruit = game.Create(1, "PF1_G02", "hand");
         game.Move(recruit.Id, "board", 5);
         game.Move(game.Create(1, "PF1_G09", "hand").Id, "board", 3);
-        game.Effects.Refresh(game);
+        game.Effects.RefreshStats();
         game.EventLog.Clear();
         var legal = game.Legal(1)["shift"]!.AsArray();
         var offer = legal.Single(m => JsonNode.DeepEquals(m, Shift(recruit.Id, 4)))!;
         var events = Apply(game, 1, offer.AsObject());
         Check(events.Count == 2 && (string?)events[1]!["name"] == "unit_moved" &&
-            game.Players[1].Crystals == 4 && recruit.Tags["atk"] == 4 && recruit.Slot == 4 &&
+            game.Players[1].Crystals == 4 && recruit.Attack == 4 && recruit.Slot == 4 &&
             game.Priority == 0 && game.ConsecutivePasses == 0, "shift spends, resets passes and updates aura");
         Apply(game, 0, Shift(64, 2));
         Reject(game, 1, Shift(67, 1), "shift_used");
@@ -425,7 +425,7 @@ public static class RulesTests
         Reject(game, 0, Respond(2), "invalid_choice");
         Apply(game, 0, Respond(66));
         Check(game.Entities[66].Slot == null && game.Entities[63].Damage == 0 && game.Entities[2].Damage == 0 &&
-            game.Players[0].Crystals == 5 - spell.Tags["cost"] && game.Priority == 1,
+            game.Players[0].Crystals == 5 - spell.Cost && game.Priority == 1,
             "two network targets, hero strike without a return hit and single cost payment");
 
         game = new GameMatch();
@@ -464,7 +464,7 @@ public static class RulesTests
         Apply(game, 0, Respond("right"));
         Pass(game);
         Pass(game);
-        Check(game.Entities[2].Damage == unit.Tags["atk"], "diagonal out of bounds hits enemy base");
+        Check(game.Entities[2].Damage == unit.Attack, "diagonal out of bounds hits enemy base");
         Apply(game, 0, new() { ["t"] = "concede" });
         Check(game.Winner is 1 && game.Phase == "over", "concession during deployment");
         Reject(game, 0, new() { ["t"] = "pass" }, "game_over");

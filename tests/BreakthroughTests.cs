@@ -85,16 +85,16 @@ public static partial class EffectsTests
         Cast(game, "R35", guard.Id);
         Check(guard.ArmorLeft == 0 && guard.Damage == 1, "first hit uses the two points of armor");
         game.Move(guard.Id, "board", 4);
-        game.Effects.Refresh(game);
+        game.Effects.RefreshStats();
         Cast(game, "R35", guard.Id);
         Check(guard.Damage == 4 && guard.ArmorLeft == 0, "moving and refreshing never refill armor");
         Place(game, "G15", 1, 3);
-        Check(guard.ArmorLeft == 1 && guard.Tags["armor"] == 3, "new armor granted on top of spent armor");
+        Check(guard.ArmorLeft == 1 && guard.Armor == 3, "new armor granted on top of spent armor");
         var snapshot = game.View(0);
         Check((int)snapshot["entities"]![guard.Id.ToString()]!["armorLeft"]! == 1 &&
             new GameMatch(snapshot).Entities[guard.Id].ArmorLeft == 1, "remaining armor projected exactly");
         Cast(game, "B03", guard.Id);
-        Check(guard.Tags["armor"] == 2 && guard.ArmorLeft == 0 && !guard.Flags.Contains("taunt"),
+        Check(guard.Armor == 2 && guard.ArmorLeft == 0 && !guard.HasTaunt,
             "silence removes effects and grants but keeps spent printed armor");
 
         var tortoise = Place(game, "G13", 1, 5);
@@ -102,31 +102,31 @@ public static partial class EffectsTests
         Cast(game, "B33", tortoise.Id);
         Check(tortoise.ArmorLeft == 3 && tortoise.Damage == 4, "piercing bypasses but does not spend armor");
         Cast(game, "B14", tortoise.Id);
-        Check(tortoise.Slot == null && tortoise.Flags.Contains("stunned") && tortoise.ArmorLeft == 3,
+        Check(tortoise.Slot == null && tortoise.IsStunned && tortoise.ArmorLeft == 3,
             "tidal prison stuns and pierces");
         var ward = Place(game, "G07", 1, 5);
         Place(game, "G15", 1, 6);
         Cast(game, "B14", ward.Id);
-        Check(ward.ArmorLeft == 1 && ward.Damage == 0 && !ward.Flags.Contains("divine_shield")
-            && ward.Flags.Contains("stunned"), "shield intercepts even piercing damage, not the stun");
+        Check(ward.ArmorLeft == 1 && ward.Damage == 0 && !ward.HasDivineShield
+            && ward.IsStunned, "shield intercepts even piercing damage, not the stun");
         Cast(game, "B05", ward.Id);
         Check(ward.Slot == null && ward.ArmorLeft == 1, "destroy ignores armor");
 
         var ally = Place(game, "G07", 0, 2);
         Cast(game, "G16", ally.Id);
         var pierce = game.Create(1, "PF1_B33", "graveyard");
-        game.Effects.Play(game, pierce.Id);
-        game.Effects.Respond(game, ally.Id);
-        Check(ally.ArmorLeft == 3 && ally.Flags.Contains("taunt") && !ally.Flags.Contains("divine_shield"),
+        game.Effects.Play(pierce.Id);
+        game.Effects.Respond(ally.Id);
+        Check(ally.ArmorLeft == 3 && ally.HasTaunt && !ally.HasDivineShield,
             "shield breaks before armor");
         var pup = Place(game, "WOLF", 1, 2);
         Cast(game, "B13", pup.Id);
         var publicBoard = new GameMatch(game.View(0));
-        publicBoard.Effects.Expire(publicBoard, "end_of_round");
-        Check(!publicBoard.Entities[ally.Id].Flags.Contains("taunt") && publicBoard.Entities[pup.Id].Flags.Contains("feeble"),
+        publicBoard.Effects.Expire("end_of_round");
+        Check(!publicBoard.Entities[ally.Id].HasTaunt && publicBoard.Entities[pup.Id].IsFeeble,
             "public copy distinguishes temporary grants from printed flags, even if they overlap");
-        game.Effects.Expire(game, "end_of_round");
-        Check(ally.ArmorLeft == 0 && !ally.Flags.Contains("taunt"), "temporary taunt and armor both expire");
+        game.Effects.Expire("end_of_round");
+        Check(ally.ArmorLeft == 0 && !ally.HasTaunt, "temporary taunt and armor both expire");
     }
 
     private static void QuickRetainsPriority()
@@ -144,14 +144,14 @@ public static partial class EffectsTests
         Check(game.Priority == 0 && Options(game).Contains(enemy) && !Options(game).Contains(game.Slots[0][8]!.Value)
             && game.Submit(0, new() { ["t"] = "pass" }).Reason == "awaiting_input", "targeted quick still requires a choice");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = enemy });
-        Check(game.Entities[enemy].Flags.Contains("feeble") && game.Priority == 0, "quick after a prompt");
+        Check(game.Entities[enemy].IsFeeble && game.Priority == 0, "quick after a prompt");
         Play(game, "R12", 5);
         Check(game.Priority == 0 && game.Players[0].Crystals == 0 && (bool)game.Legal(0)["pass"]!["legal"]!,
             "zero crystals after quick still leaves the player in control");
         Pass(game);
         Check(game.Phase == "actions" && game.Priority == 1, "first new pass does not start combat");
         Pass(game);
-        Check(game.Initiative == 1 && !game.Entities[enemy].Flags.Contains("feeble"), "first passer and temporary feeble");
+        Check(game.Initiative == 1 && !game.Entities[enemy].IsFeeble, "first passer and temporary feeble");
     }
 
     private static void TauntAndOverflow()
@@ -180,7 +180,7 @@ public static partial class EffectsTests
         game = new GameMatch();
         var enemy = Place(game, "G01", 1, 1);
         Place(game, "R14", 0, 1);
-        Check(enemy.Flags.Contains("feeble"), "breach herald marks its opposite");
+        Check(enemy.IsFeeble, "breach herald marks its opposite");
         Cast(game, "B09");
         Check(enemy.Slot == null && game.Entities[2].Damage == 0, "spell overkill never spills");
         var pup = Place(game, "WOLF", 1, 2);
@@ -194,11 +194,11 @@ public static partial class EffectsTests
     {
         var game = Field();
         var unit = Place(game, "R04", 0, 4);
-        game.Effects.Respond(game, "right");
+        game.Effects.Respond("right");
         var left = Place(game, "R13", 1, 3);
         var right = Place(game, "R13", 1, 5);
         int Direction() => GameMatch.Predict(game.View(0))!.Attacks.Single(a => a.Seat == 0 && a.Slot == 4).Direction;
-        Check(Direction() == -1 && unit.Tags["direction"] == 1, "equal taunts prefer left without rewriting aim");
+        Check(Direction() == -1 && unit.Direction == 1, "equal taunts prefer left without rewriting aim");
         var center = Place(game, "R13", 1, 4);
         Check(Direction() == 0, "opposite taunt wins");
         Cast(game, "B03", center.Id);
@@ -220,18 +220,18 @@ public static partial class EffectsTests
         int[] pups = batch.Where(e => (string?)e!["cardId"] == "PF1_WOLF").Select(e => (int)e!["target"]!).ToArray();
         Check(preview.Summons.Keys.SequenceEqual(pups) && pups.Length == 2 &&
             pups.Select(id => game.Entities[id].Slot).SequenceEqual([1, 3]), "sparse public copy predicts exact summon IDs and slots");
-        Check(pups.All(id => preview.Summons[id].Attack == 3 && game.Entities[id].Tags["atk"] == 3 &&
-            game.Entities[id].Flags.Contains("feeble")),
+        Check(pups.All(id => preview.Summons[id].Attack == 3 && game.Entities[id].Attack == 3 &&
+            game.Entities[id].IsFeeble),
             "summoned wolves gain the adjacent aura and printed feeble");
         var hero = game.Entities[63];
         Cast(game, "R16", hero.Id);
-        Check(pups.All(id => game.Entities[id].Tags["atk"] == 3) && hero.Tags["atk"] == hero.Base["atk"] + 3 &&
-            hero.ArmorLeft == hero.Base["armor"] + 2,
+        Check(pups.All(id => game.Entities[id].Attack == 3) && hero.Attack == hero.BaseStats.Attack + 3 &&
+            hero.ArmorLeft == hero.BaseStats.Armor + 2,
             "the anthem rewards a hero and leaves tokens unchanged");
-        game.Effects.Expire(game, "end_of_round");
-        Check(hero.Tags["atk"] == hero.Base["atk"] && hero.ArmorLeft == hero.Base["armor"], "the anthem expires");
+        game.Effects.Expire("end_of_round");
+        Check(hero.Attack == hero.BaseStats.Attack && hero.ArmorLeft == hero.BaseStats.Armor, "the anthem expires");
         Cast(game, "G25");
-        Check(pups.All(id => game.Entities[id].Tags["atk"] == 4) && hero.Tags["atk"] == hero.Base["atk"],
+        Check(pups.All(id => game.Entities[id].Attack == 4) && hero.Attack == hero.BaseStats.Attack,
             "the green group spell grows both tokens and spares the hero");
 
         game = Field(green: true);
@@ -288,7 +288,7 @@ public static partial class EffectsTests
 
         game = Field(first: 1);
         mother = Place(game, "G14", 0, 3);
-        mother.Damage = mother.Tags["health"] - 2;
+        mother.Damage = mother.MaxHealth - 2;
         Place(game, "B12", 1, 3);
         var early = GameMatch.Predict(game.View(0))!;
         Pass(game);

@@ -44,22 +44,26 @@ public sealed partial class GameMatch
                     ["zone"] = e.Zone,
                     ["cardId"] = e.CardId,
                     ["slot"] = e.Slot,
-                    ["tags"] = Json(e.Tags),
+                    ["tags"] = new JsonObject
+                    {
+                        ["atk"] = e.Attack, ["health"] = e.MaxHealth, ["armor"] = e.Armor,
+                        ["direction"] = e.Direction, ["cost"] = e.Cost
+                    },
                     ["damage"] = e.Damage,
                     ["armorLeft"] = e.ArmorLeft,
                     ["respawnAt"] = e.RespawnAt,
-                    ["enchants"] = e.Slot != null && e.Enchantments.Count > 0 ? Json(e.Enchantments.Select(a => a.Ench)) : null,
+                    ["enchants"] = e.Slot != null && e.Enchantments.Count > 0 ? Json(e.Enchantments.Select(a => a.Definition.Id)) : null,
                     // Preserve which flags survive if a temporary grant expires in a planning copy.
-                    ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags),
-                    ["flags"] = Json(e.Flags.ToDictionary(flag => flag, _ => true))
+                    ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags.Select(flag => flag.Name())),
+                    ["flags"] = Json(e.Flags.ToDictionary(flag => flag.Name(), _ => true))
                 };
-                if (HeroColors.ContainsKey(e.CardId))
+                if (e.IsHero)
                 {
                     entities[id.ToString()]!["skillUsed"] = e.SkillUsed;
                     entities[id.ToString()]!["skillCooldown"] = e.SkillCooldown;
                 }
-                if (e.Base["direction"] != e.Tags["direction"])
-                    entities[id.ToString()]!["baseDirection"] = e.Base["direction"];
+                if (e.BaseStats.Direction != e.Direction)
+                    entities[id.ToString()]!["baseDirection"] = e.BaseStats.Direction;
             }
         }
         var input = PendingInput?.DeepClone();
@@ -72,7 +76,7 @@ public sealed partial class GameMatch
         return new()
         {
             ["bundleId"] = BundleId,
-            ["rules"] = Rules.DeepClone(),
+            ["rules"] = Json(Rules),
             ["seq"] = Seq,
             ["round"] = Round,
             ["phase"] = Phase,
@@ -149,12 +153,12 @@ public sealed partial class GameMatch
         foreach (int id in Slots[seat].OfType<int>())
         {
             var hero = Entities[id];
-            if (!ActiveSkills.TryGetValue(hero.CardId, out var skill)) continue;
+            if (hero.Definition?.Active is not { } skill) continue;
             JsonArray? options = null;
             string? reason = gate ?? SkillError(seat, hero, out options);
             skills.Add(new JsonObject
             {
-                ["hero"] = id, ["cost"] = skill.GetProperty("cost").GetInt32(), ["cooldown"] = hero.SkillCooldown,
+                ["hero"] = id, ["cost"] = skill.Cost, ["cooldown"] = hero.SkillCooldown,
                 ["legal"] = reason == null, ["reason"] = reason, ["options"] = options
             });
             if (reason != null) continue;

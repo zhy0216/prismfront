@@ -1,0 +1,95 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public sealed record Strike(int Attacker, int Target, int Amount);
+
+public sealed partial class EffectExecutor
+{
+    private void Attack(Entity attacker, Entity defender, bool duel)
+    {
+        // Take both values before any damage. A lethal opening hit cannot cancel the reply.
+        List<Strike> attacks = [new(attacker.Id, defender.Id, attacker.Attack)];
+        if (duel && defender.CanStrike) attacks.Add(new(defender.Id, attacker.Id, defender.Attack));
+        ResolveStrikes(attacks);
+    }
+
+    public void ResolveStrikes(List<Strike> plan)
+    {
+        var reactions = new List<Reaction>();
+        foreach (var strike in plan)
+        {
+            game.EventLog.Add(new JsonObject
+            {
+                ["name"] = "struck", ["source"] = strike.Attacker,
+                ["target"] = strike.Target, ["amount"] = strike.Amount
+            });
+            // Each strike sees earlier shield breaks, but no unit leaves mid-wave.
+            reactions.AddRange(Triggers("struck", strike));
+            ApplyHit(strike, isStrike: true);
+        }
+        game.ResolveDeaths();
+        // Reactions already earned still fire if their owner died in this wave.
+        foreach (var reaction in reactions)
+        {
+            if (game.Winner != null) break;
+            React(reaction);
+        }
+    }
+
+    private void ApplyHit(Strike hit, bool isStrike = false, bool piercing = false)
+    {
+        var target = game.Entities[hit.Target];
+        if (Intercept(target, hit)) return;
+        int blocked = piercing ? 0 : AbsorbArmor(target, hit);
+        int amount = hit.Amount - blocked;
+
+        // Multiple attackers share the defender's remaining life, even after a lethal hit.
+        int overflow = isStrike && target.IsFeeble
+            ? Math.Max(0, amount - Math.Max(0, target.CurrentHealth)) : 0;
+        game.DealDamage(hit.Attacker, hit.Target, amount - overflow, piercing);
+        if (overflow > 0)
+            game.DealDamage(hit.Attacker, game.Players[target.Owner].BaseId, overflow, overflowFrom: target.Id);
+    }
+
+    private bool Intercept(Entity target, Strike hit)
+    {
+        if (target.IsSilenced || target.Definition == null) return false;
+        foreach (var rule in target.Definition.Intercepts)
+        {
+            var context = new EffectContext(target.Id, Hit: hit, HitSlot: target.Slot);
+            if (!ConditionEvaluator.Matches(game, context, rule.Filter)) continue;
+            game.EventLog.Add(new JsonObject
+            {
+                ["name"] = "shield_broken", ["source"] = hit.Attacker, ["target"] = target.Id
+            });
+            Run(context, rule.Then, deferDeaths: true);
+            return true;
+        }
+        return false;
+    }
+
+    private int AbsorbArmor(Entity target, Strike hit)
+    {
+        int blocked = Math.Min(target.ArmorLeft, hit.Amount);
+        if (blocked <= 0) return 0;
+        target.ArmorSpent += blocked;
+        game.EventLog.Add(new JsonObject
+        {
+            ["name"] = "armor_absorbed", ["source"] = hit.Attacker,
+            ["target"] = target.Id, ["amount"] = blocked
+        });
+        return blocked;
+    }
+
+    private void Heal(int source, Entity unit, int amount)
+    {
+        int healed = Math.Min(unit.Damage, amount);
+        if (healed <= 0) return;
+        unit.Damage -= healed;
+        game.EventLog.Add(new JsonObject
+        {
+            ["name"] = "healed", ["source"] = source, ["target"] = unit.Id, ["amount"] = healed
+        });
+    }
+}

@@ -70,7 +70,7 @@ public partial class Front
             _skillPrompt = new JsonObject
             {
                 ["source"] = id, ["player"] = Seat, ["options"] = choices.DeepClone(),
-                ["kind"] = GameMatch.ActiveSkills[hero.Id].TryGetProperty("chooseOne", out _)
+                ["kind"] = GameMatch.Definitions[hero.Id].Active!.Play.Branches.Length > 0
                     ? "choose_one" : "select_target"
             };
             _hits.Clear();

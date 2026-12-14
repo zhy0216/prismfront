@@ -21,6 +21,8 @@ public sealed partial class GameMatch
     // every existing entity is counted in exactly one zone, including hidden ones.
     internal GameMatch(JsonObject view)
     {
+        Rules = new();
+        Effects = new(this);
         _rng = new(0);
         Round = (int)view["round"]!;
         Initiative = (int)view["initiative"]!;
@@ -45,7 +47,7 @@ public sealed partial class GameMatch
             foreach (var id in view["zones"]![$"p{side}:board"]!.AsArray())
                 CopyVisible(view, (int)id!);
         }
-        Effects.Refresh(this);
+        Effects.RefreshStats();
     }
 
     private Entity CopyVisible(JsonObject view, int id)
@@ -53,7 +55,7 @@ public sealed partial class GameMatch
         var visible = view["entities"]![id.ToString()]!;
         string card = (string)visible["cardId"]!;
         string zone = (string)visible["zone"]!;
-        var unit = new Entity(id, card, (int)visible["owner"]!, zone, Tags(card))
+        var unit = new Entity(id, card, (int)visible["owner"]!, zone, Rules.BaseHp)
         {
             Damage = (int)visible["damage"]!,
             ArmorSpent = (int)visible["tags"]!["armor"]! - (int)visible["armorLeft"]!,
@@ -62,14 +64,17 @@ public sealed partial class GameMatch
             Slot = (int?)visible["slot"],
             PlayOrder = _nextOrder++
         };
-        unit.Base["direction"] = (int?)visible["baseDirection"] ?? (int)visible["tags"]!["direction"]!;
+        int direction = (int?)visible["baseDirection"] ?? (int)visible["tags"]!["direction"]!;
+        unit.BaseStats = unit.BaseStats with { Direction = direction };
+        // Public flags may exclude printed abilities removed by silence.
+        unit.BaseFlags.Clear();
         if (visible["baseFlags"] is JsonArray innate)
-            foreach (var flag in innate) unit.BaseFlags.Add((string)flag!);
+            foreach (var flag in innate) unit.BaseFlags.Add(UnitFlags.Parse((string)flag!));
         else
-            foreach (var flag in visible["flags"]!.AsObject()) unit.BaseFlags.Add(flag.Key);
+            foreach (var flag in visible["flags"]!.AsObject()) unit.BaseFlags.Add(UnitFlags.Parse(flag.Key));
         if (visible["enchants"] is JsonArray enchants)
             foreach (var key in enchants)
-                unit.Enchantments.Add(new((string)key!, id, Enchantments.GetProperty((string)key!).GetProperty("duration").GetString()!));
+                unit.Enchantments.Add(new(EnchantmentDefinitions[(string)key!], id));
         Entities.Add(id, unit);
         Zones[zone].Add(id);
         if (unit.Slot is int slot) Slots[unit.Owner][slot] = id;
@@ -82,7 +87,7 @@ public sealed partial class GameMatch
     {
         var copy = new GameMatch(view);
         var card = copy.CopyVisible(view, id);
-        if (Effects.GroupChoices(copy, id) is { } choices)
+        if (copy.Effects.GroupChoices(id) is { } choices)
             return new() { ["player"] = card.Owner, ["source"] = id, ["kind"] = "group", ["options"] = choices };
         copy.Play(card, 0);
         return copy.PendingInput;
@@ -97,7 +102,7 @@ public sealed partial class GameMatch
         foreach (int id in Zones[$"p{seat}:board"])
         {
             var hero = Entities[id];
-            if (ActiveSkills.TryGetValue(hero.CardId, out var skill) && skill.GetProperty("cost").GetInt32() > before
+            if (hero.Definition?.Active is { } skill && skill.Cost > before
                 && SkillError(seat, hero, out _) == null) return true;
         }
         int slot = Array.IndexOf(Slots[seat], null);
@@ -142,8 +147,8 @@ public sealed partial class GameMatch
         {
             int id = (int)prompt["source"]!;
             if (!copy.Entities.ContainsKey(id)) copy.CopyVisible(view, id);
-            copy.Effects.Play(copy, id);
-            if (prompt["firstTarget"] is { } first) copy.Effects.Respond(copy, first);
+            copy.Effects.Play(id);
+            if (prompt["firstTarget"] is { } first) copy.Effects.Respond(first);
         }
         return copy;
     }
@@ -155,8 +160,8 @@ public sealed partial class GameMatch
     {
         var copy = Trial(view, mover, slot, skill, choice);
         if (copy == null) return null;
-        if (firstTarget != null && copy.PendingInput != null) copy.Effects.Respond(copy, firstTarget);
-        if (choice != null && copy.PendingInput != null) copy.Effects.Respond(copy, choice);
+        if (firstTarget != null && copy.PendingInput != null) copy.Effects.Respond(firstTarget);
+        if (choice != null && copy.PendingInput != null) copy.Effects.Respond(choice);
         if (copy.PendingInput != null) return null;
 
         int? landing = mover == 0 ? null : copy.Entities[mover].Slot;
@@ -186,9 +191,9 @@ public sealed partial class GameMatch
             var source = copy.Entities[hit.Attacker];
             int origin = source.Slot!.Value;
             int? dest = copy.Entities[hit.Target].Slot;
-            lines.Add(new(source.Owner, origin, dest - origin ?? source.Tags["direction"], hit.Amount, dest == null));
+            lines.Add(new(source.Owner, origin, dest - origin ?? source.Direction, hit.Amount, dest == null));
         }
-        if (copy.Winner == null) copy.Effects.Strikes(copy, strikes);
+        if (copy.Winner == null) copy.Effects.ResolveStrikes(strikes);
         foreach (var hit in copy.EventLog.Skip(beforeCombat.Length).OfType<JsonObject>())
             if (hit["overflowFrom"] != null)
             {

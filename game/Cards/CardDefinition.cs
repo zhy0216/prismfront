@@ -1,0 +1,16 @@
+namespace Prismfront;
+
+// Shared by all matches. A card's printed values and scripts never contain
+// choices, cooldowns, damage or other state from an individual match.
+internal sealed record CardDefinition(
+    string Kind, string[] Colors, int? Cost, bool Quick, UnitStats Stats, UnitFlag[] Flags,
+    PlayScript Play, ActiveSkill? Active, Trigger[] Triggers, Aura[] Auras, Interceptor[] Intercepts);
+
+internal sealed record ActiveSkill(int Cost, int Cooldown, bool Quick, PlayScript Play);
+internal sealed record PlayScript(Selector? Target, bool IsGroup, EffectAction[] Actions, Branch[] Branches);
+internal sealed record Branch(string Id, EffectAction[] Actions);
+internal sealed record Trigger(string On, TriggerFilter Filter, EffectAction[] Actions);
+internal sealed record Interceptor(TriggerFilter Filter, EffectAction[] Then);
+internal sealed record Aura(Selector Affects, Modifier Bonus);
+internal sealed record Modifier(UnitStats Stats, UnitFlag[] Flags);
+internal sealed record Enchantment(string Id, string Duration, Modifier Bonus, bool SetsDirection);

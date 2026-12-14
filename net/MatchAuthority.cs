@@ -34,7 +34,7 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
         if (game.Winner != null || _missing.ContainsKey(seat)) return;
         if (_active) _remaining = Math.Max(1, _due - Now);
         _active = false;
-        int seconds = (int)game.Rules["reconnectSeconds"]!;
+        int seconds = game.Rules.ReconnectSeconds;
         _missing[seat] = Now + seconds * 1000;
         Notify(1 - seat, $"对手掉线，等待重连（{seconds} 秒）");
     }
@@ -144,7 +144,7 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
         _due = 0;
         if (Timed)
         {
-            if (_active) _due = Now + (_remaining > 0 ? _remaining : (int)game.Rules["actionSeconds"]! * 1000);
+            if (_active) _due = Now + (_remaining > 0 ? _remaining : game.Rules.ActionSeconds * 1000);
             _remaining = 0;
             SendSnapshot(1, events);
             SendSnapshot(0, events);
