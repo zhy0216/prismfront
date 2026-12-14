@@ -29,9 +29,9 @@ internal record Card(string Id, string Name, string English, string Kind, string
     public string[] Caption { get; } = CaptionRows(Text, Support);
     public string[] HandCaption { get; } = BalanceRows(Text);
 
-    // The narrower hand cards keep the full wording. Balance the two lines
+    // Hand cards and the editor sidebar keep the full wording. Balance two lines
     // without splitting a stat such as +1/+1 or starting with punctuation.
-    private static string[] BalanceRows(string text)
+    internal static string[] BalanceRows(string text)
     {
         static int Width(char c) => char.IsAscii(c) ? 1 : 2;
         int total = text.Sum(Width);
@@ -82,6 +82,7 @@ internal record Card(string Id, string Name, string English, string Kind, string
 
 internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldown)
 {
+    public string[] Caption { get; } = Card.BalanceRows(Text);
     public string Timing => $"冷却 {Cooldown} 轮";
     public static HeroSkill Read(JsonElement skill) => new(skill.GetProperty("name").GetString()!,
         skill.GetProperty("text").GetString()!, skill.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,

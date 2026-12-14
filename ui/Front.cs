@@ -210,6 +210,7 @@ public partial class Front : Control
             if (At(mouse.Position)?.Card != At(_pointer)?.Card) _hoverTime = 0;
             _pointer = mouse.Position;
         }
+        if (_page == Page.DeckEditor && DeckScrollInput(ev)) return;
         if (ev is InputEventMouseMotion && !_drag && _pressed is { Source: > 0 } or { DeckDrag: true }
             && _pointer.DistanceTo(_pressPoint) > 9)
         {

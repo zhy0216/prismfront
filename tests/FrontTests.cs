@@ -103,6 +103,9 @@ public partial class Front
         _GuiInput(new InputEventMouseButton { Position = pos, Pressed = false, ButtonIndex = MouseButton.Left });
     }
 
+    private void ClickBox(Rect2 box, Vector2? dragTo = null) =>
+        Click(box.GetCenter().X, box.GetCenter().Y, dragTo);
+
     private void BeginDrag(Vector2 source, Vector2 to)
     {
         _GuiInput(new InputEventMouseButton { Position = source, Pressed = true, ButtonIndex = MouseButton.Left });
@@ -146,6 +149,46 @@ public partial class Front
         Click(1464, 830);
     }
 
+    private void AdjustRow(int group, int row, int delta) =>
+        Click(1448 + delta * 44, CopyRowBox(group, row).GetCenter().Y);
+
+    private IEnumerable<int> ExerciseDeckPreview()
+    {
+        IEnumerable<string> VisibleCards() => _hits
+            .Where(h => h.Card is { Collectible: true } && DeckRows.HasPoint(h.Box.GetCenter()))
+            .Select(h => h.Card!.Id);
+        void Wheel(MouseButton button) => _GuiInput(new InputEventMouseButton
+            { Position = DeckRows.GetCenter(), ButtonIndex = button, Pressed = true });
+
+        var seen = VisibleCards().ToHashSet();
+        Check(seen.Count == 14 && CopyRowBox(2, 0) == default, "only visible preview rows accept input");
+        _GuiInput(new InputEventMouseMotion { Position = new(1278, HeroGroupBox(2).Position.Y + 22) });
+        yield return 0;
+        Check(DeckHoverCard()?.Id == _roster[2], "hero portrait previews its card even with rows hidden");
+        _GuiInput(new InputEventMouseMotion { Position = new(1278, CopyRowBox(0, 2).GetCenter().Y) });
+        yield return 0;
+        Check(DeckHoverCard() == _library.Heroes[_roster[0]].Cards[2], "row portrait previews the matching card");
+        Capture("deck-hover");
+
+        for (int i = 0; i < GameMatch.KindsPerHero; i++) { Wheel(MouseButton.WheelDown); yield return 0; }
+        seen.UnionWith(VisibleCards());
+        Check(!DeckChanged && CopyRowBox(0, 6) == default && seen.SetEquals(_roster.SelectMany(GameMatch.ExclusiveCards)),
+            "scrolling reaches every exclusive card without changing the deck");
+        var last = _library.Heroes[_roster[2]].Cards[6];
+        _GuiInput(new InputEventMouseMotion { Position = new(1278, CopyRowBox(2, 6).GetCenter().Y) });
+        yield return 0;
+        Check(DeckHoverCard() == last, "hover follows the last visible row");
+        Capture("deck-scrolled");
+        int copies = _composition.Copies(last.Id);
+        AdjustRow(2, 6, -1);
+        yield return 0;
+        Check(_composition.Copies(last.Id) == copies - 1, "decrement the last card after scrolling");
+        AdjustRow(2, 6, 1);
+        yield return 0;
+        for (int i = 0; i < GameMatch.KindsPerHero; i++) { Wheel(MouseButton.WheelUp); yield return 0; }
+        Check(!DeckChanged && CopyRowBox(0, 0) != default, "restore the draft and scroll back to the first card");
+    }
+
     private IEnumerable<int> ExerciseDeckEditor()
     {
         Click(230, 664);
@@ -155,43 +198,42 @@ public partial class Front
         _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(5).GetCenter() });
         yield return 0;
         Capture("deck-editor");
-        Click(1450, HeroGroupBox(0).Position.Y + 17);
-        Click(1450, HeroGroupBox(0).Position.Y + 17);
+        Click(1470, HeroGroupBox(0).Position.Y + 22);
+        Click(1470, HeroGroupBox(0).Position.Y + 22);
         yield return 0;
         Check(_roster.Count == 2, "a rapid click cannot remove the next row");
-        Click(974, 508);
+        ClickBox(EditorAction);
         yield return 0;
         Check(DeckChanged && _roster[2] == "PF1_HERO_RED", "rejoining at the end changes the deployment order");
-        Click(1218, HeroGroupBox(2).Position.Y + 17, HeroGroupBox(0).GetCenter());
+        Click(1278, HeroGroupBox(2).Position.Y + 22, HeroGroupBox(0).GetCenter());
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_BLUE", "PF1_HERO_GREEN"]) &&
             GameMatch.DeckHeroes(_composition.Build()).SequenceEqual(_roster), "drag header to put blue in the opening pair");
         Capture("deck-order");
-        Click(1218, HeroGroupBox(2).Position.Y + 17, HeroGroupBox(1).GetCenter());
+        Click(1278, HeroGroupBox(2).Position.Y + 22, HeroGroupBox(1).GetCenter());
         yield return 0;
         Check(!DeckChanged, "dragging back restores the original deck and copies");
-        Click(1450, HeroGroupBox(2).Position.Y + 17);
+        Click(1470, HeroGroupBox(2).Position.Y + 22);
         yield return 0;
-        Click(1317, 833);
+        Click(1390, 833);
         Check(_roster.Count == 2 && _deckDialog == DeckDialog.None, "incomplete deck cannot be saved");
-        Click(915, 160);
+        Click(1070, 160);
         yield return 0;
-        Click(974, 508);
+        ClickBox(EditorAction);
         yield return 0;
         Check(!DeckChanged, "adding back the same hero restores the draft");
-        Click(220, 160);
+        foreach (int step in ExerciseDeckPreview()) yield return step;
+        Click(470, 160);
         yield return 0;
-        Check(_hits.Count(h => h.Card is { Collectible: true } && h.Box.Position.X > 1100) == 21,
-            "each roster member lists seven exclusive cards");
-        Click(88, 818);
+        Click(EditorCardBox(0).GetCenter().X - 42, 816);
         yield return 0;
         Check(DeckChanged && !_composition.Ready && _composition.Copies("PF1_R01") == 1 &&
             _composition.Total("PF1_HERO_RED") == 9, "remove one copy under the card");
-        Click(1317, 833);
+        Click(1390, 833);
         yield return 0;
         Check(_deckDialog == DeckDialog.None, "incomplete ten-card allocation disables save");
         Capture("deck-short");
-        Click(1489, CopyRowBox(0, 6).GetCenter().Y);
+        AdjustRow(0, 6, 1);
         yield return 0;
         Check(_composition.Ready && _composition.Copies("PF1_R03") == 2 && DeckChanged, "add a second copy from the seventh row");
         Back();
@@ -199,32 +241,32 @@ public partial class Front
         Check(_deckDialog == DeckDialog.Confirm, "changing only copies needs discard confirmation");
         Back();
         yield return 0;
-        Click(132, 646, CopyRowBox(0, 6).GetCenter());
+        ClickBox(EditorCardBox(0), CopyRowBox(0, 6).GetCenter());
         yield return 0;
         Check(!DeckChanged && _composition.Build().SequenceEqual(CurrentDeck.Cards), "undo a count change by dragging");
-        Click(1040, 818);
+        Click(EditorCardBox(6).GetCenter().X + 42, 816);
         yield return 0;
         Check(_pendingCopy?.Id == "PF1_R03" && !DeckChanged, "plus at capacity asks for a card to trade out");
         Capture("deck-swap-choice");
-        Click(974, 508);
+        ClickBox(EditorAction);
         yield return 0;
         Check(_pendingCopy == null && !DeckChanged && _page == Page.DeckEditor, "cancel exchange");
-        Click(1489, CopyRowBox(0, 6).GetCenter().Y);
+        AdjustRow(0, 6, 1);
         yield return 0;
-        Click(132, 646);
+        ClickBox(EditorCardBox(0));
         yield return 0;
         Check(_pendingCopy == null && _composition.Copies("PF1_R01") == 1 && _composition.Copies("PF1_R03") == 2 &&
             _composition.Ready, "exchange one without dragging");
-        Click(176, 818);
+        Click(EditorCardBox(0).GetCenter().X + 42, 816);
         yield return 0;
-        Click(1401, CopyRowBox(0, 6).GetCenter().Y);
+        AdjustRow(0, 6, -1);
         yield return 0;
         Check(!DeckChanged, "undo via row exchange");
-        Click(360, 316);
+        ClickBox(EditorHeroBox(1));
         yield return 0;
         Check(!DeckChanged && _profile.Hero.Id == "PF1_HERO_FALCON", "inspect before replacing");
         Capture("deck-replace");
-        BeginDrag(new(360, 316), HeroGroupBox(1).GetCenter());
+        BeginDrag(EditorHeroBox(1).GetCenter(), HeroGroupBox(1).GetCenter());
         yield return 0;
         Capture("deck-drag-hero");
         Release();
@@ -240,10 +282,10 @@ public partial class Front
         yield return 0;
         Capture("deck-missing-green");
         var beforeInvalid = _composition.Build();
-        Click(972, 646, CopyRowBox(0, 0).GetCenter());
+        ClickBox(EditorCardBox(6), CopyRowBox(0, 0).GetCenter());
         yield return 0;
         Check(beforeInvalid.SequenceEqual(_composition.Build()), "a drop cannot take a card from another hero");
-        BeginDrag(new(972, 646), CopyRowBox(1, 0).GetCenter());
+        BeginDrag(EditorCardBox(6).GetCenter(), CopyRowBox(1, 0).GetCenter());
         yield return 0;
         Capture("deck-exchange");
         Release();
@@ -255,15 +297,15 @@ public partial class Front
         Check(_deckDialog == DeckDialog.Confirm, "discard confirmation");
         Back();
         yield return 0;
-        Click(561, 176);
+        Click(770, 160);
         yield return 0;
         Check(_profile.Hero.Faction == "green", "change faction");
         Capture("deck-green");
-        Click(1218, HeroGroupBox(0).Position.Y + 17, HeroGroupBox(2).GetCenter());
+        Click(1278, HeroGroupBox(0).Position.Y + 22, HeroGroupBox(2).GetCenter());
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON", "PF1_HERO_RED"]),
             "move the third hero into the opening pair before saving");
-        Click(1317, 833);
+        Click(1390, 833);
         yield return 0;
         Check(_deckDialog == DeckDialog.Name && _deckName.Visible, "name deck");
         Click(940, 570);
@@ -309,7 +351,7 @@ public partial class Front
         Click(230, 664);
         yield return 0;
         Check(!DeckChanged && _composition.Build().SequenceEqual(saved), "load the exact saved allocation");
-        Click(1317, 833);
+        Click(1390, 833);
         yield return 0;
         Click(940, 570);
         yield return 0;
@@ -333,14 +375,14 @@ public partial class Front
         yield return 0;
         Check(_roster.Count == 0, "new empty deck");
         Capture("deck-empty");
-        Click(156, 316, HeroGroupBox(0).GetCenter());
+        ClickBox(EditorHeroBox(0), HeroGroupBox(0).GetCenter());
         yield return 0;
         Check(_roster.Count == 1 && _composition.Total(_roster[0]) == 10, "drag from collection into empty deck");
         for (int i = 1; i < 3; i++)
         {
-            Click(156 + 204 * i, 316);
+            ClickBox(EditorHeroBox(i));
             yield return 0;
-            Click(974, 508);
+            ClickBox(EditorAction);
             yield return 0;
         }
         Check(_roster.Count == 3 && _roster.Distinct().Count() == 3 &&

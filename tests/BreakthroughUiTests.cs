@@ -52,16 +52,16 @@ public partial class Front
         while (Age < .5f) yield return 0;
         Check(_page == Page.DeckEditor && _profile.Hero.Id == "PF1_HERO_BREACH", "edit expansion preset");
         Capture("deck-breakthrough");
-        Click(563, 170);
+        Click(770, 160);
         yield return 0;
         Check(!_hits.Any(h => h.Card?.Id == "PF1_WOLF"), "tokens cannot be added");
-        Click(156, 316);
+        ClickBox(EditorHeroBox(0));
         yield return 0;
-        Click(1450, HeroGroupBox(2).Position.Y + 17);
+        Click(1470, HeroGroupBox(2).Position.Y + 22);
         yield return 0;
         var deck = _composition.Build();
         Check(deck.Contains("PF1_G01") && !deck.Contains("PF1_G14") && deck.Contains("PF1_B15") &&
-            _hits.Any(h => h.Card?.Id == "PF1_HERO_MIRROR" && h.Box.Position.X > 1100),
+            _hits.Any(h => h.Card?.Id == "PF1_HERO_MIRROR" && DeckRows.HasPoint(h.Box.GetCenter())),
             "replace the whole green package without affecting the other two");
         Back();
         yield return 0;
