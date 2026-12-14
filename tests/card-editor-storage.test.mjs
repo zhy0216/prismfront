@@ -23,16 +23,18 @@ function copyData(t) {
 test('保存单卡时同步文案，并按游戏规则重算操作列表和指纹', async t => {
   const options = copyData(t);
   const { bundle, descriptions, revision } = loadCards(options);
-  const card = bundle.cards.PF1_B06;
+  // 圣枝护卫独用这组圣盾判定操作，跃迁学徒的移动操作已有多张牌共用。
+  const card = bundle.cards.PF1_G07;
   card.data.cost++;
-  card.data.name.zh = '新学徒🌱';
+  card.data.name.zh = '新护卫🌱';
   card.script = {};
   const description = '没有入场效果。';
   const saved = await saveCard(card.id, { revision, card, description }, options);
   assert.notEqual(saved.bundle.bundleId, bundle.bundleId);
   assert.notEqual(saved.revision, revision);
-  assert.ok(!saved.bundle.opsUsed.includes('act.move_to'));
-  assert.ok(!saved.bundle.opsUsed.includes('slot.first_empty'));
+  const removed = ['cond.and', 'cond.gt', 'num.field'];
+  assert.ok(removed.every(op => bundle.opsUsed.includes(op)));
+  assert.deepEqual(saved.bundle.opsUsed, bundle.opsUsed.filter(op => !removed.includes(op)));
   card.data.text.zh = description;
   assert.deepEqual(saved.bundle.cards, bundle.cards);
   assert.deepEqual(saved.descriptions, { ...descriptions, [card.id]: description });
