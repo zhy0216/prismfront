@@ -9,19 +9,30 @@ public partial class Front
 
     private void Axis()
     {
+        float y = DeploymentStage ? Lane(true, 0).Position.Y - 23 : AxisY;
         foreach (int sign in new[] { -1, 1 })
         {
             float start = sign < 0 ? 81 : 800;
             var edge = new Color("85b7d944");
             var center = new Color("76b7de99");
-            GradientBar(new(start, AxisY, 719, 1), sign < 0 ? edge : center, sign < 0 ? center : edge);
-            Icon(Glyph.Duel, new(800 + 737 * sign, AxisY), 26, new("99b4c6"));
+            GradientBar(new(start, y, 719, 1), sign < 0 ? edge : center, sign < 0 ? center : edge);
+            Icon(Glyph.Duel, new(800 + 737 * sign, y), 26, new("99b4c6"));
         }
         for (int i = 0; i < 9; i++)
         {
             float x = Lane(true, i).GetCenter().X;
-            Plate(Center(new(x, AxisY), new(36, 29)), new("122231"), new("46647b"));
-            Figure(i + 1, x, AxisY - 1, 17, new("cde4f3"));
+            if (DeploymentStage && View["slots"]![Seat]![i] is { } unit &&
+                (_draft.ContainsKey(i) || CanStage(StagingHero, i)))
+            {
+                bool replacing = _projected.ContainsKey(i);
+                string label = replacing ? $"弹回{Face((int)unit).Name}" : "可顶替";
+                float width = replacing ? 144 : 94;
+                Plate(Center(new(x, y), new(width, 29)), new("122231"), SlateEdge);
+                Hud($"{i + 1}   {label}", x, y - 1, 16, replacing ? Gold : Cyan, width - 6);
+                continue;
+            }
+            Plate(Center(new(x, y), new(36, 29)), new("122231"), new("46647b"));
+            Figure(i + 1, x, y - 1, 17, new("cde4f3"));
         }
     }
 

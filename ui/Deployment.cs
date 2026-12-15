@@ -12,12 +12,14 @@ public partial class Front
     private (int Lane, int From, float Time)? _placed;
     private Vector2? _previewOrigin;
     private bool DeploymentStage => !Watching && (string?)View["phase"] == "deploy" && !ResolvingCombat;
-    private bool CanArrange => Active && Deploying && _detail == null;
+    private bool CanArrange => Active && Deploying;
+    private bool SuppressDeploymentHover => _previewOrigin != null && DeploymentStage && CanArrange;
     private IEnumerable<int> DeploymentOrder => Legal["deploy"]!["heroes"]!.AsArray().Select(id => (int)id!);
     private int NextHero => DeploymentOrder.FirstOrDefault(id => !_draft.ContainsValue(id));
     private int StagingHero => _selected > 0 ? _selected : NextHero;
-    // Withdrawing an earlier hero leaves the rest in place, but a submitted queue cannot skip anyone.
+    // The player can arrange the heroes in any order, but a submitted queue cannot skip anyone.
     private bool DraftReady => _draft.Count >= Required && DeploymentOrder.Take(_draft.Count).All(_draft.ContainsValue);
+    private bool CanConfirmDeployment => CanArrange && !_drag && _selected == 0 && DraftReady;
 
     private void ResetDeployment(bool keepDraft = false)
     {
@@ -30,7 +32,11 @@ public partial class Front
 
     // Sides meet halfway across the gap between cards, with a little extra
     // room above and below. Clicking and dragging share this same hit area.
-    private static Rect2 DeploymentHit(int lane) => Center(Lane(true, lane).GetCenter(), new(LaneStep, 204));
+    private Rect2 DeploymentHit(int lane)
+    {
+        var box = Lane(true, lane);
+        return Center(box.GetCenter(), new(LaneStep, box.Size.Y + 20));
+    }
     private int LaneUnderPointer()
     {
         for (int i = 0; i < 9; i++)
@@ -38,7 +44,7 @@ public partial class Front
         return -1;
     }
 
-    private bool Eligible(int hero) => CanArrange && hero > 0 && (hero == NextHero || _draft.ContainsValue(hero));
+    private bool Eligible(int hero) => CanArrange && hero > 0 && DeploymentOrder.Contains(hero);
 
     private bool CanStage(int hero, int lane) => lane >= 0 && Eligible(hero) &&
         (!_draft.ContainsKey(lane) || _draft.ContainsValue(hero)) &&
@@ -75,8 +81,12 @@ public partial class Front
         }
         // The menu button, last round's move or a withdrawal can leave the
         // cursor over an empty lane. Wait for a deliberate hover or a click.
-        if (_selected == 0 && _previewOrigin is { } origin && origin.DistanceTo(_pointer) < 5) return;
-        _previewOrigin = null;
+        if (_previewOrigin is { } origin)
+        {
+            if (_selected == 0 && origin.DistanceTo(_pointer) < 5) return;
+            _hoverTime = 0;
+            _previewOrigin = null;
+        }
         if (_drag && ReserveArea.HasPoint(_pointer))
         {
             _projected.Remove(Location(_draft, _selected));
@@ -93,6 +103,7 @@ public partial class Front
     {
         if (!CanStage(hero, lane)) return;
         _placed = (lane, Location(_draft, hero), _clock);
+        _previewOrigin = _pointer;
         _hoverTime = 0;
         Arrange(_draft, hero, lane);
         _selected = 0;
@@ -110,17 +121,14 @@ public partial class Front
 
     private void ChooseHero(int hero)
     {
-        if (!Eligible(hero)) return;
-        int from = Location(_draft, hero);
-        if (from >= 0) Withdraw(from);
-        else _selected = _selected == hero ? 0 : hero;
+        if (Eligible(hero) && !_draft.ContainsValue(hero)) _selected = _selected == hero ? 0 : hero;
     }
 
     private void ChooseLane(int lane)
     {
         if (!CanArrange) return;
         if (_draft.ContainsKey(lane)) Withdraw(lane);
-        else StageHero(NextHero, lane);
+        else StageHero(StagingHero, lane);
     }
 
     private void DropHero()
@@ -170,13 +178,13 @@ public partial class Front
         }
         if (_drag && _draft.ContainsValue(_selected))
             return ReserveArea.HasPoint(_pointer) ? "松开撤回英雄" : "拖到空位移动，拖到另一位暂放英雄上换位";
-        int hero = NextHero;
+        int hero = StagingHero;
         if (hero > 0 && DraftReady)
-            return $"{Face(hero).Name}可顶替己方英雄，直接确认则顺延";
+            return $"{Face(hero).Name}可顶替己方英雄，未部署的英雄将顺延";
         if (hero > 0 && Zone(Seat, "board").Any(id => Face(id).Hero))
-            return $"{Face(hero).Name}   ·   选空位部署，或顶替己方英雄将其弹回";
+            return $"{Face(hero).Name}   ·   拖到下排空位，或顶替己方英雄将其弹回";
         if (hero > 0)
-            return $"{Face(hero).Name}   ·   点击下排空位部署，或拖动左侧头像";
-        return "拖动换位，点击撤回   ·   确认后双方同时揭示";
+            return _selected == 0 ? "拖动英雄到下排空位，或点击空位依次部署" : $"{Face(hero).Name}   ·   选择下排空位";
+        return "拖动换位，点击撤回   ·   双方确认后同时揭示";
     }
 }

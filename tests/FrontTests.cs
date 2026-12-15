@@ -544,67 +544,82 @@ public partial class Front
 
     private Vector2 Held(string key) => _hits.Single(h => h.Source > 0 && h.Card?.Id == key).Box.GetCenter();
 
+    private IEnumerable<Hit> FloatingHeroHits => _hits.Where(h => h.Source > 0 && h.Card is { Hero: true } &&
+        h.Box.GetCenter().Y < DeploymentConfirm.Position.Y);
+
     private IEnumerable<int> ExerciseDeployment()
     {
         int[] heroes = Zone(Seat, "fountain");
         var initial = View.DeepClone();
         void Cancel() => _GuiInput(new InputEventMouseButton { Position = _pointer, ButtonIndex = MouseButton.Right, Pressed = true });
-        var first = PortraitBox(true, 0, 2).GetCenter();
-        var second = PortraitBox(true, 1, 2).GetCenter();
+        Rect2 Offer(int index) => FloatingHeroHits.Single(h => h.Source == heroes[index]).Box;
         Check(DeploymentStage && _draft.Count == 0 && _projected.Count == 0 && heroes.Length == 2 &&
-            Zone(1 - Seat, "fountain").Length == 2, "opening stays empty under the menu cursor with two portraits per side");
-        Check(_hits.All(h => h.Card?.Hero != true || h.Box.End.Y < 600) &&
-            _hits.Count(h => h.Box.Position.Y > 600 && h.Hand && h.Card != null) == Zone(Seat, "hand").Length,
+            Zone(1 - Seat, "fountain").Length == 2, "opening stays empty under the menu cursor with two heroes per side");
+        float line = Lane(true, 0).End.Y;
+        Check(_hits.All(h => h.Card?.Hero != true || h.Box.GetCenter().Y < line) &&
+            _hits.Count(h => h.Box.GetCenter().Y > line && h.Hand && h.Card != null) == Zone(Seat, "hand").Length,
             "only hand cards appear below the battle line");
-        Check(NextHero == heroes[0] && At(first)?.Source == heroes[0] && At(second)?.Source == 0 &&
-            !CanStage(heroes[1], 4) && DeploymentColors().SetEquals(["red", "green"]),
-            "first portrait leads the queue and both opening colors are announced");
+        Check(DeploymentConfirm.HasPoint(ScreenRect.GetCenter()) && !DeploymentConfirm.Intersects(DeploymentHit(4)),
+            "centered confirmation leaves the fifth lane free");
+        Check(_popover == null && _hoveredCard == 0, "the menu cursor does not open a tooltip over deployment slots");
+        Check(NextHero == heroes[0] && Offer(0).End.X <= Offer(1).Position.X &&
+            heroes.All(hero => CanStage(hero, 4)) && DeploymentColors().SetEquals(["red", "green"]),
+            "both heroes can be dragged while direct placement starts with the first");
         var locked = _hits.Where(h => h.ColorLocked).ToArray();
         Check(locked.Length == 3 && locked.All(h => h.Card?.Faction == "blue" && h.Source == 0),
             "unavailable color is marked on the hand");
         _GuiInput(new InputEventMouseMotion { Position = locked[0].Box.GetCenter() });
         for (int i = 0; i < 9; i++) yield return 0;
         Capture("deploy-locked");
-        _GuiInput(new InputEventMouseMotion { Position = second });
+        _GuiInput(new InputEventMouseMotion { Position = Offer(1).GetCenter() });
         for (int i = 0; i < 9; i++) yield return 0;
         Capture("deploy-stats");
         Cancel();
         yield return 0;
-        Check(_detail == Face(heroes[1]) && _draft.Count == 0, "inspect upcoming portrait without skipping ahead");
+        Check(_detail == Face(heroes[1]) && _draft.Count == 0, "inspect a floating hero without placing it");
         Back();
         yield return 0;
+        ClickBox(Offer(1));
+        yield return 0;
+        ClickBox(Lane(true, 4));
+        yield return 0;
+        Check(_draft[4] == heroes[1] && NextHero == heroes[0], "click selection overrides the default order");
+        ClickBox(Lane(true, 4));
+        yield return 0;
+        Check(_draft.Count == 0 && FloatingHeroHits.Count() == 2, "withdrawal restores the floating hero");
         _GuiInput(new InputEventMouseMotion { Position = Lane(true, 5).GetCenter() });
         yield return 0;
         Check(_projected[5] == heroes[0] && _draft.Count == 0 && NextHero == heroes[0], "hover previews the next hero");
         Capture("deploy-pick");
-        Click(950, 429);
+        ClickBox(Lane(true, 5));
         yield return 0;
-        Check(_draft[5] == heroes[0] && NextHero == heroes[1] && At(second)?.Source == heroes[1],
-            "a single click places the first hero and advances the queue");
+        Check(_draft[5] == heroes[0] && NextHero == heroes[1] && FloatingHeroHits.Single().Source == heroes[1] &&
+            Offer(1).GetCenter().X == ScreenRect.GetCenter().X, "only the unplaced hero remains in the center");
+        ClickBox(DeploymentConfirm);
         PrimaryAction();
         yield return 0;
-        Check(Required == 2 && _draft.Count == 1, "cannot confirm too early");
-        Click(1374, 711);
+        Check(Deploying && Required == 2 && _draft.Count == 1, "cannot confirm too early");
+        ClickBox(DeploymentFill);
         yield return 0;
         Check(_draft.Count == 2 && _draft[5] == heroes[0] && _draft.ContainsValue(heroes[1]) && NextHero == 0,
             "auto-complete respects manual placement");
         Capture("deploy-filled");
-        Click(1508, 711);
+        ClickBox(DeploymentReset);
         yield return 0;
-        Check(_draft.Count == 0 && NextHero == heroes[0], "clear placements and restart at the first portrait");
-        BeginDrag(first, Lane(true, 1).GetCenter() + Vector2.Right * (LaneStep / 2 - 1));
+        Check(_draft.Count == 0 && NextHero == heroes[0], "clear placements and restart at the first hero");
+        BeginDrag(Offer(0).GetCenter(), Lane(true, 1).GetCenter() + Vector2.Right * (LaneStep / 2 - 1));
         yield return 0;
         Check(_projected[1] == heroes[0] && _draft.Count == 0, "drag snaps in the gap");
         Capture("deploy-preview");
         Release();
         yield return 0;
         Check(_draft.Count == 1 && _draft[1] == heroes[0], "drop first hero");
-        Click(second.X, second.Y);
+        ClickBox(Offer(1));
         yield return 0;
-        Click(800, 430);
+        ClickBox(Lane(true, 4));
         yield return 0;
-        Check(_draft.Count == 2 && _draft[4] == heroes[1], "click current portrait before lane");
-        BeginDrag(new(350, 429), Lane(true, 4).GetCenter());
+        Check(_draft.Count == 2 && _draft[4] == heroes[1], "click remaining hero before lane");
+        BeginDrag(Lane(true, 1).GetCenter(), Lane(true, 4).GetCenter());
         yield return 0;
         Check(_draft[1] == heroes[0] && _projected[1] == heroes[1] && _projected[4] == heroes[0],
             "preview both ends of a swap");
@@ -613,34 +628,64 @@ public partial class Front
         Release();
         yield return 0;
         Check(_draft[1] == heroes[0] && _draft[4] == heroes[1] && !_drag, "right-click cancels drag");
-        Click(350, 429, Lane(true, 4).GetCenter());
+        ClickBox(Lane(true, 1), Lane(true, 4).GetCenter());
         yield return 0;
         Check(_draft[1] == heroes[1] && _draft[4] == heroes[0], "swap at capacity");
-        Click(350, 429, Lane(true, 8).GetCenter());
+        ClickBox(Lane(true, 1), Lane(true, 8).GetCenter());
         yield return 0;
         Check(!_draft.ContainsKey(1) && _draft[8] == heroes[1], "move a drafted hero");
-        Click(1400, 429, HandBox(2, 5).GetCenter());
+        ClickBox(Lane(true, 8), HandBox(2, 5).GetCenter());
         yield return 0;
         Check(_draft[8] == heroes[1], "dragging into the hand never loses a placement");
-        BeginDrag(new(800, 429), first);
+        BeginDrag(Lane(true, 4).GetCenter(), PortraitBox(true, 0, 2).GetCenter());
         yield return 0;
         Check(_draft.Count == 2 && _projected.Count == 1 && DeploymentColors().SetEquals(["red", "green"]),
             "preview withdrawal without changing the scheduled colors");
         Release();
         yield return 0;
         Check(_draft.Count == 1 && NextHero == heroes[0] && _draft[8] == heroes[1], "withdraw first without disturbing second");
-        Click(1400, 429);
+        ClickBox(Lane(true, 8));
         yield return 0;
         Check(_draft.Count == 0 && _projected.Count == 0 && JsonNode.DeepEquals(View, initial),
             "withdraw by click without a lingering preview or changing match state");
-        Click(first.X, first.Y, Lane(true, 1).GetCenter());
+        ClickBox(Offer(1), Lane(true, 4).GetCenter());
         yield return 0;
-        Click(second.X, second.Y, Lane(true, 4).GetCenter());
+        Check(_draft[4] == heroes[1] && !DraftReady && FloatingHeroHits.Single().Source == heroes[0],
+            "dragging the second hero first keeps the first hero available");
+        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 4).GetCenter() + Vector2.Left * 12 });
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && !_popover.Box.Intersects(Offer(0)) && !_popover.Box.Intersects(DeploymentConfirm),
+            "a staged hero's tooltip leaves the remaining hero and confirmation reachable");
+        ClickBox(Offer(0), Lane(true, 1).GetCenter());
         yield return 0;
-        Check(_draft.Count == 2, "ready to submit");
-        _GuiInput(new InputEventMouseMotion { Position = new(1443, 787) });
+        Check(DraftReady && !FloatingHeroHits.Any(), "no floating heroes remain when both are placed");
+        _GuiInput(new InputEventMouseMotion { Position = DeploymentConfirm.GetCenter() });
         for (int i = 0; i < 12; i++) yield return 0;
         Capture("deploy-ready");
+    }
+
+    private IEnumerable<int> ExerciseDeferredDeployment()
+    {
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            game.DeployHero(game.Entities[63], 4);
+            for (int i = 0; i < 9; i++)
+                if (i != 4) game.Move(game.Create(0, "PF1_G13", "hand").Id, "board", i);
+        });
+        yield return 0;
+        Check(Required == 0 && CanConfirmDeployment && FloatingHeroHits.Single().Source == NextHero,
+            "a full board offers both deferral and replacement");
+        BeginDrag(FloatingHeroHits.Single().Box.GetCenter(), DeploymentConfirm.GetCenter());
+        yield return 0;
+        Check(!CanConfirmDeployment && At(DeploymentConfirm.GetCenter()) == null, "cannot confirm while dragging");
+        Release();
+        yield return 0;
+        Check(CanConfirmDeployment && _draft.Count == 0 && !_handover, "dropping over confirm cancels the drag");
+        ClickBox(DeploymentConfirm);
+        yield return 0;
+        Check(_handover && Seat == 1, "central button submits an empty deployment on a full board");
+        Go(Page.Home);
     }
 
     private IEnumerable<int> ExerciseReplacementDeployment()
@@ -667,7 +712,7 @@ public partial class Front
         Advance(3);
         yield return 0;
         Check(Seat == 0 && NextHero == 65 && !CanStage(65, 6), "the scout blocks deployment");
-        var tray = PortraitBox(true, 0, 1);
+        var tray = FloatingHeroHits.Single().Box;
         var lane = Lane(true, 4);
         BeginDrag(tray.GetCenter(), lane.GetCenter());
         yield return 0;
@@ -706,17 +751,17 @@ public partial class Front
         Click(800, 788);
         while (Age < .8f) yield return 0;
         Check(_mode == "hotseat" && Required == 2, "start three-hero hotseat");
-        Click(200, 429);
+        ClickBox(Lane(true, 0));
         yield return 0;
-        Click(1400, 429);
+        ClickBox(Lane(true, 8));
         yield return 0;
         PrimaryAction();
         yield return 0;
         Click(800, 575);
         yield return 0;
-        Click(200, 429);
+        ClickBox(Lane(true, 0));
         yield return 0;
-        Click(1400, 429);
+        ClickBox(Lane(true, 8));
         yield return 0;
         PrimaryAction();
         yield return 0;
@@ -1085,7 +1130,7 @@ public partial class Front
             "match music after crossfade");
         Capture("deploy");
         foreach (int step in ExerciseDeployment()) yield return step;
-        Click(1443, 790);
+        ClickBox(DeploymentConfirm);
         Check(!Deploying && _draft.Count == 2 && DeploymentStage, "keep own committed plan until reveal");
         while (Busy || !CanPass) yield return 0;
         yield return 0;
@@ -1172,9 +1217,9 @@ public partial class Front
         Go(Page.Home);
         Start("hotseat");
         yield return 0;
-        Click(350, 429);
+        ClickBox(Lane(true, 1));
         yield return 0;
-        Click(800, 429);
+        ClickBox(Lane(true, 4));
         yield return 0;
         PrimaryAction();
         yield return 0;
@@ -1184,6 +1229,7 @@ public partial class Front
         Check(!_handover && _hits.Count > 1, "next seat");
         foreach (int step in ExerciseReplacementDeployment()) yield return step;
         Go(Page.Home);
+        foreach (int step in ExerciseDeferredDeployment()) yield return step;
         foreach (int step in ExerciseSpellEffects()) yield return step;
         foreach (int step in ExerciseBreakthrough()) yield return step;
         foreach (int step in ExerciseFrostfire()) yield return step;

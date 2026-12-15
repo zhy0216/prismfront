@@ -84,7 +84,7 @@ public partial class Front
     private bool CanReadCard => !_drag && _pressed == null && _deckDialog == DeckDialog.None &&
         _pendingCopy == null && _heroGrab == null && _deckScrollGrab == null && _page switch
         {
-            Page.Match => !_handover && !_confirm && !_historyOpen && !Choosing && !MyPrompt && !Busy &&
+            Page.Match => !_handover && !_confirm && !_historyOpen && !Choosing && !MyPrompt && !Busy && !SuppressDeploymentHover &&
                 (Watching || View["winner"] == null),
             Page.Gallery => true,
             Page.DeckEditor => _detail != null || !DeckPanel.HasPoint(_pointer),
@@ -122,6 +122,10 @@ public partial class Front
         }
         float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
         float y = anchor.Position.Y >= height + gap + 14 ? anchor.Position.Y - height - gap : anchor.End.Y + gap;
+        // A tooltip over either battle line must leave the floating heroes
+        // and the confirmation button reachable from the hovered card.
+        if (_page == Page.Match && DeploymentStage && y < DeploymentConfirm.End.Y && y + height > 280)
+            x = anchor.GetCenter().X < 800 ? Math.Min(x, 40) : Math.Max(x, 1600 - width - 40);
         return new(x, Math.Clamp(y, 14, ScreenRect.End.Y - 14 - height), width, height);
     }
 

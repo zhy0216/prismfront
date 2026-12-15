@@ -123,15 +123,16 @@ public partial class Front
         while (Busy) yield return 0;
         yield return 0;
         Check(Seat == 0 && Required == 1 && Face(NextHero).Id == "PF1_HERO_MOON", "third hero arrives in round two");
-        Click(650, 429);
+        ClickBox(Lane(true, 3));
         yield return 0;
         PrimaryAction();
         yield return 0;
         Click(800, 575);
         yield return 0;
-        Check(Seat == 1 && Required == 1 && Zone(Seat, "fountain").Length == 2, "one debut, one resting hero");
+        Check(Seat == 1 && Required == 1 && Zone(Seat, "fountain").Length == 2 &&
+            FloatingHeroHits.Single().Source == NextHero, "only the debut floats while the other hero rests");
         Capture("deploy-resting");
-        Click(200, 429);
+        ClickBox(Lane(true, 0));
         yield return 0;
         PrimaryAction();
         while (Busy) yield return 0;

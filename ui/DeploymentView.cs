@@ -4,25 +4,36 @@ namespace Prismfront;
 
 public partial class Front
 {
-    // The left gutter also takes drops from the staged row to undo a placement.
-    private static readonly Rect2 ReserveArea = new(0, 366, 112, 224);
+    private static Rect2 DeploymentConfirm => Center(ScreenRect.GetCenter(), new(228, 54));
+    private static Rect2 DeploymentFill => Center(ScreenRect.GetCenter() + Vector2.Left * 200, new(138, 48));
+    private static Rect2 DeploymentReset => Center(ScreenRect.GetCenter() + Vector2.Right * 200, new(138, 48));
+    private Rect2 ReserveArea => Center(new(56, Lane(true, 0).GetCenter().Y), new(112, 174));
 
-    private static Rect2 PortraitBox(bool mine, int index, int count)
+    private Rect2 PortraitBox(bool mine, int index, int count)
     {
-        float spacing = count > 2 ? 71 : 104;
-        float size = count > 2 ? 44 : 70;
+        bool compact = count > 2 || DeploymentStage && count > 1;
+        float spacing = compact ? 71 : 104;
+        float size = compact ? 44 : 70;
         float y = Lane(mine, 0).GetCenter().Y - 10 + (index - (count - 1) * .5f) * spacing;
+        if (mine && DeploymentStage && count > 2) y -= 30;
         return Center(new(60, y), Vector2.One * size);
     }
 
     private void Reserve(bool mine)
     {
         int[] heroes = Zone(mine ? Seat : 1 - Seat, "fountain");
-        if (heroes.Length == 0) return;
-        bool arranging = mine && DeploymentStage;
-        bool withdrawing = arranging && _drag && _draft.ContainsValue(_selected) && ReserveArea.HasPoint(_pointer);
-        if (withdrawing) Plate(ReserveArea.Grow(-6), Alpha(Ally, .14f), Cyan, 2);
-        int next = arranging ? NextHero : 0;
+        if (mine && DeploymentStage)
+        {
+            if (_drag && _draft.ContainsValue(_selected))
+            {
+                bool over = ReserveArea.HasPoint(_pointer);
+                Plate(ReserveArea.Grow(-6), over ? new("155555") : Ink, over ? Cyan : SlateEdge, 2);
+                Hud("撤回", 56, ReserveArea.GetCenter().Y, 19, over ? Cyan : Bright);
+                return;
+            }
+            // Never duplicate an offered or staged hero in the fountain.
+            heroes = heroes.Except(DeploymentOrder).Except(_draft.Values).ToArray();
+        }
         for (int i = 0; i < heroes.Length; i++)
         {
             int id = heroes[i];
@@ -32,62 +43,91 @@ public partial class Front
             var p = box.GetCenter();
             var hit = box.Grow(7).GrowSide(Side.Bottom, 18);
             bool hover = hit.HasPoint(_pointer) && !_drag && _detail == null;
-            int lane = arranging ? Location(_drag ? _projected : _draft, id) : -1;
             bool recall = mine && Recalling && Active && TowerIntent("recall", id) != null;
-            bool current = id == next && lane < 0 || recall && _selected == id;
+            bool current = recall && _selected == id;
             bool resting = (int?)Entity(id)["respawnAt"] > (int)View["round"]!;
-            bool enabled = arranging && Eligible(id);
-            Color hue = current || recall ? Cyan : resting || lane >= 0 ? Slate : Tone(hero);
+            Color hue = recall ? Cyan : resting ? Slate : Tone(hero);
             if (recall) Highlight(box, hover);
             if (current || hover) DrawStyleBox(_cardGlow, box);
-            Painting(hero.Thumbnail, box, 8, resting && !recall || lane >= 0 ? .52f : 1);
+            Painting(hero.Thumbnail, box, 8, resting && !recall ? .52f : 1);
             DrawPolyline([.. Clipped(box, 8), box.Position], hover ? Bright : hue, current ? 2 : 1, true);
-            if (arranging && Math.Max(Required, _draft.Count) > 1 && !resting)
-            {
-                var number = box.Position + new Vector2(8, 9);
-                Plate(Center(number, new(23, 23)), current ? Cyan : Ink, hue);
-                Figure(i + 1, number.X, number.Y, 15, current ? Ink : hue);
-            }
             if (current)
             {
                 var tip = new Vector2(box.End.X + 9 + Mathf.Sin(_clock * 5) * 2, p.Y);
                 DrawColoredPolygon([tip + new Vector2(0, -8), tip + new Vector2(8, 0), tip + new Vector2(0, 8)], Cyan);
             }
-            string state = recall ? hero.Name : lane >= 0 ? $"第 {lane + 1} 格" : resting ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
+            string state = resting && !recall ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
             float y = box.End.Y + 15;
             DrawRect(Center(new(p.X, y), new(102, 22)), Alpha(Ink, .85f));
-            Hud(state, p.X, y, 15, current || lane >= 0 ? Cyan : hue, 101);
+            Hud(state, p.X, y, 15, hue, 101);
             _hits.Add(new(hit, () =>
             {
                 if (recall) _selected = id;
-                else if (enabled) ChooseHero(id);
-                else if (arranging && CanArrange && next > 0 && DeploymentOrder.Contains(id)) Notify($"请先部署{Face(next).Name}");
                 else _detail = hero;
-            }, hero, enabled || recall ? id : 0));
+            }, hero, recall ? id : 0));
         }
+    }
+
+    private void FloatingHero(int id, int index, int count)
+    {
+        var hero = Face(id);
+        var center = ScreenRect.GetCenter() + new Vector2((index - (count - 1) * .5f) * 306, -102);
+        // Keep the hit box still as the portrait bobs, including at its edges.
+        var hit = Center(center, new(282, 126));
+        bool hover = CanArrange && !_drag && hit.HasPoint(_pointer);
+        bool selected = _selected == id;
+        float lift = hover || selected ? 5 : Mathf.Sin(_clock * 2.6f + index * 1.4f) * 3;
+        var box = Center(center + Vector2.Up * lift, new(274, 110));
+        var p = box.Position;
+        var hue = Tone(hero);
+        var edge = selected || hover ? Cyan : hue;
+        var outline = Clipped(box, 16);
+        Glow(center, 420, 184, Alpha(edge, hover || selected ? .42f : .22f));
+        DrawStyleBox(_cardShadow, Offset(box, 0, 6));
+        DrawColoredPolygon(outline, new("102434"));
+        var portrait = new Rect2(p + Vector2.One, new(108, 108));
+        Painting(hero.Thumbnail, portrait, 8, hover ? 1.25f : 1.1f);
+        Crown(p, 1, hue);
+        DrawPolyline([.. outline, p], edge, selected || hover ? 3 : 1.5f, true);
+        DrawRect(new(p.X, box.End.Y - 4, box.Size.X, 4), hue);
+        float x = p.X + 191;
+        Hud(hero.Name, x, p.Y + 23, 23, Bright, 146);
+        Stats(hero, Center(new(x, p.Y + 55), new(134, 38)));
+        var grip = new Vector2(x - 44, p.Y + 87);
+        for (int i = 0; i < 6; i++)
+            DrawCircle(grip + new Vector2(i % 2 * 6, i / 2 * 5 - 5), 1.7f, Cyan, antialiased: true);
+        Hud(selected ? "选择落点" : "拖动部署", x + 10, grip.Y, 17, Cyan);
+        if (_drag && selected) DrawColoredPolygon(outline, Alpha(Ink, .64f));
+        _hits.Add(new(hit, () => ChooseHero(id), hero, CanArrange ? id : 0));
     }
 
     private void DeploymentControls()
     {
-        const int x = 1426;
+        var center = DeploymentConfirm.GetCenter();
         if (!Deploying)
         {
-            Hud(_draft.Count > 0 ? "已确认部署" : "本轮无需部署", x, 693, 21, Cyan);
-            CommandButton(PassButton, "等待对手", PrimaryAction, true, false, 24);
+            Hud(_draft.Count > 0 ? "已确认部署" : "本轮无需部署", center.X, center.Y - 90, 25, Cyan);
+            CommandButton(DeploymentConfirm, "等待对手", PrimaryAction, true, false, 23);
             return;
         }
+
+        int[] pending = DeploymentOrder.Where(id => !_draft.ContainsValue(id)).ToArray();
+        for (int i = 0; i < pending.Length; i++) FloatingHero(pending[i], i, pending.Length);
+        if (pending.Length == 0)
+        {
+            Hud("站位就绪", center.X, center.Y - 120, 28, Cyan, bold: true);
+            Hud("可继续调整站位，或按空格确认", center.X, center.Y - 76, 18, Bright);
+        }
         bool ready = DraftReady;
-        bool defer = ready && NextHero != 0;
-        Hud($"本轮部署    {_draft.Count} / {DeploymentOrder.Count()}", x, 642, 19, ready ? Cyan : Muted);
-        CommandButton(new(1302, 668, 119, 52), "自动补齐", FillDeployment, enabled: CanArrange && !ready, size: 18);
-        CommandButton(new(1431, 668, 119, 52), "全部撤回", () =>
+        string action = !ready ? $"确认部署   {_draft.Count} / {_draft.Count + pending.Length}" :
+            _draft.Count == 0 ? "暂缓部署" : "确认部署";
+        CommandButton(DeploymentConfirm, action, PrimaryAction, true, CanConfirmDeployment, 23);
+        CommandButton(DeploymentFill, "自动补齐", FillDeployment, enabled: CanArrange && !ready, size: 18);
+        CommandButton(DeploymentReset, "全部撤回", () =>
         {
             ResetDeployment();
             _selected = 0;
         }, enabled: CanArrange && _draft.Count > 0, size: 18);
-        CommandButton(PassButton, defer && _draft.Count == 0 ? "暂缓部署" : "确认部署", PrimaryAction,
-            true, CanArrange && ready && _selected == 0, 25);
-        Hud(defer ? "确认后未部署英雄顺延" : ready ? "空格确认   ·   同时揭示" : "补齐后仍可调整站位", x, 832, 16, Muted);
     }
 
     // The public pair stays in a separate panel until both sides reveal their positions.
@@ -97,19 +137,19 @@ public partial class Front
         foreach (int lane in new[] { 0, 1, 2, 6, 7, 8 }) EmptySlot(Lane(false, lane));
         var panel = Lane(false, 3).Merge(Lane(false, 5));
         Plate(panel, new("0a1b2ad9"), new("416176"));
-        Hud("对手首发", 800, 203, 21, Bright);
-        DrawLine(new(748, 224), new(852, 224), SlateEdge);
-        Hud("同时揭示站位", 800, 246, 15, Muted);
+        Hud("对手首发", 800, 189, 21, Bright);
+        DrawLine(new(748, 209), new(852, 209), SlateEdge);
+        Hud("同时揭示站位", 800, 230, 15, Muted);
         for (int i = 0; i < heroes.Length; i++)
         {
             var hero = Face(heroes[i]);
             float x = 800 + (i - (heroes.Length - 1) * .5f) * 278;
-            var box = Center(new(x, 208), new(114, 114));
+            var box = Center(new(x, 191), new(96, 96));
             bool hover = box.HasPoint(_pointer) && !_drag;
             Painting(hero.Thumbnail, box, 13, hover ? 1.25f : 1.05f);
             DrawPolyline([.. Clipped(box, 13), box.Position], Tone(hero), 1, true);
             Crown(box.Position, .87f, Tone(hero));
-            Hud(hero.Name, x, 286, 17, hover ? Cyan : Bright);
+            Hud(hero.Name, x, 257, 17, hover ? Cyan : Bright);
             _hits.Add(new(box.GrowSide(Side.Bottom, 35), () => _detail = hero, hero));
         }
     }
@@ -141,11 +181,6 @@ public partial class Front
         }
         else if (occupant != 0) UnitCard(Face(occupant), box, DisplayUnit(occupant), hover);
         else EmptySlot(box, canDrop);
-        if (occupant != 0)
-        {
-            string label = shown == 0 ? "可顶替" : $"弹回{Face(occupant).Name}";
-            Hud(label, box.GetCenter().X, box.End.Y + 21, 16, shown == 0 ? Cyan : Gold, box.Size.X);
-        }
         Card? card = actual > 0 ? Face(actual) : occupant > 0 ? Face(occupant) : null;
         _hits.Add(new(area, () => ChooseLane(lane), card, CanArrange ? actual : 0, Slot: lane,
             Unit: actual == 0 ? occupant : 0));

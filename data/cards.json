@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@54e03d07ae079ecd",
+  "bundleId": "pf1@20034015b98bace0",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1456,8 +1456,8 @@
         "art": "pf1/hero-blue",
         "collectible": false,
         "tags": {
-          "atk": 3,
-          "health": 6
+          "atk": 2,
+          "health": 7
         },
         "theme": "移形回流",
         "partner": "PF1_HERO_RED",
@@ -1943,7 +1943,7 @@
           "zh": "自身和相邻友方英雄攻击随从时攻城1。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 2,
         "colors": [
           "red"
         ],
@@ -1953,8 +1953,8 @@
         "hero": "PF1_HERO_FORGE",
         "tags": {
           "atk": 3,
-          "health": 3,
-          "armor": 1
+          "health": 2,
+          "armor": 0
         }
       },
       "script": {
@@ -2138,7 +2138,7 @@
           "zh": "令一名友方英雄立即攻击一名敌军。"
         },
         "kind": "spell",
-        "cost": 4,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -2298,7 +2298,7 @@
         "hero": "PF1_HERO_BREACH",
         "tags": {
           "atk": 3,
-          "health": 2
+          "health": 3
         },
         "quick": true,
         "flags": [
@@ -2329,7 +2329,7 @@
         "hero": "PF1_HERO_BREACH",
         "tags": {
           "atk": 3,
-          "health": 5,
+          "health": 4,
           "armor": 2
         },
         "flags": [
@@ -2360,7 +2360,8 @@
         "hero": "PF1_HERO_BREACH",
         "tags": {
           "atk": 4,
-          "health": 3
+          "health": 1,
+          "armor": 1
         }
       },
       "script": {
@@ -2516,8 +2517,8 @@
         "art": "pf1/hero-falcon",
         "collectible": false,
         "tags": {
-          "atk": 5,
-          "health": 4,
+          "atk": 4,
+          "health": 6,
           "armor": 1
         },
         "theme": "侧翼包抄",
@@ -2631,9 +2632,9 @@
         "art": "pf1/hero-forge",
         "collectible": false,
         "tags": {
-          "atk": 4,
-          "health": 5,
-          "armor": 1
+          "atk": 6,
+          "health": 4,
+          "armor": 0
         },
         "theme": "重锤围城",
         "partner": "PF1_HERO_RED",
@@ -2716,7 +2717,7 @@
         "art": "pf1/hero-breach",
         "collectible": false,
         "tags": {
-          "atk": 4,
+          "atk": 5,
           "health": 5,
           "armor": 1
         },
@@ -2794,7 +2795,7 @@
         "collectible": false,
         "tags": {
           "atk": 4,
-          "health": 5
+          "health": 7
         },
         "theme": "烈日蓄势",
         "partner": "PF1_HERO_FROST",
@@ -2892,7 +2893,7 @@
         "collectible": false,
         "tags": {
           "atk": 3,
-          "health": 6,
+          "health": 5,
           "armor": 1
         },
         "theme": "随从决斗",
@@ -3071,7 +3072,7 @@
         "art": "pf1/hero-moon",
         "collectible": false,
         "tags": {
-          "atk": 3,
+          "atk": 4,
           "health": 5,
           "armor": 1
         },
@@ -3149,7 +3150,7 @@
         "art": "pf1/hero-spring",
         "collectible": false,
         "tags": {
-          "atk": 3,
+          "atk": 4,
           "health": 7
         },
         "theme": "战后成长",
@@ -3406,8 +3407,8 @@
         "collectible": false,
         "tags": {
           "atk": 3,
-          "health": 6,
-          "armor": 1
+          "health": 4,
+          "armor": 0
         },
         "theme": "碎镜扫场",
         "partner": "PF1_HERO_DUEL",
@@ -3494,8 +3495,8 @@
         "art": "pf1/hero-frost",
         "collectible": false,
         "tags": {
-          "atk": 2,
-          "health": 5,
+          "atk": 1,
+          "health": 6,
           "armor": 1
         },
         "theme": "冰封清场",
@@ -3637,7 +3638,7 @@
         "collectible": true,
         "hero": "PF1_HERO_FALCON",
         "tags": {
-          "atk": 3,
+          "atk": 4,
           "health": 2,
           "direction": -1
         },
@@ -3799,7 +3800,7 @@
           "zh": "友方英雄+1/+1，敌方基地受1伤。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 2,
         "colors": [
           "red"
         ],
@@ -3850,7 +3851,7 @@
           "zh": "入场时相邻友方英雄永久+1攻。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -5144,7 +5145,7 @@
         "hero": "PF1_HERO_FORGE",
         "tags": {
           "atk": 3,
-          "health": 4
+          "health": 3
         }
       },
       "script": {
@@ -6661,8 +6662,8 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 4,
-          "health": 6
+          "atk": 5,
+          "health": 7
         },
         "theme": "负伤决斗",
         "partner": "PF1_HERO_HERBALIST",
@@ -6767,7 +6768,7 @@
           "zh": "自身受伤时攻击+3。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -7538,9 +7539,9 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 5,
-          "health": 6,
-          "armor": 1
+          "atk": 4,
+          "health": 7,
+          "armor": 0
         },
         "theme": "受击攻城",
         "partner": "PF1_HERO_SHELL",
@@ -7680,7 +7681,7 @@
         "hero": "PF1_HERO_BULL",
         "tags": {
           "atk": 3,
-          "health": 4,
+          "health": 3,
           "armor": 1
         },
         "art": "pf1/r51-shield-companion"
@@ -8026,7 +8027,7 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 4,
+          "atk": 5,
           "health": 5
         },
         "theme": "斜掠顺劈",
@@ -8280,7 +8281,7 @@
           "zh": "友方英雄立即攻击一名敌方随从。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 2,
         "colors": [
           "red"
         ],
@@ -8509,8 +8510,8 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 4,
-          "health": 5
+          "atk": 7,
+          "health": 3
         },
         "theme": "空位追击",
         "partner": "PF1_HERO_WHALE",
@@ -9367,7 +9368,7 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 3,
+          "atk": 4,
           "health": 6
         },
         "theme": "随从迁徙",
@@ -9814,8 +9815,8 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 3,
-          "health": 7,
+          "atk": 1,
+          "health": 8,
           "armor": 1
         },
         "theme": "甲阵护卫",
@@ -10241,7 +10242,8 @@
         "collectible": false,
         "tags": {
           "atk": 3,
-          "health": 6
+          "health": 6,
+          "armor": 1
         },
         "theme": "灵芽成林",
         "partner": "PF1_HERO_KITE",
@@ -10638,8 +10640,8 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 3,
-          "health": 6,
+          "atk": 2,
+          "health": 7,
           "armor": 1
         },
         "theme": "林隙伏击",
@@ -11089,7 +11091,8 @@
         "collectible": false,
         "tags": {
           "atk": 2,
-          "health": 6
+          "health": 5,
+          "armor": 1
         },
         "theme": "伤员追猎",
         "partner": "PF1_HERO_TIGER",
@@ -11550,7 +11553,7 @@
         "collectible": false,
         "tags": {
           "atk": 3,
-          "health": 6
+          "health": 5
         },
         "theme": "推拉破绽",
         "partner": "PF1_HERO_RIDER",
@@ -11995,9 +11998,9 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 3,
+          "atk": 2,
           "health": 6,
-          "armor": 1
+          "armor": 0
         },
         "theme": "冷却调度",
         "partner": "PF1_HERO_BULL",

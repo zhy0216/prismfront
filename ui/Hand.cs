@@ -13,16 +13,20 @@ public partial class Front
     private static float HandOffset(int index, int count) =>
         (index - (count - 1) * .5f) * Math.Min(1, 5f / Math.Max(1, count - 1));
 
-    private static float Tilt(int index, int count) => Mathf.DegToRad(3.2f * HandOffset(index, count));
+    private float Tilt(int index, int count) => Mathf.DegToRad((DeploymentStage ? 1.2f : 3.2f) * HandOffset(index, count));
 
-    private static Rect2 HandBox(int index, int count)
+    private Rect2 HandBox(int index, int count)
     {
         float offset = HandOffset(index, count);
+        if (DeploymentStage)
+            return Center(new(800 + offset * 126, 790 + offset * offset * 1.5f), PalmSize * .79f);
         var pivot = new Vector2(800 + offset * 150, 787.5f + offset * offset * 5);
         return Center(pivot + (Vector2.Up * 58.5f).Rotated(Tilt(index, count)), PalmSize);
     }
 
-    private static Vector2 LiftedCenter(int i, int count) => new(800 + 150 * HandOffset(i, count), 668);
+    private Rect2 LiftedHand(int i, int count) => DeploymentStage
+        ? Center(new(800 + 126 * HandOffset(i, count), 787), PalmSize * .86f)
+        : Center(new(800 + 150 * HandOffset(i, count), 668), PalmSize * 1.22f);
 
     private void Rack()
     {
@@ -31,14 +35,15 @@ public partial class Front
             Zone(Seat, "board").Select(Face).Where(c => c.Hero).Select(c => c.Faction).ToHashSet();
         if (hand.Length == 0) Hud("暂无手牌", 800, 745, 20, Muted);
         int hovered = -1;
-        if (!_drag && !_towerOpen && _detail == null && !_historyOpen && !_confirm && At(_pointer) is not { Unit: > 0 })
+        if (!_drag && !_towerOpen && _detail == null && !_historyOpen && !_confirm &&
+            !SuppressDeploymentHover && At(_pointer) is not { Unit: > 0 })
         {
             for (int i = hand.Length - 1; i >= 0; i--)
             {
                 var box = HandBox(i, hand.Length);
                 if (RotatedHit(box, Tilt(i, hand.Length), _pointer) ||
-                    (_hoveredCard == hand[i] && _pointer.Y < 612 && !Choosing &&
-                    Center(LiftedCenter(i, hand.Length), PalmSize * 1.22f).HasPoint(_pointer)))
+                    (_hoveredCard == hand[i] && _pointer.Y < (DeploymentStage ? box.Position.Y : 612) && !Choosing &&
+                    LiftedHand(i, hand.Length).HasPoint(_pointer)))
                 {
                     hovered = i;
                     break;
@@ -76,22 +81,24 @@ public partial class Front
             if (draw > 0)
             {
                 Vector2 center = dest.GetCenter();
+                float scale = dest.Size.X / PalmSize.X;
                 if (draw < 1)
                 {
                     center = new Vector2(255, 832).Lerp(center, Ease(draw)) - Vector2.Down * (80 * Mathf.Sin(draw * Mathf.Pi));
-                    Palm(card, center, angle * Ease(draw), .2f + .8f * Ease(draw), dim: dim, lockReason: lockReason, supported: supported);
+                    Palm(card, center, angle * Ease(draw), Mathf.Lerp(.2f, scale, Ease(draw)), dim: dim, lockReason: lockReason, supported: supported);
                 }
                 else if (i == hovered)
                 {
-                    var top = LiftedCenter(i, hand.Length);
-                    if (!Choosing) extension = Center(top, PalmSize * 1.22f);
+                    var top = LiftedHand(i, hand.Length);
+                    if (!Choosing) extension = top;
                     float t = Ease((_clock - _liftStarted) / .16f);
-                    raised = () => Palm(card, center.Lerp(top, t), angle * (1 - t), 1 + .22f * t, lit: true, lockReason: lockReason, supported: supported);
+                    raised = () => Palm(card, center.Lerp(top.GetCenter(), t), angle * (1 - t),
+                        Mathf.Lerp(scale, top.Size.X / PalmSize.X, t), lit: true, lockReason: lockReason, supported: supported);
                 }
                 else
                 {
                     if (selected) center.Y -= 9;
-                    Palm(card, center, angle, selected ? 1.025f : 1, selected, dim || _drag && selected, lockReason, supported);
+                    Palm(card, center, angle, selected ? 1.025f : scale, selected, dim || _drag && selected, lockReason, supported);
                 }
             }
             _hits.Add(new(box, () =>

@@ -9,12 +9,13 @@ public partial class Front
     private void BattleToast(string message)
     {
         float width = Math.Clamp(_sans.GetStringSize(message, fontSize: 20).X + 36, 350, 1160);
-        var box = Center(new(800, AxisY), new(width, 46));
+        float y = DeploymentStage ? 109 : AxisY;
+        var box = Center(new(800, y), new(width, DeploymentStage ? 36 : 46));
         var deep = new Color("061623f5");
         DrawRect(box, deep);
-        GradientBar(new(box.Position.X - 86, box.Position.Y, 86, 46), Alpha(deep, 0), deep);
-        GradientBar(new(box.End.X, box.Position.Y, 86, 46), deep, Alpha(deep, 0));
-        Hud(message, 800, AxisY, 20, new("b9fff9"), width - 28);
+        GradientBar(new(box.Position.X - 86, box.Position.Y, 86, box.Size.Y), Alpha(deep, 0), deep);
+        GradientBar(new(box.End.X, box.Position.Y, 86, box.Size.Y), deep, Alpha(deep, 0));
+        Hud(message, 800, y, 20, new("b9fff9"), width - 28);
     }
 
     private void BattleDialog(Rect2 box, string title, Action close)

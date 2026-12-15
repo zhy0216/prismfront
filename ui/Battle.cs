@@ -176,7 +176,7 @@ public partial class Front
             return;
         }
         if (!Active) return;
-        if (Deploying && DraftReady && !_drag && _selected == 0)
+        if (CanConfirmDeployment)
         {
             var picks = new JsonArray();
             foreach (int hero in DeploymentOrder.Take(_draft.Count))
@@ -189,8 +189,14 @@ public partial class Front
     // Full-screen layout of the 1600 x 900 "暮光战术" stage. All hit tests and
     // flight paths use the same two rows, including the half-gaps for deployment.
     private const float AxisY = 345, LaneHeight = 181, LaneStep = (1356f + 19) / 9, LaneWidth = LaneStep - 19;
-    private static Rect2 Lane(bool mine, int slot) =>
-        new(Mathf.Round(122 + LaneStep * slot), mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
+    private Rect2 Lane(bool mine, int slot)
+    {
+        float x = Mathf.Round(122 + LaneStep * slot);
+        // Separate the two rows during deployment so the floating heroes and
+        // the confirm button never cover a destination, including lane five.
+        if (DeploymentStage) return new(x + 11, mine ? 520 : 131, 112, 148);
+        return new(x, mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
+    }
     private static Rect2 Nexus(bool mine) => new(50, mine ? 669 : 30, 260, 58);
     private static Rect2 SkillBox(Rect2 card) => new(card.Position.X, card.End.Y + 5, card.Size.X, 35);
 
@@ -200,7 +206,11 @@ public partial class Front
         {
             Hud("请将设备交给", 800, 310, 25, Muted);
             Hud($"玩家 {Seat + 1}", 800, 403, 64, Cyan);
-            CommandButton(new(645, 545, 310, 68), "查看我的手牌", () => _handover = false, true, size: 24);
+            CommandButton(new(645, 545, 310, 68), "查看我的手牌", () =>
+            {
+                _handover = false;
+                _previewOrigin = _pointer;
+            }, true, size: 24);
             if (_confirm) EndDialog();
             return;
         }
@@ -228,9 +238,19 @@ public partial class Front
 
         if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null && HoveredChoice() == null)
         {
-            var ghost = Center(_pointer + new Vector2(0, -44), new(106, 106));
-            DrawCardArt(Face(_selected).Illustration, ghost, Alpha(Colors.White, .86f));
-            Plate(ghost, default, Cyan, 2);
+            var center = _pointer + new Vector2(0, -44);
+            if (DeploymentStage)
+            {
+                var lifted = Center(center, Lane(true, 0).Size);
+                DrawStyleBox(_cardGlow, lifted);
+                UnitCard(Face(_selected), lifted, lit: true);
+            }
+            else
+            {
+                var ghost = Center(center, new(106, 106));
+                DrawCardArt(Face(_selected).Illustration, ghost, Alpha(Colors.White, .86f));
+                Plate(ghost, default, Cyan, 2);
+            }
         }
         if (_towerOpen) TowerMenu();
         if (_historyOpen) HistoryDialog();
