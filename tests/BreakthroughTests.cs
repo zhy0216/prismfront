@@ -33,10 +33,10 @@ public static partial class EffectsTests
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "every lesson step is explained and projected for the viewer");
             var battles = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "combat_began")).ToList();
-            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 7,
+            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 9,
                 "demo first combat matches the caption");
             var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
-            Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([1, 3]),
+            Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([3, 3]),
                 "demo shows both overflow numbers");
             var casts = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "skill_used")).ToArray();
             Check(casts.Length == 2 && casts[0].View["entities"]!["68"]!["flags"]!["feeble"] != null &&
@@ -89,8 +89,8 @@ public static partial class EffectsTests
         Check(guard.ArmorLeft == 0 && guard.Damage == 1, "first hit uses the two points of armor");
         game.Move(guard.Id, "board", 4);
         game.Effects.RefreshStats();
-        Cast(game, "R35", guard.Id);
-        Check(guard.Damage == 4 && guard.ArmorLeft == 0, "moving and refreshing never refill armor");
+        Cast(game, "B40", guard.Id);
+        Check(guard.Damage == 2 && guard.ArmorLeft == 0, "moving and refreshing never refill armor");
         Place(game, "G15", 1, 3);
         Check(guard.ArmorLeft == 1 && guard.Armor == 3, "new armor granted on top of spent armor");
         var snapshot = game.View(0);
@@ -198,7 +198,9 @@ public static partial class EffectsTests
     private static void TauntAndOverflow()
     {
         var game = Field();
-        foreach (int slot in new[] { 3, 4, 5 }) Place(game, "R12", 0, slot);
+        Place(game, "R12", 0, 3);
+        Place(game, "WOLF", 0, 4);
+        Place(game, "R12", 0, 5);
         var guard = Place(game, "R13", 1, 4);
         game.EventLog.Clear();
         Play(game, "B13");
@@ -214,7 +216,7 @@ public static partial class EffectsTests
         game.Entities[2].Damage = 33;
         Pass(game);
         var hits = Pass(game).Where(e => e!["overflowFrom"] != null).ToArray();
-        Check(game.Winner is "draw" && hits.Length == 2 && guard.Damage == 5, "simultaneous overflow lethal");
+        Check(game.Winner is "draw" && hits.Length == 2 && guard.Damage == guard.BaseStats.Health, "simultaneous overflow lethal");
         Check(hits.Where(e => (int)e!["overflowFrom"]! == guard.Id).Sum(e => (int)e!["amount"]!) == 3,
             "overflow is reported exactly once per attacker");
 

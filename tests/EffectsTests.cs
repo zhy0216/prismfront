@@ -213,13 +213,16 @@ public static partial class EffectsTests
         var far = Place(game, "G01", 0, 8);
         Cast(game, "G10", unit.Id);
         game.Effects.RefreshStats();
-        Check(unit.Attack == 8 && unit.MaxHealth == unit.BaseStats.Health + 2, "stacking and idempotent refresh");
+        Check(unit.Attack == unit.BaseStats.Attack + 4 && unit.MaxHealth == unit.BaseStats.Health + 2,
+            "stacking and idempotent refresh");
         Cast(game, "B01", unit.Id, far.Id);
-        Check(unit.Attack == 6 && far.Attack == far.BaseStats.Attack + 2, "moved unit loses only aura");
+        Check(unit.Attack == unit.BaseStats.Attack + 2 && far.Attack == far.BaseStats.Attack + 2,
+            "moved unit loses only aura");
         unit.Damage = 3;
         var hand = game.Zones["p0:hand"].Count;
         Cast(game, "G12", unit.Id);
-        Check(unit.Damage == 0 && unit.MaxHealth == unit.BaseStats.Health + 4 && unit.Attack == 8 && game.Zones["p0:hand"].Count == hand,
+        Check(unit.Damage == 0 && unit.MaxHealth == unit.BaseStats.Health + 4 &&
+            unit.Attack == unit.BaseStats.Attack + 4 && game.Zones["p0:hand"].Count == hand,
             "healing is capped and minion growth is permanent");
         var enemy = Place(game, "G02", 1, 1);
         var elder = Place(game, "G09", 1, 2);
@@ -232,8 +235,8 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var thorns = Place(game, "G06", 1, 0);
-        var attacker = Place(game, "G03", 0, 0);
-        attacker.Damage = 2;
+        var attacker = Place(game, "G04", 0, 0);
+        attacker.Damage = attacker.MaxHealth - 4;
         Cast(game, "G11", attacker.Id, thorns.Id);
         Check(thorns.Slot == null && attacker.Slot == null, "lethal immediate strike still triggers retaliation");
         Check(game.EventLog.TakeLast(3).Select(e => (string?)e!["name"])

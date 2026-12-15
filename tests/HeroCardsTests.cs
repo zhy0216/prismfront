@@ -149,6 +149,7 @@ public static partial class EffectsTests
         var khan = Place(game, "HERO_RED", 0, 5);
         var minion = Place(game, "G13", 1, 6);
         minion.Damage = 1;
+        Cast(game, "G22", siege.Id); // Keep the siege aura in play through the return hit.
         Cast(game, "G11", siege.Id, minion.Id);
         Check(nexus.Damage == 1, "a duel triggers siege before normal combat");
         Cast(game, "R11", khan.Id, minion.Id);
@@ -256,7 +257,7 @@ public static partial class EffectsTests
         Check(line[4].Damage == 3 && nexus.Damage == 0, "the first hit cannot prime its own bonus");
         Cast(game, "R25", line[4].Id);
         Check(line[4].Damage == 6 && nexus.Damage == 2, "the next brand recognizes an existing wound");
-        var small = Place(game, "G01", 1, 7);
+        var small = Place(game, "G02", 1, 7);
         Cast(game, "B25", small.Id);
         Cast(game, "R25", small.Id);
         Check(small.Slot == null && nexus.Damage == 4, "frostfire bonus survives a lethal first hit");

@@ -169,44 +169,50 @@ public static partial class EffectsTests
         Check(khan.Attack == 8, "an open lane never triggers growth");
 
         game = SkillField("FALCON");
+        var falcon = game.Entities[63];
         Place(game, "G03", 1, 5);
         var bird = Place(game, "R18", 0, 0);
         var plain = Place(game, "G03", 0, 1);
         var wing = Place(game, "G03", 0, 3);
         var left = Place(game, "R18", 0, 5);
-        Check(bird.Attack == 3 && plain.Attack == 4 && left.Attack == 4, "only an occupied diagonal earns the aura");
+        Check(bird.Attack == bird.BaseStats.Attack && plain.Attack == plain.BaseStats.Attack &&
+            left.Attack == left.BaseStats.Attack + 1, "only an occupied diagonal earns the aura");
         Use(game, "right");
         var forecast = GameMatch.Predict(game.View(1))!;
-        Check(wing.Direction == 1 && wing.Attack == 5 && left.Direction == -1,
+        Check(wing.Direction == 1 && wing.Attack == wing.BaseStats.Attack + 1 && left.Direction == -1,
             "a formation redirects only adjacent straight attackers");
-        Check(forecast.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 1, Amount: 6, Open: false }),
+        Check(forecast.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 1, Open: false } &&
+            a.Amount == falcon.BaseStats.Attack + 1),
             "falcon diagonally attacks once in the reconstructed position");
         game.Effects.Expire("end_of_round");
-        Check(game.Entities[63].Direction == 0 && game.Entities[63].Attack == 5 &&
-            wing.Direction == 0 && left.Direction == -1 && left.Attack == 4, "only temporary diagonal aim expires");
+        Check(falcon.Direction == 0 && falcon.Attack == falcon.BaseStats.Attack &&
+            wing.Direction == 0 && left.Direction == -1 && left.Attack == left.BaseStats.Attack + 1, "only temporary diagonal aim expires");
     }
 
     private static void SiegeBreachAndFire()
     {
         var game = SkillField("FORGE");
+        var forge = game.Entities[63];
         var target = Place(game, "G13", 1, 2);
         Place(game, "R06", 0, 3);
         Use(game);
-        Check(game.Entities[63].Attack == 6 && game.Entities[63].ArmorLeft == 3 && game.Priority == 0,
+        Check(forge.Attack == forge.BaseStats.Attack + 2 && forge.ArmorLeft == forge.BaseStats.Armor + 2 && game.Priority == 0,
             "tempering improves both attack and armor before a duel");
         Cast(game, "R11", 63, target.Id);
-        Check(target.Damage == 3 && game.Entities[63].Damage == 0 && game.Entities[2].Damage == 3,
+        Check(target.Damage == forge.Attack - target.BaseStats.Armor && forge.Damage == 0 && game.Entities[2].Damage == 3,
             "the castellan and adjacent siege beast both siege in a duel");
         Cast(game, "R11", 63, 66);
         Check(game.Entities[2].Damage == 3, "attacking heroes does not trigger siege");
 
         game = SkillField("BREACH");
-        Place(game, "G03", 0, 3);
-        Place(game, "G03", 0, 5);
+        var left = Place(game, "G03", 0, 3);
+        var right = Place(game, "G03", 0, 5);
         Check(game.Entities[66].IsFeeble, "the opposing hero is feeble while facing the rhino");
         Use(game, 66);
         var arrows = GameMatch.Predict(game.View(1))!.Attacks.Where(a => a.Seat == 0 && a.Slot is >= 3 and <= 5);
-        Check(arrows.Select(a => a.Direction).SequenceEqual([1, 0, -1]) && arrows.Sum(a => a.Overflow) == 7,
+        int attack = left.Attack + game.Entities[63].Attack + right.Attack;
+        Check(arrows.Select(a => a.Direction).SequenceEqual([1, 0, -1]) &&
+            arrows.Sum(a => a.Overflow) == attack + 1 - game.Entities[66].MaxHealth,
             "encirclement focuses three lanes on the feeble target");
         game.Move(63, "board", 2);
         game.Effects.RefreshStats();
@@ -236,11 +242,12 @@ public static partial class EffectsTests
         left.Damage = 3;
         game.Entities[64].Damage = 2;
         Use(game);
-        Check(left.Attack == 5 && game.Entities[64].Attack == 3 && right.Attack == 4,
+        Check(left.Attack == left.BaseStats.Attack + 1 && game.Entities[64].Attack == game.Entities[64].BaseStats.Attack &&
+            right.Attack == right.BaseStats.Attack,
             "the sage grows only adjacent minions");
         game.Effects.TriggerEvent("combat_ended");
-        Check(left.Damage == 1 && game.Entities[64].Damage == 0 && right.Attack == 5 &&
-            game.Entities[63].Attack == 3, "sage heals neighbors and spring grows only minions");
+        Check(left.Damage == 1 && game.Entities[64].Damage == 0 && right.Attack == right.BaseStats.Attack + 1 &&
+            game.Entities[63].Attack == game.Entities[63].BaseStats.Attack, "sage heals neighbors and spring grows only minions");
         Pass(game);
         Check(game.Submit(0, Skill(64, right.Id)).Reason == "invalid_choice", "cannot waste dew on a healthy ally");
         Use(game, left.Id, 64);
@@ -261,11 +268,12 @@ public static partial class EffectsTests
         Use(game, pupil.Id);
         Check(game.Priority == 0 && pupil.ArmorLeft == 2, "quick stance before duel");
         Cast(game, "G11", pupil.Id, monster.Id);
-        Check(monster.Slot == null && monster.Damage == 6 && pupil.Damage == 2 &&
-            pupil.Attack == 7 && pupil.MaxHealth == pupil.BaseStats.Health + 1 && game.Entities[63].Attack == 3,
+        Check(monster.Slot == null && monster.Damage == pupil.BaseStats.Attack + 2 && pupil.Damage == monster.BaseStats.Attack - 2 &&
+            pupil.Attack == pupil.BaseStats.Attack + 3 && pupil.MaxHealth == pupil.BaseStats.Health + 1 &&
+            game.Entities[63].Attack == game.Entities[63].BaseStats.Attack,
             "the surviving minion earns growth while the teacher stays unchanged");
         game.Effects.Expire("end_of_round");
-        Check(pupil.Attack == 5 && pupil.Armor == 0, "stance ends and growth remains");
+        Check(pupil.Attack == pupil.BaseStats.Attack + 1 && pupil.Armor == 0, "stance ends and growth remains");
 
         game = SkillField("DUEL");
         pupil = Place(game, "G03", 0, 3);
@@ -282,7 +290,7 @@ public static partial class EffectsTests
     private static void ThornsAndWolves()
     {
         var game = SkillField("BRIAR");
-        var attacker = Place(game, "G03", 1, 3);
+        var attacker = Place(game, "G04", 1, 3);
         var guard = Place(game, "G06", 0, 3);
         Use(game, guard.Id);
         var lady = game.Entities[63];
@@ -542,7 +550,7 @@ public static partial class EffectsTests
         Play(game, "B18");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
         Use(game, "right");
-        Check(game.Entities[63].Direction == 1 && game.Entities[63].Attack == 6,
+        Check(game.Entities[63].Direction == 1 && game.Entities[63].Attack == game.Entities[63].BaseStats.Attack + 1,
             "a second order changes direction without stacking it");
 
         foreach (string flag in new[] { "silenced", "stunned" })
@@ -613,7 +621,7 @@ public static partial class EffectsTests
         Check(game.Entities[63].Attack == 6, "silence disables embers");
         game = SkillField("SUN", "FALCON");
         game.Move(66, "board", 2);
-        var weak = Place(game, "G01", 1, 5);
+        var weak = Place(game, "G02", 1, 5);
         var wind = game.Create(0, "PF1_R20", "hand");
         var prediction = GameMatch.Predict(game.View(0), wind.Id, choice: weak.Id)!;
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = wind.Id });

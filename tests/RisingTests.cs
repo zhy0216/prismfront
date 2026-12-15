@@ -18,22 +18,23 @@ public static partial class EffectsTests
         var game = SkillField("TIGER", "HERBALIST");
         var tiger = game.Entities[63];
         Cast(game, "R40", tiger.Id);
-        Check(tiger.Attack == 8 && tiger.Damage == 1 && tiger.MaxHealth == 7,
+        Check(tiger.Attack == tiger.BaseStats.Attack + 4 && tiger.Damage == 1 && tiger.MaxHealth == tiger.BaseStats.Health + 1,
             "the pact's piercing wound activates the tiger's aura");
         Use(game, 66);
         Check(game.Entities[66].Slot == null && tiger.Damage == 4, "the lethal duel still gets a reply");
         Pass(game);
         Use(game, tiger.Id, 64);
-        Check(tiger.Damage == 2 && tiger.Attack == 8, "partial healing preserves rage");
+        Check(tiger.Damage == 2 && tiger.Attack == tiger.BaseStats.Attack + 4, "partial healing preserves rage");
         Cast(game, "G42", tiger.Id);
-        Check(tiger.Damage == 0 && tiger.Attack == 7, "full healing ends rage, keeping the pact and red support");
+        Check(tiger.Damage == 0 && tiger.Attack == tiger.BaseStats.Attack + 3,
+            "full healing ends rage, keeping the pact and red support");
         var patient = Place(game, "G37", 0, 1);
         patient.Damage = 1;
         game.Effects.TriggerEvent("combat_ended");
         Check(patient.Damage == 0 && patient.Attack == 4, "the herbalist grows the bear before it heals");
 
         game = SkillField("ECLIPSE");
-        var victim = Place(game, "G01", 1, 3);
+        var victim = Place(game, "G02", 1, 3);
         var hand = game.Zones["p0:hand"];
         int before = hand.Count;
         Cast(game, "B38", victim.Id);
@@ -73,8 +74,9 @@ public static partial class EffectsTests
         Place(game, "G01", 1, 3);
         Place(game, "G01", 1, 5);
         var bull = game.Entities[63];
+        Cast(game, "B56", bull.Id);
         Use(game);
-        Check(bull.ArmorLeft == 5 && bull.HasTaunt, "base, shell and skill armor stack");
+        Check(bull.ArmorLeft == bull.BaseStats.Armor + 6 && bull.HasTaunt, "watch, shell and skill armor stack");
         var preview = GameMatch.Predict(game.View(0))!;
         game.ResolveRound();
         Check(bull.Damage == 0 && !bull.HasTaunt && game.Entities[game.Players[1].BaseId].Damage == 6 &&
@@ -101,7 +103,8 @@ public static partial class EffectsTests
         var right = Place(game, "G03", 1, 6);
         Use(game, "right");
         var line = GameMatch.Predict(game.View(0))!.Attacks.Single(a => a.Seat == 0 && a.Slot == 4);
-        Check(line is { Direction: 1, Amount: 5 }, "the vulture's chosen diagonal is visible in the forecast");
+        Check(line.Direction == 1 && line.Amount == game.Entities[63].BaseStats.Attack + 1,
+            "the vulture's chosen diagonal is visible in the forecast");
         Cast(game, "R60", 63, middle.Id);
         Check(middle.Slot == null && game.Entities[66].Damage == 2 && right.Damage == 2,
             "a lethal crescent slash still cleaves both neighbors");

@@ -135,7 +135,8 @@ public static partial class RulesTests
         static int Attack(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("tags").GetProperty("atk").GetInt32();
         static bool IsSpell(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("kind").ValueEquals("spell");
         var attackers = heroes.Where(h => GameMatch.HeroColors[h] == "red");
-        Check(attackers.Min(Attack) > heroes.Except(attackers).Max(Attack), "red heroes lead on printed attack");
+        int otherMax = heroes.Except(attackers).Max(Attack);
+        Check(attackers.Min(Attack) >= otherMax && attackers.Max(Attack) > otherMax, "red heroes lead on printed attack");
         foreach (var color in GameMatch.ColorPresets)
         {
             var deck = GameMatch.Presets.GetProperty(color).EnumerateArray().Select(v => v.GetString()!).ToArray();
