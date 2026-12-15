@@ -35,7 +35,7 @@ public static partial class EffectsTests
         game.Effects.RefreshStats();
         var horse = Place(game, "R26", 0, 5);
         Check(horse.MaxHealth == horse.BaseStats.Health + 1 && solo.MaxHealth == solo.BaseStats.Health,
-            "silence and stun leave a hero's color active without retroactive growth");
+            "a stunned and silenced hero still grants support without retroactive growth");
         var other = Place(game, "HERO_DUEL", 0, 7);
         var next = Place(game, "R26", 0, 3);
         Check(next.MaxHealth == next.BaseStats.Health + 1, "two matching heroes grant only one bonus");

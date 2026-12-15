@@ -122,7 +122,8 @@ public partial class Front
         var stun = _keywords.First(k => k.Word == "眩晕").Box.GetCenter();
         Hover(stun);
         yield return 0;
-        Check(_keyword?.Word == "眩晕", "switch keyword in the same panel");
+        Check(_keyword?.Word == "眩晕" && _keyword.Rule.Contains("无法解锁同色手牌"),
+            "switch keywords and explain the hand restriction in the same panel");
         Capture("hand-keyword");
         Tap(stun);
         yield return 0;

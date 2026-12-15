@@ -65,6 +65,9 @@ public partial class Front
             bool selected = id == _selected;
             bool locked = DeploymentStage ? !colors.Contains(card.Faction) :
                 (string?)option?["reason"] == "color_locked";
+            // Support counts every hero in play. A present but locked color means all its heroes are stunned.
+            string? lockReason = !locked ? null : colors.Contains(card.Faction) ? "同色英雄已眩晕" :
+                card.Faction switch { "red" => "缺红色英雄", "green" => "缺绿色英雄", _ => "缺蓝色英雄" };
             bool supported = card.Support is { } support && colors.Contains(support.Faction);
             bool dim = DeploymentStage ? locked : !enabled && !Watching;
             var dest = RackMotion(id, box);
@@ -76,32 +79,32 @@ public partial class Front
                 if (draw < 1)
                 {
                     center = new Vector2(255, 832).Lerp(center, Ease(draw)) - Vector2.Down * (80 * Mathf.Sin(draw * Mathf.Pi));
-                    Palm(card, center, angle * Ease(draw), .2f + .8f * Ease(draw), dim: dim, locked: locked, supported: supported);
+                    Palm(card, center, angle * Ease(draw), .2f + .8f * Ease(draw), dim: dim, lockReason: lockReason, supported: supported);
                 }
                 else if (i == hovered)
                 {
                     var top = LiftedCenter(i, hand.Length);
                     if (!Choosing) extension = Center(top, PalmSize * 1.22f);
                     float t = Ease((_clock - _liftStarted) / .16f);
-                    raised = () => Palm(card, center.Lerp(top, t), angle * (1 - t), 1 + .22f * t, lit: true, locked: locked, supported: supported);
+                    raised = () => Palm(card, center.Lerp(top, t), angle * (1 - t), 1 + .22f * t, lit: true, lockReason: lockReason, supported: supported);
                 }
                 else
                 {
                     if (selected) center.Y -= 9;
-                    Palm(card, center, angle, selected ? 1.025f : 1, selected, dim || _drag && selected, locked, supported);
+                    Palm(card, center, angle, selected ? 1.025f : 1, selected, dim || _drag && selected, lockReason, supported);
                 }
             }
             _hits.Add(new(box, () =>
             {
                 if (Watching || DeploymentStage) _detail = card;
-                else SelectCard(id, enabled);
+                else SelectCard(id, enabled, lockReason);
             }, card, enabled ? id : 0, ColorLocked: locked, Hand: true, Rotation: angle, Extension: extension));
         }
         raised?.Invoke();
     }
 
     private void Palm(Card card, Vector2 center, float angle, float scale, bool lit = false, bool dim = false,
-        bool locked = false, bool? supported = null)
+        string? lockReason = null, bool? supported = null)
     {
         DrawSetTransform(center - (PalmSize * (scale * .5f)).Rotated(angle), angle, new(scale, scale));
         var box = new Rect2(Vector2.Zero, PalmSize);
@@ -140,15 +143,11 @@ public partial class Front
         DrawColoredPolygon([new(0, 0), new(143, 0), new(146, 3), new(0, 3)], hue);
         DrawRect(new(0, 231, 158, 3), new("456071"));
         if (dim) DrawColoredPolygon(corners, new("0b18248a"));
-        if (locked)
+        if (lockReason != null)
         {
             var p = new Vector2(21, 94);
             Plate(new(5, 78, lit ? 129 : 32, 32), new("0c1f32e6"), SlateEdge);
-            if (lit)
-            {
-                string reason = card.Faction switch { "red" => "缺红色英雄", "green" => "缺绿色英雄", _ => "缺蓝色英雄" };
-                Hud(reason, 83, 94, 16, Bright);
-            }
+            if (lit) Hud(lockReason, 83, 94, 16, Bright, 96);
             DrawArc(p + Vector2.Up * 4, 6, Mathf.Pi, Mathf.Tau, 16, Bright, 2.5f, true);
             DrawRect(Center(p + Vector2.Down * 4, new(17, 12)), Bright);
             DrawCircle(p + Vector2.Down * 4, 2, Ink, antialiased: true);

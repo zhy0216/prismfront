@@ -138,6 +138,14 @@ public partial class Front
         Click(sun.X, sun.Y);
         yield return 0;
         Check(!MyPrompt && (int)View["seq"]! == before + 1 && _notice.Contains("眩晕"), "stunned skill disabled");
+        var red = _hits.First(h => h.Hand && h.Card?.Faction == "red");
+        Check(red.ColorLocked && red.Source == 0 && _hits.Any(h => h.Hand && h.Card?.Faction == "blue" && h.Source > 0),
+            "stunning the only red hero locks red cards and leaves blue cards playable");
+        ClickBox(red.Box);
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(!Choosing && (int)View["seq"]! == before + 1 && _notice.Contains("同色英雄已眩晕"),
+            "clicking a locked card explains the stun without spending an action");
+        Capture("stun-lock");
         Go(Page.Home);
         _deckIndex = Array.IndexOf(Presets, "spread");
         yield return 0;

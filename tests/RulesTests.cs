@@ -10,6 +10,7 @@ public static class RulesTests
         DeckConstruction();
         HeroRosters();
         SharedColorUnlocks();
+        StunLocksHandColors();
         StarterHands();
         HiddenInformation();
         DeploymentAndGates();
@@ -274,6 +275,52 @@ public static class RulesTests
         game.Entities[65].Damage = game.Entities[65].MaxHealth;
         game.ResolveDeaths();
         Reject(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 4), "color_locked");
+    }
+
+    private static void StunLocksHandColors()
+    {
+        static GameMatch StunKhan(string partner, bool solo = false)
+        {
+            var game = new GameMatch("blue", opponentDeck: GameMatch.BuildDeck(
+                "PF1_HERO_RED", "PF1_HERO_" + partner, "PF1_HERO_STAR"));
+            Apply(game, 0, Deploy((63, 0), (64, 1)));
+            Apply(game, 1, Deploy((66, 4), (67, 8)));
+            if (solo)
+            {
+                game.Entities[67].Damage = game.Entities[67].MaxHealth;
+                game.ResolveDeaths();
+            }
+            Apply(game, 0, Play(game.Create(0, "PF1_B22", "hand").Id, 4));
+            Check(game.Entities[66].IsStunned, "mist acolyte stuns the khan on entry");
+            return game;
+        }
+
+        var game = StunKhan("GREEN", solo: true);
+        var minion = game.Create(1, "PF1_R01", "hand");
+        var spell = game.Create(1, "PF1_R07", "hand");
+        var legal = game.Legal(1);
+        Check(legal["playCard"]!.AsArray().All(row => (string?)row!["reason"] == "color_locked") &&
+            (bool)legal["pass"]!["legal"]!, "a lone stunned hero unlocks no hand cards but can pass");
+        var offer = legal["playCard"]!.AsArray().Single(row => (int)row!["card"]! == minion.Id)!;
+        Check((string?)offer["missingColors"]![0] == "red" && GameMatch.Predict(game.View(1), minion.Id, 2) == null,
+            "stun locks the color in legal choices and previews");
+        Reject(game, 1, Play(minion.Id, 2), "color_locked");
+        Reject(game, 1, Play(spell.Id), "color_locked");
+        Pass(game);
+        Pass(game);
+        Apply(game, 0, Deploy((65, 2)));
+        Apply(game, 1, Deploy((68, 6)));
+        Check(!game.Entities[66].IsStunned, "combat clears stun");
+        Apply(game, 1, Play(minion.Id, 2));
+
+        game = StunKhan("GREEN");
+        Reject(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2), "color_locked");
+        Apply(game, 1, Play(game.Create(1, "PF1_G02", "hand").Id, 2));
+
+        game = StunKhan("SUN");
+        game.Entities[67].BaseFlags.Add(UnitFlag.Silenced);
+        game.Effects.RefreshStats();
+        Apply(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2));
     }
 
     private static void HiddenInformation()

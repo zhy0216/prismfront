@@ -124,7 +124,7 @@ public partial class Front
         Send(new() { ["t"] = "play_card", ["card"] = id, ["slot"] = slot }, planned);
     }
 
-    private void SelectCard(int id, bool enabled)
+    private void SelectCard(int id, bool enabled, string? lockReason)
     {
         if (!Active || View["pendingInput"] != null) return;
         if (!enabled)
@@ -133,7 +133,7 @@ public partial class Front
             string? reason = (string?)Option(id)?["reason"];
             Notify(reason switch
             {
-                "color_locked" => "需要同色承光者在场",
+                "color_locked" => $"{lockReason}，暂时无法打出此牌",
                 "not_enough_crystals" => "本轮光晶不足",
                 "no_target" => Face(id).Id == "PF1_G17" ? "战线已满，无法召唤" : "当前没有合法目标",
                 "slot_occupied" => "战线已满",

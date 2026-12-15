@@ -22,13 +22,14 @@ public sealed partial class GameMatch
         EventLog.Add(new JsonObject { ["name"] = "action_taken", ["player"] = player.BaseId, ["kind"] = kind });
     }
 
-    // Stun and silence affect skills, but never remove a hero's color for unlocks or support.
-    internal bool HasHeroColor(int seat, string color)
+    // Stunned heroes still grant support, but cannot unlock hand cards. Silence affects neither.
+    internal bool HasHeroColor(int seat, string color, bool allowStunned = false)
     {
         foreach (int id in Zones[$"p{seat}:board"])
         {
             var unit = Entities[id];
-            if (!unit.IsDead && HeroColors.GetValueOrDefault(unit.CardId) == color) return true;
+            if (unit.IsDead || (!allowStunned && unit.IsStunned)) continue;
+            if (HeroColors.GetValueOrDefault(unit.CardId) == color) return true;
         }
         return false;
     }

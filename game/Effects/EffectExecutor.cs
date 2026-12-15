@@ -43,7 +43,7 @@ public sealed partial class EffectExecutor(GameMatch game)
     private void Support(EffectContext context, EffectAction.Support support)
     {
         var card = game.Entities[context.Source];
-        if (!game.HasHeroColor(card.Owner, support.Color)) return;
+        if (!game.HasHeroColor(card.Owner, support.Color, allowStunned: true)) return;
         // Preserve the chosen target even if the bonus hits its neighbors first.
         game.EventLog.Add(new JsonObject
         {
