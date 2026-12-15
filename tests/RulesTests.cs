@@ -12,6 +12,7 @@ public static partial class RulesTests
         SharedColorUnlocks();
         StunLocksHandColors();
         StarterHands();
+        EightCrystalCards();
         HiddenInformation();
         DeploymentAndGates();
         DeploymentBounce();
@@ -139,6 +140,9 @@ public static partial class RulesTests
         Check(attackers.Min(Attack) >= otherMax && attackers.Max(Attack) > otherMax, "red heroes lead on printed attack");
         foreach (var color in GameMatch.ColorPresets)
         {
+            var costs = heroes.Where(h => GameMatch.HeroColors[h] == color)
+                .SelectMany(GameMatch.ExclusiveCards).Select(id => GameMatch.Definitions[id].Cost!.Value);
+            Check(costs.ToHashSet().SetEquals(Enumerable.Range(1, 8)), $"{color} covers every cost from one to eight");
             var deck = GameMatch.Presets.GetProperty(color).EnumerateArray().Select(v => v.GetString()!).ToArray();
             Check(GameMatch.DeckHeroes(deck).All(h => GameMatch.HeroColors[h] == color), $"{color} single-color lineup");
             if (color == "red") continue;
@@ -255,6 +259,32 @@ public static partial class RulesTests
         Check(game.Players[0].Crystals == 0 && game.Priority == 1 && game.Entities[66].Damage == 3 &&
             game.Entities[67].Damage == 3 && game.Entities[63].Damage == 0,
             "blue can chain a quick stun and a refill into a one-sided sweep");
+    }
+
+    private static void EightCrystalCards()
+    {
+        var game = new GameMatch("mixed", seedValue: 6);
+        int tree = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_G05");
+        int colossus = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_R21");
+        Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Apply(game, 1, Deploy((66, 8), (67, 7)));
+        Pass(game);
+        Pass(game);
+        Apply(game, 0, Deploy((65, 2)));
+        Apply(game, 1, Deploy((68, 6)));
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 3 && game.Players[0].Crystals == 7, "third round budget");
+        Reject(game, 0, Play(tree, 4), "not_enough_crystals");
+        Check(GameMatch.Predict(game.View(0), colossus, 4) == null, "cannot preview an unaffordable eight-drop");
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 4 && game.Players[0].Crystals == 8 &&
+            GameMatch.Predict(game.View(0), colossus, 4)?.Resources[0].Crystals == 0,
+            "the fourth round funds an eight-crystal card");
+        Apply(game, 0, Play(tree, 4));
+        Check(game.Players[0].Crystals == 0 && game.Slots[0][4] == tree && game.Entities[tree].HasTaunt,
+            "spending all eight crystals resolves the minion's entry effect");
     }
 
     private static void SharedColorUnlocks()

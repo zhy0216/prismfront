@@ -11,6 +11,7 @@ public static partial class EffectsTests
         HoldingTheLine();
         SeedsAndLightning();
         ClearingALane();
+        LateGameSpells();
     }
 
     private static void ScarsAndHealing()
@@ -31,7 +32,8 @@ public static partial class EffectsTests
         var patient = Place(game, "G37", 0, 1);
         patient.Damage = 1;
         game.Effects.TriggerEvent("combat_ended");
-        Check(patient.Damage == 0 && patient.Attack == 4, "the herbalist grows the bear before it heals");
+        Check(patient.Damage == 0 && patient.Attack == patient.BaseStats.Attack + 1,
+            "the herbalist grows the bear before it heals");
 
         game = SkillField("ECLIPSE");
         var victim = Place(game, "G02", 1, 3);
@@ -126,5 +128,20 @@ public static partial class EffectsTests
         game.Effects.TriggerEvent("combat_began");
         Check(game.Entities[67].RespawnAt == 2 && game.Entities[64].Attack == 3 &&
             game.Zones["p0:hand"].Count == before + 2, "freeing the whale triggers both sunlight and whale song");
+    }
+
+    private static void LateGameSpells()
+    {
+        var game = new GameMatch();
+        var ally = Place(game, "G02", 0, 0);
+        var guard = Place(game, "R13", 1, 0);
+        var tortoise = Place(game, "G13", 1, 1);
+        var token = Place(game, "WOLF", 1, 2);
+        Cast(game, "B69");
+        Check(guard.Zone == "p1:hand" && tortoise.Slot == 1 && token.Slot == 2 && ally.Slot == 0,
+            "sea fog returns four-cost enemies and spares five-cost minions, tokens and allies");
+        Cast(game, "B62");
+        Check(tortoise.Damage == 5 && tortoise.ArmorLeft == 3 && token.Slot == null && ally.Damage == 0,
+            "the eight-crystal storm pierces enemy armor without damaging allies");
     }
 }

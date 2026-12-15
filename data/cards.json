@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@954e66ea2141db97",
+  "bundleId": "pf1@6434c40cd061bb6d",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -630,7 +630,7 @@
           "zh": "眩晕一名敌军，造成2点穿刺伤害。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "blue"
         ],
@@ -677,7 +677,7 @@
           "zh": "抽2张牌或对全体敌军各造成2伤。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "blue"
         ],
@@ -820,7 +820,7 @@
           "en": "Mossback Stag"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 5,
         "colors": [
           "green"
         ],
@@ -861,7 +861,7 @@
           "en": "Titanbough Elder"
         },
         "kind": "minion",
-        "cost": 6,
+        "cost": 8,
         "colors": [
           "green"
         ],
@@ -870,8 +870,8 @@
         "collectible": true,
         "hero": "PF1_HERO_DUEL",
         "tags": {
-          "atk": 5,
-          "health": 8,
+          "atk": 7,
+          "health": 10,
           "armor": 2
         },
         "flags": [
@@ -1245,7 +1245,7 @@
           "zh": "护甲3。每次战后恢复2点生命。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 5,
         "colors": [
           "green"
         ],
@@ -1333,7 +1333,7 @@
           "zh": "入场时，相邻友军永久护甲+1。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "green"
         ],
@@ -1342,8 +1342,8 @@
         "collectible": true,
         "hero": "PF1_HERO_MOON",
         "tags": {
-          "atk": 2,
-          "health": 4
+          "atk": 3,
+          "health": 5
         }
       },
       "script": {
@@ -2187,7 +2187,7 @@
           "en": "Impact Ember"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -3658,7 +3658,7 @@
           "zh": "入场时将正面敌军右推一格。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 6,
         "colors": [
           "red"
         ],
@@ -3667,8 +3667,8 @@
         "collectible": true,
         "hero": "PF1_HERO_FALCON",
         "tags": {
-          "atk": 3,
-          "health": 4
+          "atk": 6,
+          "health": 6
         }
       },
       "script": {
@@ -3744,7 +3744,7 @@
           "zh": "每次战前对正面随从造成3点伤害。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 8,
         "colors": [
           "red"
         ],
@@ -3753,8 +3753,8 @@
         "collectible": true,
         "hero": "PF1_HERO_FORGE",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 7,
+          "health": 8
         }
       },
       "script": {
@@ -3895,7 +3895,7 @@
           "zh": "每次战前对敌方基地造成1点伤害。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 6,
         "colors": [
           "red"
         ],
@@ -3904,8 +3904,8 @@
         "collectible": true,
         "hero": "PF1_HERO_SUN",
         "tags": {
-          "atk": 3,
-          "health": 4
+          "atk": 5,
+          "health": 6
         }
       },
       "script": {
@@ -4127,7 +4127,7 @@
           "zh": "入场时嘲讽。对每个攻击者反击1伤。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 8,
         "colors": [
           "green"
         ],
@@ -4136,8 +4136,8 @@
         "collectible": true,
         "hero": "PF1_HERO_BRIAR",
         "tags": {
-          "atk": 3,
-          "health": 6
+          "atk": 6,
+          "health": 11
         },
         "flags": [
           "taunt"
@@ -4318,7 +4318,7 @@
           "zh": "每次战后，在最左空格召唤1/2灵芽。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "green"
         ],
@@ -4327,8 +4327,8 @@
         "collectible": true,
         "hero": "PF1_HERO_SPRING",
         "tags": {
-          "atk": 2,
-          "health": 5
+          "atk": 3,
+          "health": 6
         }
       },
       "script": {
@@ -4779,7 +4779,7 @@
           "zh": "战前对正面眩晕的敌军造成4伤。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 8,
         "colors": [
           "blue"
         ],
@@ -4788,8 +4788,8 @@
         "collectible": true,
         "hero": "PF1_HERO_FROST",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 6,
+          "health": 9
         }
       },
       "script": {
@@ -5031,7 +5031,7 @@
           "zh": "优先右斜攻。蓝援眩晕正面敌军。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -5040,7 +5040,7 @@
         "collectible": true,
         "hero": "PF1_HERO_FALCON",
         "tags": {
-          "atk": 3,
+          "atk": 4,
           "health": 2,
           "direction": 1
         }
@@ -5135,7 +5135,7 @@
           "zh": "攻击随从时攻城1。绿援入场+1甲。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "red"
         ],
@@ -5144,8 +5144,8 @@
         "collectible": true,
         "hero": "PF1_HERO_FORGE",
         "tags": {
-          "atk": 3,
-          "health": 3
+          "atk": 5,
+          "health": 5
         }
       },
       "script": {
@@ -5213,7 +5213,7 @@
           "zh": "敌军受3伤。蓝援两侧各受2伤。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -5267,7 +5267,7 @@
           "zh": "入场时嘲讽。绿援获得+1/+1。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 7,
         "colors": [
           "red"
         ],
@@ -5276,8 +5276,8 @@
         "collectible": true,
         "hero": "PF1_HERO_BREACH",
         "tags": {
-          "atk": 3,
-          "health": 3
+          "atk": 5,
+          "health": 8
         },
         "flags": [
           "taunt"
@@ -5366,7 +5366,7 @@
           "zh": "己方施法后敌基地受1伤。绿援+2血。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -5375,8 +5375,8 @@
         "collectible": true,
         "hero": "PF1_HERO_SUN",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 3,
+          "health": 4
         }
       },
       "script": {
@@ -5431,7 +5431,7 @@
           "zh": "敌军受3伤。蓝援先沉默目标。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -5481,7 +5481,7 @@
           "zh": "入场相邻友军+1甲。蓝援抽1张。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -5490,7 +5490,7 @@
         "collectible": true,
         "hero": "PF1_HERO_GREEN",
         "tags": {
-          "atk": 2,
+          "atk": 3,
           "health": 4
         }
       },
@@ -5735,7 +5735,7 @@
           "zh": "受攻击反击2伤。蓝援嘲讽一次。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "green"
         ],
@@ -5744,8 +5744,8 @@
         "collectible": true,
         "hero": "PF1_HERO_BRIAR",
         "tags": {
-          "atk": 2,
-          "health": 5
+          "atk": 4,
+          "health": 6
         }
       },
       "script": {
@@ -5861,7 +5861,7 @@
           "zh": "入场召唤幼狼。红援幼狼本轮+2攻。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "green"
         ],
@@ -5870,8 +5870,8 @@
         "collectible": true,
         "hero": "PF1_HERO_MOON",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 3,
+          "health": 4
         }
       },
       "script": {
@@ -5918,7 +5918,7 @@
           "zh": "己方随从本轮+2甲。蓝援抽1张。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -5979,7 +5979,7 @@
           "zh": "战后两侧+1血。红援本轮自身+2攻。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 6,
         "colors": [
           "green"
         ],
@@ -5988,8 +5988,8 @@
         "collectible": true,
         "hero": "PF1_HERO_SPRING",
         "tags": {
-          "atk": 2,
-          "health": 4
+          "atk": 4,
+          "health": 8
         }
       },
       "script": {
@@ -6040,7 +6040,7 @@
           "zh": "全体友军恢复3血。蓝援召唤灵芽。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -6094,7 +6094,7 @@
           "zh": "入场左拉正面敌军。红援先打2伤。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 6,
         "colors": [
           "blue"
         ],
@@ -6103,8 +6103,8 @@
         "collectible": true,
         "hero": "PF1_HERO_BLUE",
         "tags": {
-          "atk": 3,
-          "health": 4
+          "atk": 5,
+          "health": 7
         }
       },
       "script": {
@@ -6150,7 +6150,7 @@
           "zh": "交换两名友军。绿援各+1/+1。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "blue"
         ],
@@ -6224,7 +6224,7 @@
           "zh": "入场相邻英雄冷却减1轮。绿援+1甲。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "blue"
         ],
@@ -6233,8 +6233,8 @@
         "collectible": true,
         "hero": "PF1_HERO_STAR",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 4,
+          "health": 6
         }
       },
       "script": {
@@ -6334,7 +6334,7 @@
           "zh": "入场沉默正面敌军。红援再打2伤。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "blue"
         ],
@@ -6343,8 +6343,8 @@
         "collectible": true,
         "hero": "PF1_HERO_VOID",
         "tags": {
-          "atk": 3,
-          "health": 3
+          "atk": 4,
+          "health": 4
         }
       },
       "script": {
@@ -6440,7 +6440,7 @@
           "zh": "本轮正面敌军羸弱。绿援全队+1甲。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 6,
         "colors": [
           "blue"
         ],
@@ -6449,8 +6449,8 @@
         "collectible": true,
         "hero": "PF1_HERO_MIRROR",
         "tags": {
-          "atk": 3,
-          "health": 6
+          "atk": 5,
+          "health": 8
         }
       },
       "script": {
@@ -6547,7 +6547,7 @@
           "zh": "入场眩晕正面敌军。绿援+1/+1。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "blue"
         ],
@@ -6556,8 +6556,8 @@
         "collectible": true,
         "hero": "PF1_HERO_FROST",
         "tags": {
-          "atk": 2,
-          "health": 2
+          "atk": 3,
+          "health": 4
         }
       },
       "script": {
@@ -6768,7 +6768,7 @@
           "zh": "自身受伤时攻击+3。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 8,
         "colors": [
           "red"
         ],
@@ -6776,8 +6776,8 @@
         "collectible": true,
         "hero": "PF1_HERO_TIGER",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 6,
+          "health": 9
         },
         "art": "pf1/r37-cinder-pit-fighter"
       },
@@ -6811,7 +6811,7 @@
           "zh": "入场敌方伤员各受1伤。绿援+2血。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -6819,8 +6819,8 @@
         "collectible": true,
         "hero": "PF1_HERO_TIGER",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 4,
+          "health": 4
         },
         "art": "pf1/r38-bloodhound"
       },
@@ -6864,10 +6864,10 @@
           "en": "Rending Claw"
         },
         "text": {
-          "zh": "敌军受2伤，已受伤则改为4伤。"
+          "zh": "敌军受3伤，已受伤则改为5伤。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -6901,7 +6901,7 @@
                 "target": {
                   "op": "sel.target"
                 },
-                "amount": 4
+                "amount": 5
               }
             ],
             "else": [
@@ -6910,7 +6910,7 @@
                 "target": {
                   "op": "sel.target"
                 },
-                "amount": 2
+                "amount": 3
               }
             ]
           }
@@ -7211,7 +7211,7 @@
           "zh": "优先右斜攻。每次移动后永久+1攻。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -7220,7 +7220,7 @@
         "hero": "PF1_HERO_RIDER",
         "tags": {
           "atk": 3,
-          "health": 2,
+          "health": 4,
           "direction": 1
         },
         "art": "pf1/r44-gale-eagle"
@@ -7260,7 +7260,7 @@
           "zh": "入场右移一格。蓝援抽1张。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "red"
         ],
@@ -7268,8 +7268,8 @@
         "collectible": true,
         "hero": "PF1_HERO_RIDER",
         "tags": {
-          "atk": 4,
-          "health": 3
+          "atk": 5,
+          "health": 5
         },
         "art": "pf1/r45-dune-rider"
       },
@@ -7356,10 +7356,10 @@
           "en": "Dust Wall"
         },
         "text": {
-          "zh": "敌军两侧各受2伤，再右推目标一格。"
+          "zh": "敌军两侧各受4伤，再右推目标一格。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -7383,7 +7383,7 @@
                 "op": "sel.target"
               }
             },
-            "amount": 2
+            "amount": 4
           },
           {
             "op": "act.shift",
@@ -7459,7 +7459,7 @@
           "zh": "交换两名友军。绿援各永久+1甲。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -7672,7 +7672,7 @@
           "zh": "相邻友方英雄受攻击时，反击1伤。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -7681,7 +7681,7 @@
         "hero": "PF1_HERO_BULL",
         "tags": {
           "atk": 3,
-          "health": 3,
+          "health": 5,
           "armor": 1
         },
         "art": "pf1/r51-shield-companion"
@@ -7729,7 +7729,7 @@
           "zh": "入场嘲讽。绿援相邻英雄+1甲。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 6,
         "colors": [
           "red"
         ],
@@ -7737,8 +7737,8 @@
         "collectible": true,
         "hero": "PF1_HERO_BULL",
         "tags": {
-          "atk": 3,
-          "health": 5,
+          "atk": 6,
+          "health": 8,
           "armor": 1
         },
         "flags": [
@@ -7895,10 +7895,10 @@
           "en": "Anvil Spark"
         },
         "text": {
-          "zh": "敌军受2伤，嘲讽目标改受5伤。"
+          "zh": "敌军受3伤，嘲讽目标改受6伤。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -7932,7 +7932,7 @@
                 "target": {
                   "op": "sel.target"
                 },
-                "amount": 5
+                "amount": 6
               }
             ],
             "else": [
@@ -7941,7 +7941,7 @@
                 "target": {
                   "op": "sel.target"
                 },
-                "amount": 2
+                "amount": 3
               }
             ]
           }
@@ -8136,7 +8136,7 @@
           "zh": "优先左斜攻。入场对正面敌军造成1伤。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "red"
         ],
@@ -8144,8 +8144,8 @@
         "collectible": true,
         "hero": "PF1_HERO_KITE",
         "tags": {
-          "atk": 3,
-          "health": 2,
+          "atk": 4,
+          "health": 3,
           "direction": -1
         },
         "art": "pf1/r57-scarlet-kite"
@@ -8177,7 +8177,7 @@
           "zh": "攻击敌军时，目标两侧各受2伤。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 7,
         "colors": [
           "red"
         ],
@@ -8185,8 +8185,8 @@
         "collectible": true,
         "hero": "PF1_HERO_KITE",
         "tags": {
-          "atk": 3,
-          "health": 4
+          "atk": 6,
+          "health": 7
         },
         "art": "pf1/r58-twin-fang-hunter"
       },
@@ -8234,7 +8234,7 @@
           "zh": "优先右斜攻。绿援入场相邻友军回2血。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -8242,8 +8242,8 @@
         "collectible": true,
         "hero": "PF1_HERO_KITE",
         "tags": {
-          "atk": 3,
-          "health": 2,
+          "atk": 4,
+          "health": 4,
           "direction": 1
         },
         "art": "pf1/r59-white-ruff"
@@ -8334,10 +8334,10 @@
           "en": "Featherfall"
         },
         "text": {
-          "zh": "敌军及其两侧各受1伤，目标羸弱一轮。"
+          "zh": "敌军及其两侧各受2伤，目标羸弱一轮。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -8368,14 +8368,14 @@
                 "op": "sel.target"
               }
             },
-            "amount": 1
+            "amount": 2
           },
           {
             "op": "act.hit",
             "target": {
               "op": "sel.target"
             },
-            "amount": 1
+            "amount": 2
           }
         ]
       }
@@ -8632,7 +8632,7 @@
           "zh": "战前相邻英雄若正面无人，永久+1攻。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "red"
         ],
@@ -8640,8 +8640,8 @@
         "collectible": true,
         "hero": "PF1_HERO_LIONESS",
         "tags": {
-          "atk": 3,
-          "health": 4
+          "atk": 5,
+          "health": 5
         },
         "art": "pf1/r65-daybreak-herald"
       },
@@ -8686,7 +8686,7 @@
           "zh": "入场右推正面敌军。绿援自身+1甲。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "red"
         ],
@@ -8694,8 +8694,8 @@
         "collectible": true,
         "hero": "PF1_HERO_LIONESS",
         "tags": {
-          "atk": 3,
-          "health": 2
+          "atk": 4,
+          "health": 4
         },
         "art": "pf1/r66-sun-jackal"
       },
@@ -8788,10 +8788,10 @@
           "en": "Open Gates"
         },
         "text": {
-          "zh": "弹回敌方随从，敌方基地受1伤。"
+          "zh": "弹回敌方随从，敌方基地受3伤。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "red"
         ],
@@ -8824,7 +8824,7 @@
               "side": "enemy",
               "zone": "base"
             },
-            "amount": 1
+            "amount": 3
           }
         ]
       }
@@ -9075,7 +9075,7 @@
           "zh": "每次战后自身恢复2血。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 6,
         "colors": [
           "green"
         ],
@@ -9083,8 +9083,8 @@
         "collectible": true,
         "hero": "PF1_HERO_HERBALIST",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 5,
+          "health": 8
         },
         "art": "pf1/g37-fern-bear"
       },
@@ -9118,7 +9118,7 @@
           "zh": "入场治疗相邻友军1血。蓝援抽1张。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -9126,8 +9126,8 @@
         "collectible": true,
         "hero": "PF1_HERO_HERBALIST",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 3,
+          "health": 4
         },
         "art": "pf1/g38-vale-apprentice"
       },
@@ -9259,7 +9259,7 @@
           "zh": "受伤友方随从永久+3/+3。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -9543,7 +9543,7 @@
           "zh": "迅捷。红援入场右移一格。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -9551,8 +9551,8 @@
         "collectible": true,
         "hero": "PF1_HERO_HERON",
         "tags": {
-          "atk": 3,
-          "health": 2
+          "atk": 4,
+          "health": 3
         },
         "quick": true,
         "art": "pf1/g45-jade-dragonfly"
@@ -9587,7 +9587,7 @@
           "zh": "入场时相邻友军依次移至最左空格。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 6,
         "colors": [
           "green"
         ],
@@ -9595,8 +9595,8 @@
         "collectible": true,
         "hero": "PF1_HERO_HERON",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 5,
+          "health": 8
         },
         "art": "pf1/g46-silk-dancer"
       },
@@ -9706,7 +9706,7 @@
           "zh": "友方随从右移两格，永久+1/+1。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -9890,7 +9890,7 @@
           "zh": "护甲2。入场时嘲讽。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "green"
         ],
@@ -9898,8 +9898,8 @@
         "collectible": true,
         "hero": "PF1_HERO_SHELL",
         "tags": {
-          "atk": 2,
-          "health": 3,
+          "atk": 4,
+          "health": 6,
           "armor": 2
         },
         "art": "pf1/g50-scale-burrower"
@@ -10398,7 +10398,7 @@
           "zh": "战后灵芽永久+1攻。红援自身+1攻。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "green"
         ],
@@ -10406,8 +10406,8 @@
         "collectible": true,
         "hero": "PF1_HERO_STAG",
         "tags": {
-          "atk": 2,
-          "health": 4
+          "atk": 4,
+          "health": 6
         },
         "art": "pf1/g59-bloom-owl"
       },
@@ -10462,7 +10462,7 @@
           "zh": "每次战前召唤一株灵芽。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 7,
         "colors": [
           "green"
         ],
@@ -10470,8 +10470,8 @@
         "collectible": true,
         "hero": "PF1_HERO_STAG",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 5,
+          "health": 8
         },
         "art": "pf1/g60-orchard-keeper"
       },
@@ -10777,7 +10777,7 @@
           "zh": "有正面敌军时护甲+2。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "green"
         ],
@@ -10785,8 +10785,8 @@
         "collectible": true,
         "hero": "PF1_HERO_PANTHER",
         "tags": {
-          "atk": 2,
-          "health": 4
+          "atk": 4,
+          "health": 5
         },
         "art": "pf1/g65-night-badger"
       },
@@ -10820,7 +10820,7 @@
           "zh": "入场左拉正面敌军。蓝援自身+2血。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -10828,8 +10828,8 @@
         "collectible": true,
         "hero": "PF1_HERO_PANTHER",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 3,
+          "health": 4
         },
         "art": "pf1/g66-mist-scout"
       },
@@ -10873,7 +10873,7 @@
           "zh": "战后为正面无敌军的己方随从+1血。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 7,
         "colors": [
           "green"
         ],
@@ -10881,8 +10881,8 @@
         "collectible": true,
         "hero": "PF1_HERO_PANTHER",
         "tags": {
-          "atk": 4,
-          "health": 5
+          "atk": 6,
+          "health": 8
         },
         "art": "pf1/g67-veiled-ranger"
       },
@@ -10926,7 +10926,7 @@
           "zh": "友方随从及其两侧永久+2血。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "green"
         ],
@@ -11226,7 +11226,7 @@
           "zh": "战前若正面敌军受伤，抽1张。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "blue"
         ],
@@ -11234,8 +11234,8 @@
         "collectible": true,
         "hero": "PF1_HERO_ECLIPSE",
         "tags": {
-          "atk": 2,
-          "health": 4
+          "atk": 4,
+          "health": 6
         },
         "art": "pf1/b37-moon-scholar"
       },
@@ -11340,10 +11340,10 @@
           "en": "Meteor Rain"
         },
         "text": {
-          "zh": "全体敌军受2伤，幸存伤员再受1穿刺。"
+          "zh": "全体敌军受3伤，幸存伤员再受2穿刺。"
         },
         "kind": "spell",
-        "cost": 4,
+        "cost": 7,
         "colors": [
           "blue"
         ],
@@ -11366,7 +11366,7 @@
               "side": "enemy",
               "zone": "board"
             },
-            "amount": 2
+            "amount": 3
           },
           {
             "op": "act.hit",
@@ -11379,7 +11379,7 @@
               },
               "damaged": true
             },
-            "amount": 1,
+            "amount": 2,
             "piercing": true
           }
         ]
@@ -11443,10 +11443,10 @@
           "en": "Blood Moon"
         },
         "text": {
-          "zh": "全体受伤敌军各受3点穿刺。"
+          "zh": "全体受伤敌军各受5点穿刺。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "blue"
         ],
@@ -11477,7 +11477,7 @@
               },
               "damaged": true
             },
-            "amount": 3,
+            "amount": 5,
             "piercing": true
           }
         ]
@@ -11631,7 +11631,7 @@
           "zh": "入场右推正面敌军两格。绿援+1甲。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "blue"
         ],
@@ -11639,8 +11639,8 @@
         "collectible": true,
         "hero": "PF1_HERO_SURF",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 3,
+          "health": 4
         },
         "art": "pf1/b43-tide-otter"
       },
@@ -11684,7 +11684,7 @@
           "zh": "入场左拉正面敌军两格，再抽1张。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "blue"
         ],
@@ -11692,8 +11692,8 @@
         "collectible": true,
         "hero": "PF1_HERO_SURF",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 4,
+          "health": 6
         },
         "art": "pf1/b44-deep-manta"
       },
@@ -11789,10 +11789,10 @@
           "en": "High Wave"
         },
         "text": {
-          "zh": "右推一名敌军两格并造成2伤。"
+          "zh": "右推一名敌军两格并造成4伤。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "blue"
         ],
@@ -11820,7 +11820,7 @@
             "target": {
               "op": "sel.target"
             },
-            "amount": 2
+            "amount": 4
           }
         ]
       }
@@ -12087,7 +12087,7 @@
           "zh": "入场回复1光晶。绿援相邻友军+1血。"
         },
         "kind": "minion",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "blue"
         ],
@@ -12095,8 +12095,8 @@
         "collectible": true,
         "hero": "PF1_HERO_CLOCK",
         "tags": {
-          "atk": 2,
-          "health": 2
+          "atk": 3,
+          "health": 4
         },
         "art": "pf1/b50-clockwork-owl"
       },
@@ -12140,7 +12140,7 @@
           "zh": "每次战后抽1张。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 6,
         "colors": [
           "blue"
         ],
@@ -12148,8 +12148,8 @@
         "collectible": true,
         "hero": "PF1_HERO_CLOCK",
         "tags": {
-          "atk": 2,
-          "health": 5
+          "atk": 5,
+          "health": 8
         },
         "art": "pf1/b51-tower-scribe"
       },
@@ -12286,10 +12286,10 @@
           "en": "Loose Leaves"
         },
         "text": {
-          "zh": "抽2张，全体敌军各受2伤。"
+          "zh": "抽2张，全体敌军各受3伤。"
         },
         "kind": "spell",
-        "cost": 4,
+        "cost": 6,
         "colors": [
           "blue"
         ],
@@ -12314,7 +12314,7 @@
               "side": "enemy",
               "zone": "board"
             },
-            "amount": 2
+            "amount": 3
           }
         ]
       }
@@ -12590,10 +12590,10 @@
           "en": "Thunder Giant"
         },
         "text": {
-          "zh": "入场时正面敌军两侧各受2伤。"
+          "zh": "入场时正面敌军两侧各受3伤。"
         },
         "kind": "minion",
-        "cost": 4,
+        "cost": 7,
         "colors": [
           "blue"
         ],
@@ -12601,8 +12601,8 @@
         "collectible": true,
         "hero": "PF1_HERO_TEMPEST",
         "tags": {
-          "atk": 3,
-          "health": 5
+          "atk": 5,
+          "health": 7
         },
         "art": "pf1/b58-thunder-giant"
       },
@@ -12619,7 +12619,7 @@
                 }
               }
             },
-            "amount": 2
+            "amount": 3
           }
         ]
       }
@@ -12691,7 +12691,7 @@
           "zh": "眩晕敌军，目标两侧各受2伤。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 4,
         "colors": [
           "blue"
         ],
@@ -12797,10 +12797,10 @@
           "en": "Island Tempest"
         },
         "text": {
-          "zh": "所有敌军各受3点穿刺。"
+          "zh": "所有敌军各受5点穿刺。"
         },
         "kind": "spell",
-        "cost": 5,
+        "cost": 8,
         "colors": [
           "blue"
         ],
@@ -12823,7 +12823,7 @@
               "side": "enemy",
               "zone": "board"
             },
-            "amount": 3,
+            "amount": 5,
             "piercing": true
           }
         ]
@@ -13018,7 +13018,7 @@
           "zh": "入场眩晕正面敌军。绿援召唤灵芽。"
         },
         "kind": "minion",
-        "cost": 3,
+        "cost": 5,
         "colors": [
           "blue"
         ],
@@ -13026,8 +13026,8 @@
         "collectible": true,
         "hero": "PF1_HERO_WHALE",
         "tags": {
-          "atk": 2,
-          "health": 3
+          "atk": 4,
+          "health": 5
         },
         "art": "pf1/b65-silver-jelly"
       },
@@ -13184,7 +13184,7 @@
           "zh": "弹回一名敌方英雄。"
         },
         "kind": "spell",
-        "cost": 4,
+        "cost": 5,
         "colors": [
           "blue"
         ],
@@ -13222,10 +13222,10 @@
           "en": "Sea Mist"
         },
         "text": {
-          "zh": "弹回所有费用不超过2的敌方随从。"
+          "zh": "弹回所有费用不超过4的敌方随从。"
         },
         "kind": "spell",
-        "cost": 4,
+        "cost": 6,
         "colors": [
           "blue"
         ],
@@ -13246,7 +13246,7 @@
             },
             "kind": "minion"
           },
-          "maxCost": 2
+          "maxCost": 4
         },
         "play": [
           {
@@ -13262,7 +13262,7 @@
                 },
                 "kind": "minion"
               },
-              "maxCost": 2
+              "maxCost": 4
             }
           }
         ]
@@ -13280,7 +13280,7 @@
           "zh": "眩晕敌军。红援再右推两格。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "blue"
         ],
