@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front : Control
 {
-    private enum Page { Home, Lineup, Guide, Gallery, DeckEditor, Replays, Ranked, Online, Waiting, Match }
+    private enum Page { Home, Modes, Settings, Lineup, Guide, Gallery, DeckEditor, Ranked, Online, Waiting, Match }
     private Page _page;
     private CardLibrary _library = null!;
     private GameAudio _audio = null!;
@@ -88,7 +88,6 @@ public partial class Front : Control
             GetTree().AutoAcceptQuit = false;
             GetWindow().CloseRequested += QuitGame;
             int.TryParse(Arg("seed"), out _seed);
-            LoadReplays();
             switch (command)
             {
                 case "pve":
@@ -109,7 +108,11 @@ public partial class Front : Control
                 case "watch":
                     int seat = Arg("seat") == "1" ? 1 : 0;
                     if (Arg("file") is { Length: > 0 } path) WatchFile(path, seat);
-                    else Watch(Arg("name"), seat);
+                    else
+                    {
+                        LoadReplays();
+                        Watch(Arg("name"), seat);
+                    }
                     break;
                 case "ui-test": StartUiTest(); break;
             }
@@ -127,6 +130,7 @@ public partial class Front : Control
     {
         if (ProcessMode == ProcessModeEnum.Disabled) return;
         var tree = GetTree();
+        UpdateReconnect(leaving: true);
         _audio.Stop();
         ProcessMode = ProcessModeEnum.Disabled;
         // The mixer runs in real time even when fixed-fps playback accelerates the game clock.
@@ -141,21 +145,21 @@ public partial class Front : Control
         _popover = null;
         _pressed = null;
         _confirm = _handover = _drag = false;
+        if (_page == Page.Match && page == Page.Home)
+        {
+            UpdateReconnect(leaving: true);
+            if (_mode == "join" && View["winner"] == null) _roomSeat = _session.GuestSeat;
+        }
+        // The three menu views share a backdrop and crest. Only animate their entrance once.
+        if (!IsMenu(_page) || !IsMenu(page)) _entered = _clock;
         _page = page;
         _arena.Visible = page == Page.Match;
-        _entered = _clock;
         _detail = null;
         _notice = "";
         _address.Visible = page == Page.Online;
         _rankedAddress.Visible = _nickname.Visible = page == Page.Ranked && _session.Ranked?.Connected != true;
         if (page == Page.Gallery) BrowseHeroes(CurrentDeck);
-        if (page == Page.Replays)
-        {
-            string folder = ProjectSettings.GlobalizePath("user://matches");
-            _lastMatch = Directory.Exists(folder)
-                ? Directory.EnumerateFiles(folder, "*.json").OrderDescending(StringComparer.Ordinal).FirstOrDefault() : null;
-        }
-        if (page == Page.Home)
+        if (page is Page.Home or Page.Modes)
         {
             _lineup = null;
             _session.Close();
@@ -192,6 +196,7 @@ public partial class Front : Control
         float dt = (float)delta;
         _clock += dt;
         _hoverTime += dt;
+        UpdateReconnect();
         if (_page == Page.Match) Advance(dt);
         if (_page is Page.DeckEditor or Page.Gallery) SettleHeroes(dt);
         _audio.Update(dt, _page == Page.Match, _page == Page.Match && !Busy && View["winner"] != null);
@@ -308,10 +313,14 @@ public partial class Front : Control
             if (k.Keycode == Key.Space && !Choosing) PrimaryAction();
             if (k.Keycode == Key.P) TogglePreview();
         }
-        if (k.Keycode == Key.F11)
-            DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen
-                ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+        if (k.Keycode == Key.F11) ToggleFullscreen();
     }
+
+    private static bool Fullscreen => DisplayServer.WindowGetMode() is
+        DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+
+    private static void ToggleFullscreen() => DisplayServer.WindowSetMode(Fullscreen
+        ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
 
     private void Back()
     {
@@ -337,6 +346,7 @@ public partial class Front : Control
             _pressed = null;
         }
         else if (_page == Page.Ranked && _session.Ranked?.Board?.Queued == true) _session.Ranked.Cancel();
+        else if (_page is Page.Lineup or Page.Ranked) Go(Page.Modes);
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
@@ -354,13 +364,12 @@ public partial class Front : Control
         Backdrop();
         switch (_page)
         {
-            case Page.Home: Home(); break;
+            case Page.Home: case Page.Modes: case Page.Settings: MainMenu(); break;
             case Page.Lineup: DrawLineup(); break;
             case Page.Ranked: RankedLobby(); break;
             case Page.Online: case Page.Waiting: Online(); break;
             case Page.Guide: Guide(); break;
             case Page.Gallery: case Page.DeckEditor: HeroBrowser(); break;
-            case Page.Replays: ReplayList(); break;
             case Page.Match: Battle(); break;
         }
         if (_clock < _noticeUntil && _notice != "" && _page == Page.Match && !_handover && !_confirm && !_historyOpen)

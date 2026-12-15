@@ -64,3 +64,39 @@ internal sealed record RankedProfile(string Address, string Name)
     public void Remember(string directory) =>
         File.WriteAllBytes(Path.Combine(directory, "last.json"), JsonSerializer.SerializeToUtf8Bytes(this));
 }
+
+// Only a live match can create this shortcut. last.json may refer to a failed
+// login or another player using the same machine. Keys stay in their own files.
+internal sealed record RankedResume(RankedProfile Profile, DateTimeOffset Until)
+{
+    public static RankedResume? Load(string directory)
+    {
+        try
+        {
+            var saved = JsonSerializer.Deserialize<RankedResume>(File.ReadAllBytes(Path.Combine(directory, "match.json")));
+            if (saved?.Profile is { Name: not null, Address: not null } profile &&
+                RankedProtocol.ValidName(profile.Name) && saved.Until > DateTimeOffset.UtcNow)
+            {
+                profile.Endpoint();
+                return saved;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
+        return null;
+    }
+
+    public static void Save(string directory, RankedResume? resume)
+    {
+        try
+        {
+            string path = Path.Combine(directory, "match.json");
+            if (resume == null) File.Delete(path);
+            else File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(resume));
+            if (OperatingSystem.IsBrowser()) Godot.JavaScriptBridge.ForceFsSync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Godot.GD.PushWarning("无法更新排位重连信息 " + ex.Message);
+        }
+    }
+}

@@ -15,16 +15,18 @@ public partial class MatchSession : Node
     internal int BotDelayMs { get; set; } = 850;
     internal bool SaveResults { get; set; } = true;
     internal bool IsListening => _link != null && _mode is "host" or "server";
+    internal RoomSeat? GuestSeat => _link?.GuestSeat;
+    internal bool Joining => _mode == "join" && _link?.Active == true;
 
     internal RankedClient? Ranked { get; private set; }
 
-    internal void ConnectRanked(RankedProfile profile, string directory)
+    internal void ConnectRanked(RankedProfile profile, string directory, TimeSpan resumeFor = default)
     {
         Close();
         _mode = "ranked";
         Ranked = new();
         Ranked.Received += Receive;
-        Ranked.Connect(profile, directory);
+        Ranked.Connect(profile, directory, resumeFor);
     }
 
     private string _mode = "";
@@ -80,6 +82,18 @@ public partial class MatchSession : Node
             Status?.Invoke("请填写主机名或 IPv4 地址，可附加端口号");
             return;
         }
+        OpenRoom(parts[0], port);
+    }
+
+    internal void Rejoin(RoomSeat seat)
+    {
+        Close();
+        _mode = "join";
+        OpenRoom(seat.Address, seat.Port, seat);
+    }
+
+    private void OpenRoom(string address, int port, RoomSeat? resume = null)
+    {
         _link = new RoomTransport();
         _link.Status += text =>
         {
@@ -94,14 +108,14 @@ public partial class MatchSession : Node
             _link.Received += _authority.Receive;
         }
         else _link.Received += (_, message) => Receive(message);
-        var error = mode == "join" ? _link.Join(parts[0], port) : _link.Listen(port, mode == "server");
+        var error = _mode == "join" ? _link.Join(address, port, resume) : _link.Listen(port, _mode == "server");
         if (error != Error.Ok)
         {
             Close();
-            Status?.Invoke(mode == "join" ? "无法连接到房主，请检查地址" : "无法建立房间，请检查端口是否被占用");
+            Status?.Invoke(_mode == "join" ? "无法连接到房主，请检查地址" : "无法建立房间，请检查端口是否被占用");
             return;
         }
-        Status?.Invoke(mode == "join" ? "正在连接房主…" : $"房间已开启，等待对手加入 · UDP {port}");
+        Status?.Invoke(_mode == "join" ? "正在连接房主…" : $"房间已开启，等待对手加入 · UDP {port}");
     }
 
     public void Close()

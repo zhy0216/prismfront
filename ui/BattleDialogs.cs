@@ -90,22 +90,23 @@ public partial class Front
         {
             Hud("暂离战线", 800, 333, 38, Bright);
             DrawLine(new(618, 399), new(982, 399), SlateEdge);
+            bool showReturn = _session.CanSubmit && _mode is "ranked" or "join";
             string warning = _mode switch
             {
-                "ranked" when !_session.CanSubmit => "对局暂停中，掉线超时会被判负",
-                "ranked" => "认输将计为一场负局，倒计时仍会继续",
-                "join" or "host" => "联机对战中的倒计时仍会继续",
+                "ranked" or "join" => "返回主菜单后可以重连，超时未返回将判负",
+                "host" => "联机对战中的倒计时仍会继续",
                 _ => "认输将结束当前对局"
             };
             Hud(warning, 800, 446, 20, Muted);
-            CommandButton(new(520, 516, 258, 64), "继续对局", Back, true);
-            CommandButton(new(822, 516, 258, 64), _session.CanSubmit ? "确认认输" : "退出对局", () =>
-            {
-                _confirm = false;
-                _handover = false;
-                if (_session.CanSubmit) _session.Submit(new() { ["t"] = "concede" });
-                else Go(Page.Home);
-            });
+            CommandButton(showReturn ? new(473, 516, 202, 64) : new(520, 516, 258, 64), "继续对局", Back, true);
+            if (showReturn) CommandButton(new(699, 516, 202, 64), "返回主菜单", () => Go(Page.Home));
+            if (_session.CanSubmit)
+                CommandButton(showReturn ? new(925, 516, 202, 64) : new(822, 516, 258, 64), "确认认输", () =>
+                {
+                    _confirm = false;
+                    _session.Submit(new() { ["t"] = "concede" });
+                });
+            else CommandButton(new(822, 516, 258, 64), "返回主菜单", () => Go(Page.Home));
             return;
         }
         CommandButton(new(1004, 273, 146, 42), "行动记录", OpenHistory, size: 17);

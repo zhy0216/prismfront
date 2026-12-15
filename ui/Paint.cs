@@ -133,11 +133,10 @@ public partial class Front
     private void Backdrop()
     {
         if (_page == Page.Match) return;
-        bool menu = _page == Page.Home;
         float dx = (800 - _pointer.X) * .009f;
         var world = Offset(ScreenRect.Grow(12), dx, 4 * Mathf.Sin(.23f * _clock));
         DrawTextureRect(_world, world, false);
-        if (menu)
+        if (IsMenu(_page))
         {
             Glow(new(235, 440), 1500, 1700, Alpha(Shadow, .94f));
             Glow(new(420, 490), 920, 1230, Alpha(Ink, .64f));

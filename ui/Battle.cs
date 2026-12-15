@@ -65,6 +65,7 @@ public partial class Front
 
     private void Receive(JsonObject view, JsonObject legal, int seat, JsonArray events)
     {
+        _roomSeat = null;
         if (_page != Page.Match) Go(Page.Match);
         _pending.Enqueue(new(view, legal, seat, events, _clock));
         if (!Busy) Advance(0);

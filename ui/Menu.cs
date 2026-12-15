@@ -12,80 +12,83 @@ public partial class Front
 
     private Card[] SelectedHeroes() => DeckPortraits(CurrentDeck);
 
+    private const int MenuX = 352;
+
+    private static bool IsMenu(Page page) => page is Page.Home or Page.Modes or Page.Settings;
+
+    private void MainMenu()
+    {
+        float rise = 26 * (1 - Ease(Age / .9f));
+        TitleCrest(new(MenuX, 110 + rise));
+        if (_page == Page.Home)
+        {
+            Home();
+            return;
+        }
+
+        if (_page == Page.Modes)
+        {
+            Text("选择对战模式", MenuX, 362, 28, Ivory);
+            ModeButton(449, "人机对战", "离线练习 · 不限时", MenuIcon.Bot, PrepareMatch);
+            ModeButton(571, "网络对战", OperatingSystem.IsBrowser() ? "在线排位匹配" : "排位匹配或局域网房间",
+                MenuIcon.Globe, () => Go(Page.Ranked));
+        }
+        else Settings();
+        MenuLink(MenuX, 698, "‹  返回", null, Back);
+    }
+
     private void Home()
     {
-        AudioControls(1290, 830);
-        const int center = 352;
-        float rise = 26 * (1 - Ease(Age / .9f));
-        TitleCrest(new(center, 82 + rise));
-        BattleButton(new(109, 316, 486, 82), "人 机 对 战", () => PrepareMatch("pve"));
-        MenuButtonFace(new(119, 419, 224, 62), "同屏双人", MenuIcon.Players, () => PrepareMatch("hotseat"));
-        MenuButtonFace(new(361, 419, 224, 62), "联机对战", MenuIcon.Globe, () => Go(Page.Ranked));
+        var start = new Rect2(109, 359, 486, 82);
+        if (CanReconnect)
+        {
+            if (Reconnecting) Text("正在重连…", MenuX, 400, 30, Aqua);
+            else BattleButton(start, "重 连 游 戏", Reconnect);
+            string game = _rankedResume is { } ranked ? $"排位 · {ranked.Profile.Name}" : "局域网房间";
+            Text($"{game}   ·   超时未返回将判负", MenuX, 472, 19, Mist, false, 480);
+            Button(new(250, 501, 204, 48), "断开连接", Disconnect, size: 20);
+        }
+        else BattleButton(start, "开 始 游 戏", () => Go(Page.Modes));
 
-        DeckArrow(145, 529, -1, () => CycleDeck(-1));
-        DeckArrow(559, 529, 1, () => CycleDeck(1));
-        var selector = new Rect2(176, 505, 352, 48);
-        string label = IsPreset ? $"牌组   {CurrentDeck.Name}   ·   {DeckNotes[_deckIndex]}" :
-            $"{CurrentDeck.Name}   ·   {TowerInfo(CurrentDeck.TowerSkill).Name}";
-        Text(label, center, 529, 22, MenuHover(selector) ? Gold : IsPreset ? Ivory : Aqua, width: 344);
-        _hits.Add(new(selector, OpenDeckList));
-        var heroes = SelectedHeroes();
-        for (int i = 0; i < heroes.Length; i++)
+        if (!Reconnecting)
         {
-            var hero = heroes[i];
-            int x = center + (i - 1) * 158;
-            var box = new Rect2(x - 75, 564, 150, 84);
-            bool hover = MenuHover(box);
-            var (texture, region) = hero.Thumbnail;
-            region.Position += Vector2.Down * region.Size.Y * .09f;
-            region.Size = new(region.Size.X, region.Size.X * box.Size.Y / box.Size.X);
-            DrawTextureRectRegion(texture, box, region);
-            GradientBar(new(box.Position.X, 591, 150, 57), Alpha(Shadow, 0), Shadow, true);
-            DrawRect(box, hover ? Ivory : Alpha(Gold, .72f), false, hover ? 2 : 1);
-            DrawRect(new(box.Position.X, 646, 150, 3), hero.Tint);
-            Text(hero.Name, x, 628, 19, hover ? Ivory : Tone(hero), width: 138);
-            _hits.Add(new(box, () =>
-            {
-                Go(Page.Gallery);
-                SelectHero(_library.Heroes[hero.Id]);
-            }, hero));
+            int offset = CanReconnect ? 108 : 0;
+            MenuButtonFace(new(156, 472 + offset, 392, 64), "编辑牌组", MenuIcon.Quill, () => EditDeck(CurrentDeck));
+            MenuButtonFace(new(156, 552 + offset, 392, 64), "卡牌图鉴", MenuIcon.Cards, () => Go(Page.Gallery));
+            int y = 698 + offset;
+            MenuLink(257, y, "玩法指引", MenuIcon.Book, () => Go(Page.Guide));
+            Diamond(new(MenuX, y), 4, Ink, Gold, 1.6f);
+            MenuLink(447, y, "设置", MenuIcon.Settings, () => Go(Page.Settings));
         }
-        MenuButtonFace(new(119, 664, 224, 54), "编辑牌组", MenuIcon.Quill, () => EditDeck(CurrentDeck));
-        MenuButtonFace(new(361, 664, 224, 54), "载入牌组", MenuIcon.Cards, OpenDeckList);
-        MenuLink(187, "卡牌图鉴", Page.Gallery);
-        MenuLink(center, "战例回放", Page.Replays);
-        MenuLink(517, "玩法指引", Page.Guide);
-        Diamond(new(270, 772), 3, Ink, Gold, 1.6f);
-        Diamond(new(434, 772), 3, Ink, Gold, 1.6f);
-        if (_notice.Length > 0 && _clock < _noticeUntil) Text(_notice, center, 837, 19, Aqua, false, 495);
-        else
-        {
-            int index = Array.IndexOf(Presets, "breakthrough");
-            var link = new Rect2(189, 812, 326, 48);
-            bool selected = _deckIndex == index;
-            Color hue = MenuHover(link) ? Ivory : Aqua;
-            Text(selected ? "查看破阵英雄   ›" : "选用牌组   ·   破阵   ›", center, 836, 20, hue);
-            _hits.Add(new(link, () =>
-            {
-                if (selected) Go(Page.Gallery);
-                else _deckIndex = index;
-            }));
-        }
+        if (_clock < _noticeUntil && _notice != "") Text(_notice, MenuX, 854, 19, Aqua, false, 510);
+    }
+
+    private void Settings()
+    {
+        static string Volume(int level) => level == 0 ? "静音" : $"{level * 10}%";
+        Text("游戏设置", MenuX, 362, 28, Ivory);
+        Text($"音乐   {Volume(_audio.MusicLevel)}", 240, 441, 21, Gold);
+        Text($"音效   {Volume(_audio.EffectsLevel)}", 464, 441, 21, Gold);
+        AudioControls(MenuX, 500);
+        Text("点击图标静音或恢复，点击音量条调节音量", MenuX, 555, 17, Mist, false);
+        Button(new(156, 596, 392, 54), Fullscreen ? "退出全屏   ·   F11" : "切换全屏   ·   F11", ToggleFullscreen);
+    }
+
+    private void MenuLink(int x, int y, string label, MenuIcon? icon, Action click)
+    {
+        var box = Center(new(x, y), new(166, 60));
+        bool hover = MenuHover(box);
+        var color = hover ? Ivory : Gold;
+        if (icon != null) DrawMenuIcon(icon.Value, new(x - label.Length * 11 - 7, y), 27, color);
+        Text(label, x + (icon == null ? 0 : 19), y, 22, color);
+        if (hover) Spark(new(x, y + 29), 6, Gold);
+        _hits.Add(new(box, click));
     }
 
     private void CycleDeck(int delta)
     {
         _deckIndex = (_deckIndex + _decks.Count + delta) % _decks.Count;
         _notice = "";
-    }
-
-    private void MenuLink(int x, string label, Page page)
-    {
-        Rect2 b = new(x - 76, 742, 152, 60);
-        bool hover = MenuHover(b);
-        Text(label, x, 772, 23, hover ? Ivory : Gold);
-        if (hover) Spark(new(x, 803), 6, Gold);
-        _hits.Add(new(b, () => Go(page)));
     }
 
     private void Header(string title)
@@ -124,15 +127,6 @@ public partial class Front
         Header("玩法指引");
         Button(new(222, 48, 149, 51), "基本规则", () => _keywordGuide = false, !_keywordGuide, size: 20);
         Button(new(383, 48, 149, 51), "破阵机制", () => _keywordGuide = true, _keywordGuide, size: 20);
-        void LessonButton(Rect2 box, string name, string title, bool primary = false)
-        {
-            bool available = _replays[0].Any(replay => replay.Name == name);
-            Button(box, available ? $"观看{title}   ›" : $"{title} · 当前卡表不适用",
-                () => Watch(name, 0), primary, enabled: available, size: 21);
-        }
-        LessonButton(new(967, 48, 264, 51), "alliance", "三色联动");
-        if (_keywordGuide) LessonButton(new(1248, 48, 292, 51), "breakthrough", "破阵战例", true);
-        else LessonButton(new(1248, 48, 292, 51), "signature", "英雄连招", true);
         string[] headings = _keywordGuide ? ["护甲与穿刺", "嘲讽", "羸弱", "迅捷", "战前与召唤", "弹回"]
             : ["秘密部署", "英雄技能", "塔技能", "争夺先手", "战斗预判", "攻破基地"];
         string[] lines = _keywordGuide ?
@@ -305,7 +299,6 @@ public partial class Front
 
     private List<Recording>[] _replays = [];
     private Recording? _recording;
-    private string? _lastMatch;
     private int _replaySeat, _index;
     private float _nextFrame;
     private bool _paused;
@@ -332,24 +325,6 @@ public partial class Front
         }
         for (int seat = 0; seat < 2; seat++)
             _replays[seat].AddRange(Recording.Load(seat));
-    }
-
-    private void ReplayList()
-    {
-        Header("战例回放");
-        for (int i = 0; i < _replays[_replaySeat].Count; i++)
-        {
-            var replay = _replays[_replaySeat][i];
-            Button(new(398, 130 + 58 * i, 804, 49), replay.Scenario, () => Watch(replay.Name, _replaySeat),
-                replay.Frames[0].Caption != null);
-        }
-        Button(new(398, 788, 383, 55), $"切换视角   ·   玩家 {_replaySeat + 1}", () => _replaySeat = 1 - _replaySeat);
-        Button(new(820, 788, 382, 55), "最近一局", () =>
-        {
-            try { WatchFile(_lastMatch!, _replaySeat); }
-            catch (Exception) { Notify("战报损坏或与当前版本不兼容"); }
-        }, enabled: _lastMatch != null);
-        if (_clock < _noticeUntil) Text(_notice, 800, 872, 18, Coral, false);
     }
 
     private void WatchFile(string path, int seat)

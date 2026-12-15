@@ -12,6 +12,7 @@ public partial class Front
     private void SetupRanked(string directory)
     {
         _profiles = directory;
+        _rankedResume = RankedResume.Load(directory);
         var profile = RankedProfile.Load(directory);
         _rankedAddress = TextField(new(195, 315, 466, 55), "服务器地址", 255);
         _nickname = TextField(new(195, 450, 466, 55), "输入昵称", RankedProtocol.MaxName);
@@ -30,9 +31,11 @@ public partial class Front
         _notice = "";
         _hits.Clear();
         var profile = new RankedProfile(_rankedAddress.Text.Trim(), _nickname.Text.Trim());
-        _session.ConnectRanked(profile, _profiles);
+        var resumeFor = _rankedResume?.Profile == profile ? _rankedResume.Until - DateTimeOffset.UtcNow : TimeSpan.Zero;
+        _session.ConnectRanked(profile, _profiles, resumeFor);
         _session.Ranked!.MatchExpired += () =>
         {
+            SaveRankedResume(null);
             ReturnToLobby();
             Notify("对局已结束，请查看最新战绩", 6);
         };
@@ -50,7 +53,7 @@ public partial class Front
         var client = _session.Ranked;
         var board = client?.Board;
         _rankedAddress.Visible = _nickname.Visible = board == null && _deckDialog == DeckDialog.None;
-        Header("联机对战");
+        Header("网络对战");
         // ENet needs UDP sockets, which the browser cannot open.
         if (!OperatingSystem.IsBrowser())
             Button(new(1342, 48, 194, 51), "局域网房间   ›", () =>

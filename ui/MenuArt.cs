@@ -4,7 +4,7 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private enum MenuIcon { Players, Globe, Quill, Cards, Shuffle }
+    private enum MenuIcon { Bot, Globe, Quill, Cards, Shuffle, Book, Settings }
     private Texture2D _menuArt = null!, _prism = null!, _wordmark = null!;
 
     private bool MenuHover(Rect2 box) => box.HasPoint(_pointer) && _deckDialog == DeckDialog.None && _detail == null;
@@ -68,6 +68,25 @@ public partial class Front
         Text(label, p.X + 23, p.Y - 1, 32, Colors.White);
     }
 
+    private void DrawMenuIcon(MenuIcon icon, Vector2 center, float size, Color tint) =>
+        DrawTextureRectRegion(_menuArt, Center(center, new(size, size)), new((int)icon * 128, 0, 128, 128), tint);
+
+    private void ModeButton(int y, string label, string description, MenuIcon icon, Action click)
+    {
+        var box = Center(new(MenuX, y), new(444, 100));
+        bool hover = MenuHover(box);
+        var edge = hover ? Ivory : Gold;
+        Panel(box, hover ? new("123b47") : Alpha(Ink, .92f), edge, 16, 1.5f);
+        Panel(box.Grow(-5), default, Alpha(edge, .3f), 13);
+        var emblem = new Vector2(MenuX - 153, y);
+        Glow(emblem, 143, 115, Alpha(Aqua, hover ? .38f : .18f));
+        DrawMenuIcon(icon, emblem, 46, edge);
+        Text(label, MenuX, y - 17, 26, Ivory);
+        Text(description, MenuX, y + 20, 18, hover ? Aqua : Mist, false);
+        Text("›", MenuX + (hover ? 175 : 168), y, 36, edge);
+        _hits.Add(new(box, click));
+    }
+
     private void MenuButtonFace(Rect2 box, string label, MenuIcon icon, Action click, bool selected = false)
     {
         bool hover = MenuHover(box);
@@ -81,8 +100,7 @@ public partial class Front
         DrawPolyline([.. rim, rim[0]], Alpha(edge, hover || selected ? 1 : .82f), 1.3f, true);
         Panel(box.Grow(-4), default, Alpha(edge, hover ? .48f : .2f), 10);
         if (hover || selected) Glow(p, box.Size.X, box.Size.Y, Alpha(Aqua, .18f));
-        DrawTextureRectRegion(_menuArt, Center(p - new Vector2(label.Length * 11 + 7, 0), new(29, 29)),
-            new((int)icon * 128, 0, 128, 128), edge);
+        DrawMenuIcon(icon, p - new Vector2(label.Length * 11 + 7, 0), 29, edge);
         Text(label, p.X + 20, p.Y - 1, 22, Ivory);
     }
 

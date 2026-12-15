@@ -6,7 +6,9 @@ public partial class Front
 {
     private IEnumerable<int> ExerciseRanked()
     {
-        Click(473, 450);
+        Click(352, 400);
+        yield return 0;
+        Click(352, 571);
         while (Age < .7f) yield return 0;
         Check(_page == Page.Ranked && _nickname.Visible && _rankedAddress.Visible, "ranked sign in");
         _nickname.Text = "星河";
@@ -57,7 +59,8 @@ public partial class Front
             Click(427, 681);
             while (client.Pending) yield return 0;
             yield return 0;
-            Check(client.Board!.Queued, "entered queue");
+            Check(client.Board!.Queued && !CanReconnect && RankedResume.Load(_profiles) == null,
+                "queueing does not create a resume shortcut");
             Capture("ranked-matching");
             Click(633, 598);
             Click(428, 598);
@@ -79,13 +82,31 @@ public partial class Front
                 Check(_rankedInfo?.Opponent.Name == "云帆" && _rankedInfo.Me.Rating == 1000 && Deploying,
                     "opponent visible and ready for deployment");
                 Capture("ranked-deploy");
-                Click(MenuButton.GetCenter().X, MenuButton.GetCenter().Y);
+                ClickBox(MenuButton);
                 yield return 0;
                 Check(_confirm, "ranked match exit confirmation");
-                Click(946, 546);
+                Capture("ranked-leave");
+                Click(800, 546);
+                while (other.CanSubmit || Age < .9f) yield return 0;
+                Check(_page == Page.Home && CanReconnect && !client.Connected, "leave a resumable ranked game");
+                Capture("home-reconnect");
+                _rankedResume = RankedResume.Load(_profiles);
+                Check(_rankedResume?.Profile == new RankedProfile(_rankedAddress.Text, "星河"),
+                    "restart uses the match identity even when another player logged in last");
+                _nickname.Text = "另一个昵称";
+                Click(352, 400);
+                client = _session.Ranked!;
+                while (_page != Page.Match || !other.CanSubmit || Busy) yield return 0;
+                yield return 0;
+                Check(_rankedInfo?.Me.Name == "星河" && _rankedInfo.Opponent.Name == "云帆" && Deploying,
+                    "resume the same game directly from home");
+                ClickBox(MenuButton);
+                yield return 0;
+                Click(1025, 546);
                 while (View["winner"] == null || Busy || client.Board == null) yield return 0;
                 yield return 0;
                 Check(_rankedInfo!.Change == -16 && client.Board!.Me.Losses == 1, "rating and loss in results");
+                Check(!CanReconnect && RankedResume.Load(_profiles) == null, "result clears the resume shortcut");
                 Capture("ranked-result");
                 Click(639, 574);
                 while (client.Pending || Age < .7f) yield return 0;
@@ -104,6 +125,79 @@ public partial class Front
         }
         Back();
         yield return 0;
-        Check(_page == Page.Home && !_rankedAddress.Visible, "leave lobby");
+        Check(_page == Page.Modes && !_rankedAddress.Visible && _session.Ranked == null, "leave lobby");
+        Back();
+        yield return 0;
+        Check(_page == Page.Home && !CanReconnect, "return to start");
+        var profile = new RankedProfile(_rankedAddress.Text, _nickname.Text);
+        string key = profile.Key(_profiles);
+        SaveRankedResume(new(profile, DateTimeOffset.UtcNow.AddSeconds(60)));
+        yield return 0;
+        Click(352, 525);
+        yield return 0;
+        Check(!CanReconnect && RankedResume.Load(_profiles) == null && profile.Key(_profiles) == key,
+            "disconnect clears the shortcut and preserves the login key");
+        Click(352, 400);
+        yield return 0;
+        Check(_page == Page.Modes, "disconnect restores the mode picker");
+        Back();
+        yield return 0;
+        SaveRankedResume(new(profile, DateTimeOffset.UtcNow.AddSeconds(-1)));
+        Check(RankedResume.Load(_profiles) == null, "expired games cannot be resumed on restart");
+        yield return 0;
+        Check(!CanReconnect, "expired game removed from home");
+        if (Arg("ranked-port") != "")
+        {
+            SaveRankedResume(new(profile, DateTimeOffset.UtcNow.AddSeconds(60)));
+            yield return 0;
+            Click(352, 400);
+            while (_session.Ranked!.Connecting) yield return 0;
+            yield return 0;
+            Check(_page == Page.Ranked && _session.Ranked.Board != null && !CanReconnect && _notice.Contains("结束"),
+                "a stale shortcut falls back to the lobby without queueing");
+            Back();
+            yield return 0;
+            Back();
+            yield return 0;
+        }
+    }
+
+    private IEnumerable<int> ExerciseRoomResume()
+    {
+        var host = new MatchSession { SaveResults = false };
+        AddChild(host);
+        try
+        {
+            _address.Text = $"127.0.0.1:{Random.Shared.Next(22000, 48000)}";
+            host.Start("host", "mixed", 123, _address.Text);
+            Check(host.IsListening, "LAN test host");
+            Start("join");
+            while (_page != Page.Match || !_session.CanSubmit) yield return 0;
+            yield return 0;
+            int seat = Seat;
+            ClickBox(MenuButton);
+            yield return 0;
+            Click(800, 546);
+            while (host.CanSubmit) yield return 0;
+            yield return 0;
+            Check(_page == Page.Home && CanReconnect && RankedResume.Load(_profiles) == null,
+                "keep a LAN seat in memory only");
+            Click(352, 400);
+            while (_page != Page.Match || !_session.CanSubmit) yield return 0;
+            yield return 0;
+            Check(Seat == seat && host.CanSubmit && _mode == "join", "resume LAN game");
+            ClickBox(MenuButton);
+            yield return 0;
+            Click(800, 546);
+            yield return 0;
+            Click(352, 525);
+            yield return 0;
+            Check(_page == Page.Home && !CanReconnect && !_session.Joining, "forget a LAN seat");
+        }
+        finally
+        {
+            host.Close();
+            host.QueueFree();
+        }
     }
 }

@@ -14,6 +14,9 @@ internal sealed class RankedClient : IDisposable
     public bool Connected { get; private set; }
     public bool Connecting => !Connected && (_socket != null || _retryAt != 0);
     public bool Pending { get; private set; }
+    public bool Playing => _playing;
+    public int ReconnectSeconds => _grace;
+    public RankedProfile Profile { get; private set; } = null!;
 
     private WebSocketPeer? _socket;
     private string _endpoint = "", _hello = "";
@@ -22,10 +25,11 @@ internal sealed class RankedClient : IDisposable
     private long _attemptUntil, _retryAt, _reconnectUntil, _lastPacket, _nextPing;
     private static long Now => System.Environment.TickCount64;
 
-    public void Connect(RankedProfile profile, string directory)
+    public void Connect(RankedProfile profile, string directory, TimeSpan resumeFor = default)
     {
         try
         {
+            Profile = profile;
             _endpoint = profile.Endpoint();
             _hello = new JsonObject
             {
@@ -34,6 +38,12 @@ internal sealed class RankedClient : IDisposable
             }.ToJsonString();
             profile.Remember(directory);
             if (OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
+            if (resumeFor > TimeSpan.Zero)
+            {
+                // The old socket may still be closing. Retry as for a dropped match.
+                _playing = true;
+                _reconnectUntil = Now + (long)resumeFor.TotalMilliseconds;
+            }
             Open();
         }
         catch (InvalidDataException error) { Fail(error.Message); }

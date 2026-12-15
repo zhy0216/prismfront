@@ -5,6 +5,9 @@ using Godot;
 
 namespace Prismfront;
 
+// A LAN seat is only valid in this process and while the host is still running.
+internal sealed record RoomSeat(string Address, int Port, string Token, long Until);
+
 /// <summary>One ENet room. No global MultiplayerAPI, so a headless match can
 /// run alongside two independent clients in the same process.</summary>
 internal sealed class RoomTransport : IDisposable
@@ -29,6 +32,9 @@ internal sealed class RoomTransport : IDisposable
     private string _address = "", _token = "";
     private long _retryAt, _expiresAt, _attemptUntil;
     public int ReconnectSeconds { get; set; } = 90;
+    public bool Active => _peer != null || _retryAt != 0;
+    public RoomSeat? GuestSeat => _token == "" || !Active ? null :
+        new(_address, _port, _token, _expiresAt != 0 ? _expiresAt : Now + ReconnectSeconds * 1000);
 
     public Error Listen(int port, bool dedicated)
     {
@@ -50,11 +56,12 @@ internal sealed class RoomTransport : IDisposable
         return _peer;
     }
 
-    public Error Join(string address, int port)
+    public Error Join(string address, int port, RoomSeat? resume = null)
     {
         _address = address;
         _port = port;
-        _expiresAt = Now + HandshakeMs;
+        _token = resume?.Token ?? "";
+        _expiresAt = resume?.Until ?? Now + HandshakeMs;
         return Connect();
     }
 

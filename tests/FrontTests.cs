@@ -138,10 +138,14 @@ public partial class Front
         var music = GetNode<AudioStreamPlayer>("Citadel");
         var effects = GetNode<AudioStreamPlayer>("Effects");
         Check(music.Playing && !GetNode<AudioStreamPlayer>("Arena").Playing, "home music");
-        Click(1192, 830);
-        Click(1440, 830);
+        Click(447, 698);
+        yield return 0;
+        Check(_page == Page.Settings, "open settings from home");
+        Capture("settings");
+        Click(254, 500);
+        Click(502, 500);
         Check(_audio.MusicLevel == 4 && _audio.EffectsLevel == 6 && effects.Playing, "volume bars");
-        Click(1098, 830);
+        Click(160, 500);
         for (int i = 0; i < 8; i++) yield return 0;
         Check(!music.Playing && effects.Playing, "mute music only");
         _Input(new InputEventKey { Keycode = Key.F8, Pressed = true });
@@ -155,11 +159,14 @@ public partial class Front
         Check(restored.MusicLevel == 4 && restored.EffectsLevel == 6, "persist levels");
         parent.QueueFree();
         _Input(new InputEventKey { Keycode = Key.F7, Pressed = true });
-        Click(1322, 830);
+        Click(384, 500);
         yield return 0;
         Check(music.Playing && effects.Playing && _audio.MusicLevel == 4 && _audio.EffectsLevel == 6, "unmute");
-        Click(1216, 830);
-        Click(1464, 830);
+        Click(278, 500);
+        Click(526, 500);
+        Click(352, 698);
+        yield return 0;
+        Check(_page == Page.Home, "return from settings");
     }
 
     private void AdjustRow(int group, int row, int delta) =>
@@ -209,13 +216,25 @@ public partial class Front
         Check(!DeckChanged && CopyRowBox(0, 0) != default, "restore the draft and scroll back to the first card");
     }
 
+    private IEnumerable<int> OpenEditorDecks()
+    {
+        if (_page == Page.Home)
+        {
+            Click(352, 504);
+            yield return 0;
+        }
+        Click(1460, 74);
+        yield return 0;
+        Check(_page == Page.DeckEditor && _deckDialog == DeckDialog.List, "load decks in the editor");
+    }
+
     private IEnumerable<int> ExerciseLegacyDeckName(string[] cards)
     {
         var red = _decks[Array.IndexOf(Presets, "red")];
         _deckStore.Save(new(red.Name, cards), false);
+        EditDeck(red);
         OpenDeckList();
         ChooseDeck(Presets.Length);
-        EditDeck(CurrentDeck);
         OpenDeckName();
         Check(!IsPreset && _deckName.Text == red.Name, "keep a saved name that predates the pure red preset");
         SaveDeck();
@@ -247,7 +266,7 @@ public partial class Front
 
     private IEnumerable<int> ExerciseDeckEditor()
     {
-        Click(231, 691);
+        Click(352, 504);
         while (Age < .6f) yield return 0;
         Check(_page == Page.DeckEditor && !DeckChanged && _roster.SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
             "edit selected heroes");
@@ -401,24 +420,21 @@ public partial class Front
         Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R29") == 2 &&
             saved.Count(id => id == "PF1_R19") == 2 && saved.Count(id => id == "PF1_R20") == 2,
             "save uses the custom quantities for all thirty cards");
-        Click(559, 529);
-        yield return 0;
-        Check(IsPreset, "cycle back to presets");
-        Click(473, 691);
-        yield return 0;
-        Check(_deckDialog == DeckDialog.List, "load dialog");
+        foreach (int step in OpenEditorDecks()) yield return step;
+        while (Age < .5f) yield return 0;
         Capture("deck-load");
         Click(812, 392);
         yield return 0;
         Check(!IsPreset && CurrentDeck.Cards != saved && CurrentDeck.Cards.SequenceEqual(saved) &&
             CurrentDeck.TowerSkill == "draw", "reload deck and tower skill from disk");
-        Capture("deck-home");
-        Click(352, 606);
-        yield return 0;
-        Check(_page == Page.Gallery && _profile.Hero.Id == "PF1_HERO_FALCON", "open a custom hero from the menu");
         Back();
         yield return 0;
-        Click(352, 357);
+        Click(352, 584);
+        yield return 0;
+        Check(_page == Page.Gallery && _profile.Hero.Id == "PF1_HERO_BLUE", "gallery opens on the saved deck's first hero");
+        Back();
+        yield return 0;
+        foreach (int step in OpenAiLineup()) yield return step;
         while (Age < .5f) yield return 0;
         Check(_page == Page.Lineup && _lineup!.Player == _deckIndex && _lineup.Opponent == null,
             "open with the selected save and a random AI");
@@ -433,8 +449,7 @@ public partial class Front
             new GameMatch("red", _seed, opponentDeck: saved, opponentTowerSkill: "draw").View(0)), "random AI uses the only save, not a preset");
         Go(Page.Home);
         yield return 0;
-        Click(352, 357);
-        yield return 0;
+        foreach (int step in OpenAiLineup()) yield return step;
         Click(410, 647);
         yield return 0;
         Click(812, 392);
@@ -470,7 +485,7 @@ public partial class Front
         Check(JsonNode.DeepEquals(View, expected.View(0)), "rematch keeps the chosen AI preset and custom deck");
         Go(Page.Home);
         yield return 0;
-        Click(231, 691);
+        Click(352, 504);
         yield return 0;
         Check(!DeckChanged && _composition.TowerSkill == "draw" && _composition.Build().SequenceEqual(saved),
             "load the exact saved allocation and tower skill");
@@ -482,8 +497,7 @@ public partial class Front
         Click(940, 570);
         yield return 0;
         Check(_page == Page.Home && _decks.Count == Presets.Length + 1, "overwrite without duplicate");
-        Click(473, 691);
-        yield return 0;
+        foreach (int step in OpenEditorDecks()) yield return step;
         Click(1134, 392);
         yield return 0;
         Click(940, 570);
@@ -492,7 +506,7 @@ public partial class Front
         Back();
         yield return 0;
         foreach (int step in ExerciseLegacyDeckName(saved)) yield return step;
-        Click(231, 691);
+        Click(352, 504);
         yield return 0;
         Click(1287, 74);
         while (Age < .5f) yield return 0;
@@ -770,9 +784,7 @@ public partial class Front
 
     private IEnumerable<int> DeployHotseatCorners()
     {
-        Click(231, 450);
-        yield return 0;
-        Click(800, 788);
+        Start("hotseat");
         while (Age < .8f) yield return 0;
         Check(_mode == "hotseat" && Required == 2, "start three-hero hotseat");
         ClickBox(Lane(true, 0));
@@ -797,8 +809,7 @@ public partial class Front
     private IEnumerable<int> ExerciseFrostfire()
     {
         yield return 0;
-        Click(473, 691);
-        yield return 0;
+        foreach (int step in OpenEditorDecks()) yield return step;
         Click(1140, 250);
         yield return 0;
         Check(CurrentDeck.Name == "霜火" && SelectedHeroes()[1].Id == "PF1_HERO_FROST", "select the fifth preset");
@@ -842,16 +853,14 @@ public partial class Front
         while (Age < .5f) yield return 0;
         for (int i = 0; i < 5; i++)
         {
-            Click(473, 691);
-            yield return 0;
+            foreach (int step in OpenEditorDecks()) yield return step;
             Click(460 + i * 170, 301);
             yield return 0;
             Check(IsPreset && _deckIndex == i + 5, "load each new mixed lineup from the second row");
         }
         for (int i = 0; i < Factions.Length; i++)
         {
-            Click(473, 691);
-            yield return 0;
+            foreach (int step in OpenEditorDecks()) yield return step;
             if (i == 0) Capture("color-decks");
             Click(516 + i * 284, 178);
             yield return 0;
@@ -998,11 +1007,20 @@ public partial class Front
         Go(Page.Home);
     }
 
+    private IEnumerable<int> OpenAiLineup()
+    {
+        Click(352, 400);
+        yield return 0;
+        Check(_page == Page.Modes && _lineup == null && _hits.Count == 3, "start offers two modes and a back button");
+        Click(352, 449);
+        yield return 0;
+        Check(_page == Page.Lineup && _lineup!.Opponent == null && !_session.CanSubmit, "choose decks before playing");
+    }
+
     private IEnumerable<int> ExerciseMatchSetup()
     {
-        Click(352, 357);
+        foreach (int step in OpenAiLineup()) yield return step;
         while (Age < .5f) yield return 0;
-        Check(_page == Page.Lineup && _lineup!.Opponent == null && !_session.CanSubmit, "choose decks before playing");
         Capture("match-setup");
         Click(800, 788);
         yield return 0;
@@ -1011,8 +1029,7 @@ public partial class Front
         Go(Page.Home);
         yield return 0;
 
-        Click(352, 357);
-        yield return 0;
+        foreach (int step in OpenAiLineup()) yield return step;
         Click(163, 563);
         yield return 0;
         Click(1437, 563);
@@ -1028,63 +1045,33 @@ public partial class Front
         yield return 0;
         Check(_deckDialog == DeckDialog.None && _page == Page.Lineup, "escape closes the picker first");
         Back();
+        while (Age < .9f) yield return 0;
+        Check(_page == Page.Modes && _lineup == null && _deckIndex == 0, "cancel discards both lineup choices");
+        Capture("modes");
+        Click(352, 698);
         yield return 0;
-        Check(_page == Page.Home && _deckIndex == 0, "cancel leaves the home deck intact");
-
-        Click(231, 450);
-        yield return 0;
-        Click(410, 647);
-        yield return 0;
-        Click(516, 178);
-        yield return 0;
-        Click(1190, 647);
-        yield return 0;
-        Click(800, 178);
-        while (Age < .5f) yield return 0;
-        yield return 0;
-        Capture("match-setup-hotseat");
-        Click(800, 788);
-        yield return 0;
-        var hotseat = new GameMatch("red", _seed, "green");
-        Check(_mode == "hotseat" && JsonNode.DeepEquals(View, hotseat.View(0)), "different hotseat decks");
-        var deployment = MatchBot.Fallback(View, Legal);
-        hotseat.Submit(0, deployment);
-        Send(deployment);
-        yield return 0;
-        Check(_handover && JsonNode.DeepEquals(View, hotseat.View(1)), "second player gets the selected deck");
-        Go(Page.Home);
-        _deckIndex = 0;
-        yield return 0;
+        Check(_page == Page.Home, "return from mode selection");
     }
 
     // Step on rendered frames so input is tested against the actual visible hit regions.
     private IEnumerable<int> ExerciseUi()
     {
         while (Age < 1.1f) yield return 0;
+        Check(_page == Page.Home && _hits.Count == 5 && _hits.All(h => h.Card == null),
+            "home has only start, deck editor, gallery, guide and settings");
         Capture("home");
         foreach (int step in ExerciseAudio()) yield return step;
         foreach (int step in ExerciseMatchSetup()) yield return step;
-        foreach (int step in ExerciseTwilight()) yield return step;
-        foreach (int step in ExerciseTowerSkills()) yield return step;
         foreach (int step in ExerciseRanked()) yield return step;
-        Click(517, 772);
+        foreach (int step in ExerciseRoomResume()) yield return step;
+        Click(257, 698);
         while (Age < .5f) yield return 0;
-        Check(_page == Page.Guide, "guide");
+        Check(_page == Page.Guide && _hits.Count == 3, "guide offers only the rules, keywords and back buttons");
         Capture("guide");
-        Click(1380, 74);
-        yield return 0;
-        Check(Watching && _recording?.Name == "signature" && LessonCaption != null, "hero lesson from guide");
-        Back();
-        yield return 0;
-        Click(517, 772);
-        while (Age < .5f) yield return 0;
-        Click(1100, 74);
-        yield return 0;
-        Check(Watching && _recording?.Name == "alliance" && LessonCaption != null, "alliance lesson from guide");
         Back();
         yield return 0;
         foreach (int step in ExerciseDeckEditor()) yield return step;
-        Click(187, 772);
+        Click(352, 584);
         while (Age < .88f) yield return 0;
         Check(_page == Page.Gallery, "gallery");
         Capture("gallery");
@@ -1140,8 +1127,10 @@ public partial class Front
         Check(viewed.SetEquals(_library.All.Keys), "every hero, card and token reachable");
         Back();
         yield return 0;
-        Click(352, 357);
-        yield return 0;
+        if (_args.Contains("--menu-only")) yield break;
+        foreach (int step in ExerciseTwilight()) yield return step;
+        foreach (int step in ExerciseTowerSkills()) yield return step;
+        foreach (int step in OpenAiLineup()) yield return step;
         Click(1106, 647);
         yield return 0;
         Click(460, 250);
@@ -1258,6 +1247,7 @@ public partial class Front
         foreach (int step in ExerciseColorDecks()) yield return step;
         foreach (int step in ExerciseAlliance()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
+        LoadReplays();
         foreach (var replay in _replays[0])
         {
             Watch(replay.Name, 0);

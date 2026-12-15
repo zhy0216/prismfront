@@ -5,22 +5,21 @@ namespace Prismfront;
 public partial class Front
 {
     // A null opponent means a fresh draw at the start of each game, including rematches.
-    private sealed class MatchSelection(int player, int? opponent)
+    private sealed class MatchSelection(int player)
     {
         public int Player = player;
-        public int? Opponent = opponent;
+        public int? Opponent;
     }
 
     private MatchSelection? _lineup;
 
-    private void PrepareMatch(string mode)
+    private void PrepareMatch()
     {
         Go(Page.Lineup);
-        _mode = mode;
         _deckError = "";
         ReadDecks();
         if (_deckError != "") Notify(_deckError);
-        _lineup = new(_deckIndex, mode == "pve" ? null : _deckIndex);
+        _lineup = new(_deckIndex);
     }
 
     private SavedDeck? OpponentDeck()
@@ -32,8 +31,7 @@ public partial class Front
         return _decks[index];
     }
 
-    private string LineupTitle(bool opponent) => _mode == "hotseat"
-        ? $"玩家 {(opponent ? 2 : 1)} 的牌组" : opponent ? "AI 牌组" : "我的牌组";
+    private static string LineupTitle(bool opponent) => opponent ? "AI 牌组" : "我的牌组";
 
     private void RandomizeOpponent()
     {
@@ -43,7 +41,7 @@ public partial class Front
 
     private void DrawLineup()
     {
-        Header(_mode == "pve" ? "人机对战" : "同屏双人");
+        Header("人机对战");
         LineupSide(410, false);
         LineupSide(1190, true);
 
@@ -55,7 +53,7 @@ public partial class Front
         BattleButton(new(576, 747, 448, 82), "开 始 对 战", () =>
         {
             _deckIndex = _lineup!.Player;
-            Start(_mode);
+            Start("pve");
         });
         if (_clock < _noticeUntil) Text(_notice, 800, 860, 19, Coral, false);
     }
@@ -64,7 +62,6 @@ public partial class Front
     {
         var picks = _lineup!;
         int? index = opponent ? picks.Opponent : picks.Player;
-        bool ai = opponent && _mode == "pve";
         Color accent = opponent ? Gold : Aqua;
         var box = new Rect2(x - 324, 160, 648, 534);
         Panel(box, Alpha(Ink, .93f), accent, 28, 1.5f);
@@ -104,7 +101,7 @@ public partial class Front
 
         void Cycle(int delta)
         {
-            int count = _decks.Count + (ai ? 1 : 0);
+            int count = _decks.Count + (opponent ? 1 : 0);
             int next = ((index ?? _decks.Count) + delta + count) % count;
             if (opponent) picks.Opponent = next == _decks.Count ? null : next;
             else picks.Player = next;
@@ -113,8 +110,8 @@ public partial class Front
 
         DeckArrow(x - 247, 563, -1, () => Cycle(-1));
         DeckArrow(x + 247, 563, 1, () => Cycle(1));
-        MenuButtonFace(new(x - (ai ? 207 : 123), 621, 246, 52), "选择牌组", MenuIcon.Cards, () => PickDeck(opponent));
-        if (ai)
+        MenuButtonFace(new(x - (opponent ? 207 : 123), 621, 246, 52), "选择牌组", MenuIcon.Cards, () => PickDeck(opponent));
+        if (opponent)
             MenuButtonFace(new(x + 53, 621, 154, 52), "随机", MenuIcon.Shuffle, RandomizeOpponent, index == null);
     }
 }

@@ -8,21 +8,21 @@ public partial class Front
     private IEnumerable<int> ExerciseBreakthrough()
     {
         while (Age < .5f) yield return 0;
-        Click(352, 836);
+        foreach (int step in OpenEditorDecks()) yield return step;
+        Click(970, 250);
         yield return 0;
-        Check(CurrentDeck.Name == "破阵" && IsPreset, "expansion shortcut");
-        Click(517, 772);
+        Check(CurrentDeck.Name == "破阵" && IsPreset, "load expansion preset");
+        Back();
+        yield return 0;
+        Click(257, 698);
         yield return 0;
         Click(450, 72);
         while (Age < .5f) yield return 0;
-        Check(_page == Page.Guide && _keywordGuide, "keyword guide");
+        Check(_page == Page.Guide && _keywordGuide && _hits.Count == 3, "keyword guide without replay links");
         Capture("keywords");
-        Click(1380, 74);
-        yield return 0;
-        Check(_page == Page.Match && Watching && LessonCaption != null, "play lesson from guide");
         Back();
         yield return 0;
-        Click(352, 836);
+        Click(352, 584);
         while (Age < .85f) yield return 0;
         Check(_page == Page.Gallery && _profile.Hero.Id == "PF1_HERO_BREACH", "expansion gallery");
         for (int i = 0; i < 3; i++)
@@ -62,7 +62,7 @@ public partial class Front
         Check(_profile.Hero.Id == "PF1_HERO_BLUE" && _hits.Any(h => h.Card?.Id == "PF1_B01"), "browse base collection");
         Back();
         yield return 0;
-        Click(231, 691);
+        Click(352, 504);
         while (Age < .5f) yield return 0;
         Check(_page == Page.DeckEditor && _profile.Hero.Id == "PF1_HERO_BREACH", "edit expansion preset");
         Capture("deck-breakthrough");

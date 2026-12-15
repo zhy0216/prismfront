@@ -115,7 +115,7 @@ public partial class Front
     private void PickDeck(bool opponent = false)
     {
         ShowDeckDialog(opponent ? DeckDialog.PickOpponent : DeckDialog.Pick);
-        // Both local players pick from the same snapshot, even if saves change on disk.
+        // Both sides use the same deck list, even if saves change on disk.
         if (_lineup == null) ReadDecks();
         _deckPage = Math.Max(0, (HighlightedDeck ?? 0) - Presets.Length) / DecksPerPage;
     }
@@ -130,15 +130,12 @@ public partial class Front
             ShowDeckDialog(DeckDialog.None);
             return;
         }
-        void Select()
+        LeaveEditor(() =>
         {
             ShowDeckDialog(DeckDialog.None);
             _deckIndex = index;
-            if (_page == Page.DeckEditor) EditDeck(CurrentDeck);
-            else Notify($"已载入「{CurrentDeck.Name}」");
-        }
-        if (_page == Page.DeckEditor) LeaveEditor(Select);
-        else Select();
+            EditDeck(CurrentDeck);
+        });
     }
 
     private void OpenDeckName()
@@ -287,7 +284,7 @@ public partial class Front
             Button(new(407, 735, 132, 53), "上一页", () => _deckPage--, enabled: _deckPage > 0, size: 19);
             Button(new(1061, 735, 132, 53), "下一页", () => _deckPage++, enabled: (_deckPage + 1) * DecksPerPage < count, size: 19);
         }
-        if (_deckDialog == DeckDialog.PickOpponent && _mode == "pve")
+        if (_deckDialog == DeckDialog.PickOpponent)
         {
             Button(new(604, 735, 208, 53), "随机牌组", RandomizeOpponent, selected == null);
             Button(new(828, 735, 168, 53), "取消", CancelDeckDialog);
