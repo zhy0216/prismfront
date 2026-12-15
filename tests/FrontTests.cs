@@ -967,27 +967,27 @@ public partial class Front
             opponentDeck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"));
         _mode = "pve";
         var wind = game.Create(0, "PF1_R20", "hand");
-        var seedling = game.Create(1, "PF1_G01", "hand");
+        var target = game.Create(1, "PF1_G02", "hand");
         Step(0, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
             new JsonObject { ["hero"] = 63, ["slot"] = 4 }, new JsonObject { ["hero"] = 64, ["slot"] = 7 }) });
         Step(1, MatchBot.Fallback(game.View(1), game.Legal(1)));
         Advance(3);
         Step(0, new() { ["t"] = "pass" });
-        Step(1, PlayAt(seedling, 5));
+        Step(1, PlayAt(target, 5));
         Advance(3);
         Step(0, PlayAt(wind));
         Advance(3);
-        Step(0, new() { ["t"] = "respond", ["chosen"] = seedling.Id });
+        Step(0, new() { ["t"] = "respond", ["chosen"] = target.Id });
         var pull = _cues.Single(c => c.Kind == "unit_moved");
         var embers = _cues.Single(c => c.Kind == "buffed" && c.Source == 63);
-        Check(seedling.Slot == 4 && Movement(pull).End == Lane(false, 4).GetCenter() && embers.Begin >= pull.End,
+        Check(target.Slot == 4 && Movement(pull).End == Lane(false, 4).GetCenter() && embers.Begin >= pull.End,
             "growth waits for the target to reach its destination");
         Advance(pull.Begin + .14f);
         yield return 0;
-        Check((int)DisplayUnit(seedling.Id)["damage"]! == 1, "first hit is visible during the pull");
+        Check((int)DisplayUnit(target.Id)["damage"]! == 1, "first hit is visible during the pull");
         Advance(embers.Begin - _elapsed + .08f);
         yield return 0;
-        Check((int)DisplayUnit(63)["tags"]!["atk"]! == 5 && seedling.Damage == 1, "embers grows the priest after the move");
+        Check((int)DisplayUnit(63)["tags"]!["atk"]! == 5 && target.Damage == 1, "embers grows the priest after the move");
         Advance(3);
         Go(Page.Home);
 
@@ -1002,7 +1002,7 @@ public partial class Front
         Step(0, new() { ["t"] = "respond", ["chosen"] = 67 });
         Advance(3);
         Check(_history[^1].Title.Contains("蓝援") && _history[^1].Detail.Contains("星图馆长") &&
-            game.Entities[66].Damage == 1 && game.Entities[67].Damage == 3,
+            game.Entities[66].Damage == 2 && game.Entities[67].Damage == 3,
             "burst records the chosen hero even when its first hit is on the neighboring general");
         Go(Page.Home);
     }

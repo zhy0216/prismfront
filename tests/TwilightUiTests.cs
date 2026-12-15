@@ -70,7 +70,7 @@ public partial class Front
         _session.ArrangeUiTest(TwilightPosition);
         Hover(Vector2.Zero);
         while (Age < .7f) yield return 0;
-        Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 7]) && _forecast.Fallen.Count == 2,
+        Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 8]) && _forecast.Fallen.Count == 2,
             "twilight starting board with forecasts hidden");
         Capture("twilight");
         var before = View.DeepClone();
@@ -134,7 +134,7 @@ public partial class Front
         Tap(cold);
         Hover(enemy);
         yield return 0;
-        Check(MyPrompt && ShowPrediction && _forecast!.BaseDamage.SequenceEqual([3, 8]) &&
+        Check(MyPrompt && ShowPrediction && _forecast!.BaseDamage.SequenceEqual([3, 9]) &&
             View["pendingInput"] == null && JsonNode.DeepEquals(View, before), "aiming a spell is local");
         Capture("twilight-target");
         Press(Key.Space);

@@ -109,7 +109,7 @@ public partial class Front
         Click(wave.X, wave.Y);
         while (Busy && !_handover) yield return 0;
         yield return 0;
-        Check(_handover && Seat == 1 && (int)Entity(66)["damage"]! == 1 && (int)Entity(67)["damage"]! == 1,
+        Check(_handover && Seat == 1 && (int)Entity(66)["damage"]! == 1 && (int)Entity(67)["damage"]! == 2,
             "apply the wave through printed armor and hand over");
         Click(800, 575);
         while (Busy) yield return 0;
@@ -129,8 +129,8 @@ public partial class Front
         yield return 0;
         Click(800, 575);
         yield return 0;
-        Check(Seat == 1 && Required == 1 && Zone(Seat, "fountain").Length == 2 &&
-            FloatingHeroHits.Single().Source == NextHero, "only the debut floats while the other hero rests");
+        Check(Seat == 1 && Required == 1 && Zone(Seat, "fountain").Length == 3 &&
+            FloatingHeroHits.Single().Source == NextHero, "only the debut floats while both opening heroes rest");
         Capture("deploy-resting");
         ClickBox(Lane(true, 0));
         yield return 0;
@@ -187,7 +187,7 @@ public partial class Front
         Step(0, new() { ["t"] = "pass" });
         while (Age < .65f) yield return 0;
         yield return 0;
-        Check(_forecast!.Attacks.Sum(l => l.Overflow) == 4 && _forecast.Fallen.Contains(_forecast.Summons.Single().Key),
+        Check(_forecast!.Attacks.Sum(l => l.Overflow) == 6 && _forecast.Fallen.Contains(_forecast.Summons.Single().Key),
             "forecast summoned casualty and three attackers on one feeble guard");
         Capture("taunt");
         Step(1, new() { ["t"] = "pass" });

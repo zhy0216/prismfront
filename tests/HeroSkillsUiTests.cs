@@ -167,7 +167,7 @@ public partial class Front
         var left = BranchChoices().First().Box.GetCenter();
         _GuiInput(new InputEventMouseMotion { Position = left });
         yield return 0;
-        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 0, Direction: 0, Amount: 5, Open: false }),
+        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 0, Direction: 0, Open: false } && a.Amount == Face(63).Attack),
             "an off-board order previews a frontal attack without a diagonal aura");
         Capture("skill-direction");
         Click(left.X, left.Y);
@@ -199,7 +199,8 @@ public partial class Front
         Click(forge.X, forge.Y);
         while (Busy) yield return 0;
         yield return 0;
-        Check(!MyPrompt && Seat == 0 && (int)Entity(63)["armorLeft"]! == 3 && (int)Entity(63)["tags"]!["atk"]! == 6,
+        Check(!MyPrompt && Seat == 0 && (int)Entity(63)["armorLeft"]! == Face(63).Armor + 2 &&
+            (int)Entity(63)["tags"]!["atk"]! == Face(63).Attack + 2,
             "immediate tempering keeps priority and affects only the castellan");
         Go(Page.Home);
     }
