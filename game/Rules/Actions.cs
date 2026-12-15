@@ -13,13 +13,25 @@ public sealed partial class GameMatch
         return Priority == seat ? null : "wrong_player";
     }
 
-    private void TakeAction(int seat, string kind, int cost, bool quick = false)
+    private bool TakeAction(int seat, string kind, int cost, bool quick = false, string? towerSkill = null)
     {
         var player = Players[seat];
         player.Crystals -= cost;
+        // Consume the grant on a paid action, including an already-quick one.
+        quick |= player.QuickReady;
+        player.QuickReady = towerSkill == "initiative";
         ConsecutivePasses = 0;
         Priority = quick ? seat : 1 - seat;
-        EventLog.Add(new JsonObject { ["name"] = "action_taken", ["player"] = player.BaseId, ["kind"] = kind });
+        var entry = new JsonObject { ["name"] = "action_taken", ["player"] = player.BaseId, ["kind"] = kind };
+        if (towerSkill != null)
+        {
+            player.TowerUses[towerSkill] = player.TowerUses.GetValueOrDefault(towerSkill) + 1;
+            entry["skill"] = towerSkill;
+            entry["cost"] = cost;
+            entry["quick"] = quick;
+        }
+        EventLog.Add(entry);
+        return quick;
     }
 
     // Stunned heroes still grant support, but cannot unlock hand cards. Silence affects neither.
@@ -48,13 +60,13 @@ public sealed partial class GameMatch
     private void Play(Entity card, int slot)
     {
         var definition = card.Definition!;
-        TakeAction(card.Owner, "play_card", card.Cost, definition.Quick);
+        bool quick = TakeAction(card.Owner, "play_card", card.Cost, definition.Quick);
         EventLog.Add(new JsonObject
         {
             ["name"] = "card_played",
             ["player"] = Players[card.Owner].BaseId,
             ["target"] = card.Id,
-            ["quick"] = definition.Quick,
+            ["quick"] = quick,
             ["cardId"] = card.CardId
         });
         Move(card.Id, definition.Kind == "spell" ? "graveyard" : "board", slot);
@@ -86,13 +98,13 @@ public sealed partial class GameMatch
         if (options != null && selected == null) return "invalid_choice";
 
         var skill = hero.Definition!.Active!;
-        TakeAction(seat, "use_skill", skill.Cost, skill.Quick);
+        bool quick = TakeAction(seat, "use_skill", skill.Cost, skill.Quick);
         hero.SkillCooldown = skill.Cooldown;
         hero.SkillUsed = true;
         EventLog.Add(new JsonObject
         {
             ["name"] = "skill_used", ["player"] = Players[seat].BaseId, ["source"] = hero.Id,
-            ["cardId"] = hero.CardId, ["chosen"] = selected?.DeepClone(), ["quick"] = skill.Quick
+            ["cardId"] = hero.CardId, ["chosen"] = selected?.DeepClone(), ["quick"] = quick
         });
         Effects.UseSkill(hero, skill, selected);
         return null;
@@ -102,23 +114,5 @@ public sealed partial class GameMatch
     {
         if (index < 0 || index >= Slots[seat].Length) return "invalid_slot";
         return Slots[seat][index].HasValue ? "slot_occupied" : null;
-    }
-
-    private string? ShiftError(int seat, Entity ally, int destination)
-    {
-        if (ally.Owner != seat || ally.Slot is not int from) return "wrong_zone";
-        if (Players[seat].Shifted) return "shift_used";
-        if (Players[seat].Crystals < 1) return "not_enough_crystals";
-        if (ally.IsStunned) return "stunned";
-        if (SlotError(seat, destination) is string error) return error;
-        return Math.Abs(from - destination) == 1 ? null : "not_adjacent";
-    }
-
-    private void Shift(Entity ally, int destination)
-    {
-        TakeAction(ally.Owner, "shift", 1);
-        Players[ally.Owner].Shifted = true;
-        Move(ally.Id, "board", destination);
-        ResolveDeaths(); // Losing a positional aura can be lethal.
     }
 }

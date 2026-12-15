@@ -1,0 +1,101 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public sealed partial class GameMatch
+{
+    private static readonly Dictionary<string, int> TowerCosts = new()
+    {
+        ["shift"] = 1, ["purify"] = 1, ["bounce"] = 2, ["recall"] = 5, ["initiative"] = 2
+    };
+
+    private int TowerCost(int seat, string skill) => TowerCosts[skill] + Players[seat].TowerUses.GetValueOrDefault(skill);
+
+    // A tower action is atomic. Even a two-step choice (hero, destination) stays local
+    // until the authority can validate both halves against the same board.
+    private string? TowerTargetError(int seat, string skill, Entity? unit, int slot)
+    {
+        if (skill == "initiative") return null;
+        if (unit == null) return "unknown_entity";
+        if (skill == "recall")
+        {
+            if (!unit.IsHero || unit.Zone != $"p{seat}:fountain" || FutureDebut(unit))
+                return "wrong_zone";
+            if (slot < 0 || slot >= Slots[seat].Length) return "invalid_slot";
+            return CanDeployAt(seat, slot) ? null : "slot_occupied";
+        }
+        if (unit.Slot == null || unit.IsDead) return "wrong_zone";
+        if (skill == "purify") return CanPurify(unit, seat == unit.Owner) ? null : "no_target";
+        if (unit.Owner != seat) return "wrong_zone";
+        if (skill == "bounce") return null;
+        if (unit.IsStunned) return "stunned";
+        return slot < 0 || slot >= Slots[seat].Length || slot == unit.Slot ? "invalid_slot" : null;
+    }
+
+    private string? UseTowerSkill(int seat, JsonObject intent)
+    {
+        string kind = (string)intent["t"]!;
+        string skill = kind;
+        if (kind != "shift")
+        {
+            if (kind != "tower_skill" || intent["skill"] is not JsonValue key ||
+                !key.TryGetValue<string>(out var name) || name == "shift" || !TowerCosts.ContainsKey(name))
+                return "invalid_skill";
+            skill = name;
+        }
+        if (skill == "initiative" && intent.ContainsKey("unit") ||
+            skill is not ("shift" or "recall") && intent.ContainsKey("slot")) return "invalid_choice";
+        int cost = TowerCost(seat, skill);
+        if (Players[seat].Crystals < cost) return "not_enough_crystals";
+        var target = ReadEntity(intent["unit"]);
+        int slot = Number(intent["slot"]) ?? -1;
+        if (TowerTargetError(seat, skill, target, slot) is string reason) return reason;
+
+        TakeAction(seat, kind, cost, quick: skill == "initiative", towerSkill: skill);
+        if (target == null) return null; // Initiative has no board target.
+        int source = Players[seat].BaseId;
+        switch (skill)
+        {
+            case "shift":
+                if (Slots[seat][slot] is int other) Effects.Swap(target, Entities[other]);
+                else Move(target.Id, "board", slot);
+                break;
+            case "purify":
+                Purify(target, seat == target.Owner);
+                EventLog.Add(new JsonObject { ["name"] = "purified", ["source"] = source, ["target"] = target.Id });
+                break;
+            case "bounce":
+                Bounce(source, target);
+                break;
+            case "recall":
+                DeployHero(target, slot);
+                break;
+        }
+        ResolveDeaths();
+        if (skill == "recall") Effects.TriggerEvent("hero_deployed");
+        return null;
+    }
+
+    // Printed traits and continuously applied auras are not attached effects.
+    private static bool Harmful(Attached effect)
+    {
+        var bonus = effect.Definition.Bonus;
+        return bonus.Flags.Any(f => f is UnitFlag.Feeble or UnitFlag.Stunned or UnitFlag.Silenced)
+            || bonus.Stats is { Attack: < 0 } or { Health: < 0 } or { Armor: < 0 };
+    }
+
+    private static bool CanPurify(Entity unit, bool friendly) =>
+        friendly && (unit.BaseFlags.Contains(UnitFlag.Stunned) || unit.BaseFlags.Contains(UnitFlag.Silenced))
+        || unit.Order is { } order && order.Forced == friendly && order.Direction != unit.BaseStats.Direction
+        || unit.Enchantments.Any(effect => Harmful(effect) == friendly);
+
+    private static void Purify(Entity unit, bool friendly)
+    {
+        unit.Enchantments.RemoveAll(effect => Harmful(effect) == friendly);
+        if (unit.Order?.Forced == friendly) unit.Order = null;
+        if (!friendly) return;
+        unit.BaseFlags.Remove(UnitFlag.Stunned);
+        if (unit.BaseFlags.Remove(UnitFlag.Silenced) && unit.Definition!.Flags.Contains(UnitFlag.Feeble))
+            unit.BaseFlags.Add(UnitFlag.Feeble);
+    }
+}

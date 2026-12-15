@@ -35,37 +35,9 @@ public sealed partial class GameMatch
                 var e = Entities[id];
                 // Keep future debuts out of both lineups. Counts still include
                 // their allocated IDs for deterministic summon previews.
-                if (e.PlayOrder == 0 && e.RespawnAt > Round) continue;
+                if (FutureDebut(e)) continue;
                 visible.Add(id);
-                entities[id.ToString()] = new JsonObject
-                {
-                    ["id"] = id,
-                    ["owner"] = e.Owner,
-                    ["zone"] = e.Zone,
-                    ["cardId"] = e.CardId,
-                    ["slot"] = e.Slot,
-                    ["tags"] = new JsonObject
-                    {
-                        ["atk"] = e.Attack, ["health"] = e.MaxHealth, ["armor"] = e.Armor,
-                        ["direction"] = e.Direction, ["cost"] = e.Cost
-                    },
-                    ["damage"] = e.Damage,
-                    ["armorLeft"] = e.ArmorLeft,
-                    ["respawnAt"] = e.RespawnAt,
-                    ["enchants"] = e.Slot != null && e.Enchantments.Count > 0 ? Json(e.Enchantments.Select(a => a.Definition.Id)) : null,
-                    // Preserve which flags survive if a temporary grant expires in a planning copy.
-                    ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags.Select(flag => flag.Name())),
-                    ["flags"] = Json(e.Flags.ToDictionary(flag => flag.Name(), _ => true))
-                };
-                if (e.IsHero)
-                {
-                    entities[id.ToString()]!["skillUsed"] = e.SkillUsed;
-                    entities[id.ToString()]!["skillCooldown"] = e.SkillCooldown;
-                }
-                if (e.BaseStats.Direction != e.Direction)
-                    entities[id.ToString()]!["baseDirection"] = e.BaseStats.Direction;
-                if (e.Order is { } order)
-                    entities[id.ToString()]!["directionUntil"] = order.Duration;
+                entities[id.ToString()] = VisibleEntity(e);
             }
         }
         var input = PendingInput?.DeepClone();
@@ -95,6 +67,43 @@ public sealed partial class GameMatch
             ["pendingInput"] = input,
             ["winner"] = Json(Winner)
         };
+    }
+
+    private static JsonObject VisibleEntity(Entity e)
+    {
+        var visible = new JsonObject
+        {
+            ["id"] = e.Id,
+            ["owner"] = e.Owner,
+            ["zone"] = e.Zone,
+            ["cardId"] = e.CardId,
+            ["slot"] = e.Slot,
+            ["tags"] = new JsonObject
+            {
+                ["atk"] = e.Attack, ["health"] = e.MaxHealth, ["armor"] = e.Armor,
+                ["direction"] = e.Direction, ["cost"] = e.Cost
+            },
+            ["damage"] = e.Damage,
+            ["armorLeft"] = e.ArmorLeft,
+            ["respawnAt"] = e.RespawnAt,
+            ["enchants"] = e.Slot != null && e.Enchantments.Count > 0 ? Json(e.Enchantments.Select(a => a.Definition.Id)) : null,
+            // Preserve which flags survive if a temporary grant expires in a planning copy.
+            ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags.Select(flag => flag.Name())),
+            ["flags"] = Json(e.Flags.ToDictionary(flag => flag.Name(), _ => true))
+        };
+        if (e.IsHero)
+        {
+            visible["skillUsed"] = e.SkillUsed;
+            visible["skillCooldown"] = e.SkillCooldown;
+        }
+        if (e.BaseStats.Direction != e.Direction)
+            visible["baseDirection"] = e.BaseStats.Direction;
+        if (e.Order is { } order)
+        {
+            visible["directionUntil"] = order.Duration;
+            if (order.Forced) visible["forcedDirection"] = true;
+        }
+        return visible;
     }
 
     private static int HiddenHandId(int index) => -1 - index;
@@ -173,19 +182,7 @@ public sealed partial class GameMatch
             }
         }
         var shifts = new JsonArray();
-        if (gate == null)
-        {
-            foreach (int id in Slots[seat].OfType<int>())
-            {
-                var ally = Entities[id];
-                int from = ally.Slot!.Value;
-                foreach (int dest in new[] { from - 1, from + 1 })
-                    if (ShiftError(seat, ally, dest) == null)
-                        shifts.Add(new JsonObject { ["t"] = "shift", ["unit"] = id, ["slot"] = dest });
-            }
-            foreach (var move in shifts.OfType<JsonObject>())
-                actions.Add(new JsonObject { ["t"] = "shift", ["legal"] = true, ["intent"] = move.DeepClone() });
-        }
+        var towerSkills = LegalTowerSkills(seat, gate, shifts, actions);
         var deploy = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : new DeploymentOptions([], [], 0);
         return new()
         {
@@ -193,6 +190,7 @@ public sealed partial class GameMatch
             ["playCard"] = plays,
             ["useSkill"] = skills,
             ["shift"] = shifts,
+            ["towerSkills"] = towerSkills,
             ["pass"] = pass,
             ["actions"] = actions,
             ["deploy"] = new JsonObject
@@ -200,5 +198,50 @@ public sealed partial class GameMatch
                 ["required"] = deploy.Required, ["heroes"] = Json(deploy.Heroes), ["slots"] = Json(deploy.Slots)
             }
         };
+    }
+
+    private JsonArray LegalTowerSkills(int seat, string? gate, JsonArray shifts, JsonArray actions)
+    {
+        var skills = new JsonArray();
+        foreach (string skill in TowerCosts.Keys)
+        {
+            int cost = TowerCost(seat, skill);
+            string? reason = gate ?? (Players[seat].Crystals < cost ? "not_enough_crystals" : null);
+            void Offer(Entity? unit = null, int slot = -1)
+            {
+                if (TowerTargetError(seat, skill, unit, slot) != null) return;
+                string kind = skill == "shift" ? "shift" : "tower_skill";
+                var intent = new JsonObject { ["t"] = kind };
+                if (skill != "shift") intent["skill"] = skill;
+                if (unit != null) intent["unit"] = unit.Id;
+                if (slot >= 0) intent["slot"] = slot;
+                if (skill == "shift") shifts.Add(intent.DeepClone());
+                actions.Add(new JsonObject { ["t"] = kind, ["legal"] = true, ["intent"] = intent });
+            }
+            if (reason == null)
+            {
+                int before = actions.Count;
+                if (skill == "initiative") Offer();
+                else if (skill is "shift" or "recall")
+                {
+                    IEnumerable<int> candidates = skill == "shift" ? Slots[seat].OfType<int>() : Zones[$"p{seat}:fountain"];
+                    foreach (int id in candidates)
+                        for (int dest = 0; dest < Slots[seat].Length; dest++) Offer(Entities[id], dest);
+                }
+                else
+                {
+                    foreach (int id in Slots[seat].OfType<int>()) Offer(Entities[id]);
+                    if (skill == "purify")
+                        foreach (int id in Slots[1 - seat].OfType<int>()) Offer(Entities[id]);
+                }
+                if (before == actions.Count) reason = "no_target";
+            }
+            skills.Add(new JsonObject
+            {
+                ["skill"] = skill, ["cost"] = cost, ["uses"] = Players[seat].TowerUses.GetValueOrDefault(skill),
+                ["legal"] = reason == null, ["reason"] = reason
+            });
+        }
+        return skills;
     }
 }

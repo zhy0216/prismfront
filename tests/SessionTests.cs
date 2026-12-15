@@ -123,11 +123,12 @@ internal static partial class SessionTests
         Check(host.View["phase"]!.ToString() == "actions", "deploy timeout");
         host.Session.Tick(long.MaxValue);
         PumpUntil(() => guest.MyTurn && guest.View["phase"]!.ToString() == "actions", host, guest);
-        var move = guest.Legal["shift"]!.AsArray().Single()!.AsObject();
+        var move = guest.Legal["shift"]!.AsArray().OfType<JsonObject>()
+            .Single(m => (int)m["unit"]! == 67 && (int)m["slot"]! == 8);
         guest.Session.Submit(move);
         PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
-        Check((bool)host.View["players"]![1]!["shifted"]! &&
-            (int)host.View["slots"]![1]![2]! == (int)move["unit"]!, "guest shift visible on host");
+        Check((int)host.View["players"]![1]!["towerUses"]!["shift"]! == 1 &&
+            (int)host.View["slots"]![1]![8]! == 67, "guest long-distance shift visible on host");
         host.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 66 });
         PumpUntil(() => guest.MyTurn, host, guest);
         Check((bool)guest.View["entities"]!["63"]!["skillUsed"]! &&
@@ -137,6 +138,20 @@ internal static partial class SessionTests
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 66, ["chosen"] = 63 });
         PumpUntil(() => guest.Status.Contains("stunned"), host, guest);
         Check((int)host.View["seq"]! == seq, "rejected skill does not consume the guest's action");
+        guest.Session.Submit(new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = "66" });
+        PumpUntil(() => guest.Status == "无效操作", host, guest);
+        Check((int)host.View["seq"]! == seq, "malformed tower target rejected before spending crystals");
+        guest.Session.Submit(new()
+        {
+            ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = 66, ["player"] = 0, ["cost"] = 0
+        });
+        PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
+        var player = host.View["players"]![1]!;
+        Check((int)player["crystals"]! == 3 && (int)player["towerUses"]!["purify"]! == 1 &&
+            host.View["entities"]!["66"]!["flags"]!["stunned"] == null,
+            "authority binds the guest's tower skill, recomputes its cost and removes the stun");
+        host.Session.Submit(new() { ["t"] = "pass" });
+        PumpUntil(() => guest.MyTurn, host, guest);
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67, ["chosen"] = 1, ["player"] = 0 });
         PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
         Check((int)host.View["entities"]!["1"]!["damage"]! == 2, "the guest's skill is bound to the sending seat");
@@ -145,7 +160,9 @@ internal static partial class SessionTests
         Check(host.View["winner"]!.GetValue<int>() == 0, "forged seat accepted");
         var record = JsonNode.Parse(host.Record!.ToJsonString())!.AsObject();
         var replay = Recording.FromMatch(record, 1);
-        Check((bool)replay.Frames[^1].View["players"]![1]!["shifted"]!, "replay reproduces guest shift");
+        Check(JsonNode.DeepEquals(replay.Frames[^1].View["players"], guest.View["players"]) &&
+            record["intents"]!.AsArray().Single(i => (string?)i!["t"] == "tower_skill")!["cost"] == null,
+            "replay reproduces tower uses and costs from the validated intent");
         Check(replay.Frames.Sum(f => f.Events.Count(e => (string?)e!["name"] == "skill_used")) == 2 &&
             (int)replay.Frames[^1].View["entities"]!["67"]!["skillCooldown"]! == 2 &&
             JsonNode.DeepEquals(replay.Frames[^1].View["entities"], guest.View["entities"]),

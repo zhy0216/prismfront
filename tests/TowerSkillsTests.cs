@@ -1,0 +1,230 @@
+using System.Text.Json.Nodes;
+
+namespace Prismfront;
+
+public static partial class RulesTests
+{
+    private static JsonObject Tower(string skill, int? unit = null, int? slot = null)
+    {
+        var intent = new JsonObject { ["t"] = skill == "shift" ? "shift" : "tower_skill" };
+        if (skill != "shift") intent["skill"] = skill;
+        if (unit != null) intent["unit"] = unit;
+        if (slot != null) intent["slot"] = slot;
+        return intent;
+    }
+
+    private static JsonNode TowerOffer(GameMatch game, string skill) =>
+        game.Legal(game.Priority)["towerSkills"]!.AsArray().Single(row => (string?)row!["skill"] == skill)!;
+
+    // Check the advertised intent and the public preview against the actual payment and board.
+    private static JsonArray CastTower(GameMatch game, int seat, int cost, string skill, int? unit = null, int? slot = null)
+    {
+        var intent = Tower(skill, unit, slot);
+        var player = game.Players[seat];
+        int uses = player.TowerUses.GetValueOrDefault(skill);
+        int after = player.Crystals - cost;
+        var offer = TowerOffer(game, skill);
+        Check((bool)offer["legal"]! && (int)offer["cost"]! == cost && (int)offer["uses"]! == uses &&
+            game.Legal(seat)["actions"]!.AsArray().Any(a => JsonNode.DeepEquals(a!["intent"], intent)),
+            $"offer for {intent}");
+        var view = game.View(seat);
+        var preview = GameMatch.Predict(view, tower: intent);
+        Check(preview != null && JsonNode.DeepEquals(view, game.View(seat)) && preview.Resources[seat].Crystals == after,
+            $"public preview and payment for {intent}");
+        var events = Apply(game, seat, intent);
+        var action = events.Single(e => (string?)e!["name"] == "action_taken")!;
+        Check((string?)action["skill"] == skill && (int)action["cost"]! == cost && player.Crystals == after &&
+            player.TowerUses[skill] == uses + 1 && game.ConsecutivePasses == 0, $"one payment per cast of {skill}");
+        var confirmed = game.View(game.Priority);
+        foreach (var (id, projected) in preview!.PreviewUnits)
+            Check(JsonNode.DeepEquals(projected, confirmed["entities"]![id.ToString()]), $"updated unit {id} for {intent}");
+        var actual = GameMatch.Predict(confirmed)!;
+        Check(preview!.Attacks.SequenceEqual(actual.Attacks) && preview.BaseDamage.SequenceEqual(actual.BaseDamage),
+            $"combat prediction for {intent}");
+        return events;
+    }
+
+    private static void TowerSkills()
+    {
+        var game = new GameMatch();
+        Reject(game, 0, Tower("shift", 63, 1), "wrong_phase");
+        Reject(game, 0, Tower("initiative"), "wrong_phase");
+        Start(game);
+        Reject(game, 1, Tower("shift", 67, 2), "wrong_player");
+        Reject(game, 1, Tower("bounce", 67), "wrong_player");
+        Reject(game, 0, Tower("unknown"), "invalid_skill");
+        Reject(game, 0, Tower("initiative", 63), "invalid_choice");
+        Reject(game, 0, Tower("bounce", 63, 8), "invalid_choice");
+        Reject(game, 0, Tower("shift", 66, 2), "wrong_zone");
+        Reject(game, 0, Tower("shift", 64, 1), "invalid_slot");
+        Reject(game, 0, Tower("shift", 64, int.MinValue), "invalid_slot");
+        game.Players[0].Crystals = 0;
+        Reject(game, 0, Tower("shift", 64, 2), "not_enough_crystals");
+        game.Players[0].Crystals = 1;
+        Pass(game);
+        game.Entities[67].BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
+        Reject(game, 1, Tower("shift", 67, 2), "stunned");
+        Check(game.Legal(1)["shift"]!.AsArray().All(m => (int)m!["unit"]! != 67), "stunned allies cannot initiate a shift");
+
+        var recruit = game.Create(1, "PF1_G02", "hand");
+        game.Move(recruit.Id, "board", 5);
+        game.Move(game.Create(1, "PF1_G09", "hand").Id, "board", 3);
+        game.Effects.RefreshStats();
+        game.EventLog.Clear();
+        CastTower(game, 1, 1, "shift", recruit.Id, 4);
+        Check(recruit.Attack == 4 && recruit.Slot == 4 && game.Priority == 0, "shift updates aura and passes priority");
+        CastTower(game, 0, 1, "shift", 64, 8);
+        game.Move(game.Create(0, "PF1_G03", "hand").Id, "board", 1);
+        game.Entities[66].Order = new(1, "end_of_round");
+        game.EventLog.Clear();
+        var swap = CastTower(game, 1, 2, "shift", recruit.Id, 0);
+        Check(swap.Count(e => (string?)e!["name"] == "unit_moved") == 2 && recruit.Attack == 3 &&
+            game.Slots[1][0] == recruit.Id && game.Slots[1][4] == 66, "swap both units and remove positional bonus");
+        Pass(game);
+        Reject(game, 1, Tower("shift", recruit.Id, 8), "not_enough_crystals");
+        Check(game.Legal(1)["shift"]!.AsArray().Count == 0 && (int)TowerOffer(game, "bounce")["cost"]! == 2,
+            "shift surcharge does not affect other skills");
+        game.RestoreCrystals(1, 1);
+        game.EventLog.Clear();
+        CastTower(game, 1, 3, "shift", recruit.Id, 8);
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 2 && game.Priority == 0 && game.Players.All(p => p.TowerUses.Count == 0) &&
+            (int)TowerOffer(game, "shift")["cost"]! == 1, "first passer and next-round reset");
+
+        Check(game.Phase == "deploy" && GameMatch.Predict(game.View(0), 64, 4) == null,
+            "direct dragging cannot preview a shift during deployment");
+        PurifyUnits();
+        BounceAndRecall();
+        TakeInitiative();
+    }
+
+    private static void PurifyUnits()
+    {
+        var game = new GameMatch();
+        Start(game);
+        Check(!(bool)TowerOffer(game, "purify")["legal"]!, "purify needs a removable effect");
+        Reject(game, 0, Tower("purify", 63), "no_target");
+        var ally = game.Entities[63];
+        var enemy = game.Entities[66];
+        ally.BaseFlags.UnionWith([UnitFlag.Stunned, UnitFlag.Silenced]);
+        ally.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_FEEBLE_ENCH"], enemy.Id));
+        ally.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_DRUM_ENCH"], ally.Id));
+        ally.Damage = 1;
+        enemy.BaseFlags.Add(UnitFlag.Stunned);
+        enemy.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_DRUM_ENCH"], enemy.Id));
+        game.Taunt(game.Entities[67]);
+        game.Effects.RefreshStats();
+        var events = CastTower(game, 0, 1, "purify", ally.Id);
+        Check(events.Any(e => (string?)e!["name"] == "purified") && !ally.IsStunned && !ally.IsSilenced && !ally.IsFeeble &&
+            ally.Direction == 0 && ally.Attack == ally.BaseStats.Attack + 2 && ally.Damage == 1 && game.HasHeroColor(0, "red"),
+            "cleanse an ally without healing damage or removing buffs");
+        Pass(game);
+        Reject(game, 0, Tower("purify", ally.Id), "no_target");
+        CastTower(game, 0, 2, "purify", enemy.Id);
+        Check(enemy.IsStunned && enemy.Attack == enemy.BaseStats.Attack, "dispel enemy buffs without curing stun");
+
+        game = new GameMatch(opponentPreset: "breakthrough");
+        Start(game);
+        var wolf = game.Create(0, "PF1_WOLF", "hand");
+        game.Move(wolf.Id, "board", 8);
+        game.Effects.RefreshStats();
+        game.EventLog.Clear();
+        Check(wolf.IsFeeble && game.Entities[63].IsFeeble, "printed trait and enemy aura are active");
+        Reject(game, 0, Tower("purify", wolf.Id), "no_target");
+        Reject(game, 0, Tower("purify", 63), "no_target");
+    }
+
+    private static void BounceAndRecall()
+    {
+        var game = new GameMatch();
+        Start(game);
+        Reject(game, 0, Tower("bounce", 66), "wrong_zone");
+        Reject(game, 0, Tower("recall", 65, 8), "wrong_zone");
+        Check(!(bool)TowerOffer(game, "recall")["legal"]!, "future debut is hidden and unavailable");
+        var minion = game.Create(0, "PF1_G02", "hand");
+        game.Move(minion.Id, "board", 8);
+        minion.Damage = 2;
+        game.EventLog.Clear();
+        CastTower(game, 0, 2, "bounce", minion.Id);
+        Check(minion.Zone == "p0:hand" && minion.Damage == 0 && game.View(1)["entities"]![minion.Id.ToString()] == null,
+            "bounced ally resets and returns to a private hand");
+        Pass(game);
+        CastTower(game, 0, 3, "bounce", 63);
+        Check(game.Entities[63].RespawnAt == 2 && !game.HasHeroColor(0, "red"), "bounced hero rests until next round");
+
+        static GameMatch RestingHeroes()
+        {
+            var game = new GameMatch();
+            Start(game);
+            Pass(game);
+            Pass(game);
+            Apply(game, 0, Deploy((65, 2)));
+            Apply(game, 1, Deploy((68, 2)));
+            return game;
+        }
+        game = RestingHeroes();
+        var hero = game.Entities[63];
+        hero.SkillCooldown = 2;
+        game.Move(game.Create(0, "PF1_G03", "hand").Id, "board", 7);
+        game.EventLog.Clear();
+        Reject(game, 0, Tower("recall", 66, 8), "wrong_zone");
+        Reject(game, 0, Tower("recall", 63, 9), "invalid_slot");
+        Reject(game, 0, Tower("recall", 63, 7), "slot_occupied");
+        CastTower(game, 0, 5, "recall", 63, 8);
+        Check(game.Slots[0][8] == 63 && hero.Damage == 0 && hero.RespawnAt == null && hero.SkillCooldown == 2 &&
+            game.HasHeroColor(0, "red"), "recall a fallen hero early, keep its cooldown and restore its color");
+
+        game = RestingHeroes();
+        game.Bounce(game.Players[0].BaseId, game.Entities[64]);
+        game.EventLog.Clear();
+        CastTower(game, 0, 5, "recall", 64, 2);
+        Check(game.Slots[0][2] == 64 && game.Entities[65].RespawnAt == 3 &&
+            game.Zones["p0:fountain"].SequenceEqual([63, 65]), "recall out of queue order and replace a hero");
+        game.RestoreCrystals(0, 4);
+        game.EventLog.Clear();
+        Pass(game);
+        Reject(game, 0, Tower("recall", 63, 8), "not_enough_crystals");
+    }
+
+    private static void TakeInitiative()
+    {
+        var game = new GameMatch();
+        Start(game);
+        Pass(game);
+        CastTower(game, 1, 2, "initiative");
+        Check(game.Priority == 1 && game.FirstPasser == 0 && game.Players[1].QuickReady,
+            "initiative keeps priority and preserves first passer");
+        CastTower(game, 1, 1, "shift", 66, 8);
+        Check(game.Priority == 1 && !game.Players[1].QuickReady, "next shift consumes quick and retains priority");
+        CastTower(game, 1, 2, "bounce", 67);
+        Check(game.Priority == 0, "a second normal tower skill passes priority");
+
+        game = new GameMatch();
+        Start(game);
+        CastTower(game, 0, 2, "initiative");
+        Reject(game, 0, Play(4, 0), "slot_occupied");
+        Apply(game, 0, Play(4, 2));
+        Check(game.Priority == 0 && !game.Players[0].QuickReady, "only a successful card play consumes quick");
+        Pass(game);
+        Pass(game);
+        Apply(game, 0, Deploy((65, 4)));
+        Apply(game, 1, Deploy((68, 4)));
+        CastTower(game, 0, 2, "initiative");
+        Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 64 });
+        Check(game.Priority == 0 && !game.Players[0].QuickReady, "a hero skill also consumes quick");
+
+        game = new GameMatch();
+        Start(game);
+        Pass(game);
+        CastTower(game, 1, 2, "initiative");
+        CastTower(game, 1, 3, "initiative");
+        Reject(game, 1, Tower("initiative"), "not_enough_crystals");
+        Pass(game);
+        Check(game.Players[1].QuickReady, "passing does not consume a renewed quick grant");
+        Pass(game);
+        Check(game.Round == 2 && game.Priority == 0 && !game.Players[1].QuickReady,
+            "unused quick expires without changing the next round's first player");
+    }
+}

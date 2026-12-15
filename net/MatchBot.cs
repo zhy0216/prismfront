@@ -54,8 +54,10 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             }
             var moves = legal["playCard"]!.AsArray().OfType<JsonObject>().Where(m => (bool)m["legal"]!)
                 .Select(m => m["intent"]!.AsObject()).ToList();
-            // Sample one option per hero so a skill with many targets does not dominate.
+            // Sample one option per hero or tower skill so moves with many destinations do not dominate.
             foreach (var group in Skills(legal).GroupBy(intent => (int)intent["hero"]!))
+                moves.Add(group.ElementAt(_random.Next(group.Count())));
+            foreach (var group in TowerSkills(legal).GroupBy(intent => (string?)intent["skill"] ?? "shift"))
                 moves.Add(group.ElementAt(_random.Next(group.Count())));
             if (moves.Count == 0) return new() { ["t"] = "pass" };
             int index = _random.Next(moves.Count + 1);
@@ -66,6 +68,9 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
 
     private static IEnumerable<JsonObject> Skills(JsonObject legal) => legal["actions"]!.AsArray()
         .Where(row => (string?)row!["t"] == "use_skill").Select(row => row!["intent"]!.AsObject());
+
+    private static IEnumerable<JsonObject> TowerSkills(JsonObject legal) => legal["actions"]!.AsArray()
+        .Where(row => (string?)row!["t"] is "shift" or "tower_skill").Select(row => row!["intent"]!.AsObject());
 
     // Use the same public board and effect interpreter as hover previews. Evaluate
     // a single exchange, without looking at any hidden cards or guessing replies.
@@ -201,6 +206,34 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             return best;
         }
 
+        // Only buy a quick action if our best normal move can be followed by a
+        // profitable hero skill. Check that one line, without branching on draws.
+        private bool WantsInitiative(JsonObject initiative, JsonObject move, double best)
+        {
+            var player = view["players"]![seat]!;
+            if (best > 500 || (bool?)player["quickReady"] == true || (string?)move["t"] == "pass") return false;
+            if (move["card"] is { } card && GameMatch.Definitions[Key((int)card)].Quick ||
+                move["hero"] is { } hero && GameMatch.Definitions[Key((int)hero)].Active!.Quick) return false;
+
+            GameMatch? Prepare()
+            {
+                var trial = GameMatch.Trial(view, tower: initiative)!;
+                if (move["card"] is { } id) trial.CopyVisible(view, (int)id);
+                if ((string?)move["skill"] == "recall") trial.CopyVisible(view, (int)move["unit"]!);
+                return trial.Submit(seat, move).Ok && trial.PendingInput == null ? trial : null;
+            }
+            var prepared = Prepare();
+            if (prepared == null || prepared.Players[seat].Crystals == 0) return false;
+            foreach (var follow in Skills(prepared.Legal(seat)))
+            {
+                var trial = Prepare()!;
+                if (!trial.Submit(seat, follow).Ok) continue;
+                int spent = (int)player["crystals"]! - trial.Players[seat].Crystals;
+                if (Score(trial) - spent > best) return true;
+            }
+            return false;
+        }
+
         public JsonObject Choose(JsonObject legal)
         {
             if (view["pendingInput"] != null)
@@ -209,9 +242,17 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             JsonObject action = new() { ["t"] = "pass" };
             double best = Evaluate().Score;
             if (best > 500 && (int)view["consecutivePasses"]! > 0) return action;
-            foreach (var move in legal["shift"]!.AsArray().OfType<JsonObject>())
+            JsonObject? initiative = null;
+            foreach (var move in TowerSkills(legal))
             {
-                double score = Evaluate((int)move["unit"]!, (int)move["slot"]!).Score - 1;
+                if ((string?)move["skill"] == "initiative")
+                {
+                    initiative = move;
+                    continue;
+                }
+                var trial = GameMatch.Trial(view, tower: move)!;
+                int cost = (int)view["players"]![seat]!["crystals"]! - trial.Players[seat].Crystals;
+                double score = Score(trial) - cost;
                 if (score <= best) continue;
                 best = score;
                 action = move.DeepClone().AsObject();
@@ -241,7 +282,8 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                     action = new() { ["t"] = "play_card", ["card"] = card, ["slot"] = slot };
                 }
             }
-            return action;
+            return initiative != null && WantsInitiative(initiative, action, best)
+                ? initiative.DeepClone().AsObject() : action;
         }
     }
 }

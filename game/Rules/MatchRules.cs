@@ -10,7 +10,7 @@ public sealed class MatchRules(string initiative = "first_passer")
     public int BaseHp => 36;
     public DeckRules Deck { get; } = new(GameMatch.DeckSize, GameMatch.MaxCopies,
         StartingHand: 3, DrawPerRound: 2, Fatigue: true);
-    public IReadOnlyList<string> PlayerActions { get; } = ["play_card", "shift", "use_skill"];
+    public IReadOnlyList<string> PlayerActions { get; } = ["play_card", "shift", "tower_skill", "use_skill"];
     public int ActionSeconds => 30;
     public int ReconnectSeconds => 90;
     public HeroRules Heroes { get; } = new(GameMatch.HeroesPerDeck, DeploySchedule: [2, 1], RespawnDelay: 1,

@@ -220,11 +220,11 @@ public partial class Front : Control
         {
             _audio.Play(Sound.Pick);
             _drag = true;
-            _selectMover = false;
             _pendingCopy = null;
             _selected = _pressed.Source;
             if (_pressed.Hand)
             {
+                _towerSkill = null;
                 _skillPrompt = null;
                 _cardPrompt = SpellPrompt(_selected);
             }
@@ -326,10 +326,10 @@ public partial class Front : Control
         else if (_pendingCopy != null) { _pendingCopy = null; _pressed = null; _hits.Clear(); }
         else if (_drag || Choosing)
         {
-            _cardPrompt = _skillPrompt = null;
+            ResetPlanning();
             _selected = 0;
             _previewOrigin = _pointer;
-            _selectMover = _drag = false;
+            _drag = false;
             _pressed = null;
         }
         else if (_page == Page.Ranked && _session.Ranked?.Board?.Queued == true) _session.Ranked.Cancel();

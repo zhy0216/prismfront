@@ -10,7 +10,8 @@ internal record Reinforcement(int Seat, int Slot, string Card, int Attack, int A
 }
 internal readonly record struct ResourcePreview(int Drawn, int Restored, int Crystals);
 internal record Forecast(List<AttackLine> Attacks, int[] BaseDamage, HashSet<int> Fallen, int? Landing,
-    JsonObject[] BeforeCombat, Dictionary<int, Reinforcement> Summons, ResourcePreview[] Resources);
+    JsonObject[] BeforeCombat, Dictionary<int, Reinforcement> Summons, ResourcePreview[] Resources,
+    Dictionary<int, JsonObject> PreviewUnits);
 
 public sealed partial class GameMatch
 {
@@ -41,8 +42,10 @@ public sealed partial class GameMatch
             Players[side] = new(nexus)
             {
                 Crystals = (int)player["crystals"]!, CrystalCap = (int)player["crystalCap"]!,
-                Shifted = (bool)player["shifted"]!
+                QuickReady = (bool?)player["quickReady"] == true
             };
+            if (player["towerUses"] is JsonObject uses)
+                foreach (var (key, count) in uses) Players[side].TowerUses[key] = (int)count!;
             CopyVisible(view, nexus);
             foreach (var id in view["zones"]![$"p{side}:board"]!.AsArray())
                 CopyVisible(view, (int)id!);
@@ -50,7 +53,7 @@ public sealed partial class GameMatch
         Effects.RefreshStats();
     }
 
-    private Entity CopyVisible(JsonObject view, int id)
+    internal Entity CopyVisible(JsonObject view, int id)
     {
         var visible = view["entities"]![id.ToString()]!;
         string card = (string)visible["cardId"]!;
@@ -66,7 +69,8 @@ public sealed partial class GameMatch
         };
         int direction = (int)visible["tags"]!["direction"]!;
         unit.BaseStats = unit.BaseStats with { Direction = (int?)visible["baseDirection"] ?? direction };
-        if ((string?)visible["directionUntil"] is string until) unit.Order = new(direction, until);
+        if ((string?)visible["directionUntil"] is string until)
+            unit.Order = new(direction, until, (bool?)visible["forcedDirection"] == true);
         // Public flags may exclude printed abilities removed by silence.
         unit.BaseFlags.Clear();
         if (visible["baseFlags"] is JsonArray innate)
@@ -120,10 +124,22 @@ public sealed partial class GameMatch
 
     // Start a candidate move or reconstruct an unfinished choice. Only the
     // selected hand card is copied, and its cost/entry effect happens once.
-    internal static GameMatch? Trial(JsonObject view, int mover = 0, int slot = -1, int skill = 0, JsonNode? choice = null)
+    internal static GameMatch? Trial(JsonObject view, int mover = 0, int slot = -1, int skill = 0, JsonNode? choice = null,
+        JsonObject? tower = null)
     {
         var copy = new GameMatch(view);
-        if (skill != 0)
+        if (tower == null && skill == 0 && mover != 0 && copy.Entities.ContainsKey(mover))
+            tower = new JsonObject { ["t"] = "shift", ["unit"] = mover, ["slot"] = slot };
+        if (tower != null)
+        {
+            if ((string?)view["phase"] != "actions" || view["pendingInput"] != null) return null;
+            // Only the selected visible hero is needed. Never reconstruct future debuts.
+            if ((string?)tower["skill"] == "recall" && Number(tower["unit"]) is int id &&
+                (string?)view["entities"]![id.ToString()]?["zone"] == $"p{copy.Priority}:fountain")
+                copy.CopyVisible(view, id);
+            if (copy.UseTowerSkill(copy.Priority, tower) != null) return null;
+        }
+        else if (skill != 0)
         {
             if ((string?)view["phase"] != "actions" || view["pendingInput"] != null ||
                 !copy.Entities.TryGetValue(skill, out var hero) ||
@@ -131,18 +147,9 @@ public sealed partial class GameMatch
         }
         else if (mover != 0)
         {
-            if (copy.Entities.ContainsKey(mover))
-            {
-                var unit = copy.Entities[mover];
-                if (copy.ShiftError(unit.Owner, unit, slot) != null) return null;
-                copy.Shift(unit, slot);
-            }
-            else
-            {
-                var card = copy.CopyVisible(view, mover);
-                if (copy.CardError(card, slot, out _) != null) return null;
-                copy.Play(card, slot);
-            }
+            var card = copy.CopyVisible(view, mover);
+            if (copy.CardError(card, slot, out _) != null) return null;
+            copy.Play(card, slot);
         }
         else if (view["pendingInput"] is { } prompt)
         {
@@ -157,14 +164,15 @@ public sealed partial class GameMatch
     // Assume both sides pass. Resolve combat-start effects before locking arrows,
     // and stop after the strike wave and its reactions, before next-round fatigue.
     internal static Forecast? Predict(JsonObject view, int mover = 0, int slot = -1, JsonNode? choice = null, int skill = 0,
-        JsonNode? firstTarget = null)
+        JsonNode? firstTarget = null, JsonObject? tower = null)
     {
-        var copy = Trial(view, mover, slot, skill, choice);
+        var copy = Trial(view, mover, slot, skill, choice, tower);
         if (copy == null) return null;
         if (firstTarget != null && copy.PendingInput != null) copy.Effects.Respond(firstTarget);
         if (choice != null && copy.PendingInput != null) copy.Effects.Respond(choice);
         if (copy.PendingInput != null) return null;
 
+        if (tower?["slot"] != null) mover = (int)tower["unit"]!;
         int? landing = mover == 0 ? null : copy.Entities[mover].Slot;
         // Only count this action's draws and refills. Combat triggers still
         // depend on the opponent passing, and no drawn cards are revealed.
@@ -177,6 +185,15 @@ public sealed partial class GameMatch
                 (int?)e["player"] == player.BaseId).Sum(e => (int)e!["amount"]!);
             resources[side] = new(drawn, restored, player.Crystals);
         }
+        // Capture the paid action before combat can injure or remove the units.
+        // Both halves of a swap can lose auras and attack orders independently.
+        var previewUnits = new Dictionary<int, JsonObject>();
+        foreach (var effect in copy.EventLog.OfType<JsonObject>())
+            if ((string?)effect["name"] is "unit_moved" or "purified" or "hero_deployed")
+            {
+                int id = (int)effect["target"]!;
+                previewUnits[id] = VisibleEntity(copy.Entities[id]);
+            }
         var strikes = copy.Winner == null ? copy.BeginCombat() : [];
         var beforeCombat = copy.EventLog.OfType<JsonObject>().ToArray();
         var summons = new Dictionary<int, Reinforcement>();
@@ -205,6 +222,6 @@ public sealed partial class GameMatch
             (int)view["entities"]![p.BaseId.ToString()]!["damage"]!).ToArray();
         var dead = copy.EventLog.OfType<JsonObject>().Where(e => (string?)e["name"] is "unit_died" or "hero_died")
             .Select(e => (int)e["target"]!).ToHashSet();
-        return new(lines, loss, dead, landing, beforeCombat, summons, resources);
+        return new(lines, loss, dead, landing, beforeCombat, summons, resources, previewUnits);
     }
 }

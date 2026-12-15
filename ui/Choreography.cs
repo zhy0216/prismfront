@@ -11,7 +11,7 @@ public partial class Front
         public float End => Begin + Span;
         public float Progress(float time) => Clamp((time - Begin) / Span);
         public bool Impact => Kind is "damaged" or "healed" or "buffed" or "skill_refreshed" or "skill_cooled" or "silenced"
-            or "stunned" or "destroyed" or "shield_broken" or "armor_absorbed";
+            or "purified" or "stunned" or "destroyed" or "shield_broken" or "armor_absorbed";
     }
     private readonly List<Cue> _cues = [];
     private readonly PriorityQueue<Sound, float> _sounds = new();
@@ -31,7 +31,8 @@ public partial class Front
         "struck" => Sound.Strike,
         "damaged" => (string?)Entity(cue.Id)?["cardId"] == "__base" ? Sound.Base : Sound.Hit,
         "shield_broken" or "armor_absorbed" => Sound.Shield,
-        "healed" => Sound.Heal,
+        "healed" or "purified" => Sound.Heal,
+        "initiative" => Sound.Cast,
         "buffed" or "skill_refreshed" or "skill_cooled" => cue.Label == "羸弱" ? Sound.Curse : Sound.Buff,
         "silenced" or "stunned" or "destroyed" => Sound.Curse,
         "unit_died" => Sound.Death,
@@ -103,7 +104,7 @@ public partial class Front
         // Keep the public card visible across multi-step target selections.
         static string Played(Card card) => $"打出  ·  {card.Name}    {card.Text}";
         _action = caster > 0 && Entity(caster)?["cardId"] != null ? Played(Face(caster)) : "";
-        _quick = caster > 0 && Entity(caster)?["cardId"] != null && Face(caster).Quick;
+        _quick = caster > 0 && (int?)Entity(caster)?["owner"] == (int?)View["priority"];
         bool beforeStrikes = false;
         int attacker = 0, defender = 0;
         foreach (var e in events.OfType<JsonObject>())
@@ -165,6 +166,9 @@ public partial class Front
                     impact = strike + .19f;
                     strike += .085f;
                     (attacker, defender) = (source, id);
+                    break;
+                case "purified":
+                    Add(0, .58f);
                     break;
                 case "shield_broken":
                 case "armor_absorbed":
@@ -235,6 +239,11 @@ public partial class Front
                 case "player_passed":
                     _action = "已让过";
                     _sounds.Enqueue(Sound.Pass, 0);
+                    break;
+                case "action_taken" when (string?)e["skill"] is string skill:
+                    _quick = (bool?)e["quick"] == true;
+                    _action = $"塔技能 · {TowerInfo(skill).Name} · {e["cost"]} 光晶";
+                    if (skill == "initiative") Add(0, .38f, "initiative", (int)e["player"]!);
                     break;
                 case "action_taken" when (string?)e["kind"] == "shift": _action = "调遣"; break;
                 case "card_played":
@@ -407,6 +416,12 @@ public partial class Front
                     var step = new Vector2(cue.Amount * LaneStep, Site(cue.Id).Y > AxisY ? -246 : 246);
                     Trail(Site(cue.Id), Site(cue.Id) + step, 0, Gold, t);
                     break;
+                case "initiative":
+                    var badge = Site(cue.Source);
+                    Glow(badge, 360, 115, Alpha(Gold, .37f * Mathf.Sin(t * Mathf.Pi)));
+                    Plate(Center(badge, Nexus(true).Size).Grow(Ease(t) * 12), default, Alpha(Gold, 1 - t), 2);
+                    break;
+                case "purified":
                 case "damaged": case "healed": case "buffed": case "skill_refreshed": case "skill_cooled": case "silenced":
                 case "stunned": case "destroyed": case "shield_broken": case "armor_absorbed":
                     Impact(cue, t);
@@ -722,6 +737,7 @@ public partial class Front
             "skill_cooled" => $"冷却−{cue.Amount}",
             "armor_absorbed" => $"甲−{cue.Amount}",
             "silenced" => "沉默",
+            "purified" => (int)Entity(cue.Source)["owner"]! == (int)Entity(cue.Id)["owner"]! ? "净化" : "驱散",
             "stunned" => "眩晕",
             "shield_broken" => "抵挡",
             "destroyed" => "消灭",

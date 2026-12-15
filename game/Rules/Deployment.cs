@@ -13,13 +13,17 @@ public sealed partial class GameMatch
 
     private readonly record struct DeploymentOptions(int[] Heroes, int[] Slots, int Required);
 
+    private bool FutureDebut(Entity hero) => hero.PlayOrder == 0 && hero.RespawnAt > Round;
+
+    private bool CanDeployAt(int seat, int slot) => Slots[seat][slot] is not int id || Entities[id].IsHero;
+
     // Empty slots determine the minimum. Replacing a hero is always optional,
     // even on a full row. Deferred heroes keep their place in the queue.
     private DeploymentOptions Deployment(int seat)
     {
         var row = Slots[seat];
         int[] slots = Enumerable.Range(0, row.Length)
-            .Where(i => row[i] is not int id || Entities[id].IsHero).ToArray();
+            .Where(i => CanDeployAt(seat, i)).ToArray();
         int[] heroes = Zones[$"p{seat}:fountain"].Where(id => Entities[id].RespawnAt <= Round)
             .Take(slots.Length).ToArray();
         return new(heroes, slots, Math.Min(heroes.Length, row.Count(id => id == null)));

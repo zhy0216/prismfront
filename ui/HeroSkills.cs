@@ -61,7 +61,7 @@ public partial class Front
             }
             _selected = 0;
             _cardPrompt = null;
-            _selectMover = false;
+            _towerSkill = null;
             if (option["options"] is not JsonArray choices)
             {
                 CastSkill(id);

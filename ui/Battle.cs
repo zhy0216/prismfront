@@ -25,11 +25,11 @@ public partial class Front
     // A skill prompt stays local until the player confirms a legal target or direction.
     private JsonObject? _skillPrompt, _cardPrompt;
     private JsonNode? Prompt => _skillPrompt ?? _cardPrompt ?? View["pendingInput"];
-    private bool Choosing => _selected != 0 || _selectMover || _skillPrompt != null;
+    private bool Choosing => _selected != 0 || _towerOpen || _towerSkill != null || _skillPrompt != null;
     private bool GroupSpell => (string?)_cardPrompt?["kind"] == "group";
     private bool MyPrompt => (int?)Prompt?["player"] == Seat;
     private bool Deploying => (string?)View["phase"] == "deploy" && Legal["deploy"]!["heroes"]!.AsArray().Count > 0;
-    private bool CanPass => _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
+    private bool CanPass => !_towerOpen && _towerSkill == null && _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
     private bool Active => !Busy && _pending.Count == 0 && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover &&
         !_historyOpen && _detail == null && _plannedSpell == null;
     private int _selected;
@@ -141,7 +141,7 @@ public partial class Front
             });
             return;
         }
-        _selectMover = false;
+        _towerSkill = null;
         _skillPrompt = null;
         _selected = _selected == id ? 0 : id;
         _cardPrompt = _selected == 0 ? null : SpellPrompt(id);
@@ -151,24 +151,17 @@ public partial class Front
 
     private bool Accepts(int slot)
     {
-        if (!Active || View["slots"]![Seat]![slot] != null) return false;
-        if (_selected <= 0 || Face(_selected).Spell) return false;
-        return Moving ? CanShift(_selected, slot) : (bool?)Option(_selected)?["legal"] == true;
+        if (!Active || _selected <= 0 || Face(_selected).Spell) return false;
+        if (Moving) return CanShift(_selected, slot);
+        if (Recalling) return TowerIntent("recall", _selected, slot) != null;
+        return View["slots"]![Seat]![slot] == null && (bool?)Option(_selected)?["legal"] == true;
     }
 
     private void Place(int slot)
     {
-        if (!Accepts(slot))
-        {
-            if (Moving)
-            {
-                _audio.Play(Sound.Invalid);
-                Notify("只能调遣至相邻空位");
-            }
-            return;
-        }
-        if (_selected == 0) return;
-        if (Moving)
+        if (!Accepts(slot)) return;
+        if (Recalling) Send(TowerIntent("recall", _selected, slot)!.DeepClone().AsObject());
+        else if (Moving)
             Send(new() { ["t"] = "shift", ["unit"] = _selected, ["slot"] = slot });
         else Play(_selected, slot);
     }
@@ -239,6 +232,7 @@ public partial class Front
             DrawCardArt(Face(_selected).Illustration, ghost, Alpha(Colors.White, .86f));
             Plate(ghost, default, Cyan, 2);
         }
+        if (_towerOpen) TowerMenu();
         if (_historyOpen) HistoryDialog();
         else if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
     }
@@ -251,7 +245,9 @@ public partial class Front
         if (Watching) return LessonEnded ? "战例结束" : "战例回放";
         if (View["winner"] != null) return "战局结束";
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
-        if (MyPrompt || _selected != 0 || _selectMover) return "选择目标";
+        if (_towerOpen) return "选择塔技能";
+        if (MyPrompt || Choosing) return "选择目标";
+        if (CanPass && QuickReady) return "抢先 · 继续行动";
         if (CanPass && _quick) return "迅捷 · 继续行动";
         return CanPass ? "我方行动" : "等待对手";
     }
@@ -269,9 +265,12 @@ public partial class Front
         }
         if (DeploymentStage) return DeploymentHint();
         if (MyPrompt) return PromptHint();
+        if (Moving) return "选择己方格，已有友军则互换";
+        if (PickingMover) return "选择可调遣的友军";
+        if (Recalling) return _selected == 0 ? "选择复燃泉中的一名英雄" : "选择空格或顶替己方英雄";
+        if (_towerSkill == "purify") return "解除友军负面效果或驱散敌军增益";
+        if (_towerSkill == "bounce") return "选择要弹回的友军";
         if (!CanPass) return _action.Length > 0 ? _action : "等待对手完成行动";
-        if (Moving) return "选择相邻空格";
-        if (_selectMover) return "选择可调遣的友军";
         if (_selected > 0) return "选择己方空格";
         if ((int?)View["consecutivePasses"] > 0) return "对手已让过";
         int? next = (int?)View["firstPasser"];
@@ -295,34 +294,34 @@ public partial class Front
             // Press, motion and release may arrive before the next draw.
             if (mine) _hits.Add(new(box, () =>
             {
-                if (_cardPrompt != null || _skillPrompt != null || _selectMover) Back();
-                else Place(lane);
+                if (Accepts(lane)) Place(lane);
+                else if (Choosing) Back();
             }, Slot: lane));
             return;
         }
         var card = Face(id);
-        bool target = Target(id);
+        var tower = TowerTarget(id);
+        bool target = Target(id) || tower != null;
+        bool destination = mine && Accepts(lane);
         bool movable = mine && Active && !MyPrompt && CanShift(id);
         bool picked = id == _selected || id == (int?)Prompt?["firstTarget"];
         if (!Animating(id))
         {
             box = Motion(id, box);
             UnitCard(card, box, DisplayUnit(id), hover);
-            if (target || picked || movable && _selectMover) Highlight(box, !picked && hover);
+            if (target || picked || destination || movable && PickingMover) Highlight(box, !picked && hover);
         }
         _hits.Add(new(box, () =>
         {
-            if (target) Respond(id);
-            else if (movable && _selectMover)
-            {
-                _selected = id;
-                _selectMover = false;
-            }
+            if (tower != null) Send(tower.DeepClone().AsObject());
+            else if (target) Respond(id);
+            else if (destination) Place(lane);
+            else if (movable && PickingMover) _selected = id;
             else if (Choosing) Back();
             else _detail = card;
-        }, card, movable ? id : 0, Unit: id));
-        if (mine && card.Hero && !Animating(id) && !ResolvingCombat && (string?)View["phase"] == "actions")
-            SkillButton(id, box);
+        }, card, movable ? id : 0, Slot: mine ? lane : -1, Unit: id));
+        if (mine && card.Hero && !Moving && !Recalling && !Animating(id) && !ResolvingCombat &&
+            (string?)View["phase"] == "actions") SkillButton(id, box);
     }
 
     private void StatusFlags(Rect2 b, JsonNode entity)

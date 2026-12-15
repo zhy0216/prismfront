@@ -59,12 +59,45 @@ internal static class BotTests
 
         game = Position();
         int guard = game.Slots[0][1]!.Value;
-        game.Move(game.Slots[1][1]!.Value, "board", 2);
+        game.Move(game.Slots[1][1]!.Value, "board", 8);
         var home = game.Entities[game.Players[0].BaseId];
         home.Damage = home.MaxHealth - 2;
         var move = Choose(game);
-        Check((string?)move["t"] == "shift" && (int)move["unit"]! == guard && (int)move["slot"]! == 2
-            && game.Submit(0, move).Ok, "shift to block lethal without hand cards");
+        Check((string?)move["t"] == "shift" && (int)move["unit"]! == guard && (int)move["slot"]! == 8
+            && game.Submit(0, move).Ok, "shift across the row to block lethal without hand cards");
+
+        game = Position();
+        game.Move(66, "board", 8);
+        game.Entities[63].BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
+        game.Players[0].Crystals = 1;
+        game.Entities[enemyBase].Damage = game.Entities[enemyBase].MaxHealth - game.Entities[63].Attack;
+        var cleanse = Choose(game);
+        Check((string?)cleanse["skill"] == "purify" && (int?)cleanse["unit"] == 63 &&
+            game.Submit(0, cleanse).Ok && !game.Entities[63].IsStunned, "purify for an unblocked lethal attack");
+
+        game = Position();
+        foreach (int id in game.Zones["p0:board"]) game.Entities[id].Damage = game.Entities[id].MaxHealth;
+        game.ResolveDeaths();
+        game.Entities[enemyBase].Damage = game.Entities[enemyBase].MaxHealth - 1;
+        var recall = Choose(game);
+        Check((string?)recall["skill"] == "recall" && (int?)recall["slot"] >= 2 &&
+            game.Submit(0, recall).Ok && game.Players[0].Crystals == 0, "recall a fallen hero into an open lane for lethal");
+
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_GREEN", "PF1_HERO_FROST"));
+        foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
+        for (int seat = 0; seat < 2; ++seat)
+            Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy initiative fixture");
+        game.Move(64, "graveyard");
+        game.Entities[63].BaseFlags.Add(UnitFlag.Stunned);
+        game.Entities[enemyBase].Damage = game.Entities[enemyBase].MaxHealth - 2;
+        game.Effects.RefreshStats();
+        var initiative = Choose(game);
+        Check((string?)initiative["skill"] == "initiative" && game.Submit(0, initiative).Ok && game.Priority == 0,
+            "buy one quick action for a guaranteed follow-up");
+        var purify = Choose(game);
+        Check((string?)purify["skill"] == "purify" && game.Submit(0, purify).Ok && game.Priority == 0 &&
+            game.Submit(0, Choose(game)).Ok && game.Winner is 0, "purify and use the priest for immediate lethal");
 
         game = Position();
         var pupil = game.Create(0, "PF1_G03", "hand");

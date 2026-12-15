@@ -42,7 +42,7 @@ public sealed partial class EffectExecutor
         if (index != unit.Slot) game.Move(unit.Id, "board", index);
     }
 
-    private void Swap(Entity a, Entity b)
+    internal void Swap(Entity a, Entity b)
     {
         if (a.Id == b.Id || a.Owner != b.Owner || a.Slot is not int fromA || b.Slot is not int fromB) return;
         // Both slots must change before either move fires. Preserve play order.

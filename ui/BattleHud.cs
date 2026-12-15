@@ -5,7 +5,7 @@ namespace Prismfront;
 public partial class Front
 {
     private static readonly Rect2 PreviewButton = new(1258, 36, 176, 46), LogButton = new(1446, 36, 46, 46),
-        MenuButton = new(1504, 36, 46, 46), ShiftButton = new(1302, 668, 248, 52), PassButton = new(1302, 735, 248, 70);
+        MenuButton = new(1504, 36, 46, 46), TowerButton = new(1302, 668, 248, 52), PassButton = new(1302, 735, 248, 70);
 
     private void Axis()
     {
@@ -129,6 +129,12 @@ public partial class Front
             _hits.Add(new(nexus, () => Respond(id)));
         }
         CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!, mine ? 765 : y);
+        if ((bool?)player["quickReady"] == true)
+        {
+            var badge = new Vector2(mine ? 186 : 469, mine ? 739 : 94);
+            Icon(Glyph.Initiative, badge - new Vector2(68, 0), 17, Gold);
+            Hud("下次行动获迅捷", badge.X + 7, badge.Y, 16, Gold);
+        }
         if (mine)
         {
             if (ShowPrediction && _forecast != null)
@@ -143,8 +149,9 @@ public partial class Front
         }
         else
         {
-            Icon(Glyph.Shift, new(959, y), 17, Slate);
-            Hud((bool?)player["shifted"] == true ? "已调遣" : "未调遣", 997, y, 16, Muted);
+            int used = player["towerUses"]?.AsObject().Sum(pair => (int)pair.Value!) ?? 0;
+            Icon(Glyph.Tower, new(944, y), 19, Slate);
+            Hud($"塔技 {used} 次", 992, y, 16, Muted, 73);
             DrawLine(new(1033, y - 12), new(1033, y + 12), new("aecddd47"));
         }
         void Count(Glyph icon, string name, string zone, float x)

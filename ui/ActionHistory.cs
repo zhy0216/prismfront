@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private sealed record HistoryItem(int Round, int? Seat, Card? Card, string Title, string Detail);
+    private sealed record HistoryItem(int Round, int? Seat, Card? Card, string Title, string Detail, Glyph? Icon = null);
     private readonly List<HistoryItem> _history = [];
     private bool _historyOpen;
     private int _historyTop;
@@ -54,7 +54,8 @@ public partial class Front
         RecordSpellTarget(batch);
         bool follow = _historyTop >= LastHistoryPage;
         int round = (int?)_previous?.View["round"] ?? (int)View["round"]!;
-        bool shift = false;
+        string? tower = null;
+        string towerTitle = "";
         foreach (var e in batch.OfType<JsonObject>())
         {
             string? kind = (string?)e["name"];
@@ -63,7 +64,24 @@ public partial class Front
             switch (kind)
             {
                 case "round_began": round = (int)e["round"]!; break;
-                case "action_taken": shift = (string?)e["kind"] == "shift"; break;
+                case "action_taken" when e["skill"] != null:
+                    tower = (string)e["skill"]!;
+                    var info = TowerInfo(tower);
+                    towerTitle = $"{info.Name} · {e["cost"]} 光晶";
+                    if (tower == "initiative")
+                        _history.Add(new(round, owner, null, towerTitle, info.Description, info.Icon));
+                    else if (tower is "purify" or "bounce")
+                    {
+                        var towerEffect = batch.OfType<JsonObject>().First(v => (string?)v["name"] is "purified" or "unit_bounced");
+                        string detail = HistoryTarget((int)towerEffect["target"]!);
+                        if (tower == "bounce") detail += $" · {BounceLabel((string)towerEffect["destination"]!)}";
+                        _history.Add(new(round, owner, null, towerTitle, detail, info.Icon));
+                    }
+                    break;
+                case "action_taken" when (string?)e["kind"] == "shift":
+                    tower = "shift";
+                    towerTitle = "调遣";
+                    break;
                 case "hero_deployed":
                 case "unit_summoned":
                     int id = (int)e["target"]!;
@@ -74,13 +92,18 @@ public partial class Front
                         (string?)v["name"] == "unit_bounced" && (int?)v["source"] == id);
                     if (bounce != null)
                         position += $" · {_library.Get((string)bounce["cardId"]!).Name}{BounceLabel((string)bounce["destination"]!)}";
-                    Add(entry, (kind == "hero_deployed" ? "部署" : "召唤") + entry.Name, position);
+                    if (tower == "recall" && kind == "hero_deployed")
+                        _history.Add(new(round, owner, entry, towerTitle, $"{entry.Name} · {position}", Glyph.Recall));
+                    else Add(entry, (kind == "hero_deployed" ? "部署" : "召唤") + entry.Name, position);
                     break;
-                case "unit_moved" when shift:
-                    var unit = Face((int)e["target"]!);
-                    owner = (int)Entity((int)e["target"]!)["owner"]!;
-                    Add(unit, "调遣" + unit.Name, $"第 {(int)e["fromSlot"]! + 1} 格  →  第 {(int)e["toSlot"]! + 1} 格");
-                    shift = false;
+                case "unit_moved" when tower == "shift":
+                    int mover = (int)e["target"]!;
+                    owner = (int)Entity(mover)["owner"]!;
+                    int dest = (int)e["toSlot"]!;
+                    string to = _previous?.View["slots"]![owner]![dest] is { } other
+                        ? $"与{HistoryTarget((int)other)}换位" : $"移到第 {dest + 1} 格";
+                    _history.Add(new(round, owner, Face(mover), towerTitle, $"{HistoryTarget(mover)} · {to}", Glyph.TowerShift));
+                    tower = null;
                     break;
                 case "card_played":
                     var card = _library.Get((string)e["cardId"]!);
@@ -150,7 +173,8 @@ public partial class Front
             var item = _history[_historyTop + i];
             float y = box.Position.Y + 109 + i * 64;
             var image = Center(new(613, y), new(46, 46));
-            if (item.Card is { } card) DrawCardArt(card.Thumbnail, image);
+            if (item.Icon is { } icon) Icon(icon, image.GetCenter(), 30, Cyan);
+            else if (item.Card is { } card) DrawCardArt(card.Thumbnail, image);
             else Icon(Glyph.Duel, image.GetCenter(), 28, Slate);
             Plate(image, default, new("b3d5fa47"));
             bool mine = item.Seat == Seat;

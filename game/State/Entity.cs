@@ -1,7 +1,7 @@
 namespace Prismfront;
 
 internal sealed record Attached(Enchantment Definition, int Source);
-internal readonly record struct AttackOrder(int Direction, string Duration);
+internal readonly record struct AttackOrder(int Direction, string Duration, bool Forced = false);
 
 public sealed class Entity
 {

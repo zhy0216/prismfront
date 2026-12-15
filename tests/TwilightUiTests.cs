@@ -212,7 +212,7 @@ public partial class Front
         Check(fan.Length == 15 && fan.All(hit =>
         {
             var edge = hit.Box.GetCenter() + (Vector2.Left * 63).Rotated(hit.Rotation);
-            return At(edge) == hit && edge.X > 315 && edge.X < ShiftButton.Position.X;
+            return At(edge) == hit && edge.X > 315 && edge.X < TowerButton.Position.X;
         }), "each card has a reachable edge even with fifteen in hand");
         Capture("twilight-full-hand");
         before = View.DeepClone();

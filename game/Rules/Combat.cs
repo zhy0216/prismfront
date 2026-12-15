@@ -71,6 +71,6 @@ public sealed partial class GameMatch
         int slot = defender.Slot!.Value;
         var enemies = Slots[1 - defender.Owner];
         for (int i = Math.Max(0, slot - 1); i <= Math.Min(slot + 1, enemies.Length - 1); i++)
-            if (enemies[i] is int id) Entities[id].Order = new(slot - i, "end_of_combat");
+            if (enemies[i] is int id) Entities[id].Order = new(slot - i, "end_of_combat", Forced: true);
     }
 }

@@ -77,6 +77,15 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
                 action["unit"] = intent["unit"]!.DeepClone();
                 action["slot"] = intent["slot"]!.DeepClone();
                 break;
+            case "tower_skill" when intent["skill"] is JsonValue key && key.TryGetValue<string>(out var skill):
+                action["skill"] = skill;
+                foreach (string field in new[] { "unit", "slot" })
+                {
+                    if (!intent.TryGetPropertyValue(field, out var target)) continue;
+                    if (!IsInt(target)) return null;
+                    action[field] = target!.DeepClone();
+                }
+                break;
             case "play_card" when IsInt(intent["card"]) && IsInt(intent["slot"]):
                 action["card"] = intent["card"]!.DeepClone();
                 action["slot"] = intent["slot"]!.DeepClone();

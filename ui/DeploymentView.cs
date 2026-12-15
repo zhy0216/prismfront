@@ -33,12 +33,14 @@ public partial class Front
             var hit = box.Grow(7).GrowSide(Side.Bottom, 18);
             bool hover = hit.HasPoint(_pointer) && !_drag && _detail == null;
             int lane = arranging ? Location(_drag ? _projected : _draft, id) : -1;
-            bool current = id == next && lane < 0;
+            bool recall = mine && Recalling && Active && TowerIntent("recall", id) != null;
+            bool current = id == next && lane < 0 || recall && _selected == id;
             bool resting = (int?)Entity(id)["respawnAt"] > (int)View["round"]!;
             bool enabled = arranging && Eligible(id);
-            Color hue = current ? Cyan : resting || lane >= 0 ? Slate : Tone(hero);
+            Color hue = current || recall ? Cyan : resting || lane >= 0 ? Slate : Tone(hero);
+            if (recall) Highlight(box, hover);
             if (current || hover) DrawStyleBox(_cardGlow, box);
-            Painting(hero.Thumbnail, box, 8, resting || lane >= 0 ? .52f : 1);
+            Painting(hero.Thumbnail, box, 8, resting && !recall || lane >= 0 ? .52f : 1);
             DrawPolyline([.. Clipped(box, 8), box.Position], hover ? Bright : hue, current ? 2 : 1, true);
             if (arranging && Math.Max(Required, _draft.Count) > 1 && !resting)
             {
@@ -51,16 +53,17 @@ public partial class Front
                 var tip = new Vector2(box.End.X + 9 + Mathf.Sin(_clock * 5) * 2, p.Y);
                 DrawColoredPolygon([tip + new Vector2(0, -8), tip + new Vector2(8, 0), tip + new Vector2(0, 8)], Cyan);
             }
-            string state = lane >= 0 ? $"第 {lane + 1} 格" : resting ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
+            string state = recall ? hero.Name : lane >= 0 ? $"第 {lane + 1} 格" : resting ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
             float y = box.End.Y + 15;
             DrawRect(Center(new(p.X, y), new(102, 22)), Alpha(Ink, .85f));
             Hud(state, p.X, y, 15, current || lane >= 0 ? Cyan : hue, 101);
             _hits.Add(new(hit, () =>
             {
-                if (enabled) ChooseHero(id);
+                if (recall) _selected = id;
+                else if (enabled) ChooseHero(id);
                 else if (arranging && CanArrange && next > 0 && DeploymentOrder.Contains(id)) Notify($"请先部署{Face(next).Name}");
                 else _detail = hero;
-            }, hero, enabled ? id : 0));
+            }, hero, enabled || recall ? id : 0));
         }
     }
 

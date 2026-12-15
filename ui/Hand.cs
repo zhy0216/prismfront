@@ -31,7 +31,7 @@ public partial class Front
             Zone(Seat, "board").Select(Face).Where(c => c.Hero).Select(c => c.Faction).ToHashSet();
         if (hand.Length == 0) Hud("暂无手牌", 800, 745, 20, Muted);
         int hovered = -1;
-        if (!_drag && _detail == null && !_historyOpen && !_confirm && At(_pointer) is not { Unit: > 0 })
+        if (!_drag && !_towerOpen && _detail == null && !_historyOpen && !_confirm && At(_pointer) is not { Unit: > 0 })
         {
             for (int i = hand.Length - 1; i >= 0; i--)
             {
@@ -162,10 +162,10 @@ public partial class Front
         {
             bool end = LastReplayFrame;
             if (LessonEnded && _recording?.Opening is { } opening)
-                CommandButton(ShiftButton, Seat == 0 ? "用相同起手牌练习" : "练习玩家 1 的开局",
+                CommandButton(TowerButton, Seat == 0 ? "用相同起手牌练习" : "练习玩家 1 的开局",
                     () => Start("pve", opening), size: 19);
             else
-                CommandButton(ShiftButton, "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
+                CommandButton(TowerButton, "下一步", () => { _paused = true; NextStep(); }, enabled: !end && !Busy);
             CommandButton(PassButton, end ? "重新播放" : _paused ? "继续" : "暂停", PrimaryAction, true, !Busy, 25);
             Hud($"{_index + 1}  /  {_recording!.Frames.Count}", x, 832, 17, Muted);
             return;
@@ -173,6 +173,12 @@ public partial class Front
         if (DeploymentStage)
         {
             DeploymentControls();
+            return;
+        }
+        if (_towerOpen)
+        {
+            TowerCommand();
+            CommandButton(PassButton, "取消选择", Back, true, size: 24);
             return;
         }
         if (Busy && MyPrompt)
@@ -184,7 +190,7 @@ public partial class Front
         if (MyPrompt || Choosing)
         {
             string name = _skillPrompt != null ? _library.Heroes[Face((int)_skillPrompt["source"]!).Id].Active.Name :
-                MyPrompt ? Face((int)Prompt!["source"]!).Name : Moving || _selectMover ? "调遣" : Face(_selected).Name;
+                MyPrompt ? Face((int)Prompt!["source"]!).Name : _selected > 0 ? Face(_selected).Name : "";
             if ((string?)Prompt?["kind"] == "choose_one")
             {
                 if (Prompt["options"]!.AsArray().Any(option => (string?)option is "left" or "right"))
@@ -195,7 +201,8 @@ public partial class Front
                 if (Choosing) CommandButton(new(1302, 813, 248, 50), "取消选择", Back, size: 19);
                 return;
             }
-            Hud(name, x, 694, 22, Cyan);
+            if (Moving || _towerSkill != null) TowerSelection(_towerSkill ?? "shift");
+            else Hud(name, x, 694, 22, Cyan);
             if (GroupSpell)
                 CommandButton(PassButton, "确认施放", () => Play(_selected, 0), true, Active, 24);
             else if (Choosing) CommandButton(PassButton, "取消选择", Back, true, true, 24);
@@ -204,18 +211,7 @@ public partial class Front
             return;
         }
 
-        bool used = (bool?)View["players"]![Seat]!["shifted"] == true;
-        bool canMove = Active && Legal["shift"] is System.Text.Json.Nodes.JsonArray { Count: > 0 };
-        CommandButton(ShiftButton, used ? "本轮已调遣" : "", () => _selectMover = true, enabled: canMove, size: 18);
-        if (!used)
-        {
-            Color tint = canMove ? Bright : new("7992a6");
-            Icon(Glyph.Shift, new(x - 61, 694), 24, tint);
-            Hud("调 遣", x - 12, 694, 19, tint);
-            DrawLine(new(x + 28, 684), new(x + 28, 704), new("aaddff50"));
-            Icon(Glyph.Crystal, new(x + 49, 694), 19, canMove ? Colors.White : Slate);
-            Figure(1, x + 66, 694, 18, canMove ? new("c6faff") : tint);
-        }
+        TowerCommand();
         string action = Busy && _combat ? "战斗中" :
             CanPass ? (int?)View["consecutivePasses"] > 0 ? "让过并战斗" : "让 过" : "等待对手";
         CommandButton(PassButton, action, PrimaryAction, true, CanPass && Active, 25);

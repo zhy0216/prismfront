@@ -5,12 +5,11 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private bool _selectMover;
     private bool Moving => _selected > 0 && Entity(_selected)?["slot"] != null;
     private Forecast? _forecast;
     private readonly Dictionary<int, List<(string Text, Color Hue)>> _previewLabels = [];
     private int _previewSlot = -1;
-    private (int Mover, int Slot, string? Choice, int Skill, int? First)? _prediction;
+    private (int Mover, int Slot, string? Choice, int Skill, int? First, JsonObject? Tower)? _prediction;
     private bool _previewOn, _hoverPreview, _completePrediction;
     private bool CanPreview => (string?)View["phase"] == "actions" && (!Watching || Legal["useSkill"] != null && !LastReplayFrame);
     private bool ShowPrediction => _forecast != null && (_previewOn || _hoverPreview);
@@ -40,14 +39,15 @@ public partial class Front
     private void ResetPlanning()
     {
         _cardPrompt = _skillPrompt = null;
-        _selectMover = false;
+        _towerOpen = false;
+        _towerSkill = null;
         _forecast = null;
         _previewSlot = -1;
         _prediction = null;
     }
 
     private bool CanShift(int unit, int? slot = null) =>
-        _skillPrompt == null && Legal["shift"] is JsonArray moves && moves.Any(m => (int)m!["unit"]! == unit &&
+        _skillPrompt == null && _towerSkill is null or "shift" && Legal["shift"] is JsonArray moves && moves.Any(m => (int)m!["unit"]! == unit &&
             (slot == null || (int)m["slot"]! == slot));
 
     private string PromptHint()
@@ -123,7 +123,13 @@ public partial class Front
         }
         int mover = 0, skill = (int?)_skillPrompt?["source"] ?? 0;
         JsonNode? choice = null;
-        if (MyPrompt)
+        JsonObject? tower = null;
+        if (_towerSkill is "purify" or "bounce")
+        {
+            if (At(_pointer) is { Unit: > 0, Skill: false } hit) tower = TowerTarget(hit.Unit);
+            _hoverPreview = tower != null;
+        }
+        else if (MyPrompt)
         {
             choice = HoveredChoice();
             _hoverPreview = choice != null || GroupSpell && PassButton.HasPoint(_pointer);
@@ -136,12 +142,13 @@ public partial class Front
                 if (Lane(true, i).HasPoint(_pointer) && Accepts(i))
                 {
                     _previewSlot = i;
-                    mover = _selected;
+                    if (Recalling) tower = TowerIntent("recall", _selected, i);
+                    else mover = _selected;
                 }
             if (Face(_selected).Spell && _pointer.Y < 600) mover = _selected;
-            _hoverPreview = mover != 0;
+            _hoverPreview = mover != 0 || tower != null;
         }
-        else if (CanPass && !_selectMover && !Watching)
+        else if (CanPass && !Watching)
         {
             var hit = At(_pointer);
             if (hit is { Source: > 0, Card.Spell: true }) mover = hit.Source;
@@ -150,11 +157,11 @@ public partial class Front
             _hoverPreview = PassButton.HasPoint(_pointer) || skill != 0;
         }
         var first = _cardPrompt?["firstTarget"];
-        var key = (mover, _previewSlot, choice?.ToString(), skill, (int?)first);
+        var key = (mover, _previewSlot, choice?.ToString(), skill, (int?)first, tower);
         if (_prediction != key)
         {
             _prediction = key;
-            _forecast = GameMatch.Predict(View, mover, _previewSlot, choice, skill, first);
+            _forecast = GameMatch.Predict(View, mover, _previewSlot, choice, skill, first, tower);
             _completePrediction = _forecast != null;
             if (_forecast == null && (mover != 0 || skill != 0)) _forecast = GameMatch.Predict(View);
             _previewLabels.Clear();
@@ -167,9 +174,19 @@ public partial class Front
 
     private void ForecastLayer()
     {
+        JsonNode PreviewUnit(int id) => _forecast?.PreviewUnits.GetValueOrDefault(id) ?? Entity(id);
         if (_previewSlot >= 0)
         {
-            if (Moving) DrawRect(Lane(true, (int)Entity(_selected)["slot"]!), Alpha(Shadow, .73f));
+            if (Moving)
+            {
+                var origin = Lane(true, (int)Entity(_selected)["slot"]!);
+                DrawRect(origin, Alpha(Shadow, .73f));
+                if (View["slots"]![Seat]![_previewSlot] is { } displaced)
+                {
+                    UnitCard(Face((int)displaced), origin, PreviewUnit((int)displaced), true);
+                    Plate(origin, Alpha(Ally, .12f), Cyan, 2);
+                }
+            }
             int landing = _forecast?.Landing ?? _previewSlot;
             var slot = Lane(true, landing);
             if (landing != _previewSlot)
@@ -178,10 +195,18 @@ public partial class Front
                 DrawDashedLine(from, slot.GetCenter(), Cyan, 3, 10);
                 Hud("跃迁", from.X, from.Y + 27, 19, Cyan);
             }
-            UnitCard(Face(_selected), slot.Grow(-3), Entity(_selected), true);
+            UnitCard(Face(_selected), Moving || Recalling ? slot : slot.Grow(-3), PreviewUnit(_selected), true);
             Plate(slot, Alpha(Ally, .12f), Cyan, 2);
+            if ((Moving || Recalling) && View["slots"]![Seat]![landing] is { } occupant)
+            {
+                string name = Face((int)occupant).Name;
+                Hud(Recalling ? $"顶替{name}" : $"与{name}换位", slot.GetCenter().X, slot.End.Y + 22, 17, Gold, slot.Size.X);
+            }
         }
         if (!ShowPrediction || _forecast == null) return;
+        if (_towerSkill == "purify")
+            foreach (var (id, unit) in _forecast.PreviewUnits)
+                if (ForecastSlot(id) is Rect2 box) UnitCard(Face(id), box, unit, true);
         foreach (var spawn in _forecast.Summons.Values)
         {
             var box = Lane(spawn.Seat == Seat, spawn.Slot);
@@ -194,8 +219,8 @@ public partial class Front
         foreach (var effect in _forecast.BeforeCombat)
         {
             if ((string?)effect["name"] != "unit_moved" || (int?)effect["target"] is not int id ||
-                id == _selected || ForecastSlot(id) is not Rect2 slot) continue;
-            var p = slot.GetCenter();
+                id == _selected || Entity(id) == null) continue;
+            var p = Lane((int)Entity(id)["owner"]! == Seat, (int)effect["fromSlot"]!).GetCenter();
             var target = Lane((int)Entity(id)["owner"]! == Seat, (int)effect["toSlot"]!).GetCenter();
             Trail(p, target, Math.Sign(p.X - target.X) * 48, Aqua, _clock % 1);
         }
@@ -276,6 +301,8 @@ public partial class Front
         var unit = Entity(id);
         if (unit == null) return null;
         int? pos = id == _selected && _previewSlot >= 0 ? _forecast.Landing : (int?)unit["slot"];
+        if (Moving && _previewSlot >= 0 && (int?)View["slots"]![Seat]![_previewSlot] == id)
+            pos = (int?)Entity(_selected)["slot"];
         return pos == null ? null : Lane((int)unit["owner"]! == Seat, pos.Value);
     }
 
@@ -302,7 +329,9 @@ public partial class Front
             "skill_cooled" => $"冷却−{effect["amount"]}",
             "stunned" => "眩晕",
             "silenced" => "沉默",
+            "purified" => (int)Entity(id)["owner"]! == Seat ? "净化" : "驱散",
             "destroyed" => "消灭",
+            "unit_bounced" when Recalling => "",
             "unit_bounced" => BounceLabel((string)effect["destination"]!),
             "shield_broken" => "破盾",
             _ => ""
@@ -311,7 +340,7 @@ public partial class Front
         var hue = kind switch
         {
             "armor_absorbed" => Steel,
-            "unit_bounced" => Cyan,
+            "unit_bounced" or "purified" => Cyan,
             "healed" or "buffed" or "skill_refreshed" or "skill_cooled" when value != "羸弱" => Aqua,
             _ => Coral
         };

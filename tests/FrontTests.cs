@@ -996,6 +996,7 @@ public partial class Front
         foreach (int step in ExerciseAudio()) yield return step;
         foreach (int step in ExerciseMatchSetup()) yield return step;
         foreach (int step in ExerciseTwilight()) yield return step;
+        foreach (int step in ExerciseTowerSkills()) yield return step;
         foreach (int step in ExerciseRanked()) yield return step;
         Click(517, 772);
         while (Age < .5f) yield return 0;
@@ -1099,13 +1100,16 @@ public partial class Front
         Check(View["slots"]![Seat]![6] != null, "play from hand");
         while (Busy || !CanPass) yield return 0;
         yield return 0;
-        var move = Legal["shift"]!.AsArray()[0]!;
+        var move = Legal["shift"]!.AsArray().First(m => View["slots"]![Seat]![(int)m!["slot"]!] == null)!;
         int mover = (int)move["unit"]!, dest = (int)move["slot"]!;
         var source = Lane(true, (int)Entity(mover)["slot"]!).GetCenter();
         var landing = Lane(true, dest).GetCenter();
-        Click(ShiftButton.GetCenter().X, ShiftButton.GetCenter().Y);
+        Click(TowerButton.GetCenter().X, TowerButton.GetCenter().Y);
         yield return 0;
-        Check(_selectMover, "shift button");
+        Check(_towerOpen, "open tower skills");
+        ClickBox(TowerRow(0));
+        yield return 0;
+        Check(PickingMover, "select shift");
         Click(source.X, source.Y);
         _GuiInput(new InputEventMouseMotion { Position = landing });
         yield return 0;
@@ -1115,7 +1119,7 @@ public partial class Front
         yield return 0;
         Check(!Moving && _selected == 0 && View["slots"]![Seat]![dest] == null, "cancel move");
         Click(source.X, source.Y, landing);
-        Check((int?)View["slots"]![Seat]![dest] == mover && Busy && (bool)View["players"]![Seat]!["shifted"]!, "drag to shift");
+        Check((int?)View["slots"]![Seat]![dest] == mover && Busy && (int?)View["players"]![Seat]!["towerUses"]!["shift"] == 1, "drag to shift");
         Advance(.15f);
         yield return 0;
         Capture("moving");
@@ -1233,7 +1237,7 @@ public partial class Front
                 yield return 0;
                 Capture("alliance-end");
                 int original = _deckIndex;
-                var play = ShiftButton.GetCenter();
+                var play = TowerButton.GetCenter();
                 Click(play.X, play.Y);
                 yield return 0;
                 Check(_mode == "pve" && !Watching && Deploying && _practice == ("mixed", 849) &&

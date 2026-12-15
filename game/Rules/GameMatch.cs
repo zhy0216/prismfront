@@ -32,11 +32,9 @@ public sealed partial class GameMatch
                 Play(card, slot);
                 break;
             case "shift":
-                if (ActionError(seat) is string shiftError) return Fail(shiftError);
-                if (ReadEntity(intent["unit"]) is not Entity ally) return Fail("unknown_entity");
-                int destination = Number(intent["slot"]) ?? -1;
-                if (ShiftError(seat, ally, destination) is string invalid) return Fail(invalid);
-                Shift(ally, destination);
+            case "tower_skill":
+                if (ActionError(seat) is string towerError) return Fail(towerError);
+                if (UseTowerSkill(seat, intent) is string invalid) return Fail(invalid);
                 break;
             case "use_skill":
                 if (ActionError(seat) is string skillError) return Fail(skillError);

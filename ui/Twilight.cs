@@ -8,7 +8,12 @@ public partial class Front
 {
     private static readonly Color Ally = new("50ebd8"), Foe = new("ff8572"), Cyan = new("89fff5"),
         Bright = new("eaf5ff"), Muted = new("aec4d7"), Slate = new("93adbf"), SlateEdge = new("425d71");
-    private enum Glyph { Eye, Log, Shift, Hand, Deck, Bolt, Close, Plus, Duel, Menu, Crystal, Sword, Heart, Shield, Flare, Arrow, Crown }
+    private enum Glyph
+    {
+        Eye, Log, Shift, Hand, Deck, Bolt, Close, Plus, Duel, Menu, Crystal, Sword, Heart, Shield, Flare, Arrow,
+        Crown, // spans two cells
+        TowerShift = 18, Purify, Bounce, Recall, Initiative, Tower
+    }
     private Texture2D _icons = null!;
     private TextureRect _arena = null!;
     private Font _figures = null!;

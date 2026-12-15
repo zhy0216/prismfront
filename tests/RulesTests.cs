@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
-public static class RulesTests
+public static partial class RulesTests
 {
     public static void Run()
     {
@@ -16,7 +16,7 @@ public static class RulesTests
         DeploymentAndGates();
         DeploymentBounce();
         OptionalDeployments();
-        ShiftAndInitiative();
+        TowerSkills();
         SpellsAndFullRows();
         TriggerCombatAndRevive();
         OneSidedRevival();
@@ -473,45 +473,6 @@ public static class RulesTests
         Apply(game, 0, new() { ["t"] = "deploy", ["picks"] = picks.DeepClone() });
         Check(game.Slots[0][0] == 63 && game.Slots[0][1] == 64 && game.Entities[65].RespawnAt == 4,
             "auto-fill respects a later pick and fills the gap with a replacement");
-    }
-
-    private static void ShiftAndInitiative()
-    {
-        static JsonObject Shift(int id, int slot) => new() { ["t"] = "shift", ["unit"] = id, ["slot"] = slot };
-        var game = new GameMatch();
-        Reject(game, 0, Shift(63, 1), "wrong_phase");
-        Start(game);
-        Reject(game, 1, Shift(67, 2), "wrong_player");
-        Reject(game, 0, Shift(66, 2), "wrong_zone");
-        Reject(game, 0, Shift(64, 0), "slot_occupied");
-        Reject(game, 0, Shift(64, 3), "not_adjacent");
-        Reject(game, 0, Shift(64, int.MinValue), "invalid_slot");
-        game.Players[0].Crystals = 0;
-        Reject(game, 0, Shift(64, 2), "not_enough_crystals");
-        game.Players[0].Crystals = 1;
-        Pass(game);
-        var ally = game.Entities[67];
-        ally.BaseFlags.Add(UnitFlag.Stunned);
-        game.Effects.RefreshStats();
-        Reject(game, 1, Shift(67, 2), "stunned");
-        Check(game.Legal(1)["shift"]!.AsArray().Count == 0, "no move if blocked or stunned");
-        var recruit = game.Create(1, "PF1_G02", "hand");
-        game.Move(recruit.Id, "board", 5);
-        game.Move(game.Create(1, "PF1_G09", "hand").Id, "board", 3);
-        game.Effects.RefreshStats();
-        game.EventLog.Clear();
-        var legal = game.Legal(1)["shift"]!.AsArray();
-        var offer = legal.Single(m => JsonNode.DeepEquals(m, Shift(recruit.Id, 4)))!;
-        var events = Apply(game, 1, offer.AsObject());
-        Check(events.Count == 2 && (string?)events[1]!["name"] == "unit_moved" &&
-            game.Players[1].Crystals == 4 && recruit.Attack == 4 && recruit.Slot == 4 &&
-            game.Priority == 0 && game.ConsecutivePasses == 0, "shift spends, resets passes and updates aura");
-        Apply(game, 0, Shift(64, 2));
-        Reject(game, 1, Shift(67, 1), "shift_used");
-        Pass(game);
-        Pass(game);
-        Check(game.Round == 2 && game.Priority == 0 && game.Players.All(p => !p.Shifted),
-            "original first passer gets initiative even after more actions, moves refresh");
     }
 
     private static void TriggerCombatAndRevive()
