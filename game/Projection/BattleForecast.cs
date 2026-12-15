@@ -64,8 +64,9 @@ public sealed partial class GameMatch
             Slot = (int?)visible["slot"],
             PlayOrder = _nextOrder++
         };
-        int direction = (int?)visible["baseDirection"] ?? (int)visible["tags"]!["direction"]!;
-        unit.BaseStats = unit.BaseStats with { Direction = direction };
+        int direction = (int)visible["tags"]!["direction"]!;
+        unit.BaseStats = unit.BaseStats with { Direction = (int?)visible["baseDirection"] ?? direction };
+        if ((string?)visible["directionUntil"] is string until) unit.Order = new(direction, until);
         // Public flags may exclude printed abilities removed by silence.
         unit.BaseFlags.Clear();
         if (visible["baseFlags"] is JsonArray innate)
@@ -191,7 +192,7 @@ public sealed partial class GameMatch
             var source = copy.Entities[hit.Attacker];
             int origin = source.Slot!.Value;
             int? dest = copy.Entities[hit.Target].Slot;
-            lines.Add(new(source.Owner, origin, dest - origin ?? source.Direction, hit.Amount, dest == null));
+            lines.Add(new(source.Owner, origin, dest - origin ?? 0, hit.Amount, dest == null));
         }
         if (copy.Winner == null) copy.Effects.ResolveStrikes(strikes);
         foreach (var hit in copy.EventLog.Skip(beforeCombat.Length).OfType<JsonObject>())

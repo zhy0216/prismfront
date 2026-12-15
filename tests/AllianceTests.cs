@@ -150,6 +150,8 @@ public static partial class EffectsTests
         Check(horse.Attack == horse.BaseStats.Attack + bonus, "only the horn wears off");
 
         var enemy = Place(game, "G04", 1, 3);
+        Place(game, "G03", 1, 4);
+        Place(game, "G03", 1, 7);
         var falcon = Place(game, "R28", 0, 3);
         Check(falcon.Direction == 1 && enemy.IsStunned == supported,
             "right wing stuns the opposite slot, not the diagonal");
@@ -234,9 +236,11 @@ public static partial class EffectsTests
         game.Effects.ResolveStrikes([new(enemy.Id, drake.Id, 1)]);
         Check(drake.HasTaunt == supported && enemy.Damage == 5, "drake retaliates even without taunt");
         Cast(game, "G31", mantis.Id);
+        Check(mantis.HasTaunt, "crown taunts on cast");
+        game.Effects.Expire("end_of_combat");
         game.Effects.Expire("end_of_round");
-        Check(!drake.HasTaunt && mantis.HasTaunt && mantis.ArmorLeft == 1 + bonus &&
-            mantis.Attack == mantis.BaseStats.Attack + 1 + bonus, "crown grants permanent taunt, armor and red growth");
+        Check(!drake.HasTaunt && !mantis.HasTaunt && mantis.ArmorLeft == 1 + bonus &&
+            mantis.Attack == mantis.BaseStats.Attack + 1 + bonus, "only the armor and red growth persist");
 
         game = SupportBoard(supported);
         hand = game.Zones["p0:hand"].Count;

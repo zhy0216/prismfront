@@ -17,12 +17,15 @@ public sealed partial class EffectExecutor
 
     private void SetDirection(Entity unit, int direction)
     {
+        direction = game.ResolveDirection(unit, direction);
+        int previous = unit.Direction;
+        unit.Order = null;
         unit.BaseStats = unit.BaseStats with { Direction = direction };
-        if (unit.Direction == direction) return;
+        if (previous == direction) return;
         game.EventLog.Add(new JsonObject
         {
             ["name"] = "direction_changed", ["target"] = unit.Id,
-            ["from"] = unit.Direction, ["to"] = direction
+            ["from"] = previous, ["to"] = direction
         });
     }
 
@@ -43,6 +46,8 @@ public sealed partial class EffectExecutor
     {
         if (a.Id == b.Id || a.Owner != b.Owner || a.Slot is not int fromA || b.Slot is not int fromB) return;
         // Both slots must change before either move fires. Preserve play order.
+        game.LeaveSlot(a, fromA);
+        game.LeaveSlot(b, fromB);
         game.Slots[a.Owner][fromB] = a.Id;
         game.Slots[b.Owner][fromA] = b.Id;
         a.Slot = fromB;

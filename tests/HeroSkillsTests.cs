@@ -169,20 +169,21 @@ public static partial class EffectsTests
         Check(khan.Attack == 8, "an open lane never triggers growth");
 
         game = SkillField("FALCON");
+        Place(game, "G03", 1, 5);
         var bird = Place(game, "R18", 0, 0);
         var plain = Place(game, "G03", 0, 1);
         var wing = Place(game, "G03", 0, 3);
         var left = Place(game, "R18", 0, 5);
-        Check(bird.Attack == 4 && plain.Attack == 4, "aura rewards diagonal allies only");
+        Check(bird.Attack == 3 && plain.Attack == 4 && left.Attack == 4, "only an occupied diagonal earns the aura");
         Use(game, "right");
         var forecast = GameMatch.Predict(game.View(1))!;
         Check(wing.Direction == 1 && wing.Attack == 5 && left.Direction == -1,
             "a formation redirects only adjacent straight attackers");
-        Check(forecast.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 1, Amount: 6, Open: true }),
+        Check(forecast.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 1, Amount: 6, Open: false }),
             "falcon diagonally attacks once in the reconstructed position");
         game.Effects.Expire("end_of_round");
         Check(game.Entities[63].Direction == 0 && game.Entities[63].Attack == 5 &&
-            wing.Direction == 0 && bird.Attack == 4, "only temporary diagonal aim expires");
+            wing.Direction == 0 && left.Direction == -1 && left.Attack == 4, "only temporary diagonal aim expires");
     }
 
     private static void SiegeBreachAndFire()
@@ -211,7 +212,7 @@ public static partial class EffectsTests
         game.Effects.RefreshStats();
         Check(!game.Entities[66].IsFeeble && game.Entities[66].HasTaunt,
             "only the passive follows the rhino");
-        game.Effects.Expire("end_of_round");
+        game.Effects.Expire("end_of_combat");
         Check(!game.Entities[66].HasTaunt, "temporary enemy taunt expires");
 
         game = SkillField("SUN");
@@ -534,6 +535,8 @@ public static partial class EffectsTests
             "a refreshed star pays before refilling");
 
         game = SkillField("FALCON");
+        Place(game, "G03", 1, 3);
+        Place(game, "G03", 1, 5);
         Use(game, "left");
         Pass(game);
         Play(game, "B18");

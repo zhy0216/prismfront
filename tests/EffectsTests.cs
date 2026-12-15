@@ -59,6 +59,8 @@ public static partial class EffectsTests
         // The same script can be waiting for different choices in two matches.
         var first = new GameMatch();
         var second = new GameMatch();
+        Place(first, "G03", 1, 0);
+        Place(second, "G03", 1, 2);
         var left = Place(first, "R04", 0, 1);
         var right = Place(second, "R04", 0, 1);
         first.Effects.Respond("left");
@@ -73,7 +75,7 @@ public static partial class EffectsTests
         var preview = new GameMatch(first.View(0));
         var copy = preview.Entities[guard.Id];
         Check(copy.IsSilenced && !copy.HasTaunt, "a preview preserves silence over printed taunt");
-        Check(Place(second, "G01", 1, 2).HasTaunt, "silence cannot mutate another copy of the card");
+        Check(Place(second, "G01", 1, 0).HasTaunt, "silence cannot mutate another copy of the card");
     }
 
     private static void SwapUsesTwoDistinctTargets()
@@ -272,6 +274,8 @@ public static partial class EffectsTests
     private static void DiagonalAttackCanBeSilenced()
     {
         var game = new GameMatch();
+        Place(game, "G03", 0, 0);
+        Place(game, "G03", 1, 2);
         var unit = Place(game, "R04", 1, 1);
         Check((int)game.PendingInput!["player"]! == 1 && (string?)game.PendingInput["kind"] == "choose_one",
             "direction chosen by controller");

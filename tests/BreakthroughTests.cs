@@ -14,8 +14,11 @@ public static partial class EffectsTests
             "breakthrough includes every new card and three copies of each signature");
         ArmorAndPiercing();
         QuickRetainsPriority();
+        DiagonalNeedsDefender();
         TauntAndOverflow();
-        TauntDoesNotRewriteDirection();
+        TauntOnlyAffectsCurrentAttackers();
+        ReplacingDirectionOrders();
+        TauntExpiresAfterCombat();
         PackDeployment();
         BeforeAndAfterCombat();
         DividedTidesBranches();
@@ -122,9 +125,11 @@ public static partial class EffectsTests
         var pup = Place(game, "WOLF", 1, 2);
         Cast(game, "B13", pup.Id);
         var publicBoard = new GameMatch(game.View(0));
+        publicBoard.Effects.Expire("end_of_combat");
         publicBoard.Effects.Expire("end_of_round");
         Check(!publicBoard.Entities[ally.Id].HasTaunt && publicBoard.Entities[pup.Id].IsFeeble,
             "public copy distinguishes temporary grants from printed flags, even if they overlap");
+        game.Effects.Expire("end_of_combat");
         game.Effects.Expire("end_of_round");
         Check(ally.ArmorLeft == 0 && !ally.HasTaunt, "temporary taunt and armor both expire");
     }
@@ -154,11 +159,47 @@ public static partial class EffectsTests
         Check(game.Initiative == 1 && !game.Entities[enemy].IsFeeble, "first passer and temporary feeble");
     }
 
+    private static AttackLine ForecastAttack(GameMatch game, int side, int slot) =>
+        GameMatch.Predict(game.View(side))!.Attacks.Single(a => a.Seat == side && a.Slot == slot);
+
+    private static void DiagonalNeedsDefender()
+    {
+        var game = new GameMatch();
+        var blocker = Place(game, "G03", 1, 0);
+        var edge = Place(game, "R18", 0, 0);
+        var open = Place(game, "R18", 0, 2);
+        Check(ForecastAttack(game, 0, 0) is { Direction: 0, Open: false } &&
+            ForecastAttack(game, 0, 2) is { Direction: 0, Open: true },
+            "an off-board or empty diagonal falls back to the opposite slot");
+        game.ResolveRound();
+        Check(blocker.Damage == edge.Attack && game.Entities[game.Players[1].BaseId].Damage == open.Attack,
+            "only the unblocked lane strikes the base");
+
+        game = Field(first: 1);
+        Place(game, "G03", 1, 3);
+        blocker = Place(game, "G03", 1, 4);
+        var flank = Place(game, "G03", 1, 5);
+        var spearman = Place(game, "R04", 0, 4);
+        game.Effects.Respond("right");
+        Check(ForecastAttack(game, 0, 4) is { Direction: 1, Open: false }, "a real flanking target can be chosen");
+        var preview = GameMatch.Predict(game.View(1), flank.Id, 6)!;
+        Check(preview.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 0, Open: false }),
+            "the defender sees the attack return to center before committing the shift");
+        Step(game, 1, new() { ["t"] = "shift", ["unit"] = flank.Id, ["slot"] = 6 });
+        var substitute = Place(game, "G03", 1, 5);
+        Check(ForecastAttack(game, 0, 4) is { Direction: 0, Open: false },
+            "filling the vacated diagonal does not restore the old order");
+        Pass(game);
+        Pass(game);
+        Check(blocker.Damage == spearman.Attack && substitute.Damage == 0 && game.Entities[game.Players[1].BaseId].Damage == 0,
+            "the attack hits the opposite defender even when both flanks are occupied");
+    }
+
     private static void TauntAndOverflow()
     {
         var game = Field();
-        var guard = Place(game, "R13", 1, 4);
         foreach (int slot in new[] { 3, 4, 5 }) Place(game, "R12", 0, slot);
+        var guard = Place(game, "R13", 1, 4);
         game.EventLog.Clear();
         Play(game, "B13");
         var prediction = GameMatch.Predict(game.View(0), choice: guard.Id)!;
@@ -184,29 +225,96 @@ public static partial class EffectsTests
         Cast(game, "B09");
         Check(enemy.Slot == null && game.Entities[2].Damage == 0, "spell overkill never spills");
         var pup = Place(game, "WOLF", 1, 2);
-        Place(game, "R13", 1, 3);
         var duelist = Place(game, "R12", 0, 3);
+        Place(game, "R13", 1, 3);
         Cast(game, "G11", duelist.Id, pup.Id);
         Check(game.Entities[2].Damage == 1 && pup.Slot == null, "duel bypasses taunt and still overflows");
     }
 
-    private static void TauntDoesNotRewriteDirection()
+    private static void TauntOnlyAffectsCurrentAttackers()
     {
-        var game = Field();
-        var unit = Place(game, "R04", 0, 4);
-        game.Effects.Respond("right");
-        var left = Place(game, "R13", 1, 3);
-        var right = Place(game, "R13", 1, 5);
-        int Direction() => GameMatch.Predict(game.View(0))!.Attacks.Single(a => a.Seat == 0 && a.Slot == 4).Direction;
-        Check(Direction() == -1 && unit.Direction == 1, "equal taunts prefer left without rewriting aim");
-        var center = Place(game, "R13", 1, 4);
-        Check(Direction() == 0, "opposite taunt wins");
-        Cast(game, "B03", center.Id);
-        Cast(game, "B03", left.Id);
-        Check(Direction() == 1, "right taunt is still active");
-        game.Move(right.Id, "graveyard");
-        Check(GameMatch.Predict(game.View(0))!.Attacks.Single(a => a.Seat == 0 && a.Slot == 4)
-            is { Direction: 1, Open: true }, "without taunt, aim returns to the original open diagonal");
+        var game = new GameMatch();
+        var blocker = Place(game, "G03", 1, 3);
+        var original = Place(game, "G03", 0, 3);
+        var guard = Place(game, "R13", 1, 4);
+        Check(ForecastAttack(game, 0, 3).Direction == 1, "taunt redirects an existing attacker");
+        Cast(game, "B16", original.Id);
+        var replacement = Place(game, "G03", 0, 3);
+        var late = Place(game, "G03", 0, 5);
+        Check(ForecastAttack(game, 0, 3) is { Direction: 0, Open: false } &&
+            ForecastAttack(game, 0, 5) is { Direction: 0, Open: true },
+            "neither a replacement nor a later arrival inherits taunt");
+        game.ResolveRound();
+        Check(blocker.Damage == replacement.Attack && guard.ArmorLeft == guard.Armor &&
+            game.Entities[game.Players[1].BaseId].Damage == late.Attack,
+            "the replacement hits its blocker and the late arrival hits the base");
+
+        game = new GameMatch();
+        Place(game, "G03", 1, 4);
+        Place(game, "R13", 0, 3);
+        Check(ForecastAttack(game, 1, 4).Direction == -1, "taunt also redirects the other seat");
+        guard = Place(game, "R13", 0, 5);
+        var other = Place(game, "G03", 0, 6);
+        Check(ForecastAttack(game, 1, 4).Direction == 1, "a later taunt replaces the earlier order");
+        Cast(game, "B01", guard.Id, other.Id);
+        Check(ForecastAttack(game, 1, 4) is { Direction: 0, Open: true },
+            "swapping the taunter away clears aim despite a replacement and a previous taunt");
+
+        game = new GameMatch();
+        var attacker = Place(game, "G03", 0, 1);
+        Place(game, "B12", 0, 0);
+        blocker = Place(game, "G03", 1, 1);
+        guard = Place(game, "R13", 1, 0);
+        guard.Damage = guard.MaxHealth - 2;
+        Place(game, "G14", 1, 4);
+        var forecast = GameMatch.Predict(game.View(0))!;
+        Check(attacker.Direction == -1 && forecast.Fallen.Contains(guard.Id) &&
+            forecast.Summons.Single().Value.Slot == 0 &&
+            forecast.Attacks.Any(a => a is { Seat: 0, Slot: 1, Direction: 0, Open: false }),
+            "a wolf filling the dead taunter's slot before combat does not inherit its attack");
+        game.ResolveRound();
+        Check(blocker.Damage == attacker.Attack, "the original attacker hits its frontal blocker after the summon");
+    }
+
+    private static void TauntExpiresAfterCombat()
+    {
+        var game = new GameMatch();
+        var attacker = Place(game, "G02", 1, 4);
+        var guard = Place(game, "R13", 0, 3);
+        game.ResolveRound();
+        Check(guard.Damage == attacker.Attack - guard.Armor && !guard.HasTaunt &&
+            ForecastAttack(game, 1, 4) is { Direction: 0, Open: true },
+            "a surviving printed taunter does not redirect a second combat");
+        Cast(game, "G22", guard.Id);
+        Check(ForecastAttack(game, 1, 4).Direction == -1, "granting taunt again redirects once more");
+        game.ResolveRound();
+        Check(guard.Slot == 3 && !guard.HasTaunt && guard.Armor == guard.BaseStats.Armor + 1 &&
+            ForecastAttack(game, 1, 4) is { Direction: 0, Open: true },
+            "the permanent armor survives the granted taunt");
+    }
+
+    private static void ReplacingDirectionOrders()
+    {
+        foreach (bool occupied in new[] { false, true })
+        {
+            var game = SkillField("FALCON");
+            Place(game, "G03", 1, 2);
+            var bird = Place(game, "R18", 0, 3);
+            Check(bird.Direction == -1, "printed diagonal has a target");
+            Place(game, "R13", 1, 3);
+            Check(bird.Direction == 0 && ForecastAttack(game, 0, 3).Direction == 0,
+                "a frontal taunt overrides the printed diagonal");
+            if (!occupied) game.Move(66, "board", 6);
+            Use(game, "right");
+            if (occupied)
+            {
+                Check(bird.Direction == 1, "a later order can replace a taunt");
+                Step(game, 1, new() { ["t"] = "shift", ["unit"] = 66, ["slot"] = 5 });
+            }
+            Check(bird.Direction == 0 && bird.Attack == bird.BaseStats.Attack &&
+                ForecastAttack(game, 0, 3) is { Direction: 0, Open: false },
+                "a missing right target returns to center instead of reviving a previous left order");
+        }
     }
 
     private static void PackDeployment()

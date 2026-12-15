@@ -188,6 +188,8 @@ public partial class Front
                 MyPrompt ? Face((int)Prompt!["source"]!).Name : Moving || _selectMover ? "调遣" : Face(_selected).Name;
             if ((string?)Prompt?["kind"] == "choose_one")
             {
+                if (Prompt["options"]!.AsArray().Any(option => (string?)option is "left" or "right"))
+                    Hud("所选方向无人时改攻正面", x, 617, 16, Muted, 255);
                 Hud(name, x, 652, 21, Cyan);
                 foreach (var branch in BranchChoices())
                     CommandButton(branch.Box, branch.Label, () => Respond(branch.Key), enabled: Active);

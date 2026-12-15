@@ -171,7 +171,7 @@ public partial class Front
         if ((bool?)flags?["silenced"] == true) Line("已沉默，原有能力失效。", Coral, 16);
         if ((bool?)flags?["stunned"] == true) Line("已眩晕，无法出击、调遣或施放主动技能。", Coral, 16);
         if ((bool?)flags?["divine_shield"] == true) Line("圣盾可抵挡一次伤害。", Steel, 16);
-        if ((bool?)flags?["taunt"] == true) Line("嘲讽会吸引正面和相邻两格的敌军。", Steel, 16);
+        if ((bool?)flags?["taunt"] == true) Line("嘲讽只触发一次，后来换入的敌军不受影响。", Steel, 16);
         if ((bool?)flags?["feeble"] == true) Line("羸弱使基地承受攻击溢伤。", Coral, 16);
 
         var box = PopoverBox(hit, 68 + 29 * lines.Count);

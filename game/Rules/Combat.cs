@@ -56,12 +56,21 @@ public sealed partial class GameMatch
         int origin = attacker.Slot!.Value;
         var enemies = Slots[opponent];
 
-        // Taunt changes this combat's aim only. Prefer the opposite slot, then left, then right.
-        ReadOnlySpan<int> offsets = [0, -1, 1];
-        foreach (int offset in offsets)
-            if (enemies.ElementAtOrDefault(origin + offset) is int id && Entities[id].HasTaunt)
-                return id;
+        return enemies.ElementAtOrDefault(origin + attacker.Direction)
+            ?? enemies[origin] ?? Players[opponent].BaseId;
+    }
 
-        return enemies.ElementAtOrDefault(origin + attacker.Direction) ?? Players[opponent].BaseId;
+    internal int ResolveDirection(Entity attacker, int direction) =>
+        direction is -1 or 1 && attacker.Slot is int slot &&
+        Slots[1 - attacker.Owner].ElementAtOrDefault(slot + direction) != null ? direction : 0;
+
+    // Taunt issues one order to each current opponent. The flag remains available
+    // to card effects, but never selects targets again when the board changes.
+    internal void Taunt(Entity defender)
+    {
+        int slot = defender.Slot!.Value;
+        var enemies = Slots[1 - defender.Owner];
+        for (int i = Math.Max(0, slot - 1); i <= Math.Min(slot + 1, enemies.Length - 1); i++)
+            if (enemies[i] is int id) Entities[id].Order = new(slot - i, "end_of_combat");
     }
 }

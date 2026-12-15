@@ -113,7 +113,7 @@ public sealed partial class EffectExecutor(GameMatch game)
                 break;
             case EffectAction.Silence:
                 unit.Enchantments.Clear();
-                unit.BaseStats = unit.BaseStats with { Direction = 0 };
+                unit.ClearAim();
                 unit.BaseFlags.Clear();
                 unit.BaseFlags.Add(UnitFlag.Silenced);
                 game.EventLog.Add(new JsonObject { ["name"] = "silenced", ["source"] = source, ["target"] = unit.Id });

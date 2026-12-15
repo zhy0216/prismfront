@@ -555,7 +555,8 @@ public static class RulesTests
         Apply(game, 0, Respond("right"));
         Pass(game);
         Pass(game);
-        Check(game.Entities[2].Damage == unit.Attack, "diagonal out of bounds hits enemy base");
+        Check(unit.Direction == 0 && game.Entities[2].Damage == unit.Attack,
+            "the off-board choice falls back to a clear frontal lane");
         Apply(game, 0, new() { ["t"] = "concede" });
         Check(game.Winner is 1 && game.Phase == "over", "concession during deployment");
         Reject(game, 0, new() { ["t"] = "pass" }, "game_over");

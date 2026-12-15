@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@73579762383c3b76",
+  "bundleId": "pf1@54e03d07ae079ecd",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1370,7 +1370,7 @@
           "en": "Briar Bastion"
         },
         "text": {
-          "zh": "一名友军本轮获得3点护甲和嘲讽。"
+          "zh": "一名友军嘲讽一次，本轮+3甲。"
         },
         "kind": "spell",
         "cost": 2,
@@ -1394,7 +1394,14 @@
             "target": {
               "op": "sel.target"
             },
-            "ench": "PF1_G16_ENCH"
+            "ench": "PF1_THICK_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_TAUNT_ENCH"
           }
         ]
       }
@@ -1818,7 +1825,7 @@
           "en": "Slant Spearman"
         },
         "text": {
-          "zh": "迅捷。入场时选择向左或向右斜攻。"
+          "zh": "迅捷。入场选左或右斜攻，空则直攻。"
         },
         "kind": "minion",
         "cost": 2,
@@ -2309,7 +2316,7 @@
           "en": "Ironmane Champion"
         },
         "text": {
-          "zh": "护甲2。嘲讽。"
+          "zh": "护甲2。入场时嘲讽。"
         },
         "kind": "minion",
         "cost": 4,
@@ -2739,7 +2746,7 @@
         },
         "active": {
           "name": "合围",
-          "text": "使一名敌军本轮获得嘲讽，并对其造成1伤。",
+          "text": "使一名敌军嘲讽一次，并对其造成1伤。",
           "cost": 1,
           "cooldown": 2,
           "target": {
@@ -3017,7 +3024,7 @@
         },
         "active": {
           "name": "荆棘甲",
-          "text": "一名友方随从本轮获得嘲讽和3点护甲。",
+          "text": "一名友方随从嘲讽一次，本轮获得3点护甲。",
           "cost": 2,
           "cooldown": 2,
           "play": [
@@ -3026,7 +3033,14 @@
               "target": {
                 "op": "sel.target"
               },
-              "ench": "PF1_G16_ENCH"
+              "ench": "PF1_THICK_ENCH"
+            },
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.target"
+              },
+              "ench": "PF1_TAUNT_ENCH"
             }
           ],
           "target": {
@@ -3611,7 +3625,7 @@
           "en": "Leftwing Kestrel"
         },
         "text": {
-          "zh": "迅捷。向左斜攻一格。"
+          "zh": "迅捷。向左斜攻，无目标则直攻。"
         },
         "kind": "minion",
         "cost": 3,
@@ -4109,7 +4123,7 @@
           "en": "Briarback"
         },
         "text": {
-          "zh": "嘲讽。对每个攻击者反击1点伤害。"
+          "zh": "入场时嘲讽。对每个攻击者反击1伤。"
         },
         "kind": "minion",
         "cost": 4,
@@ -4205,7 +4219,7 @@
           "en": "Challenging Vines"
         },
         "text": {
-          "zh": "一名友方随从永久获得嘲讽和1点护甲。"
+          "zh": "友方随从嘲讽一次，永久+1甲。"
         },
         "kind": "spell",
         "cost": 1,
@@ -4233,7 +4247,14 @@
             "target": {
               "op": "sel.target"
             },
-            "ench": "PF1_G22_ENCH"
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_TAUNT_ENCH"
           }
         ]
       }
@@ -5006,7 +5027,7 @@
           "en": "Rightwing Falcon"
         },
         "text": {
-          "zh": "向右斜攻。蓝援眩晕正面敌军。"
+          "zh": "优先右斜攻。蓝援眩晕正面敌军。"
         },
         "kind": "minion",
         "cost": 2,
@@ -5242,7 +5263,7 @@
           "en": "Ironmane Bison"
         },
         "text": {
-          "zh": "嘲讽。绿援入场获得+1/+1。"
+          "zh": "入场时嘲讽。绿援获得+1/+1。"
         },
         "kind": "minion",
         "cost": 3,
@@ -5710,7 +5731,7 @@
           "en": "Roseback Drake"
         },
         "text": {
-          "zh": "受攻击反击2伤。蓝援本轮嘲讽。"
+          "zh": "受攻击反击2伤。蓝援嘲讽一次。"
         },
         "kind": "minion",
         "cost": 3,
@@ -5774,7 +5795,7 @@
           "en": "Briar Crown"
         },
         "text": {
-          "zh": "友方随从嘲讽+1甲。红援+1/+1。"
+          "zh": "随从+1甲并嘲讽。红援+1/+1。"
         },
         "kind": "spell",
         "cost": 2,
@@ -5802,7 +5823,14 @@
             "target": {
               "op": "sel.target"
             },
-            "ench": "PF1_G22_ENCH"
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_TAUNT_ENCH"
           },
           {
             "op": "act.support",
@@ -7179,7 +7207,7 @@
           "en": "Gale Eagle"
         },
         "text": {
-          "zh": "向右斜攻。每次移动后永久+1攻。"
+          "zh": "优先右斜攻。每次移动后永久+1攻。"
         },
         "kind": "minion",
         "cost": 2,
@@ -7549,7 +7577,7 @@
         },
         "active": {
           "name": "固守",
-          "text": "本轮自身嘲讽并获得3甲。",
+          "text": "自身嘲讽一次，本轮+3甲。",
           "cost": 1,
           "cooldown": 2,
           "play": [
@@ -7558,7 +7586,14 @@
               "target": {
                 "op": "sel.self"
               },
-              "ench": "PF1_G16_ENCH"
+              "ench": "PF1_THICK_ENCH"
+            },
+            {
+              "op": "act.buff",
+              "target": {
+                "op": "sel.self"
+              },
+              "ench": "PF1_TAUNT_ENCH"
             }
           ]
         }
@@ -7690,7 +7725,7 @@
           "en": "Copper Yak"
         },
         "text": {
-          "zh": "嘲讽。绿援入场时相邻英雄+1甲。"
+          "zh": "入场嘲讽。绿援相邻英雄+1甲。"
         },
         "kind": "minion",
         "cost": 3,
@@ -7744,7 +7779,7 @@
           "en": "Bronze Wall"
         },
         "text": {
-          "zh": "友方英雄永久嘲讽、+1甲、+1攻。"
+          "zh": "友方英雄嘲讽，永久+1甲、+1攻。"
         },
         "kind": "spell",
         "cost": 2,
@@ -7772,7 +7807,14 @@
             "target": {
               "op": "sel.target"
             },
-            "ench": "PF1_G22_ENCH"
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_TAUNT_ENCH"
           },
           {
             "op": "act.buff",
@@ -8090,7 +8132,7 @@
           "en": "Scarlet Kite"
         },
         "text": {
-          "zh": "左斜攻。入场对正面敌军造成1伤。"
+          "zh": "优先左斜攻。入场对正面敌军造成1伤。"
         },
         "kind": "minion",
         "cost": 2,
@@ -8188,7 +8230,7 @@
           "en": "White Ruff"
         },
         "text": {
-          "zh": "右斜攻。绿援入场恢复相邻友军2血。"
+          "zh": "优先右斜攻。绿援入场相邻友军回2血。"
         },
         "kind": "minion",
         "cost": 2,
@@ -9803,7 +9845,7 @@
         },
         "active": {
           "name": "覆甲",
-          "text": "友方随从永久+1/+1，本轮嘲讽。",
+          "text": "友方随从永久+1/+1，并嘲讽一次。",
           "cost": 1,
           "cooldown": 2,
           "target": {
@@ -9843,7 +9885,7 @@
           "en": "Scale Burrower"
         },
         "text": {
-          "zh": "护甲2。入场时本轮嘲讽。"
+          "zh": "护甲2。入场时嘲讽。"
         },
         "kind": "minion",
         "cost": 2,
@@ -9881,7 +9923,7 @@
           "en": "Mountain Sentinel"
         },
         "text": {
-          "zh": "嘲讽。战后永久获得1甲。"
+          "zh": "入场时嘲讽。战后永久获得1甲。"
         },
         "kind": "minion",
         "cost": 4,
@@ -9975,7 +10017,7 @@
           "en": "Mossback Sentry"
         },
         "text": {
-          "zh": "嘲讽。入场时相邻友方随从永久+1甲。"
+          "zh": "入场嘲讽，相邻友方随从永久+1甲。"
         },
         "kind": "minion",
         "cost": 3,
@@ -11893,7 +11935,7 @@
           "en": "Riptide"
         },
         "text": {
-          "zh": "左拉敌军一格。红援使其本轮嘲讽。"
+          "zh": "左拉敌军一格。红援使其嘲讽一次。"
         },
         "kind": "spell",
         "cost": 1,
@@ -13334,17 +13376,6 @@
       },
       "duration": "permanent"
     },
-    "PF1_G16_ENCH": {
-      "id": "PF1_G16_ENCH",
-      "attachesTo": "minion",
-      "mods": {
-        "armor": 3
-      },
-      "flags": [
-        "taunt"
-      ],
-      "duration": "end_of_round"
-    },
     "PF1_B15_ENCH": {
       "id": "PF1_B15_ENCH",
       "attachesTo": "minion",
@@ -13353,24 +13384,13 @@
       },
       "duration": "end_of_round"
     },
-    "PF1_G22_ENCH": {
-      "id": "PF1_G22_ENCH",
-      "attachesTo": "minion",
-      "mods": {
-        "armor": 1
-      },
-      "flags": [
-        "taunt"
-      ],
-      "duration": "permanent"
-    },
     "PF1_TAUNT_ENCH": {
       "id": "PF1_TAUNT_ENCH",
       "attachesTo": "minion",
       "flags": [
         "taunt"
       ],
-      "duration": "end_of_round"
+      "duration": "end_of_combat"
     },
     "PF1_GUARD_ENCH": {
       "id": "PF1_GUARD_ENCH",

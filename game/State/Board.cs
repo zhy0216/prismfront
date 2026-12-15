@@ -18,7 +18,11 @@ public sealed partial class GameMatch
         int seat = unit.Owner;
         if (zone == "board" && SlotError(seat, slot) != null) return false;
         int? previous = unit.Slot;
-        if (previous.HasValue) Slots[seat][previous.Value] = null;
+        if (previous.HasValue)
+        {
+            LeaveSlot(unit, previous.Value);
+            Slots[seat][previous.Value] = null;
+        }
         string destination = $"p{seat}:{zone}";
         if (unit.Zone != destination)
         {
@@ -37,6 +41,8 @@ public sealed partial class GameMatch
             return true;
         }
         unit.PlayOrder = _nextOrder++;
+        if (unit.Direction != 0 && ResolveDirection(unit, unit.Direction) == 0) unit.ClearAim();
+        if (unit.HasTaunt) Taunt(unit);
         bool hero = unit.IsHero;
         var entry = new JsonObject
         {
@@ -56,6 +62,15 @@ public sealed partial class GameMatch
         }
         EventLog.Add(entry);
         return true;
+    }
+
+    // Invalidate orders before the slot can be reused, including atomic swaps.
+    internal void LeaveSlot(Entity unit, int from)
+    {
+        unit.ClearAim();
+        var enemies = Slots[1 - unit.Owner];
+        if (enemies.ElementAtOrDefault(from - 1) is int left) Entities[left].ClearAim(1);
+        if (enemies.ElementAtOrDefault(from + 1) is int right) Entities[right].ClearAim(-1);
     }
 
     internal void Bounce(int source, Entity unit)

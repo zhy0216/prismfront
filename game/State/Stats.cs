@@ -1,12 +1,12 @@
 namespace Prismfront;
 
-// The same four numbers describe a printed unit and a modifier. Only the
-// effective total includes enchantments and positional auras.
+// Direction is an order, never an additive stat. Only attack, health and
+// armor accumulate when enchantments and positional auras are refreshed.
 public readonly record struct UnitStats(int Attack, int Health, int Armor, int Direction)
 {
     public static UnitStats operator +(UnitStats stats, UnitStats bonus) => new(
         stats.Attack + bonus.Attack, stats.Health + bonus.Health,
-        stats.Armor + bonus.Armor, stats.Direction + bonus.Direction);
+        stats.Armor + bonus.Armor, stats.Direction);
 }
 
 public enum UnitFlag { Stunned, Silenced, DivineShield, Taunt, Feeble }

@@ -113,7 +113,8 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 var tags = Object(data, "tags");
                 Only(tags, "atk", "health", "direction", "armor");
                 Require(Int(tags, "atk") >= 0 && Int(tags, "health") > 0, tags, "单位攻血无效");
-                if (tags.ContainsKey("direction")) Int(tags, "direction");
+                if (tags.ContainsKey("direction"))
+                    Require(Int(tags, "direction") is -1 or 0 or 1, tags, "出手方向无效");
                 if (tags.ContainsKey("armor")) Require(Int(tags, "armor") >= 0, tags, "护甲不能为负");
             }
             validator.Script(Object(card, "script"), kind, (string)colors[0]!);
@@ -158,10 +159,17 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             Only(mods, "atk", "health", "direction", "armor");
             foreach (var pair in mods) Int(mods, pair.Key);
             if (mods.ContainsKey("armor")) Require(Int(mods, "armor") > 0, mods, "护甲加成须为正");
+            if (mods.ContainsKey("direction"))
+                Require(Int(mods, "direction") is -1 or 1 && node.ContainsKey("duration") &&
+                    mods.Count == 1 && node["flags"] == null, node, "斜攻须用独立附魔，方向为 -1 或 1");
         }
         if (node["flags"] != null)
             foreach (var flag in Items(node, "flags"))
+            {
                 Require((string?)flag is "stunned" or "divine_shield" or "taunt" or "feeble", node, "未知状态");
+                if ((string?)flag == "taunt")
+                    Require((string?)node["duration"] == "end_of_combat", node, "嘲讽只能持续到战斗结束");
+            }
     }
 
     private void Script(JsonObject script, string kind, string color)

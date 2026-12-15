@@ -64,6 +64,8 @@ public sealed partial class GameMatch
                 }
                 if (e.BaseStats.Direction != e.Direction)
                     entities[id.ToString()]!["baseDirection"] = e.BaseStats.Direction;
+                if (e.Order is { } order)
+                    entities[id.ToString()]!["directionUntil"] = order.Duration;
             }
         }
         var input = PendingInput?.DeepClone();

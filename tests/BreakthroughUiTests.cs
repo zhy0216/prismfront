@@ -179,9 +179,9 @@ public partial class Front
         Place(0, "G24", 1);
         Place(0, "G13", 6);
         Place(1, "B12", 0);
+        Place(0, "R12", 5);
         Place(1, "R13", 4);
         Place(0, "R14", 4);
-        Place(0, "R12", 5);
         game.EventLog.Clear();
         Step(0, new() { ["t"] = "pass" });
         while (Age < .65f) yield return 0;

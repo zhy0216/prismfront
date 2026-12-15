@@ -129,7 +129,7 @@ function preview() {
   if (data.quick) badges.push('迅捷');
   if (data.tags?.direction) badges.push(data.tags.direction < 0 ? '左斜攻' : '右斜攻');
   if (signature(draft)) badges.push('招牌');
-  for (const flag of data.flags || []) badges.push(flag === 'feeble' ? '羸弱' : '嘲讽');
+  for (const flag of data.flags || []) badges.push(flag === 'feeble' ? '羸弱' : '入场嘲讽');
   const support = Array.isArray(script.play) && script.play.find(action => action?.op === 'act.support');
   if (support) badges.push(({ red: '红', green: '绿', blue: '蓝' }[support.color] || '?') + '援');
   $('#badges').replaceChildren(...badges.map(b => el('span', '', b)));
@@ -305,7 +305,7 @@ function properties() {
   if (data.collectible)
     toggles.append(toggle('迅捷', !!data.quick, on => { if (on) data.quick = true; else delete data.quick; }));
   if (data.kind === 'minion') {
-    for (const [key, label] of [['taunt', '嘲讽'], ['feeble', '羸弱']]) {
+    for (const [key, label] of [['taunt', '入场嘲讽'], ['feeble', '羸弱']]) {
       toggles.append(toggle(label, data.flags?.includes(key), on => {
         const flags = new Set(data.flags);
         if (on) flags.add(key); else flags.delete(key);
@@ -316,6 +316,7 @@ function properties() {
   if (data.tags) {
     const direction = el('select');
     direction.setAttribute('aria-label', '攻击方向');
+    direction.title = '斜攻只能指向相邻敌军。该侧无人或目标离开时改攻正面。';
     for (const [label, value] of [['正面', 0], ['左斜攻', -1], ['右斜攻', 1]])
       direction.add(new Option(label, value));
     direction.value = data.tags.direction ?? 0;

@@ -159,12 +159,12 @@ public partial class Front
         var left = BranchChoices().First().Box.GetCenter();
         _GuiInput(new InputEventMouseMotion { Position = left });
         yield return 0;
-        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 0, Direction: -1, Amount: 6, Open: true }),
-            "preview diagonal skill and its attack aura");
+        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 0, Direction: 0, Amount: 5, Open: false }),
+            "an off-board order previews a frontal attack without a diagonal aura");
         Capture("skill-direction");
         Click(left.X, left.Y);
         yield return 0;
-        Check(_handover && (int)Entity(63)["tags"]!["direction"]! == -1, "commit a skill branch");
+        Check(_handover && (int)Entity(63)["tags"]!["direction"]! == 0, "the chosen branch keeps the frontal target");
         Click(800, 575);
         Advance(2);
         yield return 0;

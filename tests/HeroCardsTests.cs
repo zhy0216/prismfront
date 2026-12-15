@@ -39,7 +39,7 @@ public static partial class EffectsTests
         Check(enemy.Slot == 6 && enemy.Damage == 1, "quick pull deals damage before displacement");
         Place(game, "R18", 0, 0);
         var line = GameMatch.Predict(game.View(0))!.Attacks.Single(l => l.Seat == 0 && l.Slot == 0);
-        Check(line.Open && line.Direction == -1, "a leftward attack over the edge goes straight to the base");
+        Check(line.Open && line.Direction == 0, "a leftward attack over the edge goes straight to the base");
     }
 
     private static void ReturnCurrent()
@@ -164,27 +164,27 @@ public static partial class EffectsTests
     private static void TauntAndDraw()
     {
         var game = new GameMatch();
+        var left = Place(game, "G02", 1, 2);
+        var right = Place(game, "G02", 1, 4);
         var guard = Place(game, "G20", 0, 3);
         var keeper = Place(game, "G21", 0, 4);
         Cast(game, "B16", keeper.Id); // Leave both lanes open so only retaliation can hit the attackers.
-        var left = Place(game, "G02", 1, 2);
-        var right = Place(game, "G02", 1, 4);
         game.ResolveRound();
         Check(guard.Damage == left.Attack + right.Attack - 3 && guard.ArmorLeft == 0
             && left.Damage == 1 && right.Damage == 1, "armor absorbs once, taunt retaliates against each attacker");
 
         game = new GameMatch();
         var kite = Place(game, "B17", 0, 2);
+        for (int slot = 1; slot <= 3; slot++) Place(game, "G01", 1, slot);
         Cast(game, "G22", kite.Id);
         var hand = game.Zones["p0:hand"];
         int before = hand.Count;
         Cast(game, "B18", kite.Id);
         Check(hand.Count == before + 1 && kite.ArmorLeft == 3, "both sources of armor stack");
-        game.Effects.Expire("end_of_round");
-        Check(kite.ArmorLeft == 1 && kite.HasTaunt, "only the vines persist");
-        for (int slot = 1; slot <= 3; slot++) Place(game, "G01", 1, slot);
+        kite.ArmorSpent = 2;
         game.ResolveRound();
-        Check(kite.Slot == null && hand.Count == before + 4, "a lethal volley still draws once per strike");
+        Check(kite.Slot == null && hand.Count == before + 4 && kite.Armor == 1 && !kite.HasTaunt,
+            "a lethal volley still draws once per strike and only the permanent armor remains");
     }
 
     private static void AfterCombatGarden()

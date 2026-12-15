@@ -10,7 +10,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 242 && bundle["enchantments"]!.AsObject().Count == 21,
+        Check(bundle["cards"]!.AsObject().Count == 242 && bundle["enchantments"]!.AsObject().Count == 19,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -115,6 +115,10 @@ public static class CardToolsTests
         Reject("可构筑", (_, p, _) => p["breakthrough"]![10] = "PF1_WOLF");
         Reject("护甲", (b, _, _) => b["cards"]!["PF1_R13"]!["data"]!["tags"]!["armor"] = -1);
         Reject("护甲", (b, _, _) => b["enchantments"]!["PF1_G15_ENCH"]!["mods"]!["armor"] = -1);
+        Reject("出手方向", (b, _, _) => b["cards"]!["PF1_R18"]!["data"]!["tags"]!["direction"] = -2);
+        Reject("斜攻", (b, _, _) => b["enchantments"]!["PF1_RIGHT_ENCH"]!["mods"]!["direction"] = 2);
+        Reject("嘲讽", (b, _, _) => b["enchantments"]!["PF1_TAUNT_ENCH"]!["duration"] = "permanent");
+        Reject("嘲讽", (b, _, _) => Skills(b, "BREACH")["passive"]!["auras"]![0]!["flags"]![0] = "taunt");
         Reject("初始状态", (b, _, _) => b["cards"]!["PF1_R12"]!["data"]!["flags"]![0] = "fake");
         Reject("迅捷", (b, _, _) => b["cards"]!["PF1_B13"]!["data"]!["quick"] = "true");
         Reject("穿刺", (b, _, _) => b["cards"]!["PF1_B12"]!["script"]!["triggers"]![0]!["do"]![0]!["piercing"] = 1);

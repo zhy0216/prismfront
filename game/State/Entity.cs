@@ -1,6 +1,7 @@
 namespace Prismfront;
 
 internal sealed record Attached(Enchantment Definition, int Source);
+internal readonly record struct AttackOrder(int Direction, string Duration);
 
 public sealed class Entity
 {
@@ -22,7 +23,9 @@ public sealed class Entity
     public UnitStats BaseStats { get; internal set; }
     private UnitStats _effective;
     public int Attack => _effective.Attack;
-    public int Direction => _effective.Direction;
+    // All temporary orders share one slot. Even a frontal order overrides a printed diagonal.
+    internal AttackOrder? Order { get; set; }
+    public int Direction => Order?.Direction ?? BaseStats.Direction;
     public int MaxHealth => _effective.Health;
     public int Damage { get; set; }
     public int CurrentHealth => MaxHealth - Damage;
@@ -58,6 +61,7 @@ public sealed class Entity
         // The hero's skill clock continues through both death and bounce.
         RespawnAt = null;
         Damage = ArmorSpent = 0;
+        Order = null;
         Enchantments.Clear();
         BaseStats = Definition!.Stats;
         BaseFlags.Clear();
@@ -76,5 +80,16 @@ public sealed class Entity
     {
         _effective += bonus.Stats;
         Flags.UnionWith(bonus.Flags);
+    }
+
+    // Invalidate even an order temporarily covered by a taunt. A replacement in
+    // the same slot must not become the target when the taunt expires.
+    internal void ClearAim(int? direction = null)
+    {
+        if (direction == null || BaseStats.Direction == direction)
+            BaseStats = BaseStats with { Direction = 0 };
+        if (direction == null) Order = null;
+        else if (Order is { } order && order.Direction == direction)
+            Order = order with { Direction = 0 };
     }
 }

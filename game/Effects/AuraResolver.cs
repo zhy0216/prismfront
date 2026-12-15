@@ -8,10 +8,16 @@ public sealed partial class EffectExecutor
     {
         // A queued reaction cannot grant a fallen attacker a growth bonus.
         if (unit.Slot == null) return;
-        // Recasting a direction order replaces the first, never a two-slot arrow.
+        // An order replaces any previous one, including a taunt. An empty
+        // diagonal still gives a frontal order but needs no diagonal badge.
         if (enchantment.SetsDirection)
-            unit.Enchantments.RemoveAll(attached => attached.Definition.SetsDirection);
-        unit.Enchantments.Add(new(enchantment, source));
+        {
+            int direction = game.ResolveDirection(unit, enchantment.Bonus.Stats.Direction);
+            unit.Order = new(direction, enchantment.Duration);
+            if (direction == 0) return;
+        }
+        else unit.Enchantments.Add(new(enchantment, source));
+        if (enchantment.Bonus.Flags.Contains(UnitFlag.Taunt)) game.Taunt(unit);
         game.EventLog.Add(new JsonObject
         {
             ["name"] = "buffed", ["source"] = source, ["target"] = unit.Id, ["ench"] = enchantment.Id
@@ -67,7 +73,12 @@ public sealed partial class EffectExecutor
     {
         foreach (var unit in game.Entities.Values)
         {
-            if (duration == "end_of_combat") unit.BaseFlags.Remove(UnitFlag.Stunned);
+            if (duration == "end_of_combat")
+            {
+                unit.BaseFlags.Remove(UnitFlag.Stunned);
+                if (unit.Slot != null) unit.BaseFlags.Remove(UnitFlag.Taunt);
+            }
+            if (unit.Order?.Duration == duration) unit.Order = null;
             unit.Enchantments.RemoveAll(attached => attached.Definition.Duration == duration);
         }
         RefreshStats();
