@@ -150,8 +150,12 @@ internal static partial class SessionTests
         Check((int)player["crystals"]! == 3 && (int)player["towerUses"]!["purify"]! == 1 &&
             host.View["entities"]!["66"]!["flags"]!["stunned"] == null,
             "authority binds the guest's tower skill, recomputes its cost and removes the stun");
-        host.Session.Submit(new() { ["t"] = "pass" });
+        int handSize = (int)host.View["zoneCounts"]!["p0:hand"]!;
+        host.Session.Submit(new() { ["t"] = "tower_skill", ["skill"] = "draw" });
         PumpUntil(() => guest.MyTurn, host, guest);
+        Check((int)host.View["zones"]!["p0:hand"]![handSize]! == expected.Zones["p0:deck"][0] &&
+            (int)guest.View["zoneCounts"]!["p0:hand"]! == handSize + 1 &&
+            (int)guest.View["players"]![0]!["crystals"]! == 1, "only the host sees the drawn card");
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67, ["chosen"] = 1, ["player"] = 0 });
         PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
         Check((int)host.View["entities"]!["1"]!["damage"]! == 2, "the guest's skill is bound to the sending seat");
@@ -161,7 +165,8 @@ internal static partial class SessionTests
         var record = JsonNode.Parse(host.Record!.ToJsonString())!.AsObject();
         var replay = Recording.FromMatch(record, 1);
         Check(JsonNode.DeepEquals(replay.Frames[^1].View["players"], guest.View["players"]) &&
-            record["intents"]!.AsArray().Single(i => (string?)i!["t"] == "tower_skill")!["cost"] == null,
+            record["intents"]!.AsArray().Where(i => (string?)i!["t"] == "tower_skill")
+                .Select(i => ((string?)i!["skill"], (int?)i["cost"])).SequenceEqual([("purify", null), ("draw", null)]),
             "replay reproduces tower uses and costs from the validated intent");
         Check(replay.Frames.Sum(f => f.Events.Count(e => (string?)e!["name"] == "skill_used")) == 2 &&
             (int)replay.Frames[^1].View["entities"]!["67"]!["skillCooldown"]! == 2 &&

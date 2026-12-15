@@ -12,7 +12,7 @@ public partial class Front
     {
         Eye, Log, Shift, Hand, Deck, Bolt, Close, Plus, Duel, Menu, Crystal, Sword, Heart, Shield, Flare, Arrow,
         Crown, // spans two cells
-        TowerShift = 18, Purify, Bounce, Recall, Initiative, Tower
+        TowerShift = 18, Purify, Bounce, Recall, Initiative, Tower, TowerDraw
     }
     private Texture2D _icons = null!;
     private TextureRect _arena = null!;

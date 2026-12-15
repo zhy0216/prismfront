@@ -124,7 +124,12 @@ public partial class Front
         int mover = 0, skill = (int?)_skillPrompt?["source"] ?? 0;
         JsonNode? choice = null;
         JsonObject? tower = null;
-        if (_towerSkill is "purify" or "bounce")
+        if (_towerOpen)
+        {
+            tower = HoveredTowerIntent();
+            _hoverPreview = tower != null;
+        }
+        else if (_towerSkill is "purify" or "bounce")
         {
             if (At(_pointer) is { Unit: > 0, Skill: false } hit) tower = TowerTarget(hit.Unit);
             _hoverPreview = tower != null;

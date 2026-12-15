@@ -18,6 +18,7 @@ public partial class Front
         "bounce" => (Glyph.Bounce, "弹回", "友方英雄返回复燃泉，随从回手，衍生随从消散。"),
         "recall" => (Glyph.Recall, "召回", "从复燃泉选一名英雄，放入空格或顶替己方英雄。"),
         "initiative" => (Glyph.Initiative, "抢先", "继续行动，本轮下一张牌或下一个技能获得迅捷。"),
+        "draw" => (Glyph.TowerDraw, "抽卡", "从己方牌库抽 1 张牌。"),
         _ => throw new ArgumentOutOfRangeException(nameof(skill))
     };
 
@@ -40,26 +41,37 @@ public partial class Front
         if (!Active) return;
         _towerOpen = false;
         _hits.Clear();
-        if (skill == "initiative") Send(TowerIntent(skill)!.DeepClone().AsObject());
+        if (TowerIntent(skill) is { } instant) Send(instant.DeepClone().AsObject());
         else _towerSkill = skill;
     }
 
-    private static Rect2 TowerRow(int index) => new(1060, 307 + index * 68, 474, 62);
+    private const int TowerRowStep = 68;
+    private int TowerTop => 580 - Legal["towerSkills"]!.AsArray().Count * TowerRowStep;
+    private Rect2 TowerRow(int index) => new(1060, TowerTop + 67 + index * TowerRowStep, 474, 62);
+
+    private JsonObject? HoveredTowerIntent()
+    {
+        int i = 0;
+        foreach (var option in Legal["towerSkills"]!.AsArray())
+            if (TowerRow(i++).HasPoint(_pointer)) return TowerIntent((string)option!["skill"]!);
+        return null;
+    }
 
     private void TowerMenu()
     {
         _hits.Clear();
         _hits.Add(new(ScreenRect, Back));
-        var panel = new Rect2(1044, 240, 506, 415);
+        int top = TowerTop;
+        var panel = new Rect2(1044, top, 506, 655 - top);
         _hits.Add(new(panel, null));
         DrawRect(ScreenRect, new("030b144c"));
         DrawStyleBox(_cardShadow, panel);
         Plate(panel, new("0b1c2a"), new("568485"));
-        GradientBar(new(1045, 241, 504, 58), new("153b44"), new("102536"));
-        Icon(Glyph.Tower, new(1077, 270), 27, Cyan);
-        Hud("塔技能", 1131, 270, 22, Bright);
-        Hud("本轮同一技能每用一次，费用再加 1", 1340, 271, 16, Muted, 302);
-        var close = new Rect2(1497, 251, 38, 38);
+        GradientBar(new(1045, top + 1, 504, 58), new("153b44"), new("102536"));
+        Icon(Glyph.Tower, new(1077, top + 30), 27, Cyan);
+        Hud("塔技能", 1131, top + 30, 22, Bright);
+        Hud("本轮同一技能每用一次，费用再加 1", 1340, top + 31, 16, Muted, 302);
+        var close = new Rect2(1497, top + 11, 38, 38);
         Icon(Glyph.Close, close.GetCenter(), 21, close.HasPoint(_pointer) ? Cyan : Bright);
         _hits.Add(new(close, Back));
 
@@ -82,6 +94,7 @@ public partial class Front
             string status = (string?)option["reason"] switch
             {
                 "not_enough_crystals" => "光晶不足",
+                "empty_deck" => "牌库已空",
                 "no_target" when skill == "recall" => "暂无可召回的英雄或落点",
                 "no_target" => "暂无可用目标",
                 _ when uses > 0 => $"本轮已用 {uses} 次",

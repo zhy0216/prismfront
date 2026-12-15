@@ -110,6 +110,12 @@ internal static class BotTests
             "opponent passes after the sage's skill");
         Check((string?)Choose(game)["t"] == "pass", "end a winning round after empowering minions");
 
+        game = Position();
+        foreach (int id in game.Zones["p0:board"].ToArray()) game.Move(id, "graveyard");
+        var draw = Choose(game);
+        Check((string?)draw["skill"] == "draw" && game.Submit(0, draw).Ok && game.Zones["p0:hand"].Count == 1,
+            "draw for options when nothing in hand or on board can help");
+
         game = Position("R11");
         int attacker = game.Slots[0][0]!.Value;
         int enemy = game.Slots[1][0]!.Value;

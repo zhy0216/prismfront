@@ -68,7 +68,7 @@ public partial class Front
                     tower = (string)e["skill"]!;
                     var info = TowerInfo(tower);
                     towerTitle = $"{info.Name} · {e["cost"]} 光晶";
-                    if (tower == "initiative")
+                    if (tower is "initiative" or "draw")
                         _history.Add(new(round, owner, null, towerTitle, info.Description, info.Icon));
                     else if (tower is "purify" or "bounce")
                     {

@@ -206,7 +206,7 @@ public sealed partial class GameMatch
         foreach (string skill in TowerCosts.Keys)
         {
             int cost = TowerCost(seat, skill);
-            string? reason = gate ?? (Players[seat].Crystals < cost ? "not_enough_crystals" : null);
+            string? reason = gate ?? TowerSkillError(seat, skill, cost);
             void Offer(Entity? unit = null, int slot = -1)
             {
                 if (TowerTargetError(seat, skill, unit, slot) != null) return;
@@ -221,7 +221,7 @@ public sealed partial class GameMatch
             if (reason == null)
             {
                 int before = actions.Count;
-                if (skill == "initiative") Offer();
+                if (UntargetedTowerSkill(skill)) Offer();
                 else if (skill is "shift" or "recall")
                 {
                     IEnumerable<int> candidates = skill == "shift" ? Slots[seat].OfType<int>() : Zones[$"p{seat}:fountain"];

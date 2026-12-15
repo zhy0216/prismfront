@@ -98,6 +98,43 @@ public static partial class RulesTests
         PurifyUnits();
         BounceAndRecall();
         TakeInitiative();
+        TowerDraw();
+    }
+
+    private static void TowerDraw()
+    {
+        var game = new GameMatch();
+        Start(game);
+        Reject(game, 0, Tower("draw", 63), "invalid_choice");
+        Reject(game, 0, Tower("draw", slot: 0), "invalid_choice");
+        var hand = game.Zones["p0:hand"];
+        var deck = game.Zones["p0:deck"];
+        int first = deck[0], second = deck[1], before = hand.Count;
+        var preview = GameMatch.Predict(game.View(0), tower: Tower("draw"));
+        Check(preview?.Resources[0].Drawn == 1 && deck[0] == first && hand.Count == before,
+            "tower draw previews the count without taking a card");
+        var events = CastTower(game, 0, 2, "draw");
+        var hidden = game.ProjectEvents(1, events).Single(e => (string?)e!["name"] == "card_drawn")!;
+        Check(hand.Count == before + 1 && hand[^1] == first && deck[0] == second && game.Priority == 1,
+            "draw the top card and pass priority");
+        Check(hidden["cardId"] == null && (int)hidden["target"]! < 0 && game.View(1)["entities"]![first.ToString()] == null,
+            "the opponent cannot identify the drawn card");
+        Check((int)TowerOffer(game, "draw")["cost"]! == 2, "opponent pays the base cost");
+        Pass(game);
+        CastTower(game, 0, 3, "draw");
+        Check(hand[^1] == second, "repeat draw");
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 2 && game.Players[0].TowerUses.Count == 0, "next round clears the draw surcharge");
+
+        game = new GameMatch();
+        Start(game);
+        CastTower(game, 0, 2, "initiative");
+        foreach (int id in game.Zones["p0:deck"].ToArray()) game.Move(id, "graveyard");
+        Check((string?)TowerOffer(game, "draw")["reason"] == "empty_deck" &&
+            GameMatch.Predict(game.View(0), tower: Tower("draw")) == null, "empty deck disables the skill and its preview");
+        Reject(game, 0, Tower("draw"), "empty_deck");
+        Check(game.Players[0].QuickReady, "an empty deck does not waste quick");
     }
 
     private static void PurifyUnits()

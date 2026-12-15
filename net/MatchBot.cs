@@ -242,13 +242,13 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             JsonObject action = new() { ["t"] = "pass" };
             double best = Evaluate().Score;
             if (best > 500 && (int)view["consecutivePasses"]! > 0) return action;
-            JsonObject? initiative = null;
+            JsonObject? initiative = null, draw = null;
             foreach (var move in TowerSkills(legal))
             {
-                if ((string?)move["skill"] == "initiative")
+                switch ((string?)move["skill"])
                 {
-                    initiative = move;
-                    continue;
+                    case "initiative": initiative = move; continue;
+                    case "draw": draw = move; continue;
                 }
                 var trial = GameMatch.Trial(view, tower: move)!;
                 int cost = (int)view["players"]![seat]!["crystals"]! - trial.Players[seat].Crystals;
@@ -282,6 +282,10 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                     action = new() { ["t"] = "play_card", ["card"] = card, ["slot"] = slot };
                 }
             }
+            // An unknown card is a fallback. Keep a favorable second pass and
+            // prefer known plays, including the setup for a quick follow-up.
+            if (draw != null && (string?)action["t"] == "pass" && best < 500 &&
+                (best < 0 || (int)view["consecutivePasses"]! == 0)) return draw.DeepClone().AsObject();
             return initiative != null && WantsInitiative(initiative, action, best)
                 ? initiative.DeepClone().AsObject() : action;
         }

@@ -6,16 +6,25 @@ public sealed partial class GameMatch
 {
     private static readonly Dictionary<string, int> TowerCosts = new()
     {
-        ["shift"] = 1, ["purify"] = 1, ["bounce"] = 2, ["recall"] = 5, ["initiative"] = 2
+        ["shift"] = 1, ["purify"] = 1, ["bounce"] = 2, ["recall"] = 5, ["initiative"] = 2, ["draw"] = 2
     };
 
     private int TowerCost(int seat, string skill) => TowerCosts[skill] + Players[seat].TowerUses.GetValueOrDefault(skill);
+
+    private static bool UntargetedTowerSkill(string skill) => skill is "initiative" or "draw";
+
+    private string? TowerSkillError(int seat, string skill, int cost)
+    {
+        if (Players[seat].Crystals < cost) return "not_enough_crystals";
+        if (skill == "draw" && (ProjectedDeckCounts?[seat] ?? Zones[$"p{seat}:deck"].Count) == 0) return "empty_deck";
+        return null;
+    }
 
     // A tower action is atomic. Even a two-step choice (hero, destination) stays local
     // until the authority can validate both halves against the same board.
     private string? TowerTargetError(int seat, string skill, Entity? unit, int slot)
     {
-        if (skill == "initiative") return null;
+        if (UntargetedTowerSkill(skill)) return null;
         if (unit == null) return "unknown_entity";
         if (skill == "recall")
         {
@@ -43,16 +52,17 @@ public sealed partial class GameMatch
                 return "invalid_skill";
             skill = name;
         }
-        if (skill == "initiative" && intent.ContainsKey("unit") ||
+        if (UntargetedTowerSkill(skill) && intent.ContainsKey("unit") ||
             skill is not ("shift" or "recall") && intent.ContainsKey("slot")) return "invalid_choice";
         int cost = TowerCost(seat, skill);
-        if (Players[seat].Crystals < cost) return "not_enough_crystals";
+        if (TowerSkillError(seat, skill, cost) is string error) return error;
         var target = ReadEntity(intent["unit"]);
         int slot = Number(intent["slot"]) ?? -1;
         if (TowerTargetError(seat, skill, target, slot) is string reason) return reason;
 
         TakeAction(seat, kind, cost, quick: skill == "initiative", towerSkill: skill);
-        if (target == null) return null; // Initiative has no board target.
+        if (skill == "draw") Draw(seat);
+        if (target == null) return null;
         int source = Players[seat].BaseId;
         switch (skill)
         {

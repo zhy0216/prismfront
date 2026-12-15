@@ -31,8 +31,13 @@ public partial class Front
         ClickBox(TowerButton);
         Hover(TowerRow(0));
         yield return 0;
-        Check(_towerOpen && Legal["towerSkills"]!.AsArray().Count == 5, "all tower skills visible");
+        Check(_towerOpen && Legal["towerSkills"]!.AsArray().Count == 6, "all tower skills visible");
         Capture("tower-skills");
+        Hover(TowerRow(5));
+        yield return 0;
+        Check(ShowPrediction && _forecast!.Resources[Seat] is { Drawn: 1, Crystals: 4 }
+            && (int)View["seq"]! == before, "preview the draw without spending crystals");
+        Capture("tower-draw");
         ClickBox(TowerRow(3));
         _Input(new InputEventKey { Keycode = Key.Space, Pressed = true });
         yield return 0;
@@ -122,6 +127,21 @@ public partial class Front
         yield return 0;
         Check(_handover && (int)View["slots"]![0]![3]! == hero && _history[^1].Icon == Glyph.Recall &&
             (int)View["players"]![0]!["crystals"]! == 1, "drag to recall and replace a hero");
+        Go(Page.Home);
+
+        Start("hotseat");
+        _session.ArrangeUiTest(TwilightPosition);
+        while (Age < .7f) yield return 0;
+        int handSize = Zone(0, "hand").Length;
+        foreach (int step in Pick(4)) yield return step;
+        Advance(1);
+        yield return 0;
+        foreach (int step in Pick(5)) yield return step;
+        Advance(1);
+        yield return 0;
+        Check(!Choosing && CanPass && Seat == 0 && !QuickReady && _quick && Zone(0, "hand").Length == handSize + 1 &&
+            (int)Legal["towerSkills"]![5]!["cost"]! == 3 && _history[^1].Icon == Glyph.TowerDraw,
+            "one click draws a card, consumes quick and raises only the draw price");
         Go(Page.Home);
         yield return 0;
     }
