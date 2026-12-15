@@ -38,7 +38,7 @@ public partial class Front
             bool enabled = arranging && Eligible(id);
             Color hue = current ? Cyan : resting || lane >= 0 ? Slate : Tone(hero);
             if (current || hover) DrawStyleBox(_cardGlow, box);
-            Painting(hero, box, 8, resting || lane >= 0 ? .52f : 1);
+            Painting(hero.Thumbnail, box, 8, resting || lane >= 0 ? .52f : 1);
             DrawPolyline([.. Clipped(box, 8), box.Position], hover ? Bright : hue, current ? 2 : 1, true);
             if (arranging && Math.Max(Required, _draft.Count) > 1 && !resting)
             {
@@ -103,7 +103,7 @@ public partial class Front
             float x = 800 + (i - (heroes.Length - 1) * .5f) * 278;
             var box = Center(new(x, 208), new(114, 114));
             bool hover = box.HasPoint(_pointer) && !_drag;
-            Painting(hero, box, 13, hover ? 1.25f : 1.05f);
+            Painting(hero.Thumbnail, box, 13, hover ? 1.25f : 1.05f);
             DrawPolyline([.. Clipped(box, 13), box.Position], Tone(hero), 1, true);
             Crown(box.Position, .87f, Tone(hero));
             Hud(hero.Name, x, 286, 17, hover ? Cyan : Bright);

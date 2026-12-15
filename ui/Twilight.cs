@@ -124,15 +124,15 @@ public partial class Front
     private static Vector2[] Clipped(Rect2 b, float cut) =>
         [b.Position, new(b.End.X - cut, b.Position.Y), new(b.End.X, b.Position.Y + cut), b.End, new(b.Position.X, b.End.Y)];
 
-    // Clip the upper right corner of the atlas region itself so the sky shows through.
-    private void Painting(Card card, Rect2 b, float cut, float brightness = 1)
+    // Clip the upper right corner so the sky shows through.
+    private void Painting(CardArt art, Rect2 b, float cut, float brightness = 1)
     {
         var points = Clipped(b, cut);
-        var size = card.Art.GetSize();
+        var size = art.Texture.GetSize();
         var uv = new Vector2[points.Length];
         for (int i = 0; i < points.Length; i++)
-            uv[i] = (card.Region.Position + (points[i] - b.Position) / b.Size * card.Region.Size) / size;
-        DrawColoredPolygon(points, new Color(brightness, brightness, brightness), uv, card.Art);
+            uv[i] = (art.Region.Position + (points[i] - b.Position) / b.Size * art.Region.Size) / size;
+        DrawColoredPolygon(points, new Color(brightness, brightness, brightness), uv, art.Texture);
     }
 
     private void UnitCard(Card card, Rect2 box, JsonNode? unit = null, bool lit = false, bool faded = false,
@@ -146,7 +146,7 @@ public partial class Front
         bool stunned = (bool?)unit?["flags"]?["stunned"] == true;
         DrawColoredPolygon(corners, new("182733"));
         var art = new Rect2(p + Vector2.One * k, new(box.Size.X - 2 * k, box.Size.Y * .79f - k));
-        Painting(card, art, 14 * k, stunned ? .73f : lit ? 1.26f : 1.12f);
+        Painting(card.Illustration, art, 14 * k, stunned ? .73f : lit ? 1.26f : 1.12f);
         if (stunned) DrawColoredPolygon(Clipped(art, 14 * k), new("29394f4a"));
         float start = p.Y + box.Size.Y * .45f;
         GradientBar(new(art.Position.X, start, art.Size.X, art.End.Y - start), new("06121a00"), new("06101ef7"), true);

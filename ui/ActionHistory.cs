@@ -150,7 +150,7 @@ public partial class Front
             var item = _history[_historyTop + i];
             float y = box.Position.Y + 109 + i * 64;
             var image = Center(new(613, y), new(46, 46));
-            if (item.Card is { } card) DrawTextureRectRegion(card.Art, image, card.Region);
+            if (item.Card is { } card) DrawCardArt(card.Thumbnail, image);
             else Icon(Glyph.Duel, image.GetCenter(), 28, Slate);
             Plate(image, default, new("b3d5fa47"));
             bool mine = item.Seat == Seat;

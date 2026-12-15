@@ -236,7 +236,7 @@ public partial class Front
         if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null && HoveredChoice() == null)
         {
             var ghost = Center(_pointer + new Vector2(0, -44), new(106, 106));
-            DrawTextureRectRegion(Face(_selected).Art, ghost, Face(_selected).Region, Alpha(Colors.White, .86f));
+            DrawCardArt(Face(_selected).Illustration, ghost, Alpha(Colors.White, .86f));
             Plate(ghost, default, Cyan, 2);
         }
         if (_historyOpen) HistoryDialog();

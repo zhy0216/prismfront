@@ -53,7 +53,7 @@ public partial class Front
         {
             var partner = _profile.Partner;
             var link = new Rect2(230, 48, 325, 51);
-            DrawTextureRectRegion(partner.Art, new(232, 49, 48, 48), partner.Region);
+            DrawCardArt(partner.Thumbnail, new(232, 49, 48, 48));
             string label = _roster.Contains(partner.Id) ? "队内联动" : "推荐搭档";
             Text($"{label}   ·   {partner.Name}   ›", 410, 73, 20, link.HasPoint(_pointer) ? Ivory : partner.Tint);
             _hits.Add(new(link, () => SelectHero(_library.Heroes[partner.Id]), partner));
@@ -133,7 +133,7 @@ public partial class Front
         var portrait = Center(new(x, 252), new(188, 188));
         var link = portrait.GrowSide(Side.Bottom, 50);
         Panel(portrait.Grow(4), Ink, link.HasPoint(_pointer) ? Ivory : hero.Tint, 4);
-        DrawIllustration(hero, portrait);
+        DrawCardArt(hero.Illustration, portrait);
         Text(hero.Name, x, 375, 26, hero.Tint);
         _hits.Add(new(link, () => _detail = hero, hero));
         Rule(x, 408, 182);
@@ -189,7 +189,7 @@ public partial class Front
         Text(hero.English, 1321, 219, 19, Gold, false);
         var portrait = Center(new(1321, 421), new(336, 336));
         Panel(portrait.Grow(4), Ink, hero.Tint, 3);
-        DrawIllustration(hero, portrait);
+        DrawCardArt(hero.Illustration, portrait);
         _hits.Add(new(portrait, () => _detail = hero, hero));
         if (_profile.Tokens.Length == 0)
             Text(hero.Text, 1321, 636, 19, Mist, false);
@@ -197,7 +197,7 @@ public partial class Front
         {
             var row = new Rect2(1141, 609, 360, 56);
             Panel(row, Alpha(token.Tint, .09f), row.HasPoint(_pointer) ? Ivory : token.Tint);
-            DrawTextureRectRegion(token.Art, new(1151, 614, 46, 46), token.Region);
+            DrawCardArt(token.Thumbnail, new(1151, 614, 46, 46));
             Text($"衍生随从    ·    {token.Name}    ›", 1346, 636, 20, Ivory);
             _hits.Add(new(row, () => _detail = token, token));
         }
@@ -209,7 +209,7 @@ public partial class Front
         var partner = _profile.Partner;
         Rule(1321, y, 360);
         var row = new Rect2(1135, y + 8, 372, 60);
-        DrawTextureRectRegion(partner.Art, new(1152, y + 15, 46, 46), partner.Region);
+        DrawCardArt(partner.Thumbnail, new(1152, y + 15, 46, 46));
         Text($"推荐搭档   ·   {partner.Name}   ›", 1351, y + 37, 21, row.HasPoint(_pointer) ? Ivory : partner.Tint);
         _hits.Add(new(row, () => SelectHero(_library.Heroes[partner.Id]), partner));
         string combo = _profile.Combo;

@@ -139,7 +139,7 @@ public partial class Front
         Panel(box, Alpha(dropping ? Aqua : hero.Tint, dropping ? .18f : active ? .1f : .035f), edge, 9, dropping ? 3 : 1);
         var header = new Rect2(box.Position, new(box.Size.X, GroupHeader));
         Panel(header, Alpha(hero.Tint, active ? .14f : .08f), default, 7);
-        DrawTextureRectRegion(hero.Art, new(x + 7, y - 19, 38, 38), hero.Region);
+        DrawCardArt(hero.Thumbnail, new(x + 7, y - 19, 38, 38));
         Text(index < 2 ? "首轮" : "次轮", x + 77, y - 1, 17, index < 2 ? Gold : Mist, false);
         Text($"{total} / {GameMatch.CardsPerHero}", x + 138, y - 1, 18, total == GameMatch.CardsPerHero ? hero.Tint : Coral, false);
         _hits.Add(new(header, () => SelectHero(member), hero, DeckDrag: true));
@@ -157,7 +157,7 @@ public partial class Front
             bool hover = line.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
             if (hover || target) Panel(line, Alpha(target ? Aqua : Ivory, .14f), target ? Aqua : default, 3);
             bool unused = _composition.Copies(card.Id) == 0;
-            DrawTextureRectRegion(card.Art, new(x + 12, cy - 14, 28, 28), card.Region, unused ? Alpha(Mist, .4f) : Colors.White);
+            DrawCardArt(card.Thumbnail, new(x + 12, cy - 14, 28, 28), unused ? Alpha(Mist, .4f) : Colors.White);
             Diamond(new(x + 65, cy), 12, hero.Tint.Darkened(.7f), Alpha(hero.Tint, unused ? .35f : .9f), 1.12f);
             Text(card.Cost.ToString(), x + 65, cy - 1, 16, unused ? Mist : Ivory);
             if (card.Signature) Text("招牌", x + 105, cy - 1, 15, Gold);
@@ -178,7 +178,7 @@ public partial class Front
         var panel = Center(p, new(274, 404));
         Panel(panel.Grow(5), Alpha(Shadow, .8f), default, 15);
         Panel(panel, Ink, card.Tint, 12, 2);
-        PaintCard(card, Center(p + Vector2.Up * 31, new(210, 306)), preview: true);
+        PaintCard(card, Center(p + Vector2.Up * 31, new(210, 306)));
         for (int i = 0; i < card.HandCaption.Length; i++)
             Text(card.HandCaption[i], p.X, p.Y + 162 + (i - (card.HandCaption.Length - 1) * .5f) * 26,
                 19, Ivory, false, 248);
@@ -304,7 +304,7 @@ public partial class Front
         // Offset the drag proxy so the receiving row stays legible.
         var p = new Vector2(Math.Clamp(_pointer.X - 101, 101, DeckPanel.Position.X - 101), Math.Clamp(_pointer.Y - 43, 31, 869));
         Panel(Center(p, new(190, 55)), Ink, card.Tint, 9, 2);
-        DrawTextureRectRegion(card.Art, Center(p - Vector2.Right * 65, new(42, 42)), card.Region);
+        DrawCardArt(card.Thumbnail, Center(p - Vector2.Right * 65, new(42, 42)));
         Text(card.Name, p.X + 24, p.Y - 1, 19, Ivory, width: 124);
     }
 }

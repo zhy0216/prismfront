@@ -16,10 +16,20 @@ internal sealed record CardSupport(string Faction)
         play.Actions.OfType<EffectAction.Support>().FirstOrDefault() is { } support ? new(support.Color) : null;
 }
 
+internal readonly record struct CardArt(Texture2D Texture, Rect2 Region);
+
 internal record Card(string Id, string Name, string English, string Kind, string Faction, int Cost,
     int Attack, int Health, int Armor, bool Collectible, bool Quick, string? HeroId,
-    string Text, Texture2D Art, Rect2 Region, CardSupport? Support)
+    string Text, CardArt Thumbnail, CardSupport? Support)
 {
+    // Only heroes have separate card art. A small portrait never needs to load the scene.
+    private readonly Lazy<CardArt>? _scene = Kind == "hero" ? new(() =>
+    {
+        var texture = GD.Load<Texture2D>($"res://assets/heroes/{Id}.webp") ?? throw new InvalidDataException(Id);
+        return new(texture, new(Vector2.Zero, texture.GetSize()));
+    }) : null;
+    public CardArt Illustration => _scene?.Value ?? Thumbnail;
+
     public string[] Caption { get; } = CaptionRows(Text, Support);
     public string[] HandCaption { get; } = BalanceRows(Text);
 
@@ -87,12 +97,6 @@ internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string
     HeroSkill Passive, HeroSkill Active)
 {
     public Card Signature { get; } = Cards.Single(card => card.Signature);
-
-    // Roster and battlefield portraits stay in the card atlases. Load each
-    // full scene only when the player opens a preview or inspects the hero.
-    private readonly Lazy<Texture2D> _illustration = new(() =>
-        GD.Load<Texture2D>($"res://assets/heroes/{Hero.Id}.webp") ?? throw new InvalidDataException(Hero.Id));
-    public Texture2D Illustration => _illustration.Value;
 }
 
 internal sealed class CardLibrary
@@ -190,7 +194,7 @@ internal sealed class CardLibrary
                 All.Add(id, new(id, name.GetProperty("zh").GetString()!, name.GetProperty("en").GetString()!,
                     definition.Kind, definition.Colors[0], definition.Cost ?? 0, stats.Attack, stats.Health, stats.Armor,
                     data.GetProperty("collectible").GetBoolean(), definition.Quick,
-                    data.TryGetProperty("hero", out var owner) ? owner.GetString() : null, text[id], image, crop,
+                    data.TryGetProperty("hero", out var owner) ? owner.GetString() : null, text[id], new(image, crop),
                     CardSupport.Read(definition.Play)));
             }
         }

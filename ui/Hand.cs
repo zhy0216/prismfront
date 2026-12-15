@@ -109,7 +109,7 @@ public partial class Front
         var hue = Tone(card);
         DrawStyleBox(lit ? _cardGlow : _cardShadow, lit ? box : Offset(box, -4, 5));
         DrawColoredPolygon(corners, new("10212d"));
-        Painting(card, new(1, 3, 156, 130), 12);
+        Painting(card.Illustration, new(1, 3, 156, 130), 12);
         GradientBar(new(1, 86, 156, 48), new("0c0e1000"), new("0c0e10ea"), true);
         DrawRect(new(1, 116, 156, 32), new("101d28ed"));
         Hud(card.Name, 79, 131, 19, new("f3f7ff"), 145);

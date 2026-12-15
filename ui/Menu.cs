@@ -37,10 +37,10 @@ public partial class Front
             int x = center + (i - 1) * 158;
             var box = new Rect2(x - 75, 564, 150, 84);
             bool hover = MenuHover(box);
-            var region = hero.Region;
+            var (texture, region) = hero.Thumbnail;
             region.Position += Vector2.Down * region.Size.Y * .09f;
             region.Size = new(region.Size.X, region.Size.X * box.Size.Y / box.Size.X);
-            DrawTextureRectRegion(hero.Art, box, region);
+            DrawTextureRectRegion(texture, box, region);
             GradientBar(new(box.Position.X, 591, 150, 57), Alpha(Shadow, 0), Shadow, true);
             DrawRect(box, hover ? Ivory : Alpha(Gold, .72f), false, hover ? 2 : 1);
             DrawRect(new(box.Position.X, 646, 150, 3), hero.Tint);
@@ -171,7 +171,7 @@ public partial class Front
         var image = Center(new(476, 450), new(786, 786));
         Glow(image.GetCenter(), 1180, 1050, Alpha(card.Tint, .25f));
         Panel(image.Grow(7), Ink, Gold, 4, 2);
-        DrawIllustration(card, image);
+        DrawCardArt(card.Illustration, image);
         _hits.Add(new(image, () => _detail = null, card));
         if (card.Hero && (_page != Page.Match || !Watching || Legal["useSkill"] != null))
         {

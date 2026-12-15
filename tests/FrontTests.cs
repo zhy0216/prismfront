@@ -42,17 +42,19 @@ public partial class Front
         Check(cards.Heroes.Count == 30 && cards.All.Values.Count(c => c.Signature) == 30 &&
             cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && h.Active.Cooldown >= 1),
             "gallery and hand agree on one signature and a cooldown per hero");
-        foreach (var (id, profile) in cards.Heroes)
-        {
-            var scene = profile.Illustration;
-            Check(scene.ResourcePath == $"res://assets/heroes/{id}.webp" && scene != profile.Hero.Art &&
-                scene.GetWidth() == scene.GetHeight() && scene.GetWidth() > 0, $"separate square illustration for {id}");
-        }
         foreach (var card in cards.All.Values)
         {
-            if (card.Region.Size.X != card.Region.Size.Y || card.Region.Size.X <= 0)
-                throw new InvalidDataException($"Expected square artwork for {card.Id}");
-            Check(new Rect2(Vector2.Zero, card.Art.GetSize()).Encloses(card.Region), $"atlas boundaries for {card.Id}");
+            var (atlas, crop) = card.Thumbnail;
+            Check(crop.Size.X == crop.Size.Y && crop.Size.X > 0 && new Rect2(Vector2.Zero, atlas.GetSize()).Encloses(crop),
+                $"square thumbnail within atlas for {card.Id}");
+            if (card.Hero)
+            {
+                var (scene, region) = card.Illustration;
+                Check(scene.ResourcePath == $"res://assets/heroes/{card.Id}.webp" && scene != atlas &&
+                    scene.GetWidth() == scene.GetHeight() && region == new Rect2(Vector2.Zero, scene.GetSize()),
+                    $"hero card uses the full scene separately from its thumbnail for {card.Id}");
+            }
+            else Check(card.Illustration == card.Thumbnail, $"non-hero uses the same art at all sizes for {card.Id}");
             Check(string.Concat(card.HandCaption) == card.Text && card.HandCaption.Length <= 2 &&
                 card.HandCaption.All(s => s[0] is not ('，' or '。')), $"full hand caption for {card.Id}");
             if (card.Support is { } support)
