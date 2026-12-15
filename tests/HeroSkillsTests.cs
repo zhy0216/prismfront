@@ -633,17 +633,17 @@ public static partial class EffectsTests
                 "both seats have captions for every step of the duel lesson");
             JsonNode Forge(int index) => frames[index].View["entities"]!["63"]!;
             int Crystals(int index) => (int)frames[index].View["players"]![0]!["crystals"]!;
-            Check((int)Forge(5)["damage"]! == 1 && (int)Forge(5)["tags"]!["atk"]! == 6 &&
-                (int)Forge(5)["skillCooldown"]! == 2 && (int)frames[7].View["entities"]!["2"]!["damage"]! == 9,
+            Check((int)Forge(5)["damage"]! == 1 && (int)Forge(5)["tags"]!["atk"]! == 8 &&
+                (int)Forge(5)["skillCooldown"]! == 2 && (int)frames[7].View["entities"]!["2"]!["damage"]! == 11,
                 "the first hero duel clears the lane before combat");
             Check((int)Forge(10)["skillCooldown"]! == 1 &&
                 frames[12].Events.Any(e => (string?)e!["name"] == "skill_refreshed") &&
-                (int)Forge(12)["skillCooldown"]! == 0 && (int)Forge(13)["armorLeft"]! == 5,
+                (int)Forge(12)["skillCooldown"]! == 0 && (int)Forge(13)["armorLeft"]! == 4,
                 "the star guide refreshes tempering and stacks armor");
             Check(Crystals(13) == 2 && Crystals(14) == 4 && Crystals(15) == 1 &&
-                (int)Forge(17)["armorLeft"]! == 3 && frames[17].View["entities"]!["68"]!["slot"] == null &&
+                (int)Forge(17)["armorLeft"]! == 2 && frames[17].View["entities"]!["68"]!["slot"] == null &&
                 (int)frames[^1].View["round"]! == 3 &&
-                (int)frames[^1].View["entities"]!["2"]!["damage"]! == 18,
+                (int)frames[^1].View["entities"]!["2"]!["damage"]! == 22,
                 "starlight lets the hero duel a second time before combat");
         }
     }
