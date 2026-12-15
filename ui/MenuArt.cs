@@ -5,29 +5,25 @@ namespace Prismfront;
 public partial class Front
 {
     private enum MenuIcon { Players, Globe, Quill, Cards, Shuffle }
-    private Texture2D _menuArt = null!;
+    private Texture2D _menuArt = null!, _prism = null!, _wordmark = null!;
 
     private bool MenuHover(Rect2 box) => box.HasPoint(_pointer) && _deckDialog == DeckDialog.None && _detail == null;
 
     private void PrismCrest(Vector2 center, float size)
     {
         Glow(center, size * 2, size * 1.6f, Alpha(Gold, .18f));
-        DrawTextureRectRegion(_menuArt, Center(center, Vector2.One * size), new(640, 0, 384, 384));
-        Spark(center, size * (.1f + .03f * Mathf.Sin(_clock * 2)), Ivory);
+        DrawTextureRect(_prism, Center(center, Vector2.One * size), false);
+        // 九曜之翼的星心在 240 单位画布的 y = 107 处。
+        var star = center + Vector2.Up * (size * 13 / 240);
+        Spark(star, size * (.1f + .03f * Mathf.Sin(_clock * 2)), Ivory);
     }
 
     private void TitleCrest(Vector2 center)
     {
-        foreach (int sign in new[] { -1, 1 })
-        {
-            Vector2 P(float x, float y = 0) => center + new Vector2(sign * x, y);
-            DrawPolygon([P(40), P(96, -1.8f), P(211), P(96, 1.8f)], [Gold, Ivory, Alpha(Gold, 0), Gold]);
-            DrawPolyline([P(31, -12), P(55, -5), P(107, -5)], Alpha(Gold, .62f), 1, true);
-            DrawPolyline([P(31, 12), P(55, 5), P(107, 5)], Alpha(Gold, .62f), 1, true);
-            Diamond(P(121), 4, Ink, Gold, 1.5f);
-            Spark(P(168), 3, Gold);
-        }
-        PrismCrest(center, 96);
+        PrismCrest(center, 132);
+        var title = Center(center + Vector2.Down * 137, new(399, 129.5f));
+        DrawTextureRect(_wordmark, Offset(title, 0, 3), false, Shadow);
+        DrawTextureRect(_wordmark, title, false);
     }
 
     private void BattleButton(Rect2 box, string label, Action click)
@@ -118,6 +114,6 @@ public partial class Front
             Diamond(tip, 5, Ink, Gold, 1.8f);
             Spark(tip, 3, Ivory);
         }
-        PrismCrest(p, 98);
+        PrismCrest(p, 90);
     }
 }

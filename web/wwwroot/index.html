@@ -17,9 +17,12 @@
       background: linear-gradient(#03091599, #06121ee8), url("../images/citadel.webp") 75% center / cover;
       text-align: center; font: 15px/1.5 system-ui, sans-serif;
     }
-    h1 { margin: 0; }
-    img { width: clamp(205px, 48vmin, 380px); filter: saturate(.72) brightness(1.06); }
-    small { color: #efce8d; letter-spacing: .46em; text-indent: .46em; font-family: Georgia, serif; }
+    h1 {
+      margin: 0; width: min(55vmin, 34svh, 340px); display: grid; justify-items: center;
+      gap: min(2vmin, 12px); filter: drop-shadow(0 4px 10px #0009);
+    }
+    h1 img { width: 100%; height: auto; }
+    h1 .crest { width: 86%; }
     a { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left));
       padding: .5em; color: #ffe4af; text-decoration: none; pointer-events: auto; }
     a:hover { text-decoration: underline; }
@@ -47,8 +50,10 @@
   <canvas id="canvas" tabindex="0" aria-label="棱镜前线"></canvas>
   <section id="boot">
     <a href="../">‹ 返回官网</a>
-    <h1><img src="../images/title.webp" alt="棱镜前线"></h1>
-    <small>PRISMFRONT</small>
+    <h1>
+      <img class="crest" src="../prism.svg" width="256" height="256" alt="">
+      <img src="../wordmark.svg" width="912" height="296" alt="棱镜前线 Prismfront">
+    </h1>
     <progress aria-label="载入进度"></progress>
     <p id="status" role="status">正在载入游戏…</p>
     <button hidden onclick="location.reload()">重新载入</button>

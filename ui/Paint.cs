@@ -25,6 +25,8 @@ public partial class Front
         _sans = GD.Load<Font>("res://assets/fonts/Sans-Regular.otf");
         _world = GD.Load<Texture2D>("res://assets/citadel.png");
         _menuArt = GD.Load<Texture2D>("res://assets/menu.svg");
+        _prism = GD.Load<Texture2D>("res://assets/prism.svg");
+        _wordmark = GD.Load<Texture2D>("res://assets/wordmark.svg");
         SetupBattleArt();
         _glow = new GradientTexture2D
         {

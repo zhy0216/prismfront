@@ -1,10 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
- <rect fill="#091727" width="128" height="128" rx="25"/>
- <g stroke="#e6be79" fill="none" stroke-width="2">
- <circle cx="64" cy="64" r="47"/><path d="m64 6 36 55-36 61-36-61z"/>
- <path fill="#e87352" d="M64 21 39 61l25-11z"/>
- <path fill="#bdf2ff" d="m64 21 25 40-25-11z"/>
- <path fill="#2db79a" d="m64 107-25-46 25 15z"/>
- <path fill="#407bbf" d="m64 107 25-46-25 15z"/>
- </g><path d="M64 40 69 58 116 62 69 66 64 84 59 66 12 62 59 58Z" fill="#fff8da"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="gold" x2=".26" y2="1">
+      <stop stop-color="#fff8d0"/>
+      <stop offset=".23" stop-color="#f5c372"/>
+      <stop offset=".43" stop-color="#fff5c1"/>
+      <stop offset=".57" stop-color="#cb843c"/>
+      <stop offset=".8" stop-color="#ffdc86"/>
+      <stop offset="1" stop-color="#a06126"/>
+    </linearGradient>
+    <linearGradient id="gilt" x2="1" y2=".35">
+      <stop stop-color="#ac6328"/>
+      <stop offset=".22" stop-color="#ffd581"/>
+      <stop offset=".49" stop-color="#fffae0"/>
+      <stop offset=".73" stop-color="#ecc076"/>
+      <stop offset="1" stop-color="#915022"/>
+    </linearGradient>
+    <linearGradient id="azure" x2=".24" y2="1">
+      <stop stop-color="#eeffff"/>
+      <stop offset=".25" stop-color="#70efff"/>
+      <stop offset=".57" stop-color="#2382fe"/>
+      <stop offset="1" stop-color="#1c217c"/>
+    </linearGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#fff" stop-opacity=".95"/>
+      <stop offset=".28" stop-color="#fff7d7" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#fff4be" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="porcelain" x2=".36" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".33" stop-color="#ffefc7"/>
+      <stop offset=".7" stop-color="#c4843b"/>
+      <stop offset="1" stop-color="#63310b"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2=".23" y2="1">
+      <stop stop-color="#ffe5a1"/>
+      <stop offset=".5" stop-color="#fffcf0"/>
+      <stop offset="1" stop-color="#e9ab52"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".28" y2="1">
+      <stop stop-color="#fff6cc"/>
+      <stop offset=".3" stop-color="#2ecaff"/>
+      <stop offset=".6" stop-color="#0955df"/>
+      <stop offset="1" stop-color="#151c67"/>
+    </linearGradient>
+  </defs>
+  <g id="wing">
+    <path d="M113 100 81 50 85 83 96 109ZM80 69 63 55 85 95Z" fill="url(#gold)"/>
+    <path d="M113 127C90 66 41 90 2 42 13 108 49 82 89 118 57 97 27 111 9 88 28 140 63 106 97 146 67 123 48 142 27 125 50 161 80 136 103 170 85 152 69 162 51 151 71 180 98 164 116 205Z" fill="url(#porcelain)"/>
+    <path d="M2 42C41 90 90 66 113 127 85 92 30 93 2 42Z" fill="url(#ivory)"/>
+    <path d="M2 42C55 90 82 60 106 114 66 66 40 98 2 42Z" fill="#fffbda"/>
+    <path d="M9 88C27 111 57 97 89 118L101 135C73 107 30 125 9 88Z" fill="url(#ivory)"/>
+    <path d="M9 88C27 111 57 97 89 118 56 105 29 118 9 88Z" fill="#fff9c7"/>
+    <path d="M27 125C48 142 67 123 97 146L100 155C74 135 38 151 27 125Z" fill="url(#ivory)"/>
+    <path d="M51 151C69 162 85 152 103 170L108 183C93 164 68 170 51 151Z" fill="url(#ivory)"/>
+    <path fill="url(#gold)" d="M58 85Q98 92 108 127L115 200C93 146 105 112 58 85Z"/>
+    <path fill="#fffcdf" d="M58 85Q98 92 108 127 90 96 58 85Z"/>
+    <path fill="url(#gold)" d="M89 42 94 34 99 42 94 50ZM64 176 74 179 80 189 69 185Z"/>
+  </g>
+  <use href="#wing" transform="translate(240) scale(-1 1)"/>
+  <path d="M120 5 132 25 120 45 108 25Z" fill="url(#gold)"/>
+  <path d="M120 5 108 25H120Z" fill="#fffce6"/>
+  <path d="M120 5 132 25H120Z" fill="#d89932"/>
+  <path d="M120 39 157 107 120 234 83 107Z" fill="url(#gold)"/>
+  <path d="M120 39 83 107 90 109ZM120 234 157 107 145 114Z" fill="#fffaca"/>
+  <path d="M120 49 89 107 120 217 151 107Z" fill="#15193b"/>
+  <path d="M120 57 146 107 120 205 94 107Z" fill="url(#ice)"/>
+  <path d="M120 57 94 107 120 92Z" fill="#a8faff"/>
+  <path d="M120 57 146 107 120 92Z" fill="#3badff"/>
+  <path d="M120 205 94 107 120 129Z" fill="url(#azure)"/>
+  <path d="M120 205 146 107 120 129Z" fill="#11298b"/>
+  <path d="M120 205 114 124 120 129 126 124Z" fill="#55edff"/>
+  <path d="M120 57 146 107 120 205 94 107Z" fill="none" stroke="#a4ffff"/>
+  <path d="M77 107 109 100 120 73 131 100 163 107 131 115 120 152 109 115Z" fill="url(#gilt)"/>
+  <circle fill="url(#shine)" cx="120" cy="107" r="26"/>
+  <path d="M77 107 114 103 120 73 126 103 163 107 125 111 120 140 115 111Z" fill="white"/>
 </svg>

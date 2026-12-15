@@ -16,7 +16,7 @@ const portraits = {
 
 const siteAssets = [
   'site.css', 'site.js', 'heading.woff2', 'duel.mp4', 'citadel.mp3',
-  ...['queen', 'khan', 'sage', 'title', 'citadel', 'deck-editor', 'deploy-filled',
+  ...['queen', 'khan', 'sage', 'citadel', 'deck-editor', 'deploy-filled',
     'twilight-forecast', ...Object.keys(portraits)].map(name => 'images/' + name + '.webp'),
 ];
 
@@ -24,6 +24,7 @@ export const heroIds = Object.values(portraits).flat();
 
 const shared = {
   'prism.svg': 'assets/prism.svg',
+  'wordmark.svg': 'assets/wordmark.svg',
   'OFL.txt': 'assets/fonts/OFL.txt',
   'hero-cards.pdf': 'docs/英雄与专属卡.pdf',
 };

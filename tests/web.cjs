@@ -20,6 +20,13 @@ async function testSite(browser) {
     '首页不应预加载游戏、音乐或视频');
   const find = selector => page.locator(selector);
 
+  await expect(find('link[rel=icon]')).toHaveAttribute('href', 'prism.svg');
+  for (const area of ['header .brand', '.intro h1', 'footer .brand']) {
+    await expect(find(area + ' .crest')).toHaveAttribute('src', 'prism.svg');
+    await expect(find(area + ' img[alt*="棱镜前线"]')).toHaveAttribute('src', 'wordmark.svg');
+    await find(area + ' img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  }
+
   await find('.music').click();
   await expect(find('.music')).toHaveAttribute('aria-pressed', 'true');
   await find('.watch').click();
@@ -86,7 +93,7 @@ async function testSite(browser) {
   await find('#faq summary').last().click();
   await expect(find('#faq details p').last()).toBeVisible();
   await find('footer a').click();
-  for (const [width, height] of [[320, 480], [390, 844], [768, 1024], [844, 390], [1280, 720]]) {
+  for (const [width, height] of [[320, 480], [390, 844], [768, 1024], [740, 550], [844, 390], [1280, 720]]) {
     await page.setViewportSize({ width, height });
     assert.ok(await page.evaluate(() => {
       const intro = document.querySelector('.intro').getBoundingClientRect();

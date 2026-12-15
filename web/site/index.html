@@ -20,15 +20,6 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="prism" viewBox="0 0 60 64">
-      <g stroke="currentColor" fill="none">
-        <circle cx="30" cy="32" r="21"/>
-        <path d="M30 2 48 31 30 62 12 31Z" stroke-width="1.5"/>
-        <path d="M30 11 42 31 30 53 18 31Z M30 11V53 M18 31 30 25 42 31 30 38Z"/>
-        <path fill="currentColor" d="M30 19 32 29 57 31 32 33 30 44 28 33 3 31 28 29Z"/>
-        <path d="M30 8 16 31 30 24Z M30 56 44 31 30 39Z" fill="currentColor" opacity=".55"/>
-      </g>
-    </symbol>
     <symbol id="play" viewBox="0 0 24 24">
       <path fill="currentColor" d="M6 3.6a.8.8 0 0 1 1.2-.7l14 8.4a.8.8 0 0 1 0 1.4l-14 8.4a.8.8 0 0 1-1.2-.7z"/>
     </symbol>
@@ -41,8 +32,8 @@
   </svg>
   <header>
     <a href="#home" class="brand" title="返回首页">
-      <svg aria-hidden="true"><use href="#prism"/></svg>
-      <span>棱镜前线<small lang="en">PRISMFRONT</small></span>
+      <img class="crest" src="prism.svg" width="256" height="256" alt="">
+      <img src="wordmark.svg" width="912" height="296" alt="棱镜前线 Prismfront">
     </a>
     <nav aria-label="主导航" id="navigation">
       <a href="#home" aria-current="location">首页</a>
@@ -73,8 +64,8 @@
       </div>
       <div class="intro">
         <h1>
-          <img src="images/title.webp" width="1200" height="400" alt="棱镜前线" fetchpriority="high">
-          <span class="ornament" lang="en">PRISMFRONT</span>
+          <img class="crest" src="prism.svg" width="256" height="256" alt="">
+          <img src="wordmark.svg" width="912" height="296" alt="棱镜前线 Prismfront" fetchpriority="high">
         </h1>
         <p>九格战线上的双人策略卡牌游戏</p>
         <div class="actions">
@@ -179,7 +170,10 @@
     </section>
   </main>
   <footer>
-    <span>棱镜前线 <span lang="en">PRISMFRONT</span></span>
+    <span class="brand">
+      <img class="crest" src="prism.svg" width="256" height="256" alt="">
+      <img src="wordmark.svg" width="912" height="296" alt="棱镜前线 Prismfront">
+    </span>
     <a href="#home">返回顶部 <svg aria-hidden="true"><use href="#arrow"/></svg></a>
   </footer>
 

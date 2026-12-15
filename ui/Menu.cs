@@ -17,9 +17,7 @@ public partial class Front
         AudioControls(1290, 830);
         const int center = 352;
         float rise = 26 * (1 - Ease(Age / .9f));
-        TitleCrest(new(center, 83 + rise));
-        Text("棱 镜 前 线", center, 183 + rise, 86, Ivory);
-        Text("P R I S M F R O N T", center, 263 + rise, 28, Gold);
+        TitleCrest(new(center, 82 + rise));
         BattleButton(new(109, 316, 486, 82), "人 机 对 战", () => PrepareMatch("pve"));
         MenuButtonFace(new(119, 419, 224, 62), "同屏双人", MenuIcon.Players, () => PrepareMatch("hotseat"));
         MenuButtonFace(new(361, 419, 224, 62), "联机对战", MenuIcon.Globe, () => Go(Page.Ranked));
