@@ -25,7 +25,7 @@ public sealed partial class GameMatch
         var entry = new JsonObject { ["name"] = "action_taken", ["player"] = player.BaseId, ["kind"] = kind };
         if (towerSkill != null)
         {
-            player.TowerUses[towerSkill] = player.TowerUses.GetValueOrDefault(towerSkill) + 1;
+            player.TowerUses++;
             entry["skill"] = towerSkill;
             entry["cost"] = cost;
             entry["quick"] = quick;

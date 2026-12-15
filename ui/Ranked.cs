@@ -102,7 +102,7 @@ public partial class Front
             PaintCard(heroes[i], box);
         }
         Button(new(x - 230, controlsY - 22, 52, 44), "‹", () => CycleDeck(-1), enabled: enabled, size: 30);
-        Button(new(x - 163, controlsY - 22, 326, 44), $"{CurrentDeck.Name}   ·   更换牌组", () => PickDeck(),
+        Button(new(x - 163, controlsY - 22, 326, 44), $"{CurrentDeck.Name} · {TowerInfo(CurrentDeck.TowerSkill).Name} · 更换牌组", () => PickDeck(),
             enabled: enabled, size: 21);
         Button(new(x + 178, controlsY - 22, 52, 44), "›", () => CycleDeck(1), enabled: enabled, size: 30);
     }
@@ -126,7 +126,7 @@ public partial class Front
             else
             {
                 _queuedAt = _clock;
-                client.Queue(CurrentDeck.Cards);
+                client.Queue(CurrentDeck.Cards, CurrentDeck.TowerSkill);
             }
         }, !queued, !client.Pending, 25);
         if (queued)

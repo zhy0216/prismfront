@@ -9,10 +9,12 @@ internal static class ForecastTests
     public static void Run()
     {
         var covered = new HashSet<string>();
+        var skills = GameMatch.TowerCosts.Keys.ToArray();
         foreach (var deck in GameMatch.Presets.EnumerateObject())
         for (int seed = 1; seed <= 8; seed++)
         {
-            var game = new GameMatch(deck.Name, seed);
+            var game = new GameMatch(deck.Name, seed, towerSkill: skills[(seed - 1) % skills.Length],
+                opponentTowerSkill: skills[seed % skills.Length]);
             MatchBot[] bots = [new(seed: seed), new(seed: seed + 75)];
             JsonObject? beforePlay = null;
             int slot = 0;

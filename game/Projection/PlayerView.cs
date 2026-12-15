@@ -182,7 +182,7 @@ public sealed partial class GameMatch
             }
         }
         var shifts = new JsonArray();
-        var towerSkills = LegalTowerSkills(seat, gate, shifts, actions);
+        var towerSkill = LegalTowerSkill(seat, gate, shifts, actions);
         var deploy = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : new DeploymentOptions([], [], 0);
         return new()
         {
@@ -190,7 +190,7 @@ public sealed partial class GameMatch
             ["playCard"] = plays,
             ["useSkill"] = skills,
             ["shift"] = shifts,
-            ["towerSkills"] = towerSkills,
+            ["towerSkills"] = new JsonArray(towerSkill),
             ["pass"] = pass,
             ["actions"] = actions,
             ["deploy"] = new JsonObject
@@ -200,48 +200,44 @@ public sealed partial class GameMatch
         };
     }
 
-    private JsonArray LegalTowerSkills(int seat, string? gate, JsonArray shifts, JsonArray actions)
+    private JsonObject LegalTowerSkill(int seat, string? gate, JsonArray shifts, JsonArray actions)
     {
-        var skills = new JsonArray();
-        foreach (string skill in TowerCosts.Keys)
+        string skill = Players[seat].TowerSkill;
+        int cost = TowerCost(seat);
+        string? reason = gate ?? TowerSkillError(seat, skill, cost);
+        void Offer(Entity? unit = null, int slot = -1)
         {
-            int cost = TowerCost(seat, skill);
-            string? reason = gate ?? TowerSkillError(seat, skill, cost);
-            void Offer(Entity? unit = null, int slot = -1)
-            {
-                if (TowerTargetError(seat, skill, unit, slot) != null) return;
-                string kind = skill == "shift" ? "shift" : "tower_skill";
-                var intent = new JsonObject { ["t"] = kind };
-                if (skill != "shift") intent["skill"] = skill;
-                if (unit != null) intent["unit"] = unit.Id;
-                if (slot >= 0) intent["slot"] = slot;
-                if (skill == "shift") shifts.Add(intent.DeepClone());
-                actions.Add(new JsonObject { ["t"] = kind, ["legal"] = true, ["intent"] = intent });
-            }
-            if (reason == null)
-            {
-                int before = actions.Count;
-                if (UntargetedTowerSkill(skill)) Offer();
-                else if (skill is "shift" or "recall")
-                {
-                    IEnumerable<int> candidates = skill == "shift" ? Slots[seat].OfType<int>() : Zones[$"p{seat}:fountain"];
-                    foreach (int id in candidates)
-                        for (int dest = 0; dest < Slots[seat].Length; dest++) Offer(Entities[id], dest);
-                }
-                else
-                {
-                    foreach (int id in Slots[seat].OfType<int>()) Offer(Entities[id]);
-                    if (skill == "purify")
-                        foreach (int id in Slots[1 - seat].OfType<int>()) Offer(Entities[id]);
-                }
-                if (before == actions.Count) reason = "no_target";
-            }
-            skills.Add(new JsonObject
-            {
-                ["skill"] = skill, ["cost"] = cost, ["uses"] = Players[seat].TowerUses.GetValueOrDefault(skill),
-                ["legal"] = reason == null, ["reason"] = reason
-            });
+            if (TowerTargetError(seat, skill, unit, slot) != null) return;
+            string kind = TowerActionKind(skill);
+            var intent = new JsonObject { ["t"] = kind };
+            if (skill != "shift") intent["skill"] = skill;
+            if (unit != null) intent["unit"] = unit.Id;
+            if (slot >= 0) intent["slot"] = slot;
+            if (skill == "shift") shifts.Add(intent.DeepClone());
+            actions.Add(new JsonObject { ["t"] = kind, ["legal"] = true, ["intent"] = intent });
         }
-        return skills;
+        if (reason == null)
+        {
+            int before = actions.Count;
+            if (UntargetedTowerSkill(skill)) Offer();
+            else if (skill is "shift" or "recall")
+            {
+                IEnumerable<int> candidates = skill == "shift" ? Slots[seat].OfType<int>() : Zones[$"p{seat}:fountain"];
+                foreach (int id in candidates)
+                    for (int dest = 0; dest < Slots[seat].Length; dest++) Offer(Entities[id], dest);
+            }
+            else
+            {
+                foreach (int id in Slots[seat].OfType<int>()) Offer(Entities[id]);
+                if (skill == "purify")
+                    foreach (int id in Slots[1 - seat].OfType<int>()) Offer(Entities[id]);
+            }
+            if (before == actions.Count) reason = "no_target";
+        }
+        return new()
+        {
+            ["skill"] = skill, ["cost"] = cost, ["uses"] = Players[seat].TowerUses,
+            ["legal"] = reason == null, ["reason"] = reason
+        };
     }
 }

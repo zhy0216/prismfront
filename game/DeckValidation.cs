@@ -4,6 +4,10 @@ namespace Prismfront;
 
 internal sealed partial class CardValidator
 {
+    internal static string ReadTowerSkill(JsonNode? skill) => skill == null ? GameMatch.DefaultTowerSkill :
+        skill is JsonValue v && v.TryGetValue<string>(out var id) ? GameMatch.DeckTowerSkill(id) :
+        throw new InvalidDataException("牌组只能设置一个塔技能");
+
     internal static string[] ReadDeck(JsonNode? deck) => deck is JsonArray ids
         ? ids.Select(id => id is JsonValue v && v.TryGetValue<string>(out var key) ? key : "").ToArray()
         : throw new InvalidDataException("牌组应为卡牌 ID 数组");

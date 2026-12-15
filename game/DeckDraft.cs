@@ -5,18 +5,22 @@ namespace Prismfront;
 internal sealed class DeckDraft
 {
     private readonly string[] _original, _originalHeroes;
+    private readonly string _originalTowerSkill;
     private readonly Dictionary<string, int> _initial, _copies;
+    public string TowerSkill { get; set; }
     public List<string> Heroes { get; } = [];
     public int Copies(string id) => _copies.GetValueOrDefault(id);
     public int SuggestedCopies(string hero, string id) => GameMatch.ExclusiveCards(hero).Any(_copies.ContainsKey)
         ? Copies(id) : GameMatch.DefaultHeroCards(hero).Count(key => key == id);
     public int Total(string hero) => GameMatch.ExclusiveCards(hero).Sum(Copies);
     public bool Ready => Heroes.Count == GameMatch.HeroesPerDeck && Heroes.All(h => Total(h) == GameMatch.CardsPerHero);
-    public bool Changed => !Heroes.SequenceEqual(_originalHeroes) ||
+    public bool Changed => TowerSkill != _originalTowerSkill || CardsChanged;
+    private bool CardsChanged => !Heroes.SequenceEqual(_originalHeroes) ||
         Heroes.SelectMany(GameMatch.ExclusiveCards).Any(id => Copies(id) != _initial.GetValueOrDefault(id));
 
-    public DeckDraft(string[]? source = null)
+    public DeckDraft(string[]? source = null, string? towerSkill = null)
     {
+        TowerSkill = _originalTowerSkill = GameMatch.DeckTowerSkill(towerSkill);
         _original = source ?? [];
         _originalHeroes = source == null ? [] : GameMatch.DeckHeroes(source);
         Heroes.AddRange(_originalHeroes);
@@ -84,7 +88,7 @@ internal sealed class DeckDraft
     {
         if (!Ready) throw new InvalidDataException("请为每位英雄配满专属卡");
         // An untouched save can have arbitrary interleaving. Preserve its seeded draws.
-        if (!Changed) return [.. _original];
+        if (!CardsChanged) return [.. _original];
         var cards = Heroes.SelectMany(GameMatch.ExclusiveCards)
             .SelectMany(id => Enumerable.Repeat(id, Copies(id))).ToArray();
         GameMatch.ValidateDeck(cards);

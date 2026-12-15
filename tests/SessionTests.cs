@@ -106,8 +106,8 @@ internal static partial class SessionTests
         using var guest = new Peer();
         string address = $"127.0.0.1:{port}";
         var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_SUN", "PF1_HERO_FROST").Reverse().ToArray();
-        var expected = new GameMatch(seedValue: 123, deck: deck);
-        host.Session.Start("host", "spread", 123, address, deck);
+        var expected = new GameMatch(seedValue: 123, deck: deck, towerSkill: "draw", opponentTowerSkill: "purify");
+        host.Session.Start("host", "spread", 123, address, deck, towerSkill: "draw", opponentTowerSkill: "purify");
         Array.Clear(deck); // Editing the source must not change the game or its recording.
         Check(host.Session.IsListening && host.Count == 0, "host must wait for guest");
         guest.Session.Start("join", "mixed", 999, address, deck: []);
@@ -121,14 +121,6 @@ internal static partial class SessionTests
         Check(host.Count == 1, "secret deploy changed opponent draft");
         host.Session.Tick(long.MaxValue);
         Check(host.View["phase"]!.ToString() == "actions", "deploy timeout");
-        host.Session.Tick(long.MaxValue);
-        PumpUntil(() => guest.MyTurn && guest.View["phase"]!.ToString() == "actions", host, guest);
-        var move = guest.Legal["shift"]!.AsArray().OfType<JsonObject>()
-            .Single(m => (int)m["unit"]! == 67 && (int)m["slot"]! == 8);
-        guest.Session.Submit(move);
-        PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
-        Check((int)host.View["players"]![1]!["towerUses"]!["shift"]! == 1 &&
-            (int)host.View["slots"]![1]![8]! == 67, "guest long-distance shift visible on host");
         host.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 66 });
         PumpUntil(() => guest.MyTurn, host, guest);
         Check((bool)guest.View["entities"]!["63"]!["skillUsed"]! &&
@@ -138,6 +130,10 @@ internal static partial class SessionTests
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 66, ["chosen"] = 63 });
         PumpUntil(() => guest.Status.Contains("stunned"), host, guest);
         Check((int)host.View["seq"]! == seq, "rejected skill does not consume the guest's action");
+        guest.Session.Submit(new() { ["t"] = "shift", ["unit"] = 67, ["slot"] = 8 });
+        PumpUntil(() => guest.Status.Contains("invalid_skill"), host, guest);
+        Check((int)host.View["seq"]! == seq && guest.Legal["shift"]!.AsArray().Count == 0,
+            "a guest without shift cannot move a unit by sending a direct command");
         guest.Session.Submit(new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = "66" });
         PumpUntil(() => guest.Status == "无效操作", host, guest);
         Check((int)host.View["seq"]! == seq, "malformed tower target rejected before spending crystals");
@@ -147,7 +143,7 @@ internal static partial class SessionTests
         });
         PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
         var player = host.View["players"]![1]!;
-        Check((int)player["crystals"]! == 3 && (int)player["towerUses"]!["purify"]! == 1 &&
+        Check((int)player["crystals"]! == 4 && (int)player["towerUses"]! == 1 &&
             host.View["entities"]!["66"]!["flags"]!["stunned"] == null,
             "authority binds the guest's tower skill, recomputes its cost and removes the stun");
         int handSize = (int)host.View["zoneCounts"]!["p0:hand"]!;
@@ -182,7 +178,7 @@ internal static partial class SessionTests
     private static void Reconnect(int port)
     {
         using var host = new Peer();
-        host.Session.Start("host", "mixed", 42, $"127.0.0.1:{port}");
+        host.Session.Start("host", "mixed", 42, $"127.0.0.1:{port}", towerSkill: "bounce");
         var hello = new JsonObject { ["version"] = GameMatch.RulesVersion, ["bundle"] = GameMatch.BundleId, ["hello"] = "" };
         using var guest = new ENetMultiplayerPeer();
         guest.PeerConnected += id =>
@@ -218,6 +214,8 @@ internal static partial class SessionTests
         }
         Connect();
         Check(host.Count == count + 1 && host.View["deployed"]![0]!.GetValue<bool>(), "resume lost pending deployment");
+        Check(host.View["players"]!.AsArray().All(p => (string)p!["towerSkill"]! == "bounce"),
+            "both LAN seats retain the host deck's skill across reconnects");
         Drop();
         host.Session.Tick(long.MaxValue);
         Check(host.Record?["reason"]?.ToString() == "disconnect_timeout"

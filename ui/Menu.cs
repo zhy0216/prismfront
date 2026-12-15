@@ -27,7 +27,8 @@ public partial class Front
         DeckArrow(145, 529, -1, () => CycleDeck(-1));
         DeckArrow(559, 529, 1, () => CycleDeck(1));
         var selector = new Rect2(176, 505, 352, 48);
-        string label = IsPreset ? $"牌组   {CurrentDeck.Name}   ·   {DeckNotes[_deckIndex]}" : CurrentDeck.Name;
+        string label = IsPreset ? $"牌组   {CurrentDeck.Name}   ·   {DeckNotes[_deckIndex]}" :
+            $"{CurrentDeck.Name}   ·   {TowerInfo(CurrentDeck.TowerSkill).Name}";
         Text(label, center, 529, 22, MenuHover(selector) ? Gold : IsPreset ? Ivory : Aqua, width: 344);
         _hits.Add(new(selector, OpenDeckList));
         var heroes = SelectedHeroes();
@@ -144,7 +145,7 @@ public partial class Front
         [
             "未眩晕的在场英雄解锁同色牌。首轮部署两位，次轮上第三位。被顶替的英雄下轮归队，阵亡需多等一轮。",
             "点击英雄下方的技能名施放主动。冷却 2 轮的技能首轮用过，第三轮恢复。眩晕禁用主动，沉默禁用两项。",
-            "点「塔技能」可任选一项，次数不限。同一技能每用一次加 1 费，下轮重置。拖动友军可调遣到空位或与友军换位。",
+            "编辑牌组时选一项塔技能，默认「调遣」。点击「让过」上方的技能使用，每次加 1 费，下轮重置。带调遣时可直接拖动友军。",
             "双方轮流出牌、施放技能或让过。迅捷可继续行动。先让过者下轮先手。每轮补两张牌并回满光晶。",
             "按 P 开关预判，也可悬停让过、落点或目标。青色箭头为我方，红色为敌方，数字为基地伤害，红叉为阵亡。",
             "双方连续让过后同时出击，默认攻击正面。失去斜攻目标就改攻正面，正面无人才能直攻基地。击破基地即胜。"

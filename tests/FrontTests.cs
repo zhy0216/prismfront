@@ -254,6 +254,24 @@ public partial class Front
         _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(5).GetCenter() });
         yield return 0;
         Capture("deck-editor");
+        ClickBox(EditorTowerButton);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Tower && _composition.TowerSkill == "shift", "default tower skill");
+        Capture("deck-tower");
+        ClickBox(DeckTowerRow(5));
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && DeckChanged && _composition.TowerSkill == "draw" &&
+            _composition.Build().SequenceEqual(CurrentDeck.Cards), "select a tower skill without touching card order");
+        Back();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Confirm, "changing only the tower skill requires discard confirmation");
+        Back();
+        yield return 0;
+        ClickBox(EditorTowerButton);
+        yield return 0;
+        ClickBox(DeckTowerRow(0));
+        yield return 0;
+        Check(!DeckChanged, "reselecting shift undoes the edit");
         Click(1470, HeroGroupBox(0).Position.Y + 22);
         Click(1470, HeroGroupBox(0).Position.Y + 22);
         yield return 0;
@@ -361,6 +379,10 @@ public partial class Front
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON", "PF1_HERO_RED"]),
             "move the third hero into the opening pair before saving");
+        ClickBox(EditorTowerButton);
+        yield return 0;
+        ClickBox(DeckTowerRow(5));
+        yield return 0;
         Click(1390, 833);
         yield return 0;
         Check(_deckDialog == DeckDialog.Name && _deckName.Visible, "name deck");
@@ -388,7 +410,8 @@ public partial class Front
         Capture("deck-load");
         Click(812, 392);
         yield return 0;
-        Check(!IsPreset && CurrentDeck.Cards != saved && CurrentDeck.Cards.SequenceEqual(saved), "reload from disk");
+        Check(!IsPreset && CurrentDeck.Cards != saved && CurrentDeck.Cards.SequenceEqual(saved) &&
+            CurrentDeck.TowerSkill == "draw", "reload deck and tower skill from disk");
         Capture("deck-home");
         Click(352, 606);
         yield return 0;
@@ -407,7 +430,7 @@ public partial class Front
         Click(800, 788);
         yield return 0;
         Check(CurrentDeck.Name == "纯红" && JsonNode.DeepEquals(View,
-            new GameMatch("red", _seed, opponentDeck: saved).View(0)), "random AI uses the only save, not a preset");
+            new GameMatch("red", _seed, opponentDeck: saved, opponentTowerSkill: "draw").View(0)), "random AI uses the only save, not a preset");
         Go(Page.Home);
         yield return 0;
         Click(352, 357);
@@ -435,7 +458,7 @@ public partial class Front
         Capture("match-setup-fixed");
         Click(800, 788);
         yield return 0;
-        var expected = new GameMatch(seedValue: _seed, deck: saved, opponentPreset: "blue");
+        var expected = new GameMatch(seedValue: _seed, deck: saved, opponentPreset: "blue", towerSkill: "draw");
         Check(_page == Page.Match && JsonNode.DeepEquals(View, expected.View(0)), "custom deck against a chosen AI preset");
         Check(DeploymentOrder.Select(id => Face(id).Id).SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON"]),
             "saved deployment order survives loading and shuffling");
@@ -449,7 +472,8 @@ public partial class Front
         yield return 0;
         Click(231, 691);
         yield return 0;
-        Check(!DeckChanged && _composition.Build().SequenceEqual(saved), "load the exact saved allocation");
+        Check(!DeckChanged && _composition.TowerSkill == "draw" && _composition.Build().SequenceEqual(saved),
+            "load the exact saved allocation and tower skill");
         Click(1390, 833);
         yield return 0;
         Click(940, 570);
@@ -1151,9 +1175,6 @@ public partial class Front
         var landing = Lane(true, dest).GetCenter();
         Click(TowerButton.GetCenter().X, TowerButton.GetCenter().Y);
         yield return 0;
-        Check(_towerOpen, "open tower skills");
-        ClickBox(TowerRow(0));
-        yield return 0;
         Check(PickingMover, "select shift");
         Click(source.X, source.Y);
         _GuiInput(new InputEventMouseMotion { Position = landing });
@@ -1164,7 +1185,7 @@ public partial class Front
         yield return 0;
         Check(!Moving && _selected == 0 && View["slots"]![Seat]![dest] == null, "cancel move");
         Click(source.X, source.Y, landing);
-        Check((int?)View["slots"]![Seat]![dest] == mover && Busy && (int?)View["players"]![Seat]!["towerUses"]!["shift"] == 1, "drag to shift");
+        Check((int?)View["slots"]![Seat]![dest] == mover && Busy && (int?)View["players"]![Seat]!["towerUses"] == 1, "drag to shift");
         Advance(.15f);
         yield return 0;
         Capture("moving");

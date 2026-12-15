@@ -39,7 +39,6 @@ public partial class Front
     private void ResetPlanning()
     {
         _cardPrompt = _skillPrompt = null;
-        _towerOpen = false;
         _towerSkill = null;
         _forecast = null;
         _previewSlot = -1;
@@ -124,12 +123,7 @@ public partial class Front
         int mover = 0, skill = (int?)_skillPrompt?["source"] ?? 0;
         JsonNode? choice = null;
         JsonObject? tower = null;
-        if (_towerOpen)
-        {
-            tower = HoveredTowerIntent();
-            _hoverPreview = tower != null;
-        }
-        else if (_towerSkill is "purify" or "bounce")
+        if (_towerSkill is "purify" or "bounce")
         {
             if (At(_pointer) is { Unit: > 0, Skill: false } hit) tower = TowerTarget(hit.Unit);
             _hoverPreview = tower != null;
@@ -159,7 +153,8 @@ public partial class Front
             if (hit is { Source: > 0, Card.Spell: true }) mover = hit.Source;
             if (hit is { Skill: true } && SkillOption(hit.Unit) is { } option &&
                 (bool?)option["legal"] == true && option["options"] == null) skill = hit.Unit;
-            _hoverPreview = PassButton.HasPoint(_pointer) || skill != 0;
+            if (TowerButton.HasPoint(_pointer)) tower = TowerIntent((string)TowerOption["skill"]!);
+            _hoverPreview = PassButton.HasPoint(_pointer) || skill != 0 || tower != null;
         }
         var first = _cardPrompt?["firstTarget"];
         var key = (mover, _previewSlot, choice?.ToString(), skill, (int?)first, tower);

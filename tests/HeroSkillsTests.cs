@@ -334,7 +334,7 @@ public static partial class EffectsTests
         Check(game.Submit(0, Skill(63, 63)).Reason == "invalid_choice", "swap excludes the caster");
         Use(game, 64);
         Check(mage.Slot == 8 && keeper.Slot == 4 && mage.ArmorLeft == 1 && keeper.ArmorLeft == 1 && keeper.Attack == keeper.BaseStats.Attack + 2 &&
-            game.Players[0].TowerUses.Count == 0, "skill swap protects both units without spending shift");
+            game.Players[0].TowerUses == 0, "skill swap protects both units without spending shift");
         Pass(game);
         Step(game, 0, new() { ["t"] = "shift", ["unit"] = 64, ["slot"] = 3 });
         Check(keeper.ArmorLeft == 2, "normal movement triggers the cloak");

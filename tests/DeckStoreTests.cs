@@ -22,7 +22,8 @@ internal static class DeckStoreTests
             store.Delete(classic.Name);
             string[] cards = GameMatch.Presets.GetProperty("mixed").EnumerateArray().Select(c => c.GetString()!).ToArray();
             var first = new SavedDeck("../烈火:1", cards);
-            var second = new SavedDeck("星光", cards.Reverse().ToArray());
+            var second = new SavedDeck("星光", cards.Reverse().ToArray(), "draw");
+            Reject<InvalidDataException>(() => store.Save(second with { TowerSkill = "unknown" }, false));
             Reject<InvalidDataException>(() => store.Save(first with { Name = " " }, false));
             Reject<InvalidDataException>(() => store.Save(first with { Name = new('x', DeckStore.MaxNameLength + 1) }, false));
             store.Save(first, false);
@@ -31,7 +32,8 @@ internal static class DeckStoreTests
             store.Save(second, false);
             var loaded = new DeckStore(folder).Load(out skipped);
             Check(loaded.Count == 2 && skipped == 0 && loaded[0].Name == second.Name && loaded[1].Name == first.Name
-                && loaded[1].Cards.SequenceEqual(cards), "newest first, names and card order preserved");
+                && loaded[1].Cards.SequenceEqual(cards) && loaded[0].TowerSkill == "draw" && loaded[1].TowerSkill == "shift",
+                "newest first, names, tower skills and card order preserved");
 
             var edited = first with { Cards = second.Cards };
             Reject<IOException>(() => store.Save(edited, false));
@@ -44,8 +46,9 @@ internal static class DeckStoreTests
             var legacy = (string[])cards.Clone();
             legacy[2] = "PF1_R11";
             File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy }));
-            Check(store.Load(out skipped).Single(d => d.Name == first.Name).Cards.SequenceEqual(legacy) && skipped == 0,
-                "read an existing split without redistributing it");
+            var legacyDeck = store.Load(out skipped).Single(d => d.Name == first.Name);
+            Check(legacyDeck.Cards.SequenceEqual(legacy) && skipped == 0 && legacyDeck.TowerSkill == "shift",
+                "missing skill defaults to shift without redistributing the existing split");
             legacy[3] = "PF1_R11";
             string legacyFile = System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy });
             File.WriteAllText(path, legacyFile);

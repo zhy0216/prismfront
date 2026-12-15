@@ -4,12 +4,18 @@ namespace Prismfront;
 
 public sealed partial class GameMatch
 {
-    private static readonly Dictionary<string, int> TowerCosts = new()
+    public const string DefaultTowerSkill = "shift";
+    internal static readonly IReadOnlyDictionary<string, int> TowerCosts = new Dictionary<string, int>
     {
         ["shift"] = 1, ["purify"] = 1, ["bounce"] = 2, ["recall"] = 5, ["initiative"] = 2, ["draw"] = 2
     };
 
-    private int TowerCost(int seat, string skill) => TowerCosts[skill] + Players[seat].TowerUses.GetValueOrDefault(skill);
+    internal static string DeckTowerSkill(string? skill) => string.IsNullOrEmpty(skill) ? DefaultTowerSkill :
+        TowerCosts.ContainsKey(skill) ? skill : throw new InvalidDataException("牌组包含未知塔技能");
+
+    private int TowerCost(int seat) => TowerCosts[Players[seat].TowerSkill] + Players[seat].TowerUses;
+
+    private static string TowerActionKind(string skill) => skill == "shift" ? "shift" : "tower_skill";
 
     private static bool UntargetedTowerSkill(string skill) => skill is "initiative" or "draw";
 
@@ -44,17 +50,13 @@ public sealed partial class GameMatch
     private string? UseTowerSkill(int seat, JsonObject intent)
     {
         string kind = (string)intent["t"]!;
-        string skill = kind;
-        if (kind != "shift")
-        {
-            if (kind != "tower_skill" || intent["skill"] is not JsonValue key ||
-                !key.TryGetValue<string>(out var name) || name == "shift" || !TowerCosts.ContainsKey(name))
-                return "invalid_skill";
-            skill = name;
-        }
+        string skill = Players[seat].TowerSkill;
+        if (kind != TowerActionKind(skill)) return "invalid_skill";
+        if (kind == "tower_skill" && (intent["skill"] is not JsonValue key ||
+            !key.TryGetValue<string>(out var name) || name != skill)) return "invalid_skill";
         if (UntargetedTowerSkill(skill) && intent.ContainsKey("unit") ||
             skill is not ("shift" or "recall") && intent.ContainsKey("slot")) return "invalid_choice";
-        int cost = TowerCost(seat, skill);
+        int cost = TowerCost(seat);
         if (TowerSkillError(seat, skill, cost) is string error) return error;
         var target = ReadEntity(intent["unit"]);
         int slot = Number(intent["slot"]) ?? -1;

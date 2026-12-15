@@ -65,7 +65,7 @@ public sealed partial class GameMatch
         foreach (int seat in seats)
         {
             var player = Players[seat];
-            player.TowerUses.Clear();
+            player.TowerUses = 0;
             player.QuickReady = false;
             player.CrystalCap = cap;
             RestoreCrystals(seat, cap);

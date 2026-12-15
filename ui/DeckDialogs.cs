@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private enum DeckDialog { None, List, Pick, PickOpponent, Name, Confirm }
+    private enum DeckDialog { None, List, Pick, PickOpponent, Tower, Name, Confirm }
     private DeckDialog _deckDialog, _previousDialog;
     private (string Prompt, string Label, Action Accept) _deckConfirmation;
     private LineEdit _deckName = null!;
@@ -157,7 +157,7 @@ public partial class Front
             _deckError = name.Length == 0 ? "请输入牌组名称" : "此名称已用于预构筑，请换一个名称";
             return;
         }
-        var deck = new SavedDeck(name, _composition.Build());
+        var deck = new SavedDeck(name, _composition.Build(), _composition.TowerSkill);
         if (existing >= 0) ConfirmDeckAction($"覆盖牌组「{name}」？", "确认覆盖", Save);
         else Save();
 
@@ -208,6 +208,11 @@ public partial class Front
     {
         _hits.Clear();
         DrawRect(ScreenRect, Alpha(Shadow, .84f));
+        if (_deckDialog == DeckDialog.Tower)
+        {
+            DeckTowerPicker();
+            return;
+        }
         if (_deckDialog is DeckDialog.List or DeckDialog.Pick or DeckDialog.PickOpponent)
         {
             DeckList();
@@ -271,7 +276,8 @@ public partial class Front
             string lineup = string.Join(" · ", DeckPortraits(deck).Select(hero => hero.Name));
             var box = new Rect2(407, y, manage ? 649 : 786, 52);
             Button(box, "", () => ChooseDeck(index), selected == index);
-            Text(deck.Name, manage ? 558 : 600, y + 25, 22, Ivory, width: manage ? 266 : 352);
+            Text(deck.Name, manage ? 529 : 572, y + 25, 22, Ivory, width: manage ? 208 : 294);
+            Text(TowerInfo(deck.TowerSkill).Name, manage ? 664 : 750, y + 25, 18, Aqua);
             Text(lineup, manage ? 868 : 978, y + 25, 18, Mist, false, manage ? 338 : 390);
             if (manage) Button(new(1074, y, 119, 52), "删除", () => DeleteDeck(index), size: 19);
         }

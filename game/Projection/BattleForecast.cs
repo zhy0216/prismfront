@@ -39,13 +39,12 @@ public sealed partial class GameMatch
             foreach (string zone in ZoneTypes) Zones[$"p{side}:{zone}"] = [];
             int nexus = (int)view["players"]![side]!["baseId"]!;
             var player = view["players"]![side]!;
-            Players[side] = new(nexus)
+            Players[side] = new(nexus, (string?)player["towerSkill"] ?? DefaultTowerSkill)
             {
                 Crystals = (int)player["crystals"]!, CrystalCap = (int)player["crystalCap"]!,
+                TowerUses = (int?)player["towerUses"] ?? 0,
                 QuickReady = (bool?)player["quickReady"] == true
             };
-            if (player["towerUses"] is JsonObject uses)
-                foreach (var (key, count) in uses) Players[side].TowerUses[key] = (int)count!;
             CopyVisible(view, nexus);
             foreach (var id in view["zones"]![$"p{side}:board"]!.AsArray())
                 CopyVisible(view, (int)id!);

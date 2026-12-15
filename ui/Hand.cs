@@ -35,7 +35,7 @@ public partial class Front
             Zone(Seat, "board").Select(Face).Where(c => c.Hero).Select(c => c.Faction).ToHashSet();
         if (hand.Length == 0) Hud("暂无手牌", 800, 745, 20, Muted);
         int hovered = -1;
-        if (!_drag && !_towerOpen && _detail == null && !_historyOpen && !_confirm &&
+        if (!_drag && _detail == null && !_historyOpen && !_confirm &&
             !SuppressDeploymentHover && At(_pointer) is not { Unit: > 0 })
         {
             for (int i = hand.Length - 1; i >= 0; i--)
@@ -182,12 +182,6 @@ public partial class Front
             DeploymentControls();
             return;
         }
-        if (_towerOpen)
-        {
-            TowerCommand();
-            CommandButton(PassButton, "取消选择", Back, true, size: 24);
-            return;
-        }
         if (Busy && MyPrompt)
         {
             Hud(Face((int)Prompt!["source"]!).Name, x, 694, 22, Cyan);
@@ -208,7 +202,7 @@ public partial class Front
                 if (Choosing) CommandButton(new(1302, 813, 248, 50), "取消选择", Back, size: 19);
                 return;
             }
-            if (Moving || _towerSkill != null) TowerSelection(_towerSkill ?? "shift");
+            if (Moving || _towerSkill != null) TowerSelection(Cyan);
             else Hud(name, x, 694, 22, Cyan);
             if (GroupSpell)
                 CommandButton(PassButton, "确认施放", () => Play(_selected, 0), true, Active, 24);

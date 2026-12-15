@@ -7,7 +7,7 @@ public partial class Front
     private SavedDeck? _sourceDeck;
     private DeckDraft _composition = new();
     private List<string> _roster => _composition.Heroes;
-    private bool DeckChanged => _sourceDeck == null ? _roster.Count > 0 : _composition.Changed;
+    private bool DeckChanged => _composition.Changed || _sourceDeck == null && _roster.Count > 0;
     private bool HasSupport(CardSupport support) => _roster.Any(id => GameMatch.HeroColors[id] == support.Faction);
 
     private void BrowseHeroes(SavedDeck? source)
@@ -16,7 +16,7 @@ public partial class Front
         _deckScroll = 0;
         _deckScrollGrab = null;
         _sourceDeck = source;
-        _composition = new(source?.Cards);
+        _composition = new(source?.Cards, source?.TowerSkill);
         _heroScroll = 0;
         SelectHero(_roster.Count > 0 ? _library.Heroes[_roster[0]] : _library.Heroes.Values.First());
     }
@@ -44,6 +44,35 @@ public partial class Front
 
     private static Rect2 EditorCardBox(int index) => Center(new(386 + 128 * index, 633), new(116, 178));
     private static readonly Rect2 EditorAction = new(77, 795, 206, 49);
+    private static readonly Rect2 EditorTowerButton = new(1000, 48, 190, 51);
+    private static Rect2 DeckTowerRow(int index) => new(394, 248 + index * 74, 812, 62);
+
+    private void DeckTowerPicker()
+    {
+        Panel(new(360, 103, 880, 694), Ink, Gold, 24, 2);
+        Text("选择塔技能", 800, 160, 34, Ivory);
+        Text("每套牌组只能选择一项。每次使用加 1 费，下轮重置。", 800, 212, 19, Mist, false);
+        int index = 0;
+        foreach (var (skill, cost) in GameMatch.TowerCosts)
+        {
+            var (icon, name, description) = TowerInfo(skill);
+            var box = DeckTowerRow(index++);
+            float y = box.GetCenter().Y;
+            bool selected = _composition.TowerSkill == skill;
+            Button(box, "", () =>
+            {
+                _composition.TowerSkill = skill;
+                ShowDeckDialog(DeckDialog.None);
+            }, selected);
+            Icon(icon, new(436, y), 32, selected ? Ivory : Aqua);
+            Text(name, 495, y, 22, Ivory);
+            Icon(Glyph.Crystal, new(555, y), 22);
+            Text(cost.ToString(), 580, y, 20, Aqua);
+            Text(description, 848, y, 18, selected ? Ivory : Mist, false, 480);
+            if (selected) Text("已选", 1153, y, 18, Gold);
+        }
+        Button(new(678, 707, 244, 53), "取消", CancelDeckDialog);
+    }
 
     private void HeroBrowser()
     {
@@ -57,6 +86,8 @@ public partial class Front
             string label = _roster.Contains(partner.Id) ? "队内联动" : "推荐搭档";
             Text($"{label}   ·   {partner.Name}   ›", 410, 73, 20, link.HasPoint(_pointer) ? Ivory : partner.Tint);
             _hits.Add(new(link, () => SelectHero(_library.Heroes[partner.Id]), partner));
+            Button(EditorTowerButton, $"塔技能 · {TowerInfo(_composition.TowerSkill).Name}  ›",
+                () => ShowDeckDialog(DeckDialog.Tower), size: 20);
             Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));
             Button(new(1385, 48, 155, 51), "载入牌组", OpenDeckList);
         }

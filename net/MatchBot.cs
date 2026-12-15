@@ -57,8 +57,8 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             // Sample one option per hero or tower skill so moves with many destinations do not dominate.
             foreach (var group in Skills(legal).GroupBy(intent => (int)intent["hero"]!))
                 moves.Add(group.ElementAt(_random.Next(group.Count())));
-            foreach (var group in TowerSkills(legal).GroupBy(intent => (string?)intent["skill"] ?? "shift"))
-                moves.Add(group.ElementAt(_random.Next(group.Count())));
+            var tower = TowerSkills(legal).ToArray();
+            if (tower.Length > 0) moves.Add(tower[_random.Next(tower.Length)]);
             if (moves.Count == 0) return new() { ["t"] = "pass" };
             int index = _random.Next(moves.Count + 1);
             return index == moves.Count ? new() { ["t"] = "pass" } : moves[index].DeepClone().AsObject();
@@ -219,7 +219,6 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             {
                 var trial = GameMatch.Trial(view, tower: initiative)!;
                 if (move["card"] is { } id) trial.CopyVisible(view, (int)id);
-                if ((string?)move["skill"] == "recall") trial.CopyVisible(view, (int)move["unit"]!);
                 return trial.Submit(seat, move).Ok && trial.PendingInput == null ? trial : null;
             }
             var prepared = Prepare();

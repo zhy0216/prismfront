@@ -160,9 +160,10 @@ public partial class Front
         }
         else
         {
-            int used = player["towerUses"]?.AsObject().Sum(pair => (int)pair.Value!) ?? 0;
-            Icon(Glyph.Tower, new(944, y), 19, Slate);
-            Hud($"塔技 {used} 次", 992, y, 16, Muted, 73);
+            int used = (int?)player["towerUses"] ?? 0;
+            var (icon, name, _) = TowerInfo((string?)player["towerSkill"] ?? GameMatch.DefaultTowerSkill);
+            Icon(icon, new(944, y), 19, Slate);
+            Hud($"{name} {used} 次", 992, y, 16, Muted, 73);
             DrawLine(new(1033, y - 12), new(1033, y + 12), new("aecddd47"));
         }
         void Count(Glyph icon, string name, string zone, float x)

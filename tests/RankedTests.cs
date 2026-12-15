@@ -52,16 +52,22 @@ internal static partial class SessionTests
         a.Client.Queue([.. Enumerable.Repeat(deckA[0], 30)]);
         Wait(() => !a.Client.Pending);
         Check(!a.Client.Board!.Queued && a.Status.Contains("牌组"), "invalid deck rejected");
+        a.Client.Queue(deckA, "unknown");
+        Wait(() => !a.Client.Pending);
+        Check(!a.Client.Board!.Queued && a.Status.Contains("牌组"), "invalid tower skill rejected");
         a.Client.Queue(deckA);
         Wait(() => a.Client.Board?.Queued == true);
         a.Client.Cancel();
         Wait(() => a.Client.Board?.Queued == false);
-        b.Client.Queue(deckB);
+        b.Client.Queue(deckB, "recall");
         Wait(() => b.Client.Board?.Queued == true);
         Check(a.Count == 0, "cancel must leave the queue");
-        a.Client.Queue(deckA);
+        a.Client.Queue(deckA, "draw");
         Wait(() => a.Count == 1 && b.Count == 1);
         Check(a.Seat == 1 && b.Seat == 0, "queue order");
+        Check((string)a.Legal["towerSkills"]!.AsArray().Single()!["skill"]! == "draw" &&
+            (string)b.Legal["towerSkills"]!.AsArray().Single()!["skill"]! == "recall",
+            "ranked players each get their own tower skill");
         foreach (var (peer, deck) in new[] { (a, deckA), (b, deckB) })
         {
             var heroes = peer.View["zones"]![$"p{peer.Seat}:fountain"]!.AsArray()

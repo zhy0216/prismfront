@@ -23,13 +23,13 @@ public partial class Front
         _lineup = new(_deckIndex, mode == "pve" ? null : _deckIndex);
     }
 
-    private string[]? OpponentCards()
+    private SavedDeck? OpponentDeck()
     {
         // Direct launches and LAN rooms retain the original shared deck.
         if (_lineup == null) return null;
         int first = _decks.Count > Presets.Length ? Presets.Length : 0;
         int index = _lineup.Opponent ?? Random.Shared.Next(first, _decks.Count);
-        return _decks[index].Cards;
+        return _decks[index];
     }
 
     private string LineupTitle(bool opponent) => _mode == "hotseat"
@@ -85,8 +85,8 @@ public partial class Front
                 _hits.Add(new(card, () => _detail = hero, hero));
             }
             Text(deck.Name, x, 552, 29, Ivory, width: 396);
-            Text(selected < Presets.Length ? $"预构筑   ·   {DeckNotes[selected]}" : "已保存的牌组",
-                x, 592, 19, Mist, false);
+            string note = selected < Presets.Length ? DeckNotes[selected] : "已保存的牌组";
+            Text($"{note}   ·   塔技能   {TowerInfo(deck.TowerSkill).Name}", x, 592, 19, Mist, false);
         }
         else
         {

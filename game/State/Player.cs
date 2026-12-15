@@ -1,11 +1,12 @@
 namespace Prismfront;
 
-public sealed class Player(int baseId)
+public sealed class Player(int baseId, string towerSkill = GameMatch.DefaultTowerSkill)
 {
     public int BaseId { get; } = baseId;
     public int Crystals { get; set; }
     public int CrystalCap { get; set; }
     public int Fatigue { get; set; }
-    public Dictionary<string, int> TowerUses { get; } = [];
+    public string TowerSkill { get; } = GameMatch.DeckTowerSkill(towerSkill);
+    public int TowerUses { get; set; }
     public bool QuickReady { get; set; }
 }

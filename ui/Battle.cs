@@ -25,11 +25,11 @@ public partial class Front
     // A skill prompt stays local until the player confirms a legal target or direction.
     private JsonObject? _skillPrompt, _cardPrompt;
     private JsonNode? Prompt => _skillPrompt ?? _cardPrompt ?? View["pendingInput"];
-    private bool Choosing => _selected != 0 || _towerOpen || _towerSkill != null || _skillPrompt != null;
+    private bool Choosing => _selected != 0 || _towerSkill != null || _skillPrompt != null;
     private bool GroupSpell => (string?)_cardPrompt?["kind"] == "group";
     private bool MyPrompt => (int?)Prompt?["player"] == Seat;
     private bool Deploying => (string?)View["phase"] == "deploy" && Legal["deploy"]!["heroes"]!.AsArray().Count > 0;
-    private bool CanPass => !_towerOpen && _towerSkill == null && _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
+    private bool CanPass => _towerSkill == null && _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
     private bool Active => !Busy && _pending.Count == 0 && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover &&
         !_historyOpen && _detail == null && _plannedSpell == null;
     private int _selected;
@@ -252,7 +252,6 @@ public partial class Front
                 Plate(ghost, default, Cyan, 2);
             }
         }
-        if (_towerOpen) TowerMenu();
         if (_historyOpen) HistoryDialog();
         else if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
     }
@@ -265,7 +264,6 @@ public partial class Front
         if (Watching) return LessonEnded ? "战例结束" : "战例回放";
         if (View["winner"] != null) return "战局结束";
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
-        if (_towerOpen) return "选择塔技能";
         if (MyPrompt || Choosing) return "选择目标";
         if (CanPass && QuickReady) return "抢先 · 继续行动";
         if (CanPass && _quick) return "迅捷 · 继续行动";

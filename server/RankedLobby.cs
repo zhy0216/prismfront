@@ -22,7 +22,8 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<MatchAuthority> _matches = [];
-    private (Player Player, string[] Deck)? _waiting;
+    private sealed record Entry(Player Player, string[] Deck, string TowerSkill);
+    private Entry? _waiting;
 
     private void Board(Player player)
     {
@@ -113,11 +114,12 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                         Board(player);
                         return;
                     }
-                    string[] deck;
+                    Entry entry;
                     try
                     {
-                        deck = CardValidator.ReadDeck(message["deck"]);
+                        var deck = CardValidator.ReadDeck(message["deck"]);
                         GameMatch.ValidateDeck(deck);
+                        entry = new(player, deck, CardValidator.ReadTowerSkill(message["towerSkill"]));
                     }
                     catch (InvalidDataException)
                     {
@@ -127,11 +129,11 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                     if (_waiting is { } first)
                     {
                         _waiting = null;
-                        Start(first.Player, first.Deck, player, deck);
+                        Start(first, entry);
                     }
                     else
                     {
-                        _waiting = (player, deck);
+                        _waiting = entry;
                         Board(player);
                     }
                     break;
@@ -142,14 +144,16 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
         }
     }
 
-    private void Start(Player a, string[] deckA, Player b, string[] deckB)
+    private void Start(Entry first, Entry second)
     {
+        var (a, deckA, skillA) = first;
+        var (b, deckB, skillB) = second;
         Player[] players = [a, b];
         Standing[] scores = [ladder.Read(a.Name).Me, ladder.Read(b.Name).Me];
         int? change = null;
         string? ending = null;
         var game = new GameMatch(seedValue: BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))),
-            firstPlayer: -1, deck: deckA, opponentDeck: deckB);
+            firstPlayer: -1, deck: deckA, opponentDeck: deckB, towerSkill: skillA, opponentTowerSkill: skillB);
         var match = new MatchAuthority(game, "server");
         _matches.Add(match);
         for (int i = 0; i < 2; i++)

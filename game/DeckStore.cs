@@ -4,7 +4,14 @@ using System.Text.Json;
 
 namespace Prismfront;
 
-internal sealed record SavedDeck(string Name, string[] Cards);
+internal sealed record SavedDeck(string Name, string[] Cards, string TowerSkill = GameMatch.DefaultTowerSkill)
+{
+    public SavedDeck Validated()
+    {
+        GameMatch.ValidateDeck(Cards);
+        return this with { TowerSkill = GameMatch.DeckTowerSkill(TowerSkill) };
+    }
+}
 
 internal sealed class DeckStore(string directory)
 {
@@ -28,8 +35,7 @@ internal sealed class DeckStore(string directory)
         if (deck?.Cards == null || FileName(deck.Name) != Path.GetFileName(path)
             || expected != null && deck.Name != expected)
             throw new InvalidDataException("牌组存档不匹配");
-        GameMatch.ValidateDeck(deck.Cards);
-        return deck;
+        return deck.Validated();
     }
 
     public List<SavedDeck> Load(out int skipped)
@@ -53,7 +59,7 @@ internal sealed class DeckStore(string directory)
     public void Save(SavedDeck deck, bool overwrite)
     {
         var path = Path.Combine(directory, FileName(deck.Name));
-        GameMatch.ValidateDeck(deck.Cards);
+        deck = deck.Validated();
         Directory.CreateDirectory(directory);
         var temp = Path.Combine(directory, Path.GetRandomFileName());
         try

@@ -31,7 +31,8 @@ public sealed partial class GameMatch
     private readonly List<(int Hero, int Slot)>[] _picks = [[], []];
 
     public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
-        string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null, string[]? opponentDeck = null)
+        string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null, string[]? opponentDeck = null,
+        string towerSkill = DefaultTowerSkill, string? opponentTowerSkill = null)
     {
         Effects = new(this);
         _rng = new(seedValue);
@@ -39,8 +40,11 @@ public sealed partial class GameMatch
         Rules = new(initiativeMode);
         deck ??= (Presets.TryGetProperty(preset, out var found) ? found : Presets.GetProperty("concentrated"))
             .Deserialize<string[]>()!;
-        var opponent = opponentDeck ?? (Presets.TryGetProperty(opponentPreset, out var other)
-            ? other.Deserialize<string[]>()! : deck);
+        if (opponentDeck == null && Presets.TryGetProperty(opponentPreset, out var other))
+            opponentDeck = other.Deserialize<string[]>()!;
+        // A shared deck (including LAN) shares its skill. A separately chosen deck has its own default.
+        opponentTowerSkill ??= opponentDeck == null ? towerSkill : DefaultTowerSkill;
+        var opponent = opponentDeck ?? deck;
         var roster = DeckHeroes(deck);
         var rivals = opponent == deck ? roster : DeckHeroes(opponent);
 
@@ -51,7 +55,7 @@ public sealed partial class GameMatch
             foreach (var zone in ZoneTypes) Zones[$"p{seat}:{zone}"] = [];
             var nexus = Create(seat, "__base", "base");
             nexus.PlayOrder = nexus.Id;
-            Players[seat] = new(nexus.Id);
+            Players[seat] = new(nexus.Id, seat == 0 ? towerSkill : opponentTowerSkill);
         }
         for (int seat = 0; seat < 2; seat++)
         {

@@ -21,7 +21,7 @@ public static partial class RulesTests
     {
         var intent = Tower(skill, unit, slot);
         var player = game.Players[seat];
-        int uses = player.TowerUses.GetValueOrDefault(skill);
+        int uses = player.TowerUses;
         int after = player.Crystals - cost;
         var offer = TowerOffer(game, skill);
         Check((bool)offer["legal"]! && (int)offer["cost"]! == cost && (int)offer["uses"]! == uses &&
@@ -34,7 +34,7 @@ public static partial class RulesTests
         var events = Apply(game, seat, intent);
         var action = events.Single(e => (string?)e!["name"] == "action_taken")!;
         Check((string?)action["skill"] == skill && (int)action["cost"]! == cost && player.Crystals == after &&
-            player.TowerUses[skill] == uses + 1 && game.ConsecutivePasses == 0, $"one payment per cast of {skill}");
+            player.TowerUses == uses + 1 && game.ConsecutivePasses == 0, $"one payment per cast of {skill}");
         var confirmed = game.View(game.Priority);
         foreach (var (id, projected) in preview!.PreviewUnits)
             Check(JsonNode.DeepEquals(projected, confirmed["entities"]![id.ToString()]), $"updated unit {id} for {intent}");
@@ -53,8 +53,8 @@ public static partial class RulesTests
         Reject(game, 1, Tower("shift", 67, 2), "wrong_player");
         Reject(game, 1, Tower("bounce", 67), "wrong_player");
         Reject(game, 0, Tower("unknown"), "invalid_skill");
-        Reject(game, 0, Tower("initiative", 63), "invalid_choice");
-        Reject(game, 0, Tower("bounce", 63, 8), "invalid_choice");
+        Check(game.Players.All(p => p.TowerSkill == "shift"), "decks without a tower skill use shift");
+        Reject(game, 0, Tower("draw"), "invalid_skill");
         Reject(game, 0, Tower("shift", 66, 2), "wrong_zone");
         Reject(game, 0, Tower("shift", 64, 1), "invalid_slot");
         Reject(game, 0, Tower("shift", 64, int.MinValue), "invalid_slot");
@@ -83,18 +83,37 @@ public static partial class RulesTests
             game.Slots[1][0] == recruit.Id && game.Slots[1][4] == 66, "swap both units and remove positional bonus");
         Pass(game);
         Reject(game, 1, Tower("shift", recruit.Id, 8), "not_enough_crystals");
-        Check(game.Legal(1)["shift"]!.AsArray().Count == 0 && (int)TowerOffer(game, "bounce")["cost"]! == 2,
-            "shift surcharge does not affect other skills");
+        Check(game.Legal(1)["shift"]!.AsArray().Count == 0 && (int)TowerOffer(game, "shift")["cost"]! == 3,
+            "unaffordable shift has no destinations");
         game.RestoreCrystals(1, 1);
         game.EventLog.Clear();
         CastTower(game, 1, 3, "shift", recruit.Id, 8);
         Pass(game);
         Pass(game);
-        Check(game.Round == 2 && game.Priority == 0 && game.Players.All(p => p.TowerUses.Count == 0) &&
+        Check(game.Round == 2 && game.Priority == 0 && game.Players.All(p => p.TowerUses == 0) &&
             (int)TowerOffer(game, "shift")["cost"]! == 1, "first passer and next-round reset");
 
         Check(game.Phase == "deploy" && GameMatch.Predict(game.View(0), 64, 4) == null,
             "direct dragging cannot preview a shift during deployment");
+        foreach (string skill in GameMatch.TowerCosts.Keys)
+        {
+            game = new GameMatch(towerSkill: skill, opponentTowerSkill: "draw");
+            Start(game);
+            var legal = game.Legal(0);
+            Check((string)legal["towerSkills"]!.AsArray().Single()!["skill"]! == skill &&
+                (string)game.View(1)["players"]![0]!["towerSkill"]! == skill &&
+                (string)game.Legal(1)["towerSkills"]!.AsArray().Single()!["skill"]! == "draw",
+                $"only the selected skill is offered for each seat: {skill}");
+            Check((legal["shift"]!.AsArray().Count > 0) == (skill == "shift") &&
+                (GameMatch.Predict(game.View(0), 63, 5) != null) == (skill == "shift"),
+                "only shift decks may drag units");
+            foreach (string other in GameMatch.TowerCosts.Keys.Where(other => other != skill))
+            {
+                var intent = other == "shift" ? Tower(other, 63, 5) : Tower(other);
+                Reject(game, 0, intent, "invalid_skill");
+                Check(GameMatch.Predict(game.View(0), tower: intent) == null, "cannot preview another tower skill");
+            }
+        }
         PurifyUnits();
         BounceAndRecall();
         TakeInitiative();
@@ -103,7 +122,7 @@ public static partial class RulesTests
 
     private static void TowerDraw()
     {
-        var game = new GameMatch();
+        var game = new GameMatch(towerSkill: "draw");
         Start(game);
         Reject(game, 0, Tower("draw", 63), "invalid_choice");
         Reject(game, 0, Tower("draw", slot: 0), "invalid_choice");
@@ -125,21 +144,19 @@ public static partial class RulesTests
         Check(hand[^1] == second, "repeat draw");
         Pass(game);
         Pass(game);
-        Check(game.Round == 2 && game.Players[0].TowerUses.Count == 0, "next round clears the draw surcharge");
+        Check(game.Round == 2 && game.Players[0].TowerUses == 0, "next round clears the draw surcharge");
 
-        game = new GameMatch();
+        game = new GameMatch(towerSkill: "draw");
         Start(game);
-        CastTower(game, 0, 2, "initiative");
         foreach (int id in game.Zones["p0:deck"].ToArray()) game.Move(id, "graveyard");
         Check((string?)TowerOffer(game, "draw")["reason"] == "empty_deck" &&
             GameMatch.Predict(game.View(0), tower: Tower("draw")) == null, "empty deck disables the skill and its preview");
         Reject(game, 0, Tower("draw"), "empty_deck");
-        Check(game.Players[0].QuickReady, "an empty deck does not waste quick");
     }
 
     private static void PurifyUnits()
     {
-        var game = new GameMatch();
+        var game = new GameMatch(towerSkill: "purify");
         Start(game);
         Check(!(bool)TowerOffer(game, "purify")["legal"]!, "purify needs a removable effect");
         Reject(game, 0, Tower("purify", 63), "no_target");
@@ -162,7 +179,7 @@ public static partial class RulesTests
         CastTower(game, 0, 2, "purify", enemy.Id);
         Check(enemy.IsStunned && enemy.Attack == enemy.BaseStats.Attack, "dispel enemy buffs without curing stun");
 
-        game = new GameMatch(opponentPreset: "breakthrough");
+        game = new GameMatch(opponentPreset: "breakthrough", towerSkill: "purify");
         Start(game);
         var wolf = game.Create(0, "PF1_WOLF", "hand");
         game.Move(wolf.Id, "board", 8);
@@ -175,11 +192,10 @@ public static partial class RulesTests
 
     private static void BounceAndRecall()
     {
-        var game = new GameMatch();
+        var game = new GameMatch(towerSkill: "bounce");
         Start(game);
+        Reject(game, 0, Tower("bounce", 63, 8), "invalid_choice");
         Reject(game, 0, Tower("bounce", 66), "wrong_zone");
-        Reject(game, 0, Tower("recall", 65, 8), "wrong_zone");
-        Check(!(bool)TowerOffer(game, "recall")["legal"]!, "future debut is hidden and unavailable");
         var minion = game.Create(0, "PF1_G02", "hand");
         game.Move(minion.Id, "board", 8);
         minion.Damage = 2;
@@ -193,8 +209,10 @@ public static partial class RulesTests
 
         static GameMatch RestingHeroes()
         {
-            var game = new GameMatch();
+            var game = new GameMatch(towerSkill: "recall");
             Start(game);
+            Reject(game, 0, Tower("recall", 65, 8), "wrong_zone");
+            Check(!(bool)TowerOffer(game, "recall")["legal"]!, "future debut is hidden and unavailable");
             Pass(game);
             Pass(game);
             Apply(game, 0, Deploy((65, 2)));
@@ -227,20 +245,12 @@ public static partial class RulesTests
 
     private static void TakeInitiative()
     {
-        var game = new GameMatch();
+        var game = new GameMatch(towerSkill: "initiative");
         Start(game);
-        Pass(game);
-        CastTower(game, 1, 2, "initiative");
-        Check(game.Priority == 1 && game.FirstPasser == 0 && game.Players[1].QuickReady,
-            "initiative keeps priority and preserves first passer");
-        CastTower(game, 1, 1, "shift", 66, 8);
-        Check(game.Priority == 1 && !game.Players[1].QuickReady, "next shift consumes quick and retains priority");
-        CastTower(game, 1, 2, "bounce", 67);
-        Check(game.Priority == 0, "a second normal tower skill passes priority");
-
-        game = new GameMatch();
-        Start(game);
+        Reject(game, 0, Tower("initiative", 63), "invalid_choice");
         CastTower(game, 0, 2, "initiative");
+        Reject(game, 0, Tower("shift", 63, 8), "invalid_skill");
+        Check(game.Players[0].QuickReady, "rejected shift does not consume quick");
         Reject(game, 0, Play(4, 0), "slot_occupied");
         Apply(game, 0, Play(4, 2));
         Check(game.Priority == 0 && !game.Players[0].QuickReady, "only a successful card play consumes quick");
@@ -252,10 +262,12 @@ public static partial class RulesTests
         Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 64 });
         Check(game.Priority == 0 && !game.Players[0].QuickReady, "a hero skill also consumes quick");
 
-        game = new GameMatch();
+        game = new GameMatch(opponentTowerSkill: "initiative");
         Start(game);
         Pass(game);
         CastTower(game, 1, 2, "initiative");
+        Check(game.Priority == 1 && game.FirstPasser == 0 && game.Players[1].QuickReady,
+            "initiative keeps priority and preserves first passer");
         CastTower(game, 1, 3, "initiative");
         Reject(game, 1, Tower("initiative"), "not_enough_crystals");
         Pass(game);

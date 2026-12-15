@@ -52,7 +52,8 @@ internal sealed class RankedClient : IDisposable
         if (_socket.ConnectToUrl(_endpoint) != Error.Ok) Dropped();
     }
 
-    public void Queue(string[] deck) => Request(new() { ["cmd"] = "queue", ["deck"] = RankedProtocol.Node(deck) });
+    public void Queue(string[] deck, string towerSkill = GameMatch.DefaultTowerSkill) =>
+        Request(new() { ["cmd"] = "queue", ["deck"] = RankedProtocol.Node(deck), ["towerSkill"] = towerSkill });
     public void Cancel() => Request(new() { ["cmd"] = "cancel" });
     public void Refresh() => Request(new() { ["cmd"] = "board" });
 

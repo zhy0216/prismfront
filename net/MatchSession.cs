@@ -34,13 +34,16 @@ public partial class MatchSession : Node
     private JsonObject _record = new();
 
     public void Start(string mode, string preset, int seed, string address = "127.0.0.1",
-        string[]? deck = null, string[]? opponentDeck = null)
+        string[]? deck = null, string[]? opponentDeck = null,
+        string towerSkill = GameMatch.DefaultTowerSkill, string? opponentTowerSkill = null)
     {
         Close();
         _mode = mode;
         if (mode != "join")
         {
-            _authority = new(new GameMatch(preset, seed, deck: deck, opponentDeck: opponentDeck), mode,
+            var game = new GameMatch(preset, seed, deck: deck, opponentDeck: opponentDeck,
+                towerSkill: towerSkill, opponentTowerSkill: opponentTowerSkill);
+            _authority = new(game, mode,
                 mode == "pve" ? new MatchBot(seed: seed ^ 0x5a5a5a5a) : null) { BotDelayMs = BotDelayMs };
             _authority.Output += (seat, packet) =>
             {
@@ -54,6 +57,8 @@ public partial class MatchSession : Node
                 ["bundleId"] = GameMatch.BundleId,
                 ["rulesVersion"] = GameMatch.RulesVersion,
                 ["seed"] = seed,
+                ["towerSkill"] = game.Players[0].TowerSkill,
+                ["opponentTowerSkill"] = game.Players[1].TowerSkill,
                 ["intents"] = new JsonArray()
             };
             // Save the exact pre-shuffle order so replays survive edits and deleted saves.

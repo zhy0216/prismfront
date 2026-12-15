@@ -172,8 +172,12 @@ public partial class Front : Control
         if (practice is { } opening)
             _session.Start(mode, opening.Preset, opening.Seed);
         else
+        {
+            var opponent = OpponentDeck();
             _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed,
-                _address.Text, IsPreset ? null : CurrentDeck.Cards, OpponentCards());
+                _address.Text, deck: IsPreset ? null : CurrentDeck.Cards, opponentDeck: opponent?.Cards,
+                towerSkill: CurrentDeck.TowerSkill, opponentTowerSkill: opponent?.TowerSkill);
+        }
     }
 
     private void Notify(string message, float seconds = 2.6f)
