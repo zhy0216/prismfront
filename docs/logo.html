@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>棱镜前线 · Prismfront｜标志设计提案</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0c0e13;
+      --panel: #15181f;
+      --edge: #292d36;
+      --line: #ffffff15;
+      --ink: #f6f1e7;
+      --muted: #a5a8b2;
+      --gold: #e8c788;
+      --tint: #ebc47c16;
+      --hover: #ffffff0b;
+      --stage: #0b101b;
+      --track: #090b0f;
+      --serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+      --gap: clamp(14px, 1.5vw, 22px);
+    }
+    :root.light {
+      color-scheme: light;
+      --page: #f2f1ee;
+      --panel: #fffefa;
+      --edge: #dbd8d1;
+      --line: #2b180e1f;
+      --ink: #252128;
+      --muted: #605e65;
+      --gold: #956321;
+      --tint: #bd8c3426;
+      --hover: #2b180e0b;
+      --stage: #fffdf8;
+      --track: #e6e4de;
+      --top: #4e3421;
+      --mid: #332519;
+      --base: #7d4b1f;
+      --tip: #936825;
+      --sub: #785226;
+    }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body, h1, h2, p { margin: 0 }
+    body {
+      background: var(--page);
+      color: var(--ink);
+      font: 15px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    button {
+      background: none;
+      border: 0;
+      color: inherit;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: background .18s, color .18s;
+    }
+    button:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px }
+    svg { display: block }
+    .library { position: absolute; width: 0; height: 0; overflow: hidden }
+    .icon {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.65;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      flex-shrink: 0;
+    }
+    .row, .tools, .brand, .btn, .modes, .caption, .details, .controls {
+      display: flex;
+      align-items: center;
+    }
+    .row, .controls { justify-content: space-between }
+    .wrap { width: min(89%, 1280px); margin: auto }
+    header { border-bottom: 1px solid var(--line) }
+    header .row { height: 74px }
+    .brand { gap: 11px }
+    .brand-mark { width: 41px; height: 45px; color: var(--gold) }
+    .brand-name { font: bold 20px/1.2 var(--serif); letter-spacing: .17em }
+    .brand-name small {
+      display: block;
+      color: var(--gold);
+      font: 10px/1.2 Georgia, "Times New Roman", serif;
+      letter-spacing: .235em;
+      margin-top: 4px;
+    }
+    .tools { gap: 18px }
+    .tools::after { content: ""; height: 20px; border-right: 1px solid var(--line) }
+    .btn { justify-content: center; gap: 9px; border-radius: 7px; color: var(--muted); font-size: 14px; min-height: 40px }
+    .btn:hover { color: var(--ink); background: var(--hover) }
+    .tool { width: 40px }
+    #theme { order: 1; margin-right: -10px }
+    #theme .icon { width: 22px; height: 22px }
+    :root:not(.light) .moon, .light .sun { display: none }
+    #shortlist { padding: 0 9px; color: var(--ink) }
+    #count {
+      min-width: 22px;
+      padding: 1px 6px;
+      border-radius: 20px;
+      font: 13px/1.45 system-ui, sans-serif;
+      color: var(--gold);
+      background: var(--tint);
+    }
+    #shortlist[aria-pressed=true], .heart[aria-pressed=true], .heart:hover { color: var(--gold) }
+    [aria-pressed=true] .heart-icon { fill: currentColor }
+    .heading { padding: 31px 0 25px; gap: 18px }
+    h1 { font: 700 29px/1.4 var(--serif); letter-spacing: .065em; display: flex; align-items: center; gap: 16px }
+    .rule {
+      display: block;
+      width: 38px;
+      height: 1px;
+      background: var(--gold);
+      position: relative;
+      opacity: .8;
+    }
+    .rule::after { content: ""; position: absolute; right: -1px; top: -2px; width: 5px; height: 5px; transform: rotate(45deg); background: var(--gold) }
+    h1 small { color: var(--gold); font: 12px Georgia, "Times New Roman", serif; letter-spacing: .2em }
+    .modes { padding: 4px; border-radius: 9px; border: 1px solid var(--edge); background: var(--track); gap: 3px }
+    .modes .btn { min-height: 34px; padding: 0 15px; font-size: 14px; gap: 8px; border-radius: 5px }
+    .modes .icon { width: 17px; height: 17px }
+    .modes [aria-pressed=true] { color: var(--gold); background: var(--tint); box-shadow: inset 0 0 0 1px #c0954f38 }
+    #gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); padding-bottom: 34px }
+    .card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 11px;
+      border: 1px solid var(--edge);
+      background: var(--panel);
+      transition: border-color .25s;
+    }
+    .card:hover { border-color: #b9925477 }
+    .open { display: block; width: 100%; text-align: left }
+    .open:focus-visible { outline: none }
+    .card:has(.open:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px }
+    .stage {
+      background:
+        radial-gradient(ellipse at 50% 41%, rgb(var(--hue) / .33), rgb(var(--hue) / .095) 60%, transparent 92%),
+        var(--stage);
+      position: relative;
+      display: grid;
+      place-items: center;
+      isolation: isolate;
+      overflow: hidden;
+    }
+    .light .stage { background: radial-gradient(ellipse, #fff, rgb(var(--hue) / .07)), var(--stage) }
+    .dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1 }
+    .light .dust { display: none }
+    .open .stage { aspect-ratio: 1.48; border-bottom: 1px solid var(--line) }
+    .art {
+      width: 92%;
+      height: 83%;
+      position: absolute;
+      top: 8.5%;
+      left: 4%;
+      filter: drop-shadow(0 4px 7px #02040f60);
+      transition: transform .35s ease;
+    }
+    .light .art { filter: drop-shadow(0 3px 4px #49341418) }
+    .art.solo { height: 69%; top: 15.5% }
+    .expand { position: absolute; right: 15px; top: 15px; color: var(--muted); opacity: 0; transition: opacity .2s }
+    .open:hover .expand, .open:focus-visible .expand { opacity: 1 }
+    @media (hover: hover) { .open:hover .art { transform: scale(1.045) } }
+    .caption { padding: 0 20px; height: 56px; gap: 14px; font-size: 16px; font-weight: 500; letter-spacing: .065em }
+    .index { font: 17px/1.1 Georgia, "Times New Roman", serif; color: var(--gold); letter-spacing: .05em }
+    .caption::before { content: ""; height: 14px; width: 1px; background: var(--line) }
+    .caption .index { order: -1 }
+    .card .heart { position: absolute; bottom: 8px; right: 9px }
+    .sizes { display: flex; gap: clamp(10px, 1.45vw, 26px); align-items: end; text-align: center; color: var(--muted); font-size: 12px }
+    .sizes span { display: grid; justify-items: center; gap: 15px }
+    .sizes svg { background: var(--panel); border-radius: 21%; box-shadow: 0 0 0 1px var(--line) }
+    #empty { text-align: center; padding: 12vh 0; color: var(--muted) }
+    #empty .icon { margin: 0 auto 18px; width: 42px; height: 42px; color: var(--gold); stroke-width: 1.1 }
+    #empty .btn { margin: 14px auto 0; color: var(--gold); padding: 0 18px; background: var(--tint) }
+
+    body:has(dialog[open]) { overflow: hidden }
+    dialog {
+      padding: 0;
+      border-radius: 14px;
+      border: 1px solid var(--edge);
+      width: min(90%, 740px);
+      max-height: 95dvh;
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: 0 22px 100px #0005;
+    }
+    dialog::backdrop { background: #04060bd9; backdrop-filter: blur(8px) }
+    dialog .stage { height: min(59dvh, 570px); min-height: 240px; border-bottom: 1px solid var(--line) }
+    .float { position: absolute; background: var(--hover); border-radius: 50%; color: var(--ink); z-index: 1 }
+    .float:hover { color: var(--gold); background: var(--tint) }
+    #close { top: 16px; right: 16px }
+    #prev { left: 16px }
+    #next { right: 16px }
+    .notes { padding: 20px 26px 24px }
+    .details { gap: 12px }
+    h2 { font: 700 23px var(--serif); letter-spacing: .06em }
+    #about { font-size: 14px; color: var(--muted); margin: 7px 0 19px }
+    .controls, .controls .tools { gap: 12px }
+    .controls .tools::after { display: none }
+    .controls .btn { padding: 0 14px }
+    .controls .heart { border: 1px solid var(--edge) }
+    .controls .btn.save { background: #efce91; color: #251c0f; font-weight: 600 }
+    .controls .btn.save:hover { background: #ffdfa6 }
+    @media (max-width: 1050px) {
+      .wrap { width: 93% }
+      .open .stage { aspect-ratio: 1.25 }
+      h1 { font-size: 26px }
+      .modes .btn { padding: 0 11px }
+    }
+    @media (max-width: 860px) {
+      #gallery { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+      h1 small, .rule { display: none }
+      .open .stage { aspect-ratio: 1.37 }
+      header .row { height: 66px }
+      .heading { padding: 23px 0 20px }
+    }
+    @media (max-width: 620px) {
+      :root { --gap: 11px }
+      .brand { gap: 6px }
+      .brand-mark { width: 34px; height: 38px }
+      .brand-name { font-size: 17px }
+      .brand-name small { font-size: 8px; margin-top: 3px }
+      .tools { gap: 8px }
+      #shortlist { padding: 0 4px; gap: 6px; font-size: 13px }
+      .heading { display: block; padding: 20px 0 14px }
+      h1 { font-size: 23px; gap: 12px; margin-bottom: 14px }
+      h1 small, .rule { display: block }
+      h1 small { font-size: 10px }
+      .rule { width: 24px }
+      .modes .btn { flex: 1; padding: 0; font-size: 13px; gap: 6px }
+      .card { border-radius: 8px }
+      .open .stage { aspect-ratio: 1.04 }
+      .caption { height: 44px; padding: 0 11px; gap: 8px; font-size: 13px; letter-spacing: .025em }
+      .caption .index { font-size: 13px }
+      .card .heart { right: 1px; bottom: 2px }
+      .heart .icon, .tools .icon { width: 18px; height: 18px }
+      .expand { display: none }
+      .sizes { display: grid; grid-template-columns: 64px 64px; gap: 7px; font-size: 10px; align-items: center }
+      .sizes span { gap: 3px }
+      .open .stage:has(.sizes) { min-height: 156px }
+      dialog { width: 94%; max-width: none }
+      dialog .stage { height: min(45dvh, 95vw) }
+      #close { top: 7px; right: 7px }
+      #prev { left: 3px }
+      #next { right: 3px }
+      .float { width: 33px; min-height: 36px; background: none }
+      dialog .art { width: 79%; left: 10.5% }
+      .notes { padding: 16px }
+      #about { line-height: 1.65; margin-bottom: 14px }
+      .controls { flex-wrap: wrap }
+      .controls .modes { width: 100% }
+      .controls .tools { width: 100% }
+      .controls .save { flex: 1 }
+    }
+    @media (max-width: 360px) {
+      .caption { padding-left: 7px; gap: 5px; font-size: 12px }
+      h1 small { letter-spacing: .12em }
+      .modes .btn { gap: 3px; font-size: 12px }
+      #shortlist .icon { display: none }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important }
+    }
+  </style>
+</head>
+<body>
+  <svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs id="materials">
+      <linearGradient id="gold" x2=".26" y2="1">
+        <stop stop-color="#fff8d0"/>
+        <stop offset=".23" stop-color="#f5c372"/>
+        <stop offset=".43" stop-color="#fff5c1"/>
+        <stop offset=".57" stop-color="#cb843c"/>
+        <stop offset=".8" stop-color="#ffdc86"/>
+        <stop offset="1" stop-color="#a06126"/>
+      </linearGradient>
+      <linearGradient id="gilt" x2="1" y2=".35">
+        <stop stop-color="#ac6328"/>
+        <stop offset=".22" stop-color="#ffd581"/>
+        <stop offset=".49" stop-color="#fffae0"/>
+        <stop offset=".73" stop-color="#ecc076"/>
+        <stop offset="1" stop-color="#915022"/>
+      </linearGradient>
+      <linearGradient id="azure" x2=".24" y2="1">
+        <stop stop-color="#eeffff"/>
+        <stop offset=".25" stop-color="#70efff"/>
+        <stop offset=".57" stop-color="#2382fe"/>
+        <stop offset="1" stop-color="#1c217c"/>
+      </linearGradient>
+      <linearGradient id="jade" x2=".1" y2="1">
+        <stop stop-color="#c2ffe4"/>
+        <stop offset=".36" stop-color="#35eeca"/>
+        <stop offset="1" stop-color="#007b79"/>
+      </linearGradient>
+      <linearGradient id="ruby" x2=".3" y2="1">
+        <stop stop-color="#ffeba0"/>
+        <stop offset=".3" stop-color="#ff9261"/>
+        <stop offset=".65" stop-color="#ff3446"/>
+        <stop offset="1" stop-color="#8e113d"/>
+      </linearGradient>
+      <radialGradient id="shine">
+        <stop stop-color="#fff" stop-opacity=".95"/>
+        <stop offset=".28" stop-color="#fff7d7" stop-opacity=".44"/>
+        <stop offset="1" stop-color="#fff4be" stop-opacity="0"/>
+      </radialGradient>
+      <path id="spark" d="M0-10Q.8-1 8 0 .8 1 0 10-.8 1-8 0-.8-1 0-10Z"/>
+    </defs>
+
+    <!-- 01 · 太初棱镜 -->
+    <symbol id="origin" viewBox="0 0 240 240">
+      <g fill="none" stroke="url(#gold)">
+        <circle cx="120" cy="120" r="82" stroke-dasharray="108 21" stroke-dashoffset="-10.5" stroke-width="2.5"/>
+        <circle cx="120" cy="120" r="74" stroke-width=".9"/>
+        <path d="M34 97A89 89 0 0 1 91 36 M149 36A89 89 0 0 1 206 97 M206 143A89 89 0 0 1 149 204 M91 204A89 89 0 0 1 34 143" stroke-width=".8"/>
+      </g>
+      <g fill="url(#gold)">
+        <path d="M120 2 195 120 120 238 45 120Z"/>
+        <path id="flare" d="M22 120 40 114 52 120 40 126ZM50 52 61 56 66 68 54 63ZM56 180 59 186 56 192 53 186Z"/>
+        <use href="#flare" transform="rotate(180 120 120)"/>
+      </g>
+      <path fill="#fffde1" d="M45 120 120 2 116 22ZM120 238 195 120 126 221Z"/>
+      <path fill="#814422" d="M120 2 195 120 183 120 120 13ZM120 238 45 120H58Z"/>
+      <path fill="#111737" d="M120 14 188 120 120 226 52 120Z"/>
+      <path fill="url(#ruby)" d="M120 24 58 120 119 109Z"/>
+      <path fill="#a80b33" d="M118 28 98 85 119 109Z"/>
+      <path fill="#ff6648" d="M118 28 80 86 98 85Z"/>
+      <path fill="#ffba6d" d="M80 86 118 28 93 78Z"/>
+      <path fill="#ff214a" d="M98 85 106 114 58 120Z"/>
+      <path fill="#ffabab" d="M58 120 80 86 98 85Z"/>
+      <path fill="url(#azure)" d="M120 24 182 120 121 109Z"/>
+      <path fill="#2041c6" d="M121 109 122 29 143 85Z"/>
+      <path fill="#36ddff" d="M122 29 162 90 143 85Z"/>
+      <path fill="#78faff" d="M121 109 143 85 162 90Z"/>
+      <path fill="#4935e2" d="M143 85 182 120 162 90Z"/>
+      <path fill="#2451bf" d="M132 115 143 85 182 120Z"/>
+      <path fill="url(#jade)" d="M58 120 120 216 182 120 120 131Z"/>
+      <path fill="#047373" d="M58 120 95 132 82 157Z"/>
+      <path fill="#00bf85" d="M82 157 95 132 120 216Z"/>
+      <path fill="#97ffba" d="M95 132 120 146V216Z"/>
+      <path fill="#0ec49e" d="M120 216V146L146 132Z"/>
+      <path fill="#056a91" d="M120 216 146 132 157 159Z"/>
+      <path fill="#0da2b7" d="M146 132 182 120 157 159Z"/>
+      <path fill="#b7ffff" d="M146 132 182 120 155 140Z"/>
+      <path fill="none" stroke="#fffade" stroke-width="1.3" d="M58 120 120 24 182 120 120 216Z" opacity=".85"/>
+      <path fill="url(#gold)" d="m120 28 11 76 52 16-52 16-11 70-12-70-52-16 52-16Z"/>
+      <path fill="#fff9d1" d="M3 120 99 111 120 120 99 129Z"/>
+      <path fill="#ffc459" d="M237 120 141 111 120 120 141 129Z"/>
+      <circle cx="120" cy="120" r="46" fill="url(#shine)"/>
+      <path fill="white" d="M120 49 126 105 143 94 133 111 228 120 133 126 143 144 125 134 120 186 114 134 97 144 107 126 12 120 107 113 97 95 114 105Z"/>
+      <g fill="#fff2b2">
+        <use href="#spark" transform="translate(181 65) scale(1.5)"/>
+        <use href="#spark" transform="translate(45 153)"/>
+        <use href="#spark" transform="translate(83 31) scale(.5)"/>
+        <use href="#spark" transform="translate(194 169) scale(.65)"/>
+      </g>
+    </symbol>
+
+    <!-- 02 · 九曜之翼 -->
+    <symbol id="wings" viewBox="0 0 240 240">
+      <defs>
+        <linearGradient id="porcelain" x2=".36" y2="1">
+          <stop stop-color="#ffffff"/>
+          <stop offset=".33" stop-color="#ffefc7"/>
+          <stop offset=".7" stop-color="#c4843b"/>
+          <stop offset="1" stop-color="#63310b"/>
+        </linearGradient>
+        <linearGradient id="ivory" x2=".23" y2="1">
+          <stop stop-color="#ffe5a1"/>
+          <stop offset=".5" stop-color="#fffcf0"/>
+          <stop offset="1" stop-color="#e9ab52"/>
+        </linearGradient>
+        <linearGradient id="ice" x2=".28" y2="1">
+          <stop stop-color="#fff6cc"/>
+          <stop offset=".3" stop-color="#2ecaff"/>
+          <stop offset=".6" stop-color="#0955df"/>
+          <stop offset="1" stop-color="#151c67"/>
+        </linearGradient>
+      </defs>
+      <g id="wing">
+        <path d="M113 100 81 50 85 83 96 109ZM80 69 63 55 85 95Z" fill="url(#gold)"/>
+        <path d="M113 127C90 66 41 90 2 42 13 108 49 82 89 118 57 97 27 111 9 88 28 140 63 106 97 146 67 123 48 142 27 125 50 161 80 136 103 170 85 152 69 162 51 151 71 180 98 164 116 205Z" fill="url(#porcelain)"/>
+        <path d="M2 42C41 90 90 66 113 127 85 92 30 93 2 42Z" fill="url(#ivory)"/>
+        <path d="M2 42C55 90 82 60 106 114 66 66 40 98 2 42Z" fill="#fffbda"/>
+        <path d="M9 88C27 111 57 97 89 118L101 135C73 107 30 125 9 88Z" fill="url(#ivory)"/>
+        <path d="M9 88C27 111 57 97 89 118 56 105 29 118 9 88Z" fill="#fff9c7"/>
+        <path d="M27 125C48 142 67 123 97 146L100 155C74 135 38 151 27 125Z" fill="url(#ivory)"/>
+        <path d="M51 151C69 162 85 152 103 170L108 183C93 164 68 170 51 151Z" fill="url(#ivory)"/>
+        <path fill="url(#gold)" d="M58 85Q98 92 108 127L115 200C93 146 105 112 58 85Z"/>
+        <path fill="#fffcdf" d="M58 85Q98 92 108 127 90 96 58 85Z"/>
+        <path fill="url(#gold)" d="M89 42 94 34 99 42 94 50ZM64 176 74 179 80 189 69 185Z"/>
+      </g>
+      <use href="#wing" transform="translate(240) scale(-1 1)"/>
+      <path d="M120 5 132 25 120 45 108 25Z" fill="url(#gold)"/>
+      <path d="M120 5 108 25H120Z" fill="#fffce6"/>
+      <path d="M120 5 132 25H120Z" fill="#d89932"/>
+      <path d="M120 39 157 107 120 234 83 107Z" fill="url(#gold)"/>
+      <path d="M120 39 83 107 90 109ZM120 234 157 107 145 114Z" fill="#fffaca"/>
+      <path d="M120 49 89 107 120 217 151 107Z" fill="#15193b"/>
+      <path d="M120 57 146 107 120 205 94 107Z" fill="url(#ice)"/>
+      <path d="M120 57 94 107 120 92Z" fill="#a8faff"/>
+      <path d="M120 57 146 107 120 92Z" fill="#3badff"/>
+      <path d="M120 205 94 107 120 129Z" fill="url(#azure)"/>
+      <path d="M120 205 146 107 120 129Z" fill="#11298b"/>
+      <path d="M120 205 114 124 120 129 126 124Z" fill="#55edff"/>
+      <path d="M120 57 146 107 120 205 94 107Z" fill="none" stroke="#a4ffff"/>
+      <path d="M77 107 109 100 120 73 131 100 163 107 131 115 120 152 109 115Z" fill="url(#gilt)"/>
+      <circle fill="url(#shine)" cx="120" cy="107" r="26"/>
+      <path d="M77 107 114 103 120 73 126 103 163 107 125 111 120 140 115 111Z" fill="white"/>
+    </symbol>
+
+    <!-- 03 · 三色盟约 -->
+    <symbol id="accord" viewBox="0 0 240 240">
+      <defs>
+        <linearGradient id="card-red" x2=".3" y2="1">
+          <stop stop-color="#e6333c"/>
+          <stop offset=".65" stop-color="#690928"/>
+          <stop offset="1" stop-color="#2b0a28"/>
+        </linearGradient>
+        <linearGradient id="card-blue" x2=".6" y2="1">
+          <stop stop-color="#2685ff"/>
+          <stop offset=".6" stop-color="#152f8b"/>
+          <stop offset="1" stop-color="#121847"/>
+        </linearGradient>
+        <linearGradient id="card-green" x2=".3" y2="1">
+          <stop stop-color="#03a38a"/>
+          <stop offset=".36" stop-color="#044847"/>
+          <stop offset=".7" stop-color="#002730"/>
+          <stop offset="1" stop-color="#007361"/>
+        </linearGradient>
+        <path id="card-frame" d="M81 41H159L171 53V191L159 203H81L69 191V53Z"/>
+        <g id="card-lines" fill="none" stroke="url(#gold)">
+          <path d="M87 49Q85 57 77 60V184Q86 187 87 195H153Q155 187 163 184V60Q155 57 153 49Z" stroke-width="1.5"/>
+          <path d="M76 89 120 55 164 89M76 155 120 189 164 155" opacity=".7"/>
+          <path fill="url(#gold)" stroke="none" d="m86 63 4 7-4 7-4-7Zm68 0 4 7-4 7-4-7ZM86 167l4 7-4 7-4-7Zm68 0 4 7-4 7-4-7Z"/>
+        </g>
+      </defs>
+      <g transform="rotate(-28 120 177) translate(-14 7)">
+        <use href="#card-frame" fill="url(#card-red)" stroke="url(#gold)" stroke-width="5"/>
+        <use href="#card-lines"/>
+        <path fill="url(#ruby)" d="M74 122 119 76 155 120 118 164Z"/>
+        <path fill="#ff8948" d="M74 122 119 76 109 120Z"/>
+        <path fill="#a0001f" d="M74 122 119 164 109 120Z"/>
+        <use href="#spark" transform="translate(90 112) scale(2)" fill="#fff3b3"/>
+      </g>
+      <g transform="rotate(28 120 177) translate(14 7)">
+        <use href="#card-frame" fill="url(#card-blue)" stroke="url(#gold)" stroke-width="5"/>
+        <use href="#card-lines"/>
+        <path fill="url(#azure)" d="M166 122 121 76 85 120 122 164Z"/>
+        <path fill="#3369fb" d="M166 122 121 76 131 120Z"/>
+        <path fill="#50c7ff" d="M166 122 121 164 131 120Z"/>
+        <use href="#spark" transform="translate(150 112) scale(2)" fill="#fff3b3"/>
+      </g>
+      <use href="#card-frame" fill="#151521" stroke="#151521" stroke-width="12"/>
+      <use href="#card-frame" fill="url(#card-green)" stroke="url(#gold)" stroke-width="5"/>
+      <use href="#card-lines"/>
+      <path fill="url(#gold)" d="M120 8 128 21 120 34 112 21ZM98 23 102 29 98 35 94 29ZM142 23 146 29 142 35 138 29Z"/>
+      <path fill="#fffde1" d="M120 8V21H112Z"/>
+      <path fill="#024248" d="M120 52 162 122 120 192 78 122Z" stroke="url(#gold)" stroke-width="2"/>
+      <path fill="none" d="M120 60 146 122 120 184 94 122Z" stroke="#e5bc65" stroke-width="1.5"/>
+      <circle cx="120" cy="122" r="32" fill="none" stroke="url(#gold)" stroke-width="2"/>
+      <path d="M120 66 146 122 120 178 94 122Z" fill="url(#jade)"/>
+      <path fill="#00a992" d="M120 66 94 122 120 104Z"/>
+      <path fill="#aaffc6" d="M120 178V141L94 122Z"/>
+      <path fill="#008567" d="m120 178 26-56-26 19Z"/>
+      <path fill="url(#gold)" d="M120 65 130 112 166 122 130 132 120 179 110 132 74 122 110 112Z"/>
+      <circle fill="url(#shine)" cx="120" cy="122" r="26"/>
+      <path d="M120 72 126 116 162 122 126 128 120 172 114 128 78 122 114 116Z" fill="#ffffe6"/>
+      <path fill="url(#gilt)" d="M96 201 110 196 120 184 130 196 144 201 130 206 120 222 110 206Z"/>
+      <path fill="#084745" d="m120 193 7 8-7 11-7-11Z"/>
+      <use href="#spark" fill="#ffffde" transform="translate(69 79) scale(1.25)"/>
+      <use href="#spark" fill="#ffffde" transform="translate(171 165)"/>
+    </symbol>
+
+    <!-- 04 · 燎火王冠 -->
+    <symbol id="lion" viewBox="0 0 240 240">
+      <defs>
+        <linearGradient id="lion-gold" x2=".15" y2="1">
+          <stop stop-color="#fff2ab"/>
+          <stop offset=".34" stop-color="#ffca62"/>
+          <stop offset=".65" stop-color="#da742a"/>
+          <stop offset="1" stop-color="#913218"/>
+        </linearGradient>
+        <linearGradient id="lion-brass" x2=".3" y2="1">
+          <stop stop-color="#fffbd0"/>
+          <stop offset=".57" stop-color="#ffdc84"/>
+          <stop offset="1" stop-color="#ea8c32"/>
+        </linearGradient>
+        <linearGradient id="lion-fire" x2=".25" y2="1">
+          <stop stop-color="#ff922b"/>
+          <stop offset=".37" stop-color="#ee3923"/>
+          <stop offset=".73" stop-color="#aa1122"/>
+          <stop offset="1" stop-color="#52091b"/>
+        </linearGradient>
+        <linearGradient id="lion-ruby" x2=".25" y2="1">
+          <stop stop-color="#ff895a"/>
+          <stop offset=".43" stop-color="#ed2325"/>
+          <stop offset="1" stop-color="#78042b"/>
+        </linearGradient>
+        <g id="lion-half">
+          <path fill="#3c0b18" d="M120 40 85 72 53 62 15 41Q27 76 41 95L14 76Q21 112 47 134L22 126Q35 162 73 181L52 175Q71 199 99 207L120 231Z"/>
+          <path fill="url(#lion-fire)" d="M65 69 15 41Q32 90 64 114L14 76Q32 131 84 153L22 126Q46 166 92 183L52 175 120 227V127Z"/>
+          <path fill="url(#lion-brass)" d="M68 68 15 41 34 64 49 67 43 61ZM14 76 55 103 34 95 40 103 23 92ZM22 126 79 146 51 141 61 149 35 138Z"/>
+          <path fill="#ff692e" d="M15 41 34 64 57 79 43 73 60 96 36 79ZM14 76 48 112 37 105 45 118Q28 104 14 76ZM22 126Q52 153 76 161L58 157 71 167Q35 150 22 126Z"/>
+          <path fill="#780c1c" d="M51 85 63 121 89 150 62 142 89 166 96 168 120 219V110L67 67Z"/>
+          <path fill="#ffbc62" d="M15 41Q28 77 41 95L33 74ZM14 76Q21 112 47 134L30 113ZM22 126Q35 162 73 181L45 157Z"/>
+          <path fill="url(#lion-ruby)" d="M52 175Q81 183 102 180L120 225Q103 207 88 201L94 200Q71 192 52 175Z"/>
+          <path fill="#ff8733" d="M52 175 94 180 101 187 81 184 92 190Z"/>
+          <path fill="url(#lion-brass)" d="M52 175 89 179 95 183Z"/>
+          <path fill="#580d20" d="M78 194 104 200 110 206Z"/>
+          <path fill="url(#lion-gold)" d="M71 87Q44 75 41 41Q66 38 85 61Z"/>
+          <path fill="#5f1020" d="M64 77Q52 65 49 48Q64 49 76 63Z"/>
+          <path fill="#ff6428" d="M47 47Q57 54 68 73L66 60Z"/>
+          <path fill="#280d1b" d="M120 66 81 60 55 86 67 107 55 98Q64 132 82 141L72 144 86 167 81 166 101 187 120 209Z"/>
+          <path fill="url(#lion-fire)" d="M62 72 56 94 77 130 57 110Q68 147 94 154L71 151 101 183 91 181 120 223 110 181 105 142Z"/>
+          <path fill="#ff7c29" d="M60 80Q44 100 44 119L54 107 66 122 59 100Z M64 118Q66 144 89 153L75 151 95 172Z"/>
+          <path fill="#260d17" d="M120 69 68 84 75 116 89 149 86 167 102 181 120 196Z"/>
+          <path fill="url(#lion-gold)" d="M120 82 83 56 69 77 57 75 75 94 98 101 107 110 99 126 120 119Z"/>
+          <path fill="url(#lion-brass)" d="M57 75Q86 82 107 105L77 90Z"/>
+          <path fill="#7e341c" d="M74 69 87 72 114 102 94 85Z"/>
+          <path fill="#fda226" d="M75 93 98 103 103 109Q82 108 75 93Z"/>
+          <path fill="#fffddc" d="M78 95 98 103 104 109Q87 109 78 95Z"/>
+          <path fill="url(#lion-gold)" d="M74 98Q81 113 101 115L94 133 83 141 66 111 78 118Z"/>
+          <path fill="url(#lion-brass)" d="M66 111 88 124 83 141Z"/>
+          <path fill="#85301c" d="M83 141 88 124 101 115 94 134Z"/>
+          <path fill="url(#lion-brass)" d="M120 93 113 102 111 117 96 135 120 140Z"/>
+          <path fill="#c5732b" d="M113 102 94 134 111 117Z"/>
+          <path fill="url(#lion-brass)" d="M120 151 105 137 97 138Q84 146 91 160L87 159Q101 169 117 156Z"/>
+          <path fill="#b65622" d="M87 159 105 161 118 155Q101 170 87 159Z"/>
+          <path fill="#8a321a" d="M95 146 107 151 100 146ZM99 152 110 154 104 151Z"/>
+          <path fill="url(#lion-gold)" d="M120 162 110 168 95 166 108 180 106 175 120 191Z"/>
+          <path fill="#ffc353" d="M95 166 113 173 120 191 106 175 108 180Z"/>
+          <path fill="url(#lion-gold)" d="M120 92 78 69 64 23 102 49Z"/>
+          <path fill="#7b271e" d="M120 87 81 66 67 29 92 57Z"/>
+          <path fill="#ffdd7f" d="M64 23 102 49 108 70 88 56Z"/>
+          <path fill="#fffaac" d="M64 23 93 49 107 56 102 49Z"/>
+          <path fill="#fff3ac" d="M75 56 120 83 120 88 78 64Z"/>
+          <path fill="url(#lion-gold)" d="M94 178 109 194 106 188 120 198V221Z"/>
+          <path fill="url(#lion-brass)" d="M94 178 111 196 120 221Z"/>
+          <path fill="#ffd676" d="M60 80 56 101 49 108Z M69 136 77 144 88 153 74 146Z"/>
+          <path fill="#fff9c3" d="M57 75 78 82 87 89Z M66 111 82 121 78 124Z"/>
+        </g>
+      </defs>
+      <path fill="#6c1521" d="M114 78H126V218L120 230 114 218Z"/>
+      <use href="#lion-half"/>
+      <use href="#lion-half" transform="translate(240) scale(-1 1)"/>
+      <path fill="#ffe296" d="M120 96 125 119 120 125 115 119Z"/>
+      <path fill="#2e0d1a" d="M101 135 109 131H131L139 135 120 153Z"/>
+      <path fill="#773225" d="M105 136 135 136 120 144Z"/>
+      <path fill="#ffc865" d="M107 134 120 131 133 134Z"/>
+      <path fill="#66201b" d="M120 8 149 52 120 96 91 52Z"/>
+      <path fill="url(#lion-brass)" d="M120 8 147 52 120 90 93 52Z"/>
+      <path fill="url(#lion-gold)" d="M120 8 147 52 120 78 139 52ZM93 52 120 78V90Z"/>
+      <path fill="#6e1120" d="M120 25 139 53 120 78 101 53Z"/>
+      <path fill="url(#lion-ruby)" d="M120 31 136 53 120 74 104 53Z"/>
+      <path fill="#ffbb57" d="M120 31 104 53 120 46Z"/>
+      <path fill="#ff3a1e" d="M120 74 136 53 120 61Z"/>
+      <path fill="#fffbc4" d="M120 39 123 50 131 53 123 55 120 66 117 55 109 53 117 50Z"/>
+    </symbol>
+
+    <!-- 05 · 折光之印 -->
+    <symbol id="pf" viewBox="0 0 240 240">
+      <defs>
+        <linearGradient id="prism-silver" x2=".36" y2="1">
+          <stop stop-color="#fbf7ff"/>
+          <stop offset=".26" stop-color="#e8d9ff"/>
+          <stop offset=".55" stop-color="#888ced"/>
+          <stop offset=".8" stop-color="#cfd7ff"/>
+          <stop offset="1" stop-color="#8063ec"/>
+        </linearGradient>
+        <linearGradient id="prism-violet" x2=".7" y2="1">
+          <stop stop-color="#ffddff"/>
+          <stop offset=".35" stop-color="#c78dff"/>
+          <stop offset=".67" stop-color="#7359ff"/>
+          <stop offset="1" stop-color="#34278b"/>
+        </linearGradient>
+      </defs>
+      <g transform="translate(7 -6) skewX(-9)">
+        <path fill="url(#prism-violet)" d="M102 144H137V153H213L182 182H137V201L102 235Z"/>
+        <path fill="#eedfff" d="M102 144H115L102 235ZM137 153H213L168 166H145Z"/>
+        <path fill="#5433b4" d="M102 235 119 169 168 166 213 153 182 182H137V201Z"/>
+        <path fill="#8774ed" d="M137 182V201L102 235Z"/>
+        <path fill="url(#prism-silver)" fill-rule="evenodd" d="M6 23H147L178 52V64H145L132 52H74V181L36 220V54Z"/>
+        <path fill="#fff" d="M6 23H147L136 37H45L36 54Z"/>
+        <path fill="#a5aeff" d="M147 23 178 52 162 58 136 37Z"/>
+        <path fill="#9480e9" d="M6 23 52 43 36 54Z"/>
+        <path fill="#e9f7ff" d="M36 54 52 43 36 220Z"/>
+        <path fill="#6954c2" d="M52 43 132 52H74V181L36 220Z"/>
+        <path fill="#a9eaff" d="M36 220 52 110 74 181Z"/>
+        <path fill="#563da9" d="M74 138V121H133L154 106H176L141 138Z"/>
+        <path fill="#dcdfff" d="M74 109H127L130 106H155L133 123H74Z"/>
+        <path fill="#b2a2fa" d="M127 109 130 106H155L133 123Z"/>
+        <path fill="url(#prism-violet)" d="M102 103V95L127 70H240L209 100H138L134 103Z"/>
+        <path fill="#f7e0ff" d="M102 103V95L127 70H240L196 82H134Z"/>
+        <path fill="#6347cc" d="M116 103 196 82 240 70 209 100H138L134 103Z"/>
+      </g>
+      <use href="#spark" transform="translate(92 67) scale(1.32)" fill="#fff6cb"/>
+      <use href="#spark" transform="translate(209 110) scale(1.55)" fill="#ecd6ff"/>
+      <use href="#spark" transform="translate(195 126) scale(.72)" fill="#b09cff"/>
+    </symbol>
+
+    <!-- 06 · 谐光之城 -->
+    <symbol id="city" viewBox="0 0 240 240">
+      <defs>
+        <linearGradient id="reef" x2=".3" y2="1">
+          <stop stop-color="#9bffdc"/>
+          <stop offset=".45" stop-color="#26c6bd"/>
+          <stop offset="1" stop-color="#004759"/>
+        </linearGradient>
+        <linearGradient id="palace" x2="0" y2="1">
+          <stop stop-color="#fff3b2"/>
+          <stop offset=".5" stop-color="#ffe0a0"/>
+          <stop offset=".85" stop-color="#cd8b38"/>
+          <stop offset="1" stop-color="#f7ce70"/>
+        </linearGradient>
+      </defs>
+      <g id="citadel">
+        <path fill="url(#gold)" d="M98 27A97 97 0 0 0 77 210C-3 158 17 56 98 27Z"/>
+        <path fill="none" stroke="url(#gold)" d="M98 17A105 105 0 0 0 15 112M33 181Q57 217 95 223"/>
+        <path fill="url(#reef)" d="M40 116Q52 59 97 47L63 91V67L57 114Z"/>
+        <path fill="url(#gold)" d="M103 31 98 41 93 37ZM20 56 25 65 20 74 15 65Z"/>
+        <path fill="url(#palace)" d="M30 130 50 127V111L56 96 62 111V125L68 123V94L76 61 85 91V114L89 111V82L96 54 103 74V104L120 88V153Z"/>
+        <path fill="#835125" d="M56 96 62 111V125L56 127ZM76 61 85 91V116L76 121ZM96 54 103 74V105L96 109Z"/>
+        <path fill="#fff7cd" d="M76 61 68 94 76 91ZM96 54 89 82 96 79Z"/>
+        <path fill="url(#reef)" d="M120 92 59 132 120 138Z"/>
+        <path fill="url(#gold)" d="M97 111V92L108 74 120 20V113Z"/>
+        <path fill="#98561f" d="M120 47 110 93 120 86Z"/>
+        <path fill="#fffae6" d="M120 20 108 74 97 92 109 84Z"/>
+        <path fill="url(#gilt)" d="M120 83 69 131 85 127 120 103Z"/>
+        <path fill="#123d48" d="M120 99 80 133 120 146Z"/>
+        <path fill="url(#palace)" d="M120 98Q94 111 94 139H103Q104 116 120 106Z"/>
+        <path fill="#35b5ab" d="M120 112Q108 122 108 140L120 148Z"/>
+        <path fill="url(#gold)" d="M21 130 120 134V158L60 170 67 154 47 151Z"/>
+        <path fill="#904b20" d="M21 130 120 142 120 153 48 146Z"/>
+        <path fill="url(#reef)" d="M45 145 103 151 112 218 83 188 74 179 72 163Z"/>
+        <path fill="#005261" d="M54 149 81 153 83 188 72 163Z"/>
+        <path fill="#78efcc" d="M54 149 82 162 83 188 72 163Z"/>
+        <path fill="url(#gold)" d="M45 145 86 152 93 187 81 158ZM57 165 65 170 70 184Z"/>
+        <path fill="url(#gold)" d="M82 142 120 127V235Z"/>
+        <path fill="#153f47" d="M88 145 120 132V221Z"/>
+      </g>
+      <use href="#citadel" transform="translate(240) scale(-1 1)"/>
+      <path fill="url(#jade)" d="M120 134 143 151 120 212 97 151Z"/>
+      <path fill="#0a898c" d="M120 134V165L97 151ZM120 212V165L143 151Z"/>
+      <path fill="#b1ffe3" d="M120 134V165L143 151Z"/>
+      <path fill="#fffad2" d="m120 125 3 23 24 3-24 3-3 34-3-34-24-3 24-3Z"/>
+      <path fill="url(#gilt)" d="M120 3 126 21 145 26 126 30 120 49 114 30 95 26 114 21Z"/>
+      <use href="#spark" transform="translate(120 26) scale(2.3)" fill="#fffdef"/>
+      <use href="#spark" transform="translate(196 65) scale(1.7)" fill="#fffdef"/>
+      <use href="#spark" transform="translate(32 170) scale(1.2)" fill="#fffdef"/>
+    </symbol>
+
+    <!-- 中英文字标的笔画均为路径，导出的 SVG 无需安装字体。 -->
+    <symbol id="type" viewBox="0 0 456 148">
+      <defs>
+        <linearGradient id="letter" gradientUnits="userSpaceOnUse" x2="0" y2="100">
+          <stop stop-color="var(--top, #fffbe5)"/>
+          <stop offset=".5" stop-color="var(--mid, #ffedc7)"/>
+          <stop offset=".93" stop-color="var(--base, #dbad65)"/>
+          <stop offset="1" stop-color="var(--tip, #ffdd91)"/>
+        </linearGradient>
+      </defs>
+      <g fill="url(#letter)" transform="translate(8 1) scale(.99 1) skewX(-4)">
+        <g id="ling">
+          <path d="M2 23H32L38 15 46 28H6ZM17 3 33 6 29 11V94L17 101 18 12Z"/>
+          <path d="M17 28H26Q20 56-1 75 12 51 17 28ZM27 37Q37 39 39 49L34 56Q34 48 27 41Z"/>
+          <path d="M59 2 76 5 72 10V32H59ZM41 15H82L89 8 99 20H45ZM35 31H88L95 23 106 36H40Z"/>
+          <path d="M50 36 64 42Q53 53 38 57 45 48 50 36ZM72 39Q95 41 102 52L91 59Q84 48 72 39Z"/>
+          <path d="M55 49 70 53Q58 71 31 79 49 65 55 49ZM56 60H78L84 54 97 64 92 66Q74 94 28 99 63 86 78 65H55Z"/>
+          <path d="M52 65Q70 81 109 85L97 99Q67 91 49 66Z"/>
+        </g>
+        <g id="jing" transform="translate(115)">
+          <path d="M14 2 30 7Q19 31 0 38 12 22 14 2ZM15 19H29L34 13 40 24H15Z"/>
+          <path d="M8 36H26L33 29 40 41H12ZM0 54H28L34 47 41 59H4ZM15 40H27V77L40 70 14 98 9 87 15 83Z"/>
+          <path d="M59 2 76 6 73 15H64ZM40 13H84L91 6 101 18H43ZM48 18 62 22 64 34H55ZM78 17 92 22 76 35H70Z"/>
+          <path d="M36 32H87L95 24 105 37H39Z"/>
+          <path fill-rule="evenodd" d="M44 39 58 43H82L88 38 99 46 96 50V67L84 72V69H56V71L44 74ZM56 48V54H84V48ZM56 58V64H84V58Z"/>
+          <path d="M55 68H68Q65 96 29 100 51 88 55 68ZM73 68H85V85Q85 89 89 89H92L100 72 102 89 106 94Q100 99 90 99H84Q73 99 73 89Z"/>
+        </g>
+        <g id="qian" transform="translate(230)">
+          <path d="M17 2Q34 3 42 13L36 24H29Q27 12 17 2ZM66 0 83 7 62 25H55Z"/>
+          <path d="M-1 21H83L92 12 104 27H5Z"/>
+          <path fill-rule="evenodd" d="M9 31 23 35H39L45 29 58 38 53 43V87Q53 96 37 100L26 88H40V74H22V93L9 100ZM22 40V52H40V40ZM22 57V69H40V57Z"/>
+          <path d="M60 39 75 42 72 46V74L60 80ZM81 30 98 34 95 39V86Q95 97 78 100 75 93 61 87H81Z"/>
+        </g>
+        <g id="xian" transform="translate(343)">
+          <path d="M21 2 36 9 12 39 31 37 27 43 6 50 0 39 5 36ZM31 23 43 30 13 64 40 59 40 63 6 76 0 65 6 62Z"/>
+          <path d="M0 84 42 72Q29 85 5 97ZM36 31 80 23 86 14 100 25 40 36ZM34 51 85 41 92 32 105 43 38 56Z"/>
+          <path d="M51 4 68 7 65 13Q68 68 94 82L103 62 102 87 107 98Q99 102 87 94 56 76 51 4Z"/>
+          <path d="M74 1Q89 1 95 7L86 16ZM83 47 98 54Q76 83 25 95 64 77 83 47Z"/>
+        </g>
+      </g>
+      <g fill="var(--sub, #f4d096)">
+        <path d="M4 132 69 130 74 132 69 134ZM452 132 387 130 382 132 387 134Z"/>
+        <path d="m82 127 4 5-4 5-4-5Zm292 0 4 5-4 5-4-5Z"/>
+        <g transform="translate(96 121) scale(1.01)">
+          <path fill-rule="evenodd" d="M0 0H9C19 0 19 12 9 12H6V19L9 20H0L2 19V1ZM6 1V11H8C14 11 14 1 8 1Z"/>
+          <path id="roman-r" transform="translate(25)" fill-rule="evenodd" d="M0 0H9C19 0 18 9 12 11L17 18 20 20H14L8 11H6V19L9 20H0L2 19V1ZM6 1V10H8C14 10 14 1 8 1Z"/>
+          <path d="M53 0H62L59.5 1V19L62 20H53L55.5 19V1ZM84 0V5L82 2C76-1 72 5 79 8 92 14 83 24 72 19V14L74 18C80 21 85 15 78 12 66 7 73-2 84 0Z"/>
+          <path d="M94 20 96 19 98 1 96 0H102L109 15 116 0H121L119 1 121 19 123 20H114L117 19 115.5 5 108 21 100 5 98.5 19 101 20Z"/>
+          <path d="M131 0H146V5L144 1H137V9H143L145 7V13L143 10H137V19L140 20H131L133 19V1Z"/>
+          <use href="#roman-r" x="130"/>
+          <path fill-rule="evenodd" d="M193-.5C208-.5 208 20.5 193 20.5S178-.5 193-.5ZM192.5 1C184 1 185 19 193.5 19S201 1 192.5 1Z"/>
+          <path d="M212 0H218L232 14V1L229 0H236L234 1V21L217 5V19L220 20H212L215 19V2ZM243 0H262V5L260 1.5H254.5V19L257 20H248L250.5 19V1.5H245L243 5Z"/>
+        </g>
+      </g>
+    </symbol>
+
+    <!-- 界面图标 -->
+    <symbol id="brand" viewBox="0 0 60 64" stroke="currentColor" stroke-width="1.5" fill="none">
+      <circle cx="30" cy="32" r="21"/>
+      <path d="M30 2 48 31 30 62 12 31ZM30 11 42 31 30 53 18 31ZM30 11V53M18 31 30 25 42 31 30 38Z"/>
+      <path fill="currentColor" d="M30 19 32 29 57 31 32 33 30 44 28 33 3 31 28 29Z"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24">
+      <path d="M12 21C10 19 2 14 2 8.4a5.5 5.5 0 0 1 10-3.1 5.5 5.5 0 0 1 10 3.1C22 14 14 19 12 21Z"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.5"/><path d="M12 1.5V4m0 16v2.5m-10.5-10.5H4m16 0h2.5M4.5 4.5l1.8 1.8m11.4 11.4 1.8 1.8M4.5 19.5l1.8-1.8M17.7 6.3l1.8-1.8"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 3H21V15H3ZM4 20H20"/></symbol>
+    <symbol id="i-icon" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12ZM12 2 16 12 12 22 8 12Z"/></symbol>
+    <symbol id="i-sizes" viewBox="0 0 24 24"><rect x="2" y="3" width="13" height="13" rx="2"/><rect x="11" y="12" width="11" height="9" rx="1.5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3V16M6 10 12 16 18 10M3 16V21H21V16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M9 5 16 12 9 19"/></symbol>
+    <pattern id="specks" width="316" height="212" patternUnits="userSpaceOnUse">
+      <g fill="#fff0bb">
+        <circle cx="70" cy="41" r=".9"/><circle cx="181" cy="176" r=".7"/><circle cx="226" cy="119" r="1"/>
+        <circle cx="44" cy="181" r=".65"/><circle cx="130" cy="129" r="1"/><circle cx="251" cy="62" r=".75"/>
+        <use href="#spark" transform="translate(276 90) scale(.26)"/>
+        <use href="#spark" transform="translate(53 149) scale(.21)"/>
+      </g>
+      <path fill="none" stroke="#d8e6ff" stroke-linecap="round" opacity=".65" stroke-width="1.5"
+        d="M6 41h.1M33 59h.1M75 177h.1M51 162h.1M204 17h.1M212 53h.1M284 124h.1M253 178h.1M300 34h.1M127 38h.1M163 44h.1M210 208h.1M9 191h.1M231 32h.1M89 62h.1M55 97h.1M183 187h.1M110 159h.1M240 167h.1M61 197h.1M303 103h.1M167 73h.1M137 12h.1M197 44h.1M139 210h.1"/>
+    </pattern>
+  </svg>
+
+  <header>
+    <div class="wrap row">
+      <div class="brand">
+        <svg class="brand-mark" aria-hidden="true"><use href="#brand"/></svg>
+        <div class="brand-name">棱镜前线<small lang="en">PRISMFRONT</small></div>
+      </div>
+      <div class="tools">
+        <button class="btn" id="shortlist" aria-pressed="false">
+          <svg class="icon heart-icon" aria-hidden="true"><use href="#i-heart"/></svg>
+          我的收藏 <span id="count" aria-live="polite">0</span>
+        </button>
+        <button class="btn tool" id="theme" title="切换为浅色" aria-label="切换为浅色">
+          <svg class="icon sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="row heading">
+      <h1>标志设计提案<span class="rule"></span><small lang="en">LOGO CONCEPTS</small></h1>
+      <div id="modes" class="modes" role="group" aria-label="预览方式">
+        <button class="btn" data-mode="full" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg>图文组合</button>
+        <button class="btn" data-mode="icon" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-icon"/></svg>独立图标</button>
+        <button class="btn" data-mode="sizes" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sizes"/></svg>小尺寸</button>
+      </div>
+    </div>
+    <section id="gallery" aria-label="六款标志"></section>
+    <div id="empty" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>
+      <p>还没有收藏。点击方案旁的爱心，就能在这里对比。</p>
+      <button class="btn" id="back">查看全部方案</button>
+    </div>
+    <noscript>请启用 JavaScript 来查看和选择标志。</noscript>
+  </main>
+
+  <dialog id="preview" aria-labelledby="name" aria-describedby="about">
+    <div class="stage">
+      <button class="btn tool float" id="close" aria-label="关闭" autofocus><svg class="icon"><use href="#i-close"/></svg></button>
+      <button class="btn tool float" id="prev" aria-label="上一款"><svg class="icon"><use href="#i-arrow" transform="rotate(180 10 10)"/></svg></button>
+      <div id="large"></div>
+      <button class="btn tool float" id="next" aria-label="下一款"><svg class="icon"><use href="#i-arrow"/></svg></button>
+    </div>
+    <div class="notes">
+      <div class="details"><span class="index" id="number"></span><h2 id="name" aria-live="polite"></h2></div>
+      <p id="about"></p>
+      <div class="controls">
+        <div class="modes" id="formats" role="group" aria-label="下载样式">
+          <button class="btn" data-mode="full">图文组合</button>
+          <button class="btn" data-mode="icon">独立图标</button>
+        </div>
+        <div class="tools">
+          <button class="btn heart" id="favorite"><svg class="icon heart-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>收藏</span></button>
+          <button class="btn save" id="save"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>下载 SVG</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <script>
+    const concepts = [
+      {
+        id: 'origin', name: '太初棱镜', hue: '49 90 149',
+        about: '金环围住太初棱镜。中心的白星穿过晶面，折出红、绿、蓝三道原辉。'
+      },
+      {
+        id: 'wings', name: '九曜之翼', hue: '64 97 150',
+        about: '左右各四片金羽，连同正中的蓝色光晶，恰好排成一条九格战线。'
+      },
+      {
+        id: 'accord', name: '三色盟约', hue: '14 108 100',
+        about: '三张牌呈扇形展开，分别代表焚曜、荫曜和澈曜。三位承光者由此结盟。'
+      },
+      {
+        id: 'lion', name: '燎火王冠', hue: '151 52 28',
+        about: '燎火汗王的鬃毛化成层层火焰，冠心的红晶里藏着一颗白星。'
+      },
+      {
+        id: 'pf', name: '折光之印', hue: '97 62 162',
+        about: '取 Prism 和 front 的首字母。紫晶的横笔穿过银色的 P，折出一个 F。'
+      },
+      {
+        id: 'city', name: '谐光之城', hue: '19 115 121',
+        about: '让谐光城的金色尖塔与倒悬的翠晶互为倒影，外圈断开的金环纪念坠辉之夜。'
+      }
+    ];
+    const $ = selector => document.querySelector(selector);
+    const dialog = $('#preview');
+    const saved = new Set();
+    const key = 'prismfront.logo.favorites';
+    try {
+      const ids = JSON.parse(localStorage.getItem(key) || '[]');
+      for (const {id} of concepts) if (ids.includes(id)) saved.add(id);
+    } catch { /* 禁用本地存储时仍可在当前页收藏。 */ }
+
+    let mode = 'full';
+    let format = 'full';
+    let filtered = false;
+    let current;
+    const number = item => String(concepts.indexOf(item) + 1).padStart(2, '0');
+
+    function art({id}, layout) {
+      const full = layout === 'full';
+      return `<svg class="art${full ? '' : ' solo'}" viewBox="${full ? '0 0 320 342' : '0 0 240 240'}" aria-hidden="true">
+        <use href="#${id}" x="${full ? 40 : 0}" width="240" height="240"/>
+        ${full ? '<use href="#type" x="20" y="250" width="280" height="91"/>' : ''}
+      </svg>`;
+    }
+
+    function samples({id}) {
+      return '<span class="sizes">' + [64, 48, 32, 16].map(px =>
+        `<span><svg width="${px}" height="${px}" aria-hidden="true"><use href="#${id}"/></svg>${px} px</span>`
+      ).join('') + '</span>';
+    }
+
+    function dust(item) {
+      const offset = concepts.indexOf(item) * 53;
+      return `<svg class="dust" aria-hidden="true" opacity=".4">
+        <rect width="150%" height="100%" fill="url(#specks)" transform="translate(-${offset % 161})"/>
+      </svg>`;
+    }
+
+    function press(button, active) {
+      button.setAttribute('aria-pressed', active);
+    }
+
+    function setModes(group, selected) {
+      for (const button of group.children) press(button, button.dataset.mode === selected);
+    }
+
+    for (const item of concepts) {
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.style.setProperty('--hue', item.hue);
+      card.innerHTML = `
+        <button class="open" aria-label="查看 ${number(item)} ${item.name}" aria-haspopup="dialog">
+          <span class="stage">
+            ${dust(item)}<span class="drawing"></span>
+            <svg class="icon expand" aria-hidden="true"><use href="#i-expand"/></svg>
+          </span>
+          <span class="caption"><span class="index">${number(item)}</span>${item.name}</span>
+        </button>
+        <button class="btn tool heart" aria-label="收藏${item.name}" title="收藏${item.name}">
+          <svg class="icon heart-icon"><use href="#i-heart"/></svg>
+        </button>`;
+      card.querySelector('.open').onclick = () => {
+        format = mode === 'full' ? 'full' : 'icon';
+        show(item);
+        dialog.showModal();
+      };
+      card.querySelector('.heart').onclick = () => toggle(item);
+      $('#gallery').append(card);
+      item.card = card;
+    }
+
+    function gallery(layout) {
+      mode = layout;
+      setModes($('#modes'), mode);
+      for (const item of concepts) {
+        item.card.querySelector('.drawing').innerHTML = mode === 'sizes' ? samples(item) : art(item, mode);
+      }
+    }
+
+    function updateFavorites() {
+      press($('#shortlist'), filtered);
+      $('#count').textContent = saved.size;
+      $('#empty').hidden = !(filtered && !saved.size);
+      for (const {id, card, name} of concepts) {
+        const liked = saved.has(id);
+        const button = card.querySelector('.heart');
+        press(button, liked);
+        button.title = (liked ? '取消收藏' : '收藏') + name;
+        card.hidden = filtered && !liked;
+      }
+    }
+
+    function toggle(item) {
+      if (saved.has(item.id)) saved.delete(item.id);
+      else saved.add(item.id);
+      try { localStorage.setItem(key, JSON.stringify([...saved])); } catch {}
+      updateFavorites();
+    }
+
+    function show(item) {
+      current = item;
+      dialog.style.setProperty('--hue', item.hue);
+      $('#large').innerHTML = dust(item) + art(item, format);
+      $('#number').textContent = number(item);
+      $('#name').textContent = item.name;
+      $('#about').textContent = item.about;
+      setModes($('#formats'), format);
+      const liked = saved.has(item.id);
+      press($('#favorite'), liked);
+      $('#favorite span').textContent = liked ? '已收藏' : '收藏';
+      $('#prev').hidden = $('#next').hidden = filtered && saved.size < 2;
+    }
+
+    function step(direction) {
+      const list = concepts.filter(item => !item.card.hidden);
+      if (list.length) show(list[(list.indexOf(current) + direction + list.length) % list.length]);
+    }
+
+    $('#modes').onclick = event => {
+      const button = event.target.closest('button');
+      if (button) gallery(button.dataset.mode);
+    };
+    $('#formats').onclick = event => {
+      const button = event.target.closest('button');
+      if (button) { format = button.dataset.mode; show(current); }
+    };
+    $('#theme').onclick = () => {
+      const light = document.documentElement.classList.toggle('light');
+      $('#theme').title = $('#theme').ariaLabel = light ? '切换为深色' : '切换为浅色';
+    };
+    $('#shortlist').onclick = $('#back').onclick = () => {
+      filtered = !filtered;
+      updateFavorites();
+    };
+    $('#favorite').onclick = () => {
+      const previous = current;
+      if (filtered) step(1);
+      toggle(previous);
+      if (filtered && !saved.size) dialog.close();
+      else show(current);
+    };
+    $('#prev').onclick = () => step(-1);
+    $('#next').onclick = () => step(1);
+    $('#close').onclick = () => dialog.close();
+    dialog.onkeydown = event => {
+      if (event.key === 'ArrowLeft') step(-1);
+      if (event.key === 'ArrowRight') step(1);
+    };
+    dialog.onclick = event => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    };
+
+    // 仅嵌入选定方案和它使用的矢量资源，下载文件不带预览背景。
+    $('#save').onclick = () => {
+      const svg = $('#large .art').cloneNode(true);
+      svg.removeAttribute('class');
+      svg.removeAttribute('aria-hidden');
+      svg.setAttribute('width', svg.viewBox.baseVal.width * 3);
+      svg.setAttribute('height', svg.viewBox.baseVal.height * 3);
+      svg.prepend($('#materials').cloneNode(true), $('#' + current.id).cloneNode(true));
+      if (format === 'full') {
+        const wordmark = $('#type').cloneNode(true);
+        const colors = getComputedStyle(document.documentElement);
+        for (const part of wordmark.querySelectorAll('[fill^="var"], [stop-color^="var"]')) {
+          const attr = part.hasAttribute('fill') ? 'fill' : 'stop-color';
+          const [, token, fallback] = part.getAttribute(attr).match(/var\((--\w+), (.+)\)/);
+          part.setAttribute(attr, colors.getPropertyValue(token).trim() || fallback);
+        }
+        svg.prepend(wordmark);
+      }
+      const data = new XMLSerializer().serializeToString(svg);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([data], {type: 'image/svg+xml'}));
+      link.download = `Prismfront-${number(current)}-${current.id}-${format}.svg`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    };
+    gallery(mode);
+    updateFavorites();
+  </script>
+</body>
+</html>
