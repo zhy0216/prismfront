@@ -180,10 +180,10 @@ nav { justify-content: center; padding-bottom: 16px; gap: 18px }
 #position { text-align: center; min-width: 70px; font: 13px var(--mono); color: var(--subtle) }
 
 #editor { border-left: 1px solid var(--line) }
-#tabs { border-bottom: 1px solid var(--line); display: flex; padding: 0 var(--padding); gap: 26px }
+#tabs { border-bottom: 1px solid var(--line); display: flex; padding: 0 var(--padding); justify-content: space-between; gap: 6px; scroll-margin-top: var(--head) }
 #tabs button { height: 58px; font-weight: 550; margin-bottom: -1px; border-bottom: 2px solid transparent; padding: 0 3px; color: var(--muted) }
 #tabs button[aria-pressed=true] { color: var(--gold); border-color: var(--gold) }
-#properties, #script { padding: 0 var(--padding) 28px; overflow-y: auto; min-height: 0 }
+#properties, #skills, #script { padding: 0 var(--padding) 28px; overflow-y: auto; min-height: 0 }
 #properties > * + * { margin-top: 15px }
 h3 { font-size: 14px; letter-spacing: .03em; font-weight: 600; display: flex; align-items: center; justify-content: space-between }
 #properties h3, #script h3 { margin: 24px 0 15px }
@@ -211,12 +211,50 @@ h3 span { font: 12px var(--mono); color: var(--muted) }
 .toggle input:checked { background: var(--gold); border-color: var(--gold) }
 .toggle input:checked::before { transform: translateX(13px); background: #342915 }
 textarea { padding: 10px 12px; height: auto; resize: vertical; line-height: 1.7 }
-#properties .hint, #script p { margin: 8px 0 12px; color: var(--muted); font-size: 12px; line-height: 1.7 }
-.effects { display: grid; gap: 16px }
-.effects .field { display: grid; grid-template-columns: 1fr 112px; gap: 3px 10px; align-items: center }
-.effects .caption-label { margin: 0 }
-.effects code { font: 11px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere }
-.effects .stepper { grid-column: 2; grid-row: 1 / 3 }
+#editor .hint, #script p { margin: 8px 0 12px; color: var(--muted); font-size: 12px; line-height: 1.7 }
+.skill-link, .skill {
+  width: 100%; border: 1px solid var(--edge); border-radius: 9px; background: #1a2029;
+}
+.skill-link { padding: 14px; text-align: left; color: var(--gold) }
+.skill-link:hover, .skill:has(summary:hover) { border-color: #6b614d }
+.skill-link span, .skill-sub { font-size: 13px; color: var(--muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.skill-link span { margin-left: auto }
+#skills { scroll-padding: 18px }
+#skills h3 { margin: 20px 0 10px; min-height: 32px }
+#skills .add { font-size: 13px; font-weight: 500; color: var(--gold); gap: 4px }
+#skills .add:hover { color: #ffe3ae }
+#skills .action.add { background: #302b24; border-color: #6e5b3f; height: 32px; padding: 0 10px }
+#skills .action.add:hover { background: #463922 }
+#skills .add svg { width: 16px; height: 16px }
+.no-skills { text-align: center; border: 1px dashed var(--edge); padding: 30px; color: var(--muted); border-radius: 9px }
+.skill { margin-top: 14px }
+.skill summary { display: flex; align-items: center; gap: 9px; padding: 10px 10px 10px 14px; cursor: pointer; list-style: none }
+.skill summary::-webkit-details-marker { display: none }
+.skill summary > svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; color: var(--gold); flex: none }
+.skill[open] summary > svg { transform: rotate(90deg) }
+.skill summary b { white-space: nowrap; color: var(--gold); font-weight: 600 }
+.skill summary .trash { margin-left: auto }
+.trash { color: var(--muted); width: 29px; height: 29px; border-radius: 5px; flex: none }
+.trash svg { width: 16px; height: 16px }
+.trash:hover:not(:disabled), .danger { color: #ffaaa0; background: #4b2a2b; border-color: #7e4142 }
+.skill-body { padding: 15px; border-top: 1px solid var(--line) }
+.skill-body, .effect, .branch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px }
+.skill .row { gap: 10px }
+.skill .caption-label { font-size: 12px; margin-bottom: 5px }
+.skill input:not([type=checkbox]), .skill .stepper, .skill select { height: 35px }
+.skill input:not([type=checkbox]):not([type=number]), .skill select { padding-left: 8px; font-size: 13px }
+.skill .stepper input[type=number] { height: 100% }
+.skill select:disabled { color: var(--subtle); cursor: default }
+.skill h4, .effect-bar { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px }
+.skill h4 { justify-content: space-between; border-top: 1px solid var(--edge); padding-top: 11px }
+.effect { border-left: 2px solid #657789; padding: 0 0 3px 12px; gap: 10px }
+.effect + .effect { margin-top: 5px }
+.effect .effect { border-color: #947c54; padding-left: 10px }
+.effect-bar > span { color: var(--muted); font: 12px var(--mono) }
+.effect-bar select { height: 32px; background-color: #232c38; font-weight: 550 }
+#picker .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 20px 0 }
+#picker .choices button { padding: 0 6px; height: 43px; color: var(--text); background: #222933 }
+#picker .choices button:hover { color: var(--gold); border-color: #978058; background: #302b24 }
 #code, pre { font: 13px/1.7 var(--mono); tab-size: 2; color: #c9daef; white-space: pre-wrap; overflow-wrap: anywhere }
 #code { min-height: 260px; height: 54dvh; padding: 14px }
 #format { color: var(--gold); font-size: 13px; font-weight: 500 }
@@ -258,9 +296,9 @@ dialog form { display: flex; gap: 8px; justify-content: end }
   #card { width: 251px }
   #canvas { gap: 10px }
   #editor { border: 0; border-top: 1px solid var(--line) }
-  #tabs { justify-content: center; gap: 44px }
-  #tabs button { height: 48px }
-  #properties, #script { padding-bottom: 36px }
+  #tabs { justify-content: space-evenly }
+  #tabs button { height: 48px; gap: 5px; font-size: 13px }
+  #properties, #skills, #script { padding-bottom: 36px }
 }
 @media (max-width: 440px) {
   header .action svg, #status::before { display: none }
@@ -273,6 +311,7 @@ dialog form { display: flex; gap: 8px; justify-content: end }
   .stage-bar button { font-size: 12px }
 }
 @media (max-width: 365px) {
+  #tabs button svg { display: none }
   #status { font-size: 0 }
   #status::before { display: block }
   :root { --padding: 12px }

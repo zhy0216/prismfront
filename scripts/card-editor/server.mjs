@@ -9,6 +9,8 @@ const root = resolve(import.meta.dirname, '../..');
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
+  ['/skill-editor.js', ['skill-editor.js', 'text/javascript; charset=utf-8']],
+  ['/skills.mjs', ['skills.mjs', 'text/javascript; charset=utf-8']],
   ['/editor.css', ['editor.css', 'text/css; charset=utf-8']],
   ['/assets/prism.svg', ['../../assets/prism.svg', 'image/svg+xml']],
   ['/assets/fonts/Serif-Bold.otf', ['../../assets/fonts/Serif-Bold.otf', 'font/otf']],

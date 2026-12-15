@@ -190,7 +190,7 @@ public partial class Front
         }
         if (MyPrompt || Choosing)
         {
-            string name = _skillPrompt != null ? _library.Heroes[Face((int)_skillPrompt["source"]!).Id].Active.Name :
+            string name = _skillPrompt != null ? _library.Heroes[Face((int)_skillPrompt["source"]!).Id].Active?.Name ?? "主动技能" :
                 MyPrompt ? Face((int)Prompt!["source"]!).Name : _selected > 0 ? Face(_selected).Name : "";
             if ((string?)Prompt?["kind"] == "choose_one")
             {

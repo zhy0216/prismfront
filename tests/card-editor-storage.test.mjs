@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { loadCards, saveCard } from '../scripts/card-editor/storage.mjs';
+import { addSkill, removeSkill, skillList } from '../scripts/card-editor/skills.mjs';
 
 const prepare = 'source scripts/prepare-godot.sh >/dev/null; printf "%s" "$godot_bin"';
 process.env.GODOT_BIN = execFileSync('bash', ['-ec', prepare], {
@@ -82,4 +83,43 @@ test('校验期间外部文件有改动时拒绝覆盖', async t => {
   await assert.rejects(pending, { statusCode: 409 });
   assert.equal(readFileSync(path, 'utf8'), external);
   assert.deepEqual(loadCards(options).bundle, loadCards().bundle);
+});
+
+test('英雄可单独删除主动、清空技能，再添加新的主动和被动并保存', async t => {
+  const options = copyData(t);
+  let current = loadCards(options);
+  const id = 'PF1_HERO_RED';
+  const card = structuredClone(current.bundle.cards[id]);
+  const passive = current.bundle.cards[id].script.passive;
+  async function save() {
+    const input = { card, description: current.descriptions[id], revision: current.revision };
+    current = await saveCard(id, input, options);
+    const saved = loadCards(options).bundle.cards[id];
+    assert.deepEqual(saved.script, card.script);
+    return saved.script;
+  }
+  removeSkill(card.script, skillList(card).find(s => s.key === 'active'));
+  assert.deepEqual(await save(), { passive });
+  removeSkill(card.script, skillList(card)[0]);
+  assert.deepEqual(await save(), {});
+  const active = addSkill(card, 'play');
+  active.name = '春雨';
+  active.play[0].count = 2;
+  active.text = '抽2张牌。';
+  assert.deepEqual(await save(), { active });
+  const aura = addSkill(card, 'auras');
+  assert.deepEqual(await save(), { active, passive: aura });
+  active.cost = 0;
+  await assert.rejects(save(), { statusCode: 422, message: /技能费用/ });
+  assert.deepEqual(loadCards(options), current);
+});
+
+test('随从同时添加入场、触发、光环和拦截后能通过游戏校验', async t => {
+  const options = copyData(t);
+  const { bundle, descriptions, revision } = loadCards(options);
+  const card = bundle.cards.PF1_G01;
+  card.script = {};
+  for (const key of ['play', 'triggers', 'auras', 'intercepts']) addSkill(card, key);
+  const saved = await saveCard(card.id, { revision, card, description: descriptions[card.id] }, options);
+  assert.deepEqual(saved.bundle.cards[card.id].script, card.script);
 });

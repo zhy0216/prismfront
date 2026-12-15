@@ -141,7 +141,7 @@ public partial class Front
                 case "skill_used":
                     var owner = _library.Heroes[(string)e["cardId"]!];
                     _quick = (bool?)e["quick"] == true;
-                    _action = $"{owner.Hero.Name}   ·   {owner.Active.Name}    {owner.Active.Text}";
+                    _action = $"{owner.Hero.Name}   ·   {owner.Active?.Name ?? "主动技能"}    {owner.Active?.Text}";
                     caster = source;
                     Add(0, .68f);
                     reveal = impact = .14f;
@@ -461,7 +461,7 @@ public partial class Front
     {
         var profile = _library.Heroes[Face(cue.Source).Id];
         bool active = cue.Kind == "skill_used";
-        var name = active ? profile.Active.Name : profile.Passive.Name;
+        var name = active ? profile.Active?.Name ?? "主动技能" : profile.Passive?.Name ?? "被动技能";
         var p = Site(cue.Source);
         var hue = active ? Aqua : Gold;
         float a = Math.Min(Clamp(t * 9), Clamp((1 - t) * 4));

@@ -35,8 +35,8 @@ public partial class Front
     private void InspectCard(Card card)
     {
         var unit = _detailUnit > 0 && (string?)Entity(_detailUnit)?["cardId"] == card.Id ? Entity(_detailUnit) : null;
-        bool skills = card.Hero && Legal["useSkill"] != null;
-        var box = Center(new(800, 450), new(544, skills ? 738 : 672));
+        var profile = card.Hero && Legal["useSkill"] != null ? _library.Heroes[card.Id] : null;
+        var box = Center(new(800, 450), new(544, profile == null ? 672 : 580 + 79 * profile.SkillCount));
         BattleDialog(box, card.Name, Back);
         var art = Center(new(800, box.Position.Y + 270), new(380, 380));
         DrawCardArt(card.Illustration, art);
@@ -46,17 +46,24 @@ public partial class Front
         string type = card.Type + (card.Cost > 0 ? $"    {card.Cost} 光晶" : "");
         RulesText(type, card.Spell ? 800 : 710, y, 18, Tone(card), 230);
         if (!card.Spell) Stats(card, Center(new(895, y), new(166, 38 * 166 / LaneWidth)), unit);
-        if (skills)
+        if (profile != null)
         {
-            var profile = _library.Heroes[card.Id];
-            Hud($"被动 · {profile.Passive.Name}", 800, y + 49, 18, Cyan);
-            RulesText(profile.Passive.Text, 800, y + 80, 18, Bright, 465);
-            RulesText($"主动 · {profile.Active.Name}    {profile.Active.Cost} 光晶    {profile.Active.Timing}",
-                800, y + 128, 18, Cyan, 465);
-            RulesText(profile.Active.Text, 800, y + 159, 18, Bright, 465);
+            if (profile.Passive is { } passive)
+            {
+                Hud($"被动 · {passive.Name}", 800, y + 49, 18, Cyan);
+                RulesText(passive.Text, 800, y + 80, 18, Bright, 465);
+                y += 79;
+            }
+            if (profile.Active is { } active)
+            {
+                RulesText($"主动 · {active.Name}    {active.Cost} 光晶    {active.Timing}",
+                    800, y + 49, 18, Cyan, 465);
+                RulesText(active.Text, 800, y + 80, 18, Bright, 465);
+                y += 79;
+            }
             string status = (int?)unit?["skillCooldown"] is > 0 and int remaining
                 ? CooldownStatus(remaining) : card.Text;
-            var link = Center(new(800, y + 206), new(486, 44));
+            var link = Center(new(800, y + 48), new(486, 44));
             bool hover = link.HasPoint(_pointer);
             Plate(link, new("2c2820"), hover ? Gold : new("736345"));
             Hud($"招牌 · {profile.Signature.Name}    {status}    ›", 800, link.GetCenter().Y, 16, hover ? Ivory : Gold, 465);

@@ -1,0 +1,394 @@
+import {
+  actions, addSkill, allowedActions, availableSkills, buffOnly, changeTargetMode, flags, groupPlay,
+  newAction, removeSkill, selectorChoices, selectorName, sides, skillList, stats, timing, usesSelector, zone,
+} from './skills.mjs';
+
+const json = JSON.stringify;
+const $ = selector => document.querySelector(selector);
+const durations = { permanent: '永久', end_of_combat: '本次战斗', end_of_round: '本轮' };
+function enchantmentName({ duration, mods, flags: granted = [] }) {
+  const values = Object.entries(mods ?? {}).map(([key, value]) => key === 'direction'
+    ? (value === -1 ? '左斜攻' : '右斜攻') : stats[key] + (value > 0 ? '+' : '') + value);
+  return durations[duration] + ' · ' + values.concat(granted.map(f => flags[f])).join(' ');
+}
+
+function confirmRemove(title, detail, remove) {
+  const dialog = $('#remove');
+  $('#removeTitle').textContent = '删除' + title + '？';
+  $('#remove p').textContent = detail;
+  dialog.returnValue = 'cancel';
+  dialog.onclose = () => { if (dialog.returnValue === 'remove') remove(); };
+  dialog.showModal();
+}
+
+export function renderSkills(panel, card, bundle, ui) {
+  const { el, icon, field, textField, number, options, toggle, row, update, message } = ui;
+  const { data, script } = card;
+  const tokens = Object.fromEntries(Object.values(bundle.cards).filter(c => c.data.kind === 'minion' && !c.data.collectible)
+    .map(c => [c.id, c.data.name.zh]));
+  const enchantments = Object.fromEntries(Object.entries(bundle.enchantments).map(([id, ench]) => [id, enchantmentName(ench)]));
+  const scope = { spell: data.kind === 'spell', color: data.colors[0] };
+  const collapsed = new Set(script.active && script.passive ? [script.passive] : []);
+  const nodes = new Map();
+
+  function button(text, symbol, className, click) {
+    const btn = el('button', className);
+    if (symbol) btn.innerHTML = icon(symbol);
+    btn.append(text);
+    btn.onclick = click;
+    return btn;
+  }
+
+  function pick(title, choices, choose) {
+    const dialog = $('#picker');
+    $('#pickerTitle').textContent = title;
+    $('#picker .choices').replaceChildren(...Object.entries(choices).map(([key, label]) =>
+      button(label, null, 'action', () => dialog.close(key))));
+    dialog.returnValue = 'cancel';
+    dialog.onclose = () => { if (Object.hasOwn(choices, dialog.returnValue)) choose(dialog.returnValue); };
+    dialog.showModal();
+  }
+
+  function trash(title, click) {
+    const btn = button('', 'trash', 'trash', click);
+    btn.title = '删除' + title;
+    btn.setAttribute('aria-label', btn.title);
+    return btn;
+  }
+
+  function redraw(focus) {
+    const top = panel.scrollTop;
+    draw();
+    panel.scrollTop = top;
+    update();
+    const node = nodes.get(focus);
+    node?.scrollIntoView({ block: 'nearest' });
+    node?.querySelector('input, select')?.focus({ preventScroll: true });
+  }
+
+  function dropdown(label, value, choices, change) {
+    const select = el('select');
+    for (const [key, title] of Object.entries(choices)) select.add(new Option(title, key));
+    select.value = value;
+    select.onchange = () => {
+      const error = change(select.value);
+      if (error) { select.value = value; message(error); } else redraw();
+    };
+    return field(label, select);
+  }
+
+  function selector(label, obj, key, context, { empty, change } = {}) {
+    const choices = empty ? { '': empty } : {};
+    const list = selectorChoices(context, tokens);
+    // Keep uncommon or hand-written selectors intact until explicitly replaced.
+    if (obj[key]) list.push(obj[key]);
+    for (const sel of list) choices[json(sel)] = selectorName(sel, tokens);
+    return dropdown(label, json(obj[key]) ?? '', choices, value => {
+      if (value) obj[key] = JSON.parse(value);
+      else delete obj[key];
+      change?.();
+    });
+  }
+
+  function condition(panel, owner, context, optional = false) {
+    const cond = owner.cond;
+    const types = { 'cond.exists': '目标存在', 'cond.has_flag': '拥有状态', 'cond.is_kind': '单位类型' };
+    if (optional) types[''] = '无额外条件';
+    if (!cond || Object.hasOwn(types, cond.op)) {
+      panel.append(dropdown('判断条件', cond?.op ?? '', types, op => {
+        if (!op) { delete owner.cond; return; }
+        owner.cond = { op, of: cond?.of ?? (context.target ? { op: 'sel.target' } : zone('enemy')) };
+        if (op === 'cond.has_flag') owner.cond.flag = 'stunned';
+        if (op === 'cond.is_kind') owner.cond.kind = 'hero';
+      }));
+    }
+    if (cond) conditionFields(panel, cond, context);
+  }
+
+  function conditionFields(panel, cond, context) {
+    if (cond.op === 'cond.and' || cond.op === 'cond.or') {
+      panel.append(el('p', 'hint', cond.op === 'cond.or' ? '满足任一条件' : '满足全部条件'));
+      for (const part of cond.of) conditionFields(panel, part, context);
+    } else if (cond.op === 'cond.gt') {
+      if (cond.l?.op === 'num.field' && typeof cond.r === 'number') panel.append(number('命中伤害大于', cond, 'r'));
+      else panel.append(el('p', 'hint', '请在「效果脚本」中编辑数值比较条件。'));
+    } else {
+      const of = selector('判断对象', cond, 'of', context);
+      if (cond.op === 'cond.has_flag') panel.append(row(of, options('具有状态', cond, 'flag', flags)));
+      else if (cond.op === 'cond.is_kind')
+        panel.append(row(of, options('单位类型', cond, 'kind', { hero: '英雄', minion: '随从' })));
+      else panel.append(of);
+    }
+  }
+
+  function actionFields(box, action, context) {
+    const amount = label => number(label, action, 'amount', 1);
+    const target = () => selector('作用目标', action, 'target', context);
+    switch (action.op) {
+      case 'act.draw':
+        box.append(number('抽牌数量', action, 'count', 1, null, null, 1));
+        break;
+      case 'act.restore_crystals': box.append(amount('光晶数量')); break;
+      case 'act.summon':
+        box.append(row(options('衍生随从', action, 'card', tokens), number('召唤数量', action, 'count', 1)));
+        break;
+      case 'act.hit':
+        box.append(row(target(), amount('伤害')), toggle('穿刺', !!action.piercing,
+          on => { if (on) action.piercing = true; else delete action.piercing; }));
+        break;
+      case 'act.heal': box.append(row(target(), amount('治疗量'))); break;
+      case 'act.shift': box.append(row(target(), number('移动格数（左负右正）', action, 'delta'))); break;
+      case 'act.refresh_skill':
+        box.append(row(target(), dropdown('冷却方式', 'amount' in action ? 'reduce' : 'reset',
+          { reduce: '减少轮数', reset: '重置冷却' }, value => {
+            if (value === 'reset') delete action.amount; else action.amount = 1;
+          })));
+        if ('amount' in action) box.append(amount('冷却缩减'));
+        break;
+      case 'act.buff': box.append(target(), options('附魔', action, 'ench', enchantments)); break;
+      case 'act.set_flag':
+        box.append(row(target(), options('状态', action, 'flag', { stunned: '眩晕', divine_shield: '圣盾' })),
+          toggle('赋予状态（关闭则移除）', action.value, value => { action.value = value; }));
+        break;
+      case 'act.set_tag':
+        box.append(row(target(), dropdown('攻击方向', action.value, { '-1': '左斜攻', 0: '正面', 1: '右斜攻' },
+          value => { action.value = Number(value); })));
+        break;
+      case 'act.swap':
+        box.append(row(selector('第一单位', action, 'a', context), selector('第二单位', action, 'b', context)));
+        break;
+      case 'act.strike': case 'act.duel':
+        box.append(row(selector('攻击者', action, 'attacker', context), target()));
+        break;
+      case 'act.when':
+        condition(box, action, context);
+        effects(box, action, 'then', { ...context, play: false, support: false }, '满足时');
+        effects(box, action, 'else', { ...context, play: false, support: false }, '否则');
+        break;
+      case 'act.support': {
+        const colors = { ...sides };
+        delete colors[scope.color];
+        box.append(options('援色', action, 'color', colors));
+        effects(box, action, 'do', { ...context, play: false, support: false }, '援色生效时');
+        break;
+      }
+      default:
+        if (action.target) box.append(target());
+    }
+  }
+
+  function effects(container, owner, key, context, title = '效果') {
+    const list = owner[key] ?? [];
+    const first = list[0]?.op === 'act.select_target' ? 1 : 0;
+    if (first) {
+      container.append(selector('第二目标范围', list[0], 'from', context));
+      context = { ...context, chosen: true };
+    }
+    const allowed = allowedActions({ ...context,
+      support: context.support && !list.some(a => a.op === 'act.support') });
+    const heading = el('h4', '', title);
+    heading.append(button('添加效果', 'add', 'add', () =>
+      pick('添加效果', Object.fromEntries(allowed.map(op => [op, actions[op]])), op => {
+        const action = newAction(op, context, bundle);
+        (owner[key] ??= []).push(action);
+        redraw(action);
+      })));
+    container.append(heading);
+    for (let i = first; i < list.length; i++) {
+      const action = list[i], box = el('div', 'effect');
+      nodes.set(action, box);
+      const bar = el('div', 'effect-bar');
+      const type = el('select');
+      type.setAttribute('aria-label', '效果类型 ' + (i + 1 - first));
+      for (const [op, name] of Object.entries(actions))
+        if (op === action.op || allowed.includes(op)) type.add(new Option(name, op));
+      type.value = action.op;
+      const grouped = key === 'play' && i === 0 && groupPlay(owner);
+      type.onchange = () => {
+        const next = newAction(type.value, context, bundle);
+        const replace = () => {
+          if (action.target && next.target && !next.attacker) next.target = action.target;
+          if (grouped && (!next.target || next.attacker)) delete owner.target;
+          list[i] = next;
+          redraw(next);
+        };
+        if (action.then || action.do) {
+          type.value = action.op;
+          confirmRemove('原有效果', '切换类型会移除「' + actions[action.op] + '」中的所有效果。', replace);
+        } else replace();
+      };
+      bar.append(el('span', '', String(i + 1 - first).padStart(2, '0')), type);
+      if (list.length - first > 1 || key === 'else') {
+        bar.append(trash('效果', () => confirmRemove('效果', '移除「' + actions[action.op] + '」及其参数。', () => {
+          list.splice(i, 1);
+          if (!list.length) delete owner[key];
+          if (grouped && !groupPlay(owner)) delete owner.target;
+          redraw();
+        })));
+      }
+      box.append(bar);
+      actionFields(box, action, context);
+      if (grouped) {
+        const target = box.querySelector('[aria-label="作用目标"]');
+        target.disabled = true;
+        target.title = '与整组施放范围同步';
+      }
+      container.append(box);
+    }
+  }
+
+  function play(box, skill, hero) {
+    if (skill.chooseOne) {
+      skill.chooseOne.forEach((branch, index) => {
+        const part = el('div', 'branch');
+        part.append(textField('选项 ' + (index + 1), branch.text, 'zh'));
+        effects(part, branch, 'play', { ...scope, play: true });
+        box.append(part);
+      });
+      return;
+    }
+    const first = skill.play[0];
+    const group = groupPlay(skill);
+    const modes = { auto: '自动结算', single: '选择单个目标' };
+    if (!hero) modes.double = '选择两个目标';
+    if (first.target && first.op !== 'act.strike' && first.op !== 'act.duel') modes.group = '作用于整组';
+    if (first.op === 'act.select_target') delete modes.auto;
+    const current = first.op === 'act.select_target' ? 'double' : group ? 'group' : skill.target ? 'single' : 'auto';
+    const mode = dropdown('施放方式', current, modes, value => changeTargetMode(skill, value));
+    if (skill.target) {
+      const sameRange = first.from?.op === 'sel.minus' && first.from.exclude?.op === 'sel.target' &&
+        json(first.from.of) === json(skill.target);
+      const range = selector(group ? '整组范围' : '可选范围', skill, 'target', scope, {
+        change: () => {
+          if (group) first.target = structuredClone(skill.target);
+          if (sameRange) first.from.of = structuredClone(skill.target);
+        },
+      });
+      box.append(row(mode, range));
+      if (!group && !usesSelector(skill.play, 'sel.target'))
+        box.append(el('p', 'hint', '要对选中的单位生效，请把作用目标设为「所选目标」。'));
+      if (current === 'double' && !usesSelector(skill.play, 'sel.chosen'))
+        box.append(el('p', 'hint', '下方效果还没有使用「第二目标」。'));
+    } else box.append(mode);
+    effects(box, skill, 'play', { ...scope, play: true, support: !hero, target: !!skill.target && !group });
+  }
+
+  function triggers(box, rule, intercept) {
+    const on = intercept ? 'struck' : rule.on;
+    const context = { ...scope, on, intercept };
+    if (intercept) box.append(el('p', 'hint', '取消符合条件的伤害，再执行以下状态变化。'));
+    else box.append(dropdown('触发时机', on, timing, value => {
+      if (buffOnly(value) && rule.do.some(a => a.op !== 'act.buff')) {
+        return '移动和眩晕时只能附魔。请先把效果改为「附魔」。';
+      }
+      if (value !== 'struck' && (usesSelector(rule, 'sel.event', 'source') || usesSelector(rule, 'num.field')) ||
+          !buffOnly(value) && !['struck', 'spell_resolved'].includes(value) && usesSelector(rule, 'sel.event')) {
+        return '现有效果引用了原事件，请先更改判断对象或作用目标。';
+      }
+      rule.on = value;
+      if (rule.filter && value !== 'struck') delete rule.filter.source;
+      if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
+      else if (!buffOnly(value) || on === 'spell_resolved') delete rule.filter;
+    }));
+    if (on === 'struck' || buffOnly(on) || on === 'spell_resolved') {
+      const filter = rule.filter ?? {};
+      function filterField(label, key) {
+        return selector(label, filter, key, { ...scope, player: on === 'spell_resolved' }, { empty: '不限', change: () => {
+          if (Object.keys(filter).length) rule.filter = filter; else delete rule.filter;
+        } });
+      }
+      if (on === 'struck') box.append(row(filterField('来源', 'source'), filterField('命中目标', 'target')));
+      else box.append(filterField(on === 'spell_resolved' ? '施法方' : '事件目标', 'target'));
+    }
+    condition(box, rule, context, true);
+    effects(box, rule, intercept ? 'then' : 'do', context);
+  }
+
+  function aura(box, rule) {
+    box.append(selector('光环范围', rule, 'affects', scope));
+    const mods = rule.mods ?? {};
+    const values = row();
+    for (const [key, label] of Object.entries(stats)) {
+      const mod = number(label, mods, key, key === 'armor' ? 0 : null);
+      mod.querySelector('input').addEventListener('input', () => {
+        if (mods[key] === 0) delete mods[key];
+        if (Object.keys(mods).length) rule.mods = mods; else delete rule.mods;
+        update();
+      });
+      values.append(mod);
+    }
+    box.append(values);
+    const toggles = el('div', 'toggles');
+    for (const key of ['feeble', 'divine_shield', 'stunned']) {
+      toggles.append(toggle(flags[key], rule.flags?.includes(key), on => {
+        const flags = new Set(rule.flags);
+        if (on) flags.add(key); else flags.delete(key);
+        if (flags.size) rule.flags = [...flags]; else delete rule.flags;
+      }));
+    }
+    box.append(toggles);
+  }
+
+  function section(entry) {
+    const { key, title, rule } = entry;
+    const section = el('details', 'skill');
+    nodes.set(rule, section);
+    section.open = !collapsed.has(rule);
+    section.ontoggle = () => {
+      if (section.open) collapsed.delete(rule); else collapsed.add(rule);
+    };
+    const summary = el('summary');
+    const sub = el('span', 'skill-sub');
+    const label = () => {
+      if (key === 'active' || key === 'passive') return rule.name;
+      if (key === 'triggers') return timing[rule.on];
+      if (key === 'auras') return selectorName(rule.affects, tokens);
+      if (key === 'intercepts') return '取消命中';
+      return rule.chooseOne ? '选择分支' : rule.play.map(a => actions[a.op]).join(' · ');
+    };
+    sub.textContent = label();
+    summary.innerHTML = icon('next');
+    summary.append(el('b', '', title), sub, trash(title, event => {
+      event.preventDefault();
+      confirmRemove(title, '将移除「' + (label() || title) + '」和其中的全部效果。保存卡牌后生效。', () => {
+        removeSkill(script, entry);
+        redraw();
+      });
+    }));
+    const body = el('div', 'skill-body');
+    section.append(summary, body);
+    if (key === 'passive' || key === 'active') {
+      const name = textField(title + '名称', rule, 'name');
+      name.oninput = () => { sub.textContent = label(); };
+      body.append(name, textField(title + '说明', rule, 'text'));
+    }
+    if (key === 'active') {
+      body.append(row(number('技能费用', rule, 'cost', 1, 'cost', 10), number('冷却轮数', rule, 'cooldown', 1)),
+        toggle('技能迅捷', !!rule.quick, on => { if (on) rule.quick = true; else delete rule.quick; }));
+      play(body, rule, true);
+    } else if (key === 'play') play(body, rule, false);
+    else if (key === 'auras' || rule.auras) aura(body, rule.auras?.[0] ?? rule);
+    else triggers(body, rule.triggers?.[0] ?? rule, key === 'intercepts');
+    return section;
+  }
+
+  function draw() {
+    nodes.clear();
+    const entries = skillList(card);
+    const choices = availableSkills(card);
+    const heading = el('h3', '', '卡牌技能 · ' + entries.length);
+    if (Object.keys(choices).length) heading.append(button('添加技能', 'add', 'action add', () =>
+      pick('添加技能', choices, key => {
+        const skill = addSkill(card, key);
+        collapsed.delete(skill);
+        redraw(skill);
+      })));
+    const hint = !data.collectible && data.kind === 'minion' ? '衍生随从不能添加技能，可在「卡牌属性」调整初始状态。'
+      : data.kind === 'hero' ? '主动和被动各限一个，可留空。请同步检查技能说明和卡面文案。'
+      : '效果按顺序结算。修改技能后，请同步检查卡面文案。';
+    panel.replaceChildren(heading, el('p', 'hint', hint));
+    if (!entries.length && data.collectible) panel.append(el('div', 'no-skills', '暂无技能'));
+    for (const entry of entries) panel.append(section(entry));
+  }
+  draw();
+}

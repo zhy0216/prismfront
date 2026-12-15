@@ -21,6 +21,11 @@ test('卡牌编辑器只提供编辑资源，并拒绝跨站写入', async t => 
   assert.equal(html.status, 200);
   assert.match(html.headers.get('content-type'), /^text\/html/);
   assert.match(await html.text(), /<script\b/i);
+  for (const path of ['/editor.js', '/skill-editor.js', '/skills.mjs']) {
+    const module = await fetch(origin + path);
+    assert.equal(module.status, 200, path);
+    assert.match(module.headers.get('content-type'), /^text\/javascript/);
+  }
 
   const api = origin + '/api/cards';
   const { bundle, descriptions, revision, art } = await (await fetch(api)).json();

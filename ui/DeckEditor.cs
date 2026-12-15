@@ -94,7 +94,8 @@ public partial class Front
         else
         {
             int count = _library.Heroes.Count;
-            Text($"{count} 位英雄   ·   {2 * count} 项技能   ·   {count * GameMatch.KindsPerHero} 种专属卡", 438, 73, 20, Mist, false);
+            int skills = _library.Heroes.Values.Sum(profile => profile.SkillCount);
+            Text($"{count} 位英雄   ·   {skills} 项技能   ·   {count * GameMatch.KindsPerHero} 种专属卡", 438, 73, 20, Mist, false);
             Button(new(1385, 48, 155, 51), "编辑牌组", () => Go(Page.DeckEditor));
         }
 
@@ -175,11 +176,20 @@ public partial class Front
             for (int i = 0; i < skill.Caption.Length; i++)
                 Text(skill.Caption[i], x, y + 34 + i * 25, 18, Ivory, false, 212);
         }
-        Skill(_profile.Passive, "被动", 440, Gold);
-        Skill(_profile.Active, "主动", 541, Aqua);
-        Diamond(new(x - 52, 636), 13, new("146571"), Aqua, 1.13f);
-        Text(_profile.Active.Cost.ToString(), x - 52, 635, 17, Ivory);
-        Text(_profile.Active.Timing, x + 20, 635, 17, Aqua, false);
+        if (_profile.SkillCount == 0)
+        {
+            Text(_profile.Theme, x, 508, 20, Gold, width: 210);
+            Text($"攻击 {hero.Attack}   护甲 {hero.Armor}   生命 {hero.Health}", x, 564, 17, Ivory, false, 210);
+        }
+        if (_profile.Passive is { } passive) Skill(passive, "被动", _profile.Active == null ? 505 : 440, Gold);
+        if (_profile.Active is { } active)
+        {
+            int y = _profile.Passive == null ? 490 : 541;
+            Skill(active, "主动", y, Aqua);
+            Diamond(new(x - 52, y + 95), 13, new("146571"), Aqua, 1.13f);
+            Text(active.Cost.ToString(), x - 52, y + 94, 17, Ivory);
+            Text(active.Timing, x + 20, y + 94, 17, Aqua, false);
+        }
         Rule(x, 670, 182);
         Text($"招牌  ·  {_profile.Signature.Name}", x, 706, 19, Gold, width: 210);
 
@@ -201,15 +211,26 @@ public partial class Front
         var heroLink = new Rect2(66, 475, 136, 61);
         Text(hero.Name, 134, 490, 22, heroLink.HasPoint(_pointer) ? Ivory : hero.Tint, width: 128);
         _hits.Add(new(heroLink, () => _detail = hero, hero));
-        Text($"被动  ·  {_profile.Passive.Name}", 267, 490, 17, Gold);
-        Text(_profile.Passive.Text, 509, 490, 17, Ivory, false, 359);
-        Diamond(new(220, 520), 12, new("146571"), Aqua, 1.13f);
-        Text(_profile.Active.Cost.ToString(), 220, 519, 16, Ivory);
-        Text($"主动  {_profile.Active.Name}", 281, 519, 17, Aqua);
-        Text(_profile.Active.Text, 509, 519, 17, Ivory, false, 359);
+        if (_profile.SkillCount == 0)
+        {
+            Text(_profile.Theme, 267, 504, 17, Gold, width: 134);
+            Text($"攻击 {hero.Attack}     护甲 {hero.Armor}     生命 {hero.Health}", 509, 504, 17, Ivory, false, 359);
+        }
+        if (_profile.Passive is { } passive)
+        {
+            Text($"被动  ·  {passive.Name}", 267, 490, 17, Gold);
+            Text(passive.Text, 509, 490, 17, Ivory, false, 359);
+        }
+        if (_profile.Active is { } active)
+        {
+            Diamond(new(220, 520), 12, new("146571"), Aqua, 1.13f);
+            Text(active.Cost.ToString(), 220, 519, 16, Ivory);
+            Text($"主动  {active.Name}", 281, 519, 17, Aqua);
+            Text(active.Text, 509, 519, 17, Ivory, false, 359);
+            Text(active.Timing, 790, 519, 17, Aqua, false);
+        }
         Text($"同名最多 {GameMatch.MaxCopies} 张", 134, 520, 16, Mist, false);
         Text($"招牌  ·  {_profile.Signature.Name}", 790, 490, 17, Gold, width: 185);
-        Text(_profile.Active.Timing, 790, 519, 17, Aqua, false);
         Button(new(893, 484, 165, 46), "英雄详情", () => _detail = hero, size: 20);
     }
 

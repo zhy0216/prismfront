@@ -125,8 +125,8 @@ public partial class Front
                 case "skill_used":
                     var profile = _library.Heroes[(string)e["cardId"]!];
                     string effect = e["chosen"] is JsonValue chosen && chosen.TryGetValue<int>(out int target)
-                        ? HistoryTarget(target) : profile.Active.Text;
-                    Add(profile.Hero, $"{profile.Hero.Name} · {profile.Active.Name}", effect);
+                        ? HistoryTarget(target) : profile.Active?.Text ?? "";
+                    Add(profile.Hero, $"{profile.Hero.Name} · {profile.Active?.Name ?? "主动技能"}", effect);
                     break;
                 case "player_passed":
                     bool combat = batch.Any(v => (string?)v?["name"] == "combat_began");

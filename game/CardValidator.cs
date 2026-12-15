@@ -177,23 +177,31 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         if (kind == "hero")
         {
             Only(script, "active", "passive");
-            var active = Object(script, "active");
-            var passive = Object(script, "passive");
-            Only(active, "name", "text", "cost", "cooldown", "quick", "target", "play", "chooseOne");
-            Only(passive, "name", "text", "triggers", "auras");
-            Require(Text(active, "name") != Text(passive, "name"), script, "两个技能不能同名");
-            Text(active, "text");
-            Text(passive, "text");
-            Require(Int(active, "cost") is >= 1 and <= 10, active, "技能费用须为 1 到 10");
-            Require(Int(active, "cooldown") >= 1, active, "冷却须至少为 1 轮");
-            if (active.ContainsKey("quick"))
-                Require(active["quick"] is JsonValue quick && quick.TryGetValue<bool>(out _), active, "迅捷须为布尔字段");
-            Require(active.ContainsKey("play") || active.ContainsKey("chooseOne"), active, "主动技能缺少动作");
-            Require(passive.ContainsKey("triggers") != passive.ContainsKey("auras") &&
-                Items(passive, passive.ContainsKey("triggers") ? "triggers" : "auras").Count == 1,
-                passive, "被动技能需要一个触发或光环");
-            Play(active, Scope.Skill);
-            InPlay(passive);
+            string? activeName = null;
+            if (script.ContainsKey("active"))
+            {
+                var active = Object(script, "active");
+                Only(active, "name", "text", "cost", "cooldown", "quick", "target", "play", "chooseOne");
+                activeName = Text(active, "name");
+                Text(active, "text");
+                Require(Int(active, "cost") is >= 1 and <= 10, active, "技能费用须为 1 到 10");
+                Require(Int(active, "cooldown") >= 1, active, "冷却须至少为 1 轮");
+                if (active.ContainsKey("quick"))
+                    Require(active["quick"] is JsonValue quick && quick.TryGetValue<bool>(out _), active, "迅捷须为布尔字段");
+                Require(active.ContainsKey("play") || active.ContainsKey("chooseOne"), active, "主动技能缺少动作");
+                Play(active, Scope.Skill);
+            }
+            if (script.ContainsKey("passive"))
+            {
+                var passive = Object(script, "passive");
+                Only(passive, "name", "text", "triggers", "auras");
+                Require(Text(passive, "name") != activeName, script, "两个技能不能同名");
+                Text(passive, "text");
+                Require(passive.ContainsKey("triggers") != passive.ContainsKey("auras") &&
+                    Items(passive, passive.ContainsKey("triggers") ? "triggers" : "auras").Count == 1,
+                    passive, "被动技能需要一个触发或光环");
+                InPlay(passive);
+            }
             return;
         }
         Only(script, "target", "play", "chooseOne", "triggers", "auras", "intercepts");

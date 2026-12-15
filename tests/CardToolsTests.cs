@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Prismfront;
@@ -61,8 +62,17 @@ public static class CardToolsTests
         Reject("signature", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!.AsObject().Remove("signature"));
         Reject("招牌卡", (b, _, _) => b["cards"]!["PF1_R17"]!["data"]!["signature"] = "PF1_R17");
         static JsonObject Skills(JsonObject b, string hero) => b["cards"]!["PF1_HERO_" + hero]!["script"]!.AsObject();
-        Reject("active", (b, _, _) => Skills(b, "SUN").Remove("active"));
-        Reject("passive", (b, _, _) => Skills(b, "SUN").Remove("passive"));
+        var withoutSkills = bundle.DeepClone().AsObject();
+        Skills(withoutSkills, "RED").Clear();
+        withoutSkills["bundleId"] = CardTools.BundleId(withoutSkills);
+        CardValidator.Validate(withoutSkills, presets, descriptions);
+        var emptyHero = JsonSerializer.SerializeToElement(withoutSkills["cards"]!["PF1_HERO_RED"]);
+        var emptyScript = emptyHero.GetProperty("script");
+        Check(CardCompiler.ReadCard(emptyHero) is { Active: null, Triggers.Length: 0, Auras.Length: 0 } &&
+            HeroSkill.Read(emptyScript, "active") == null && HeroSkill.Read(emptyScript, "passive") == null,
+            "a hero with both skills removed has no actions, triggers, auras or skill labels");
+        Reject("active", (b, _, _) => Skills(b, "SUN")["active"] = new JsonArray());
+        Reject("passive", (b, _, _) => Skills(b, "SUN")["passive"] = new JsonArray());
         Reject("不支持字段", (b, _, _) => Skills(b, "SUN")["third"] = new JsonObject());
         Reject("不能同名", (b, _, _) => Skills(b, "SUN")["active"]!["name"] = "余烬");
         Reject("技能费用", (b, _, _) => Skills(b, "FROST")["active"]!["cost"] = 0);

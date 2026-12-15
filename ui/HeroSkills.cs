@@ -25,7 +25,7 @@ public partial class Front
     {
         if (SkillOption(id) is not { } option) return;
         var hero = Face(id);
-        var skill = _library.Heroes[hero.Id].Active;
+        if (_library.Heroes[hero.Id].Active is not { } skill) return;
         bool ready = (Watching || Active) && (bool)option["legal"]!;
         int remaining = (int?)option["cooldown"] ?? 0;
         bool selected = (int?)_skillPrompt?["source"] == id;

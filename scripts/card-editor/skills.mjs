@@ -1,0 +1,237 @@
+// One editor section per independent rule. A play/choice and its target belong
+// together, while each in-play rule can be removed independently.
+export const timing = {
+  combat_began: '战斗开始时', combat_ended: '战斗结束后', struck: '攻击命中后',
+  hero_deployed: '英雄部署后', round_began: '轮次开始时', round_ended: '轮次结束时',
+  unit_moved: '单位移动后', stunned: '单位眩晕后', spell_resolved: '法术结算后',
+};
+export const ruleNames = { triggers: '触发技能', auras: '光环', intercepts: '伤害拦截' };
+export const flags = { stunned: '眩晕', divine_shield: '圣盾', taunt: '嘲讽', feeble: '羸弱', silenced: '沉默' };
+export const stats = { atk: '攻击', health: '生命', armor: '护甲' };
+export const sides = { red: '红', green: '绿', blue: '蓝' };
+export const actions = {
+  'act.hit': '造成伤害', 'act.heal': '治疗', 'act.draw': '抽牌', 'act.buff': '附魔',
+  'act.summon': '召唤随从', 'act.restore_crystals': '回复光晶', 'act.refresh_skill': '缩减冷却',
+  'act.set_flag': '改变状态', 'act.silence': '沉默', 'act.destroy': '消灭', 'act.bounce': '移回手牌',
+  'act.shift': '移动', 'act.move_to': '移至首个空格', 'act.set_tag': '调整攻击方向',
+  'act.swap': '交换位置', 'act.strike': '立即攻击', 'act.duel': '决斗',
+  'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
+};
+
+export function skillList({ data, script }) {
+  const list = [];
+  if (data.kind === 'hero') {
+    if (script.passive) list.push({ key: 'passive', title: '被动技能', rule: script.passive });
+    if (script.active) list.push({ key: 'active', title: '主动技能', rule: script.active });
+    return list;
+  }
+  if (script.play || script.chooseOne)
+    list.push({ key: 'play', title: data.kind === 'spell' ? '法术效果' : '入场技能', rule: script });
+  for (const [key, title] of Object.entries(ruleNames)) {
+    if (!Array.isArray(script[key])) continue;
+    script[key].forEach((rule, index) => list.push({ key, title, rule, index }));
+  }
+  return list;
+}
+
+export function availableSkills({ data, script }) {
+  const choices = {};
+  if (data.kind === 'hero') {
+    if (!script.passive) Object.assign(choices, { triggers: '被动技能 · 触发', auras: '被动技能 · 光环' });
+    if (!script.active) Object.assign(choices, { play: '主动技能 · 直接施放', chooseOne: '主动技能 · 选择分支' });
+  } else if (data.collectible) {
+    if (!script.play && !script.chooseOne) {
+      choices.play = data.kind === 'spell' ? '法术效果' : '入场技能';
+      choices.chooseOne = '选择分支';
+    }
+    if (data.kind === 'minion') Object.assign(choices, ruleNames);
+  }
+  return choices;
+}
+
+export const zone = (side, area = 'board') => ({ op: 'sel.zone', side, zone: area });
+const self = () => ({ op: 'sel.self' });
+const selected = () => ({ op: 'sel.target' });
+const controller = () => ({ op: 'sel.controller' });
+const opposite = of => ({ op: 'sel.opposite', of });
+const adjacent = of => ({ op: 'sel.adjacent', of });
+const draw = () => ({ op: 'act.draw', player: controller(), count: 1 });
+const hit = target => ({ op: 'act.hit', target, amount: 1 });
+
+export function addSkill(card, key) {
+  if (!Object.hasOwn(availableSkills(card), key)) throw Error('这张卡不能再添加该类型的技能。');
+  const { script, data } = card;
+  const hero = data.kind === 'hero';
+  if (key === 'play' || key === 'chooseOne') {
+    const skill = hero ? (script.active = { name: '新主动', text: '抽1张牌。', cost: 1, cooldown: 1 }) : script;
+    if (key === 'chooseOne') {
+      skill.chooseOne = [
+        { id: 'draw', text: { zh: '抽1张牌' }, play: [draw()] },
+        { id: 'hit', text: { zh: '全体敌军各受1伤' }, play: [hit(zone('enemy'))] },
+      ];
+      if (hero) skill.text = '抽1张牌或对全体敌军造成1伤。';
+    } else skill.play = [draw()];
+    return skill;
+  }
+  let rule;
+  if (key === 'triggers') rule = { on: 'combat_began', zone: 'board', do: [hit(opposite(self()))] };
+  if (key === 'auras') rule = { zone: 'board', affects: adjacent(self()), mods: { atk: 1 } };
+  if (key === 'intercepts') rule = {
+    intercept: 'act.hit', filter: { target: self() },
+    cond: { op: 'cond.has_flag', of: self(), flag: 'divine_shield' },
+    effect: { kind: 'cancel' }, then: [{ op: 'act.set_flag', target: self(), flag: 'divine_shield', value: false }],
+  };
+  if (hero) {
+    const text = key === 'auras' ? '相邻友军攻击+1。' : '战斗开始时，对正面敌军造成1伤。';
+    script.passive = { name: '新被动', text, [key]: [rule] };
+    return script.passive;
+  }
+  (script[key] ??= []).push(rule);
+  return rule;
+}
+
+export function removeSkill(script, { key, index }) {
+  if (key === 'play') {
+    delete script.target;
+    delete script.play;
+    delete script.chooseOne;
+  } else if (index == null) delete script[key];
+  else {
+    script[key].splice(index, 1);
+    if (!script[key].length) delete script[key];
+  }
+}
+
+export const buffOnly = on => on === 'unit_moved' || on === 'stunned';
+
+export function allowedActions({ on, intercept, play, support, spell, target, chosen }) {
+  if (intercept) return ['act.set_flag'];
+  if (buffOnly(on)) return ['act.buff'];
+  return Object.keys(actions).filter(op => {
+    if (op === 'act.support') return support;
+    if (op === 'act.swap') return chosen || (!spell && target);
+    if (op === 'act.strike' || op === 'act.duel') return play && (!spell || target);
+    // This binding is handled separately, before any effects.
+    return op !== 'act.select_target';
+  });
+}
+
+export function newAction(op, { target, chosen, spell, color }, bundle) {
+  const friend = target ? selected() : spell ? zone('friendly') : self();
+  const enemy = target ? selected() : spell ? zone('enemy') : opposite(self());
+  switch (op) {
+    case 'act.draw': return draw();
+    case 'act.restore_crystals': return { op, player: controller(), amount: 1 };
+    case 'act.summon': {
+      const token = Object.values(bundle.cards).find(c => c.data.kind === 'minion' && !c.data.collectible);
+      return { op, player: controller(), card: token.id, count: 1 };
+    }
+    case 'act.buff': return { op, target: friend, ench: Object.keys(bundle.enchantments)[0] };
+    case 'act.heal': case 'act.refresh_skill': return { op, target: friend, amount: 1 };
+    case 'act.set_flag': return { op, target: enemy, flag: 'stunned', value: true };
+    case 'act.set_tag': return { op, target: friend, tag: 'direction', value: 1 };
+    case 'act.shift': return { op, target: friend, delta: 1 };
+    case 'act.move_to': return { op, target: friend, to: { op: 'slot.first_empty', side: 'friendly' } };
+    case 'act.swap': return { op, a: friend, b: chosen ? { op: 'sel.chosen' } : self() };
+    case 'act.strike': case 'act.duel':
+      return { op, attacker: friend, target: chosen ? { op: 'sel.chosen' } : opposite(structuredClone(friend)) };
+    case 'act.support': return { op, color: Object.keys(sides).find(c => c !== color), do: [draw()] };
+    case 'act.when': return { op, cond: { op: 'cond.exists', of: enemy }, then: [draw()] };
+    case 'act.hit': return hit(enemy);
+    default: return { op, target: enemy };
+  }
+}
+
+export function groupPlay(rule) {
+  return !!rule.target && JSON.stringify(rule.play?.[0]?.target) === JSON.stringify(rule.target);
+}
+
+export function usesSelector(value, op, field) {
+  if (!value || typeof value !== 'object') return false;
+  return value.op === op && (!field || field === value.field) ||
+    Object.values(value).some(child => usesSelector(child, op, field));
+}
+
+export function selectorChoices({ target, chosen, on, spell, player }, tokens) {
+  if (player) return [controller(), zone('enemy', 'base')];
+  const choices = [];
+  if (target) choices.push(selected(), adjacent(selected()), opposite(selected()));
+  if (chosen) choices.push({ op: 'sel.chosen' });
+  if (on === 'struck') choices.push({ op: 'sel.event', field: 'source' },
+    { op: 'sel.event', field: 'target' }, adjacent({ op: 'sel.event', field: 'target' }));
+  if (buffOnly(on) || on === 'spell_resolved') choices.push({ op: 'sel.event', field: 'target' });
+  if (!spell) choices.push(self(), adjacent(self()), opposite(self()));
+  for (const side of ['enemy', 'friendly']) {
+    choices.push(zone(side));
+    for (const kind of ['hero', 'minion']) choices.push({ op: 'sel.filter', of: zone(side), kind });
+    choices.push({ op: 'sel.filter', of: zone(side), damaged: true }, zone(side, 'base'));
+  }
+  choices.push(zone('both'), zone('enemy', ['board', 'base']));
+  if (!spell) {
+    for (const kind of ['hero', 'minion']) choices.push({ op: 'sel.filter', of: adjacent(self()), kind });
+    choices.push({ op: 'sel.minus', of: zone('friendly'), exclude: self() });
+  }
+  for (const card of Object.keys(tokens)) choices.push({ op: 'sel.filter', of: zone('friendly'), card });
+  return choices;
+}
+
+export function selectorName(sel, tokens) {
+  const of = () => selectorName(sel.of, tokens);
+  switch (sel?.op) {
+    case 'sel.self': return '自身';
+    case 'sel.target': return '所选目标';
+    case 'sel.chosen': return '第二目标';
+    case 'sel.controller': return '己方玩家';
+    case 'sel.event': return sel.field === 'source' ? '事件来源' : '事件目标';
+    case 'sel.adjacent': return of() + '两侧';
+    case 'sel.opposite': return of() + '正面';
+    case 'sel.minus': return of() + '（除' + selectorName(sel.exclude, tokens) + '）';
+    case 'sel.zone': {
+      const side = { friendly: '友方', enemy: '敌方', both: '双方' }[sel.side];
+      return side + (sel.zone === 'base' ? '基地' : Array.isArray(sel.zone) ? '单位和基地' : '单位');
+    }
+    case 'sel.filter': {
+      let label = of();
+      if (sel.kind || sel.card) label = label.replace(/单位$/, '') +
+        (sel.card ? tokens[sel.card] ?? sel.card : sel.kind === 'hero' ? '英雄' : '随从');
+      if ('damaged' in sel) label += sel.damaged ? '（受伤）' : '（未受伤）';
+      if ('diagonal' in sel) label += sel.diagonal ? '（斜攻）' : '（直攻）';
+      if ('blocked' in sel) label += sel.blocked ? '（正面有敌军）' : '（正面无人）';
+      if (sel.maxCost != null) label += '（≤' + sel.maxCost + '费）';
+      if (sel.hasFlag) label += '（' + flags[sel.hasFlag] + '）';
+      if (sel.withoutFlag) label += '（无' + flags[sel.withoutFlag] + '）';
+      return label;
+    }
+    default: return '自定义目标';
+  }
+}
+
+export function changeTargetMode(rule, mode) {
+  // PF1 infers a group from equality with the first action's selector.
+  // Keep nested references bound when switching from a single target to a group.
+  const first = rule.play[0];
+  const group = rule.target ?? (first.target?.op === 'sel.zone' ? first.target : zone('enemy'));
+  const bindFirst = !rule.target || groupPlay(rule);
+  if (first.op === 'act.select_target') {
+    if (usesSelector(rule.play, 'sel.chosen')) return '请先将使用「第二目标」的效果改为其他目标。';
+    rule.play.shift();
+  }
+  function replace(value) {
+    if (!value || typeof value !== 'object') return value;
+    if (value.op === 'sel.target') return structuredClone(group);
+    for (const key of Object.keys(value)) value[key] = replace(value[key]);
+    return value;
+  }
+  if (mode === 'single' || mode === 'double') {
+    rule.target = group;
+    if (bindFirst && first.target) first.target = selected();
+    if (mode === 'double') rule.play.unshift({ op: 'act.select_target',
+      from: { op: 'sel.minus', of: structuredClone(group), exclude: selected() } });
+  } else {
+    replace(rule.play);
+    if (mode === 'group') {
+      rule.target = group;
+      first.target = structuredClone(group);
+    } else delete rule.target;
+  }
+}

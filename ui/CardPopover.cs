@@ -151,10 +151,16 @@ public partial class Front
         if (card.Hero && (_page != Page.Match || Legal["useSkill"] != null))
         {
             var profile = _library.Heroes[card.Id];
-            Line($"被动 · {profile.Passive.Name}", Cyan, 16);
-            Line(profile.Passive.Text, Bright);
-            Line($"主动 · {profile.Active.Name}    {profile.Active.Cost} 光晶    {profile.Active.Timing}", Cyan, 16);
-            Line(profile.Active.Text, Bright);
+            if (profile.Passive is { } passive)
+            {
+                Line($"被动 · {passive.Name}", Cyan, 16);
+                Line(passive.Text, Bright);
+            }
+            if (profile.Active is { } active)
+            {
+                Line($"主动 · {active.Name}    {active.Cost} 光晶    {active.Timing}", Cyan, 16);
+                Line(active.Text, Bright);
+            }
             Line($"招牌卡 · {profile.Signature.Name}", Gold, 16);
             if ((int?)unit?["skillCooldown"] is > 0 and int remaining)
                 Line(CooldownStatus(remaining), Gold, 16);

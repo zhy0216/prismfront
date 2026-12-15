@@ -1,3 +1,6 @@
+import { renderSkills } from './skill-editor.js';
+import { skillList } from './skills.mjs';
+
 const $ = selector => document.querySelector(selector);
 const colors = { red: '燎火汗庭', green: '翠冠议会', blue: '折光学府' };
 const kinds = { hero: '英雄', minion: '随从', spell: '法术', token: '衍生随从' };
@@ -79,7 +82,8 @@ function filter() {
     if (type && (type === 'signature' ? !signature(card) : type !== kind(data))) continue;
     if (hero && data.hero !== hero && id !== hero) continue;
     if (query && ![id, data.name.zh, data.name.en, snapshot.descriptions[id], cards[data.hero]?.data.name.zh,
-      card.script.active?.name, card.script.passive?.name, sets[card.set], rarities[data.rarity]]
+      card.script.active?.name, card.script.active?.text, card.script.passive?.name, card.script.passive?.text,
+      sets[card.set], rarities[data.rarity]]
       .some(value => value?.toLowerCase().includes(query))) continue;
 
     visible.push(id);
@@ -205,14 +209,14 @@ function options(label, obj, key, choices) {
   return field(label, select);
 }
 
-function number(label, obj, key, min, symbol, max) {
+function number(label, obj, key, min, symbol, max, fallback = 0) {
   const box = el('div', 'stepper');
   const input = el('input');
   input.type = 'number';
   input.required = true;
   if (min != null) input.min = min;
   if (max != null) input.max = max;
-  input.value = obj[key] === null ? '' : obj[key] ?? 0;
+  input.value = obj[key] === null ? '' : obj[key] ?? fallback;
   input.oninput = () => {
     const value = Number.isNaN(input.valueAsNumber) ? null : input.valueAsNumber;
     if (value === 0 && obj === draft.data.tags && !(key in original().data.tags))
@@ -225,7 +229,7 @@ function number(label, obj, key, min, symbol, max) {
     button.setAttribute('aria-label', (delta > 0 ? '增加' : '减少') + label);
     button.onclick = () => {
       if (delta > 0) input.stepUp(); else input.stepDown();
-      input.oninput();
+      input.dispatchEvent(new Event('input'));
     };
     return button;
   }
@@ -248,48 +252,16 @@ function row(...fields) {
   return group;
 }
 
-function heroFields(panel, data, script) {
+function heroFields(panel, data) {
   const names = test => Object.fromEntries(sorted.filter(test).map(c => [c.id, c.data.name.zh]));
   panel.append(el('h3', '', '英雄搭配'),
     row(textField('主题', data, 'theme'), options('招牌卡', data, 'signature', names(c => c.data.hero === draft.id))),
     options('联动英雄', data, 'partner', names(c => c.data.kind === 'hero' && c.id !== draft.id)),
     textField('搭配说明', data, 'combo'));
-  for (const [key, title] of [['passive', '被动'], ['active', '主动']]) {
-    const skill = script[key];
-    if (!skill || typeof skill !== 'object') continue;
-    panel.append(el('h3', '', title + '技能'), textField(title + '技能名称', skill, 'name'),
-      textField(title + '技能说明', skill, 'text'));
-    if (key === 'active') panel.append(row(number('技能费用', skill, 'cost', 1, 'cost', 10),
-      number('冷却轮数', skill, 'cooldown', 1)), toggle('技能迅捷', !!skill.quick,
-      on => { if (on) skill.quick = true; else delete skill.quick; }));
-  }
-}
-
-function effectFields(panel) {
-  const names = { 'act.hit': '伤害', 'act.draw': '抽牌数量', 'act.restore_crystals': '回复光晶',
-    'act.shift': '位移格数', 'act.heal': '治疗量', 'act.summon': '召唤数量', 'act.refresh_skill': '冷却缩减' };
-  const fields = [];
-  function visit(obj, path) {
-    if (!obj || typeof obj !== 'object') return;
-    for (const [key, value] of Object.entries(obj)) {
-      const next = path + (Array.isArray(obj) ? '[' + key + ']' : '.' + key);
-      if (typeof value === 'number' && ['count', 'amount', 'delta'].includes(key) && names[obj.op]) {
-        const item = number(names[obj.op], obj, key, key === 'delta' ? null : 1);
-        item.append(el('code', '', next));
-        fields.push(item);
-      } else if (typeof value === 'object') visit(value, next);
-    }
-  }
-  visit(draft.script, 'script');
-  if (fields.length) {
-    const section = el('div', 'effects');
-    section.append(...fields);
-    panel.append(el('h3', '', '效果数值'), section);
-  }
 }
 
 function properties() {
-  const { data, script } = draft;
+  const { data } = draft;
   const panel = $('#properties');
   panel.replaceChildren(el('h3', '', '基础信息'),
     row(textField('中文名', data.name, 'zh'), textField('英文名', data.name, 'en')),
@@ -349,8 +321,36 @@ function properties() {
   };
   heading.append(count);
   panel.append(heading, input, el('p', 'hint', '文案仅用于展示，实际效果由脚本决定。'));
-  if (data.kind === 'hero') heroFields(panel, data, script);
-  effectFields(panel);
+  if (kind(data) !== 'token') {
+    const link = el('button', 'skill-link');
+    link.innerHTML = icon('flash');
+    link.append(el('b', '', '技能编辑'), el('span', ''));
+    link.insertAdjacentHTML('beforeend', icon('next'));
+    link.onclick = () => showPanel('skills');
+    panel.append(link);
+    skillSummary();
+  }
+  if (data.kind === 'hero') heroFields(panel, data);
+}
+
+function skillSummary() {
+  const label = $('.skill-link span');
+  if (!label) return;
+  const skills = skillList(draft);
+  label.textContent = skills.map(({ title, rule }) => rule?.name || title).join(' · ') || '添加技能';
+}
+
+function skills() {
+  const panel = $('#skills');
+  try {
+    renderSkills(panel, draft, snapshot.bundle, {
+      el, icon, field, textField, number, options, toggle, row, update, message,
+    });
+  } catch (error) {
+    // The advanced editor accepts arbitrary JSON until the game validates it.
+    console.warn(error);
+    panel.replaceChildren(el('p', 'hint', '无法读取技能，请在「效果脚本」中检查脚本结构。'));
+  }
 }
 
 function scriptInfo() {
@@ -376,18 +376,20 @@ function scriptInfo() {
   }
 }
 
-function panel(name) {
-  if (name === 'properties' && invalidScript) return $('#code').focus();
-  if (name === 'script' && $('#script').hidden) {
+function showPanel(name) {
+  if (invalidScript) return $('#code').focus();
+  if (!$('#' + name).hidden) return;
+  for (const tab of document.querySelectorAll('#tabs button')) {
+    const current = tab.dataset.panel === name;
+    tab.setAttribute('aria-pressed', String(current));
+    $('#' + tab.dataset.panel).hidden = !current;
+  }
+  if (name === 'script') {
     $('#code').value = pretty(draft.script);
     scriptInfo();
-  }
-  if (name === 'properties' && !$('#properties').hidden) return;
-  if (name === 'properties') properties();
-  $('#properties').hidden = name !== 'properties';
-  $('#script').hidden = name !== 'script';
-  for (const tab of document.querySelectorAll('#tabs button'))
-    tab.setAttribute('aria-pressed', String(tab.dataset.panel === name));
+  } else if (name === 'skills') skills();
+  else skillSummary();
+  $('#tabs').scrollIntoView({ block: 'nearest' });
 }
 
 function select(id) {
@@ -412,6 +414,12 @@ function select(id) {
   const scroll = sameCard ? $('#properties').scrollTop : 0;
   properties();
   $('#properties').scrollTop = scroll;
+  const skillScroll = sameCard ? $('#skills').scrollTop : 0;
+  $('#skills').replaceChildren();
+  if (!$('#skills').hidden) {
+    skills();
+    $('#skills').scrollTop = skillScroll;
+  }
   if (!$('#script').hidden) {
     $('#code').value = pretty(draft.script);
     scriptInfo();
@@ -430,10 +438,12 @@ async function request(path, options) {
 
 async function save() {
   if (!changed() || saving || invalidScript) return false;
-  if ($('#properties :invalid')) {
-    panel('properties');
-    const invalid = $('#properties :invalid');
-    if (invalid) { invalid.reportValidity(); return false; }
+  const invalid = $('#properties :invalid, #skills:not([hidden]) :invalid');
+  if (invalid) {
+    if (invalid.closest('#properties')) showPanel('properties');
+    for (const section of document.querySelectorAll('details:has(:invalid)')) section.open = true;
+    invalid.reportValidity();
+    return false;
   }
   saving = true;
   message();
@@ -506,7 +516,7 @@ $('#clear').onclick = () => {
 };
 $('#tabs').onclick = event => {
   const name = event.target.closest('button')?.dataset.panel;
-  if (draft && name) panel(name);
+  if (draft && name) showPanel(name);
 };
 $('#code').oninput = () => { scriptInfo(); update(); };
 $('#format').onclick = () => {
@@ -530,7 +540,7 @@ window.addEventListener('beforeunload', event => {
   if (changed()) { event.preventDefault(); event.returnValue = true; }
 });
 document.addEventListener('keydown', event => {
-  if (event.isComposing || $('#confirm').open || saving || !draft) return;
+  if (event.isComposing || $('dialog[open]') || saving || !draft) return;
   if (event.metaKey || event.ctrlKey) {
     if (event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
     return;

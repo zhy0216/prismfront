@@ -40,8 +40,8 @@ public partial class Front
                     .SequenceEqual(Factions.Where(f => f != h.Hero.Faction).Order())),
             "each hero has one card supported by each other color");
         Check(cards.Heroes.Count == 30 && cards.All.Values.Count(c => c.Signature) == 30 &&
-            cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && h.Active.Cooldown >= 1),
-            "gallery and hand agree on one signature and a cooldown per hero");
+            cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && (h.Active == null || h.Active.Cooldown >= 1)),
+            "gallery and hand agree on one signature per hero and a cooldown per active skill");
         foreach (var card in cards.All.Values)
         {
             var (atlas, crop) = card.Thumbnail;

@@ -25,6 +25,8 @@
     <symbol id="i-health" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 21C9 18 1 13.5 1 8a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 5.5-8 10-11 13"/></symbol>
     <symbol id="i-armor" viewBox="0 0 24 24"><path d="M12 1 2.7 5v6q0 7 9.3 12 9.3-5 9.3-12V5L12 1zm0 3 6.5 3v4q0 5-6.5 9Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
   </svg>
   <header>
@@ -98,10 +100,12 @@
     <section id="editor" aria-label="编辑卡牌">
       <div id="tabs">
         <button aria-pressed="true" data-panel="properties"><svg><use href="#i-edit"/></svg>卡牌属性</button>
+        <button aria-pressed="false" data-panel="skills"><svg><use href="#i-flash"/></svg>技能编辑</button>
         <button aria-pressed="false" data-panel="script"><svg><use href="#i-code"/></svg>效果脚本</button>
       </div>
       <div id="error" role="alert" hidden></div>
       <div id="properties"></div>
+      <div id="skills" hidden></div>
       <div id="script" hidden>
         <h3>卡效 JSON<button id="format">格式化</button></h3>
         <p>编辑当前卡的 script。修改效果后，请同步检查卡面文案。</p>
@@ -111,6 +115,19 @@
       </div>
     </section>
   </main>
+  <dialog id="picker" aria-labelledby="pickerTitle">
+    <h2 id="pickerTitle"></h2>
+    <div class="choices"></div>
+    <form method="dialog"><button class="action" value="cancel" autofocus>取消</button></form>
+  </dialog>
+  <dialog id="remove" aria-labelledby="removeTitle">
+    <h2 id="removeTitle"></h2>
+    <p></p>
+    <form method="dialog">
+      <button class="action" value="cancel" autofocus>取消</button>
+      <button class="action danger" value="remove">确认删除</button>
+    </form>
+  </dialog>
   <dialog id="confirm">
     <h2>有尚未保存的修改</h2>
     <p></p>

@@ -88,15 +88,17 @@ internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldow
 {
     public string[] Caption { get; } = Card.BalanceRows(Text);
     public string Timing => $"冷却 {Cooldown} 轮";
-    public static HeroSkill Read(JsonElement skill) => new(skill.GetProperty("name").GetString()!,
-        skill.GetProperty("text").GetString()!, skill.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,
-        skill.TryGetProperty("cooldown", out var cooldown) ? cooldown.GetInt32() : 0);
+    public static HeroSkill? Read(JsonElement script, string key) =>
+        script.TryGetProperty(key, out var skill) ? new(skill.GetProperty("name").GetString()!,
+            skill.GetProperty("text").GetString()!, skill.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,
+            skill.TryGetProperty("cooldown", out var cooldown) ? cooldown.GetInt32() : 0) : null;
 }
 
 internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string Combo, Card[] Cards, Card[] Tokens,
-    HeroSkill Passive, HeroSkill Active)
+    HeroSkill? Passive, HeroSkill? Active)
 {
     public Card Signature { get; } = Cards.Single(card => card.Signature);
+    public int SkillCount => (Passive == null ? 0 : 1) + (Active == null ? 0 : 1);
 }
 
 internal sealed class CardLibrary
@@ -210,8 +212,7 @@ internal sealed class CardLibrary
                 .Where(n => (string?)n["op"] == "act.summon").Select(n => Get((string)n["card"]!)).Distinct().ToArray();
             Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!,
                 Get(data.GetProperty("partner").GetString()!), data.GetProperty("combo").GetString()!, pool, tokens,
-                HeroSkill.Read(script.GetProperty("passive")),
-                HeroSkill.Read(script.GetProperty("active"))));
+                HeroSkill.Read(script, "passive"), HeroSkill.Read(script, "active")));
         }
     }
 

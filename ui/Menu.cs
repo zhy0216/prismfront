@@ -124,11 +124,15 @@ public partial class Front
         Header("玩法指引");
         Button(new(222, 48, 149, 51), "基本规则", () => _keywordGuide = false, !_keywordGuide, size: 20);
         Button(new(383, 48, 149, 51), "破阵机制", () => _keywordGuide = true, _keywordGuide, size: 20);
-        Button(new(967, 48, 264, 51), "观看三色联动   ›", () => Watch("alliance", 0), size: 21);
-        if (_keywordGuide)
-            Button(new(1248, 48, 292, 51), "观看破阵战例   ›", () => Watch("breakthrough", 0), true, size: 21);
-        else
-            Button(new(1248, 48, 292, 51), "观看英雄连招   ›", () => Watch("signature", 0), true, size: 21);
+        void LessonButton(Rect2 box, string name, string title, bool primary = false)
+        {
+            bool available = _replays[0].Any(replay => replay.Name == name);
+            Button(box, available ? $"观看{title}   ›" : $"{title} · 当前卡表不适用",
+                () => Watch(name, 0), primary, enabled: available, size: 21);
+        }
+        LessonButton(new(967, 48, 264, 51), "alliance", "三色联动");
+        if (_keywordGuide) LessonButton(new(1248, 48, 292, 51), "breakthrough", "破阵战例", true);
+        else LessonButton(new(1248, 48, 292, 51), "signature", "英雄连招", true);
         string[] headings = _keywordGuide ? ["护甲与穿刺", "嘲讽", "羸弱", "迅捷", "战前与召唤", "弹回"]
             : ["秘密部署", "英雄技能", "塔技能", "争夺先手", "战斗预判", "攻破基地"];
         string[] lines = _keywordGuide ?
@@ -208,8 +212,14 @@ public partial class Front
             RulesText($"{skill.Name}    ·    {title}", x, y - 20, 22, color, 514);
             RulesText(skill.Text, x, y + 20, 21, Ivory, 514);
         }
-        Skill(profile.Passive, 438, "被动", Gold);
-        Skill(profile.Active, 566, $"主动    {profile.Active.Cost} 光晶    {profile.Active.Timing}", Aqua);
+        if (profile.Passive is { } passive) Skill(passive, profile.Active == null ? 502 : 438, "被动", Gold);
+        if (profile.Active is { } active)
+            Skill(active, profile.Passive == null ? 502 : 566, $"主动    {active.Cost} 光晶    {active.Timing}", Aqua);
+        if (profile.SkillCount == 0)
+        {
+            RulesText($"推荐搭档    ·    {profile.Partner.Name}", x, 452, 21, Gold, 514);
+            RulesText(profile.Combo, x, 508, 19, Mist, 550);
+        }
         var link = Center(new(x, 659), new(376, 48));
         Text($"招牌卡    ·    {profile.Signature.Name}   ›", x, 659, 22, link.HasPoint(_pointer) ? Ivory : Gold);
         _hits.Add(new(link, () => _detail = profile.Signature, profile.Signature));
@@ -302,9 +312,26 @@ public partial class Front
 
     private void LoadReplays()
     {
-        _replays = [Recording.Load(0), Recording.Load(1)];
+        _replays = [[], []];
+        // A card edit can invalidate a lesson's scripted moves. Only offer a
+        // lesson when both perspectives can be replayed with the current cards.
+        Func<int, Recording>[] lessons = [Recording.Signature, Recording.Breakthrough, Recording.Alliance];
+        foreach (var lesson in lessons)
+        {
+            try
+            {
+                var first = lesson(0);
+                var second = lesson(1);
+                _replays[0].Add(first);
+                _replays[1].Add(second);
+            }
+            catch (InvalidDataException error)
+            {
+                GD.PushWarning($"当前卡表无法播放教学战例，已跳过。{error.Message}");
+            }
+        }
         for (int seat = 0; seat < 2; seat++)
-            _replays[seat].InsertRange(0, [Recording.Signature(seat), Recording.Breakthrough(seat), Recording.Alliance(seat)]);
+            _replays[seat].AddRange(Recording.Load(seat));
     }
 
     private void ReplayList()
