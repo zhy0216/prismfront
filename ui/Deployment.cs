@@ -141,7 +141,7 @@ public partial class Front
         {
             if (lane >= 0)
             {
-                Notify(_draft.ContainsKey(lane) ? "这里已有暂放英雄" : "不能顶替随从，请选空位或己方英雄");
+                Notify(_draft.ContainsKey(lane) ? "这里已有暂放英雄" : "不能顶替小兵，请选空位或己方英雄");
                 _audio.Play(Sound.Invalid);
             }
             else _audio.Play(Sound.Back);
@@ -171,9 +171,9 @@ public partial class Front
         {
             string name = Face(preview.Hero).Name;
             if (_draft.TryGetValue(preview.Lane, out int other) && other != preview.Hero)
-                return $"{name}与{Face(other).Name}交换位置";
+                return $"{name}与{Face(other).Name}换位";
             if (View["slots"]![Seat]![preview.Lane] is { } occupant)
-                return $"{name}顶替{Face((int)occupant).Name}   ·   原英雄弹回复燃泉，下轮可重新部署";
+                return $"{name}顶替{Face((int)occupant).Name}   ·   原英雄被弹开，回到泉水，下轮可重新部署";
             return $"{name}   ·   第 {preview.Lane + 1} 格   ·   {(_drag ? "松开" : "点击")}部署";
         }
         if (_drag && _draft.ContainsValue(_selected))
@@ -182,7 +182,7 @@ public partial class Front
         if (hero > 0 && DraftReady)
             return $"{Face(hero).Name}可顶替己方英雄，未部署的英雄将顺延";
         if (hero > 0 && Zone(Seat, "board").Any(id => Face(id).Hero))
-            return $"{Face(hero).Name}   ·   拖到下排空位，或顶替己方英雄将其弹回";
+            return $"{Face(hero).Name}   ·   拖到下排空位，或顶替己方英雄将其弹开";
         if (hero > 0)
             return _selected == 0 ? "拖动英雄到下排空位，或点击空位依次部署" : $"{Face(hero).Name}   ·   选择下排空位";
         return "拖动换位，点击撤回   ·   双方确认后同时揭示";

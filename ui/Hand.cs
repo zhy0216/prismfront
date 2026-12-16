@@ -71,7 +71,7 @@ public partial class Front
             bool locked = DeploymentStage ? !colors.Contains(card.Faction) :
                 (string?)option?["reason"] == "color_locked";
             // Support counts every hero in play. A present but locked color means all its heroes are stunned.
-            string? lockReason = !locked ? null : colors.Contains(card.Faction) ? "同色英雄已眩晕" :
+            string? lockReason = !locked ? null : colors.Contains(card.Faction) ? "同色英雄已晕眩" :
                 card.Faction switch { "red" => "缺红色英雄", "green" => "缺绿色英雄", _ => "缺蓝色英雄" };
             bool supported = card.Support is { } support && colors.Contains(support.Faction);
             bool dim = DeploymentStage ? locked : !enabled && !Watching;

@@ -67,7 +67,7 @@ public partial class Front
                 case "action_taken" when e["skill"] != null:
                     tower = (string)e["skill"]!;
                     var info = TowerInfo(tower);
-                    towerTitle = $"{info.Name} · {e["cost"]} 光晶";
+                    towerTitle = $"{info.Name} · {e["cost"]} 魔力";
                     if (tower is "initiative" or "draw")
                         _history.Add(new(round, owner, null, towerTitle, info.Description, info.Icon));
                     else if (tower is "purify" or "bounce")
@@ -113,7 +113,7 @@ public partial class Front
                     var source = Face((int)e["source"]!);
                     int refill = _history.FindLastIndex(item => item.Card == source);
                     if (refill >= 0)
-                        _history[refill] = _history[refill] with { Title = $"{_history[refill].Title} · 回{e["amount"]}光晶" };
+                        _history[refill] = _history[refill] with { Title = $"{_history[refill].Title} · 回{e["amount"]}魔力" };
                     break;
                 case "support_activated":
                     // A token summoned by the card may already follow it in the log.

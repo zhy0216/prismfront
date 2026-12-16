@@ -54,8 +54,8 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         {
             var enchantment = Object(enchantments, id);
             Only(enchantment, "id", "duration", "attachesTo", "mods", "flags");
-            Require(Text(enchantment, "id") == id && !cards.ContainsKey(id), enchantment, "附魔 ID 不匹配或与卡牌重名");
-            Require(Text(enchantment, "attachesTo") is "minion" or "hero", enchantment, "附魔对象无效");
+            Require(Text(enchantment, "id") == id && !cards.ContainsKey(id), enchantment, "魔咒 ID 不匹配或与卡牌重名");
+            Require(Text(enchantment, "attachesTo") is "minion" or "hero", enchantment, "魔咒对象无效");
             Require(Text(enchantment, "duration") is "permanent" or "end_of_round" or "end_of_combat",
                 enchantment, "不支持该持续时间");
             Grants(enchantment);
@@ -91,7 +91,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             }
             else if (!collectible)
                 Require(kind == "minion" && data["cost"] == null && data["hero"] == null &&
-                    Object(card, "script").Count == 0, data, "衍生随从不能有费用、所属英雄或脚本");
+                    Object(card, "script").Count == 0, data, "衍生小兵不能有费用、所属英雄或脚本");
             else
             {
                 var owner = cards[Text(data, "hero")]?["data"];
@@ -103,10 +103,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     data["signature"] == null, data, "只有英雄可声明主题、招牌卡和联动");
             if (data.ContainsKey("quick"))
                 Require(collectible && Int(data, "cost") > 0 && data["quick"] is JsonValue quick &&
-                    quick.TryGetValue<bool>(out _), data, "迅捷须为有费用卡牌的布尔字段");
+                    quick.TryGetValue<bool>(out _), data, "快速施法须为有费用卡牌的布尔字段");
             if (data.ContainsKey("flags"))
                 Require(kind == "minion" && Items(data, "flags").All(f => (string?)f is "taunt" or "feeble"),
-                    data, "随从初始状态错误");
+                    data, "小兵初始状态错误");
             if (kind == "spell") Require(!data.ContainsKey("tags"), data, "法术不使用单位属性");
             else
             {
@@ -161,7 +161,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             if (mods.ContainsKey("armor")) Require(Int(mods, "armor") > 0, mods, "护甲加成须为正");
             if (mods.ContainsKey("direction"))
                 Require(Int(mods, "direction") is -1 or 1 && node.ContainsKey("duration") &&
-                    mods.Count == 1 && node["flags"] == null, node, "斜攻须用独立附魔，方向为 -1 或 1");
+                    mods.Count == 1 && node["flags"] == null, node, "斜攻须用独立魔咒，方向为 -1 或 1");
         }
         if (node["flags"] != null)
             foreach (var flag in Items(node, "flags"))
@@ -187,7 +187,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 Require(Int(active, "cost") is >= 1 and <= 10, active, "技能费用须为 1 到 10");
                 Require(Int(active, "cooldown") >= 1, active, "冷却须至少为 1 轮");
                 if (active.ContainsKey("quick"))
-                    Require(active["quick"] is JsonValue quick && quick.TryGetValue<bool>(out _), active, "迅捷须为布尔字段");
+                    Require(active["quick"] is JsonValue quick && quick.TryGetValue<bool>(out _), active, "快速施法须为布尔字段");
                 Require(active.ContainsKey("play") || active.ContainsKey("chooseOne"), active, "主动技能缺少动作");
                 Play(active, Scope.Skill);
             }
@@ -199,7 +199,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 Text(passive, "text");
                 Require(passive.ContainsKey("triggers") != passive.ContainsKey("auras") &&
                     Items(passive, passive.ContainsKey("triggers") ? "triggers" : "auras").Count == 1,
-                    passive, "被动技能需要一个触发或光环");
+                    passive, "被动技能需要一个触发或灵气");
                 InPlay(passive);
             }
             return;
@@ -270,7 +270,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     {
                         reaction = Scope.EventTarget;
                         Require(Items(rule, "do").All(a => Text(a!, "op") == "act.buff"), rule,
-                            "位移和眩晕触发只能附魔，避免递归触发");
+                            "位移和晕眩触发只能附魔，避免递归触发");
                     }
                 }
                 if (rule["filter"] != null)
@@ -373,7 +373,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Require(Text(player, "op") == "sel.controller", node, "只能在己方战线召唤");
                     var token = cards[Text(node, "card")]?["data"];
                     Require((string?)token?["kind"] == "minion" && (bool?)token["collectible"] == false,
-                        node, "只能召唤衍生随从");
+                        node, "只能召唤衍生小兵");
                     Require(Int(node, "count") > 0, node, "召唤数量须为正");
                     continue;
                 case "act.draw":
@@ -382,8 +382,8 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     continue;
                 case "act.restore_crystals":
                     Only(node, "op", "player", "amount");
-                    Require(Op(Object(node, "player")) == "sel.controller", node, "只能回复己方光晶");
-                    Require(Int(node, "amount") > 0, node, "回复光晶数量须为正");
+                    Require(Op(Object(node, "player")) == "sel.controller", node, "只能回复己方魔力");
+                    Require(Int(node, "amount") > 0, node, "回复魔力数量须为正");
                     continue;
                 case "act.swap":
                     Selector(Object(node, "a"), scope);
@@ -417,11 +417,11 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Require(Int(node, "amount") > 0, node, "伤害或治疗量须为正");
                     if (node.ContainsKey("piercing"))
                         Require(op == "act.hit" && node["piercing"] is JsonValue p && p.TryGetValue<bool>(out _),
-                            node, "穿刺须为伤害动作的布尔字段");
+                            node, "透甲须为伤害动作的布尔字段");
                     break;
                 case "act.refresh_skill":
                     Only(node, "op", "target", "amount");
-                    if (node.ContainsKey("amount")) Require(Int(node, "amount") > 0, node, "冷却缩减须为正");
+                    if (node.ContainsKey("amount")) Require(Int(node, "amount") > 0, node, "加速轮数须为正");
                     break;
                 case "act.destroy" or "act.silence": break;
                 case "act.bounce":
@@ -442,7 +442,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Require(Text(node, "tag") == "direction" && Int(node, "value") is -1 or 0 or 1, node, "出手方向无效");
                     break;
                 case "act.buff":
-                    Require(enchantments.ContainsKey(Text(node, "ench")), node, "引用了不存在的附魔");
+                    Require(enchantments.ContainsKey(Text(node, "ench")), node, "引用了不存在的魔咒");
                     break;
                 default: throw new InvalidDataException($"{node.GetPath()} 未知动作 {op}");
             }

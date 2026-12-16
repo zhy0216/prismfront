@@ -101,9 +101,9 @@ public partial class Front
         Hover(new(enemy.X, heroPanel.Position.Y - 5));
         for (int i = 0; i < 9; i++) yield return 0;
         Check(_popover?.Box == heroPanel, "cross the gap to a unit popover slowly");
-        Hover(_keywords.First(k => k.Word == "反击").Box.GetCenter());
+        Hover(_keywords.First(k => k.Word == "反伤").Box.GetCenter());
         yield return 0;
-        Check(_keyword?.Word == "反击" && _popover?.Box == heroPanel, "read a passive in the unit popover");
+        Check(_keyword?.Word == "反伤" && _popover?.Box == heroPanel, "read a passive in the unit popover");
         Capture("unit-keyword");
         var cold = Held("PF1_B25");
         Hover(cold);
@@ -111,18 +111,18 @@ public partial class Front
         Check(_hoveredCard == At(cold)?.Source && !ShowPrediction, "focus the edge of the fan");
         Capture("twilight-hand");
         var handPanel = _popover!.Box;
-        var quick = _keywords.Single(k => k.Word == "迅捷").Box.GetCenter();
+        var quick = _keywords.Single(k => k.Word == "快速施法").Box.GetCenter();
         for (int i = 1; i <= 12; i++)
         {
             Hover(cold.Lerp(quick, i / 12f));
             yield return 0;
             Check(_popover?.Box == handPanel, "move diagonally from the fan across a unit to the popover");
         }
-        Check(_keyword?.Word == "迅捷" && _hoveredCard == At(cold)?.Source, "read a keyword without folding the fan");
-        var stun = _keywords.First(k => k.Word == "眩晕").Box.GetCenter();
+        Check(_keyword?.Word == "快速施法" && _hoveredCard == At(cold)?.Source, "read a keyword without folding the fan");
+        var stun = _keywords.First(k => k.Word == "晕眩").Box.GetCenter();
         Hover(stun);
         yield return 0;
-        Check(_keyword?.Word == "眩晕" && _keyword.Rule.Contains("无法解锁同色手牌"),
+        Check(_keyword?.Word == "晕眩" && _keyword.Rule.Contains("无法解锁同色手牌"),
             "switch keywords and explain the hand restriction in the same panel");
         Capture("hand-keyword");
         Tap(stun);
@@ -266,7 +266,7 @@ public partial class Front
         }
         Step(new() { ["t"] = "play_card", ["card"] = recall });
         Advance(2);
-        foreach (var (id, label) in new[] { (hero, "下轮归队"), (wolf, "消散"), (ally, "弹回手牌") })
+        foreach (var (id, label) in new[] { (hero, "下轮归队"), (wolf, "消散"), (ally, "弹开·回手") })
         {
             Hover(Lane(true, (int)Entity(id)["slot"]!).GetCenter());
             yield return 0;
@@ -276,7 +276,7 @@ public partial class Front
         }
         Step(new() { ["t"] = "respond", ["chosen"] = ally });
         Check(Returning(ally) && _cues.Count(c => c.Kind == "card_drawn") == 1 &&
-            _history.Single().Detail.Contains("弹回手牌"), "one public return and one separate draw");
+            _history.Single().Detail.Contains("弹开·回手"), "one public return and one separate draw");
         Advance(.18f);
         yield return 0;
         Advance(2);
@@ -284,7 +284,7 @@ public partial class Front
         Step(new() { ["t"] = "play_card", ["card"] = provost, ["slot"] = 1 });
         Advance(.42f);
         yield return 0;
-        Check(Returning(rival) && Entity(rival) == null && _history[^1].Detail.Contains("弹回手牌"),
+        Check(Returning(rival) && Entity(rival) == null && _history[^1].Detail.Contains("弹开·回手"),
             "animate a public opponent leaving for a hidden hand");
         Go(Page.Home);
         yield return 0;

@@ -43,7 +43,7 @@ public partial class Front
         Plate(art, default, Tone(card));
         _hits.Add(new(art, null, card, Unit: unit == null ? 0 : _detailUnit));
         float y = art.End.Y + 35;
-        string type = card.Type + (card.Cost > 0 ? $"    {card.Cost} 光晶" : "");
+        string type = card.Type + (card.Cost > 0 ? $"    {card.Cost} 魔力" : "");
         RulesText(type, card.Spell ? 800 : 710, y, 18, Tone(card), 230);
         if (!card.Spell) Stats(card, Center(new(895, y), new(166, 38 * 166 / LaneWidth)), unit);
         if (profile != null)
@@ -56,7 +56,7 @@ public partial class Front
             }
             if (profile.Active is { } active)
             {
-                RulesText($"主动 · {active.Name}    {active.Cost} 光晶    {active.Timing}",
+                RulesText($"主动 · {active.Name}    {active.Cost} 魔力    {active.Timing}",
                     800, y + 49, 18, Cyan, 465);
                 RulesText(active.Text, 800, y + 80, 18, Bright, 465);
                 y += 79;

@@ -14,9 +14,9 @@ public partial class Front
     {
         "shift" => (Glyph.TowerShift, "调遣", "移动友军到任意己方格，有友军则互换。"),
         "purify" => (Glyph.Purify, "净化", "解除一名友军的负面效果，或驱散一名敌军的增益。"),
-        "bounce" => (Glyph.Bounce, "弹回", "友方英雄返回复燃泉，随从回手，衍生随从消散。"),
-        "recall" => (Glyph.Recall, "召回", "从复燃泉选一名英雄，放入空格或顶替己方英雄。"),
-        "initiative" => (Glyph.Initiative, "抢先", "继续行动，本轮下一张牌或下一个技能获得迅捷。"),
+        "bounce" => (Glyph.Bounce, CardKeywords.Bounce, "友方英雄返回泉水，小兵回手，衍生小兵消散。"),
+        "recall" => (Glyph.Recall, "召回", "从泉水选一名英雄，放入空格或顶替己方英雄。"),
+        "initiative" => (Glyph.Initiative, "抢先", "继续行动，本轮下次出牌或使用技能获得快速施法。"),
         "draw" => (Glyph.TowerDraw, "抽卡", "从己方牌库抽 1 张牌。"),
         _ => throw new ArgumentOutOfRangeException(nameof(skill))
     };
@@ -57,7 +57,7 @@ public partial class Front
         int uses = (int)option["uses"]!;
         string status = (string?)option["reason"] switch
         {
-            "not_enough_crystals" => "光晶不足",
+            "not_enough_crystals" => "魔力不足",
             "empty_deck" => "牌库已空",
             "no_target" when skill == "recall" => "暂无可召回的英雄或落点",
             "no_target" => "暂无可用目标",

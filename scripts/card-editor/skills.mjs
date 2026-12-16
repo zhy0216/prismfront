@@ -1,22 +1,33 @@
 // One editor section per independent rule. A play/choice and its target belong
 // together, while each in-play rule can be removed independently.
 export const timing = {
-  combat_began: '战斗开始时', combat_ended: '战斗结束后', struck: '攻击命中后',
-  hero_deployed: '英雄部署后', round_began: '轮次开始时', round_ended: '轮次结束时',
-  unit_moved: '单位移动后', stunned: '单位眩晕后', spell_resolved: '法术结算后',
+  combat_began: '战前', combat_ended: '战斗后', struck: '攻击命中后',
+  hero_deployed: '英雄部署后', round_began: '回合开始', round_ended: '回合结束',
+  unit_moved: '单位移动后', stunned: '单位晕眩后', spell_resolved: '法术结算后',
 };
-export const ruleNames = { triggers: '触发技能', auras: '光环', intercepts: '伤害拦截' };
-export const flags = { stunned: '眩晕', divine_shield: '圣盾', taunt: '嘲讽', feeble: '羸弱', silenced: '沉默' };
+export const ruleNames = { triggers: '触发技能', auras: '灵气', intercepts: '伤害拦截' };
+export const flags = { stunned: '晕眩', divine_shield: '圣盾', taunt: '嘲讽', feeble: '虚弱', silenced: '沉默' };
 export const stats = { atk: '攻击', health: '生命', armor: '护甲' };
 export const sides = { red: '红', green: '绿', blue: '蓝' };
 export const actions = {
   'act.hit': '造成伤害', 'act.heal': '治疗', 'act.draw': '抽牌', 'act.buff': '附魔',
-  'act.summon': '召唤随从', 'act.restore_crystals': '回复光晶', 'act.refresh_skill': '缩减冷却',
-  'act.set_flag': '改变状态', 'act.silence': '沉默', 'act.destroy': '消灭', 'act.bounce': '移回手牌',
+  'act.summon': '召唤小兵', 'act.restore_crystals': '回复魔力', 'act.refresh_skill': '加速或刷新',
+  'act.set_flag': '改变状态', 'act.silence': '沉默', 'act.destroy': '杀戮', 'act.bounce': '弹开',
   'act.shift': '移动', 'act.move_to': '移至首个空格', 'act.set_tag': '调整攻击方向',
-  'act.swap': '交换位置', 'act.strike': '立即攻击', 'act.duel': '决斗',
+  'act.swap': '换位', 'act.strike': '发动攻击', 'act.duel': '战斗',
   'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
 };
+
+// Keep game terms together when the browser's Chinese word breaker would split them.
+const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+const cardTerms = /(快速施法|出牌效果|出牌时|未受反抗|毗邻敌人|全体敌军|发动攻击|战斗后|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
+
+export function* cardWords(text) {
+  for (const [i, part] of text.split(cardTerms).entries()) {
+    if (i % 2) yield part;
+    else for (const { segment } of words.segment(part)) yield segment;
+  }
+}
 
 export function skillList({ data, script }) {
   const list = [];
@@ -26,7 +37,7 @@ export function skillList({ data, script }) {
     return list;
   }
   if (script.play || script.chooseOne)
-    list.push({ key: 'play', title: data.kind === 'spell' ? '法术效果' : '入场技能', rule: script });
+    list.push({ key: 'play', title: data.kind === 'spell' ? '法术效果' : '出牌效果', rule: script });
   for (const [key, title] of Object.entries(ruleNames)) {
     if (!Array.isArray(script[key])) continue;
     script[key].forEach((rule, index) => list.push({ key, title, rule, index }));
@@ -37,11 +48,11 @@ export function skillList({ data, script }) {
 export function availableSkills({ data, script }) {
   const choices = {};
   if (data.kind === 'hero') {
-    if (!script.passive) Object.assign(choices, { triggers: '被动技能 · 触发', auras: '被动技能 · 光环' });
+    if (!script.passive) Object.assign(choices, { triggers: '被动技能 · 触发', auras: '被动技能 · 灵气' });
     if (!script.active) Object.assign(choices, { play: '主动技能 · 直接施放', chooseOne: '主动技能 · 选择分支' });
   } else if (data.collectible) {
     if (!script.play && !script.chooseOne) {
-      choices.play = data.kind === 'spell' ? '法术效果' : '入场技能';
+      choices.play = data.kind === 'spell' ? '法术效果' : '出牌效果';
       choices.chooseOne = '选择分支';
     }
     if (data.kind === 'minion') Object.assign(choices, ruleNames);
@@ -82,7 +93,7 @@ export function addSkill(card, key) {
     effect: { kind: 'cancel' }, then: [{ op: 'act.set_flag', target: self(), flag: 'divine_shield', value: false }],
   };
   if (hero) {
-    const text = key === 'auras' ? '相邻友军攻击+1。' : '战斗开始时，对正面敌军造成1伤。';
+    const text = key === 'auras' ? '灵气。近邻攻击+1。' : '战前，对正面敌军造成1伤。';
     script.passive = { name: '新被动', text, [key]: [rule] };
     return script.passive;
   }
@@ -183,7 +194,7 @@ export function selectorName(sel, tokens) {
     case 'sel.chosen': return '第二目标';
     case 'sel.controller': return '己方玩家';
     case 'sel.event': return sel.field === 'source' ? '事件来源' : '事件目标';
-    case 'sel.adjacent': return of() + '两侧';
+    case 'sel.adjacent': return of() + '的近邻';
     case 'sel.opposite': return of() + '正面';
     case 'sel.minus': return of() + '（除' + selectorName(sel.exclude, tokens) + '）';
     case 'sel.zone': {
@@ -193,10 +204,10 @@ export function selectorName(sel, tokens) {
     case 'sel.filter': {
       let label = of();
       if (sel.kind || sel.card) label = label.replace(/单位$/, '') +
-        (sel.card ? tokens[sel.card] ?? sel.card : sel.kind === 'hero' ? '英雄' : '随从');
+        (sel.card ? tokens[sel.card] ?? sel.card : sel.kind === 'hero' ? '英雄' : '小兵');
       if ('damaged' in sel) label += sel.damaged ? '（受伤）' : '（未受伤）';
       if ('diagonal' in sel) label += sel.diagonal ? '（斜攻）' : '（直攻）';
-      if ('blocked' in sel) label += sel.blocked ? '（正面有敌军）' : '（正面无人）';
+      if ('blocked' in sel) label += sel.blocked ? '（正面有敌军）' : '（未受反抗）';
       if (sel.maxCost != null) label += '（≤' + sel.maxCost + '费）';
       if (sel.hasFlag) label += '（' + flags[sel.hasFlag] + '）';
       if (sel.withoutFlag) label += '（无' + flags[sel.withoutFlag] + '）';

@@ -25,7 +25,7 @@ public partial class Front
                 (_draft.ContainsKey(i) || CanStage(StagingHero, i)))
             {
                 bool replacing = _projected.ContainsKey(i);
-                string label = replacing ? $"弹回{Face((int)unit).Name}" : "可顶替";
+                string label = replacing ? $"弹开{Face((int)unit).Name}" : "可顶替";
                 float width = replacing ? 144 : 94;
                 Plate(Center(new(x, y), new(width, 29)), new("122231"), SlateEdge);
                 Hud($"{i + 1}   {label}", x, y - 1, 16, replacing ? Gold : Cyan, width - 6);
@@ -143,8 +143,8 @@ public partial class Front
         if ((bool?)player["quickReady"] == true)
         {
             var badge = new Vector2(mine ? 186 : 469, mine ? 739 : 94);
-            Icon(Glyph.Initiative, badge - new Vector2(68, 0), 17, Gold);
-            Hud("下次行动获迅捷", badge.X + 7, badge.Y, 16, Gold);
+            Icon(Glyph.Initiative, badge - new Vector2(80, 0), 17, Gold);
+            Hud($"下次行动获{CardKeywords.Quickcast}", badge.X + 7, badge.Y, 16, Gold);
         }
         if (mine)
         {
@@ -152,7 +152,7 @@ public partial class Front
             {
                 var (drawn, restored, remaining) = _forecast.Resources[side];
                 string draw = drawn > 0 ? $"抽{drawn}张" : "";
-                string refill = restored > 0 ? $"回{restored}光晶 · 余{remaining}点" : "";
+                string refill = restored > 0 ? $"回{restored}魔力 · 余{remaining}点" : "";
                 string separator = drawn > 0 && restored > 0 ? " · " : "";
                 if (drawn > 0 || restored > 0) Hud($"预计{draw}{separator}{refill}", 182, 790, 16, Cyan);
             }

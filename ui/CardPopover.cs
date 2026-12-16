@@ -158,7 +158,7 @@ public partial class Front
             }
             if (profile.Active is { } active)
             {
-                Line($"主动 · {active.Name}    {active.Cost} 光晶    {active.Timing}", Cyan, 16);
+                Line($"主动 · {active.Name}    {active.Cost} 魔力    {active.Timing}", Cyan, 16);
                 Line(active.Text, Bright);
             }
             Line($"招牌卡 · {profile.Signature.Name}", Gold, 16);
@@ -181,12 +181,12 @@ public partial class Front
         if ((bool?)flags?["silenced"] == true) Line("已沉默，原有能力失效。", Coral, 16);
         if ((bool?)flags?["stunned"] == true)
         {
-            Line("已眩晕，无法出击或调遣。", Coral, 16);
+            Line("已晕眩，无法出击或调遣。", Coral, 16);
             if (card.Hero) Line("无法施放主动技能或解锁同色手牌。", Coral, 16);
         }
         if ((bool?)flags?["divine_shield"] == true) Line("圣盾可抵挡一次伤害。", Steel, 16);
         if ((bool?)flags?["taunt"] == true) Line("嘲讽只触发一次，后来换入的敌军不受影响。", Steel, 16);
-        if ((bool?)flags?["feeble"] == true) Line("羸弱使基地承受攻击溢伤。", Coral, 16);
+        if ((bool?)flags?["feeble"] == true) Line("虚弱使基地承受攻击溢伤。", Coral, 16);
 
         var box = PopoverBox(hit, 68 + 29 * lines.Count);
         float x = box.Position.X, y = box.Position.Y + 25, width = box.Size.X;
@@ -196,7 +196,7 @@ public partial class Front
         DrawRect(new(x, box.Position.Y, 4, 49), hue);
         Hud(card.Name, x + 20, y, 21, Bright, 191, true, HorizontalAlignment.Left);
         string type = (card.Signature ? "招牌卡 · " : "") + card.Type;
-        if (card.Collectible) type += $"   {card.Cost} 光晶";
+        if (card.Collectible) type += $"   {card.Cost} 魔力";
         RulesText(type, x + width - 20 - _sans.GetStringSize(type, fontSize: 16).X, y, 16, hue, 185, false);
         DrawLine(new(x + 20, y + 24), new(x + width - 20, y + 24), SlateEdge);
         y += 17;

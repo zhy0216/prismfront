@@ -29,7 +29,7 @@ test('保存单卡时同步文案，并按游戏规则重算操作列表和指�
   card.data.cost++;
   card.data.name.zh = '新护卫🌱';
   card.script = {};
-  const description = '没有入场效果。';
+  const description = '没有出牌效果。';
   const saved = await saveCard(card.id, { revision, card, description }, options);
   assert.notEqual(saved.bundle.bundleId, bundle.bundleId);
   assert.notEqual(saved.revision, revision);
@@ -114,7 +114,7 @@ test('英雄可单独删除主动、清空技能，再添加新的主动和被�
   assert.deepEqual(loadCards(options), current);
 });
 
-test('随从同时添加入场、触发、光环和拦截后能通过游戏校验', async t => {
+test('小兵同时添加出牌效果、触发、灵气和拦截后能通过游戏校验', async t => {
   const options = copyData(t);
   const { bundle, descriptions, revision } = loadCards(options);
   const card = bundle.cards.PF1_G01;

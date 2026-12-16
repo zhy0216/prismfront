@@ -37,12 +37,12 @@ public partial class Front
                 var wolf = _hits.Single(h => h.Card?.Id == "PF1_WOLF").Box.GetCenter();
                 _GuiInput(new InputEventMouseMotion { Position = wolf });
                 for (int j = 0; j < 9; j++) yield return 0;
-                Check(_popover != null && _keywords.Any(k => k.Word == "羸弱"), "gallery popover includes token rules");
+                Check(_popover != null && _keywords.Any(k => k.Word == "虚弱"), "gallery popover includes token rules");
                 Click(wolf.X, wolf.Y);
                 yield return 0;
                 Check(_detail is { Hero: false, Collectible: false }, "inspect summoned token");
                 Capture("pup-detail");
-                _GuiInput(new InputEventMouseMotion { Position = _keywords.First(k => k.Word == "羸弱").Box.GetCenter() });
+                _GuiInput(new InputEventMouseMotion { Position = _keywords.First(k => k.Word == "虚弱").Box.GetCenter() });
                 yield return 0;
                 Check(_keyword?.Rule.Contains("基地") == true && _popover == null, "inspect an inline gallery keyword");
                 Capture("gallery-detail-keyword");
@@ -196,7 +196,7 @@ public partial class Front
         var strike = _cues.First(c => c.Kind == "struck");
         var armor = _cues.First(c => c.Kind == "armor_absorbed");
         var spill = _cues.First(c => c.Kind == "overflow");
-        Check(wolf.End < strike.Begin && _cues.Any(c => c.Label == "穿刺" && c.Id == wolf.Id && c.Begin < strike.Begin)
+        Check(wolf.End < strike.Begin && _cues.Any(c => c.Label == "透甲" && c.Id == wolf.Id && c.Begin < strike.Begin)
             && armor.Begin <= spill.Begin, "combat cues follow trigger order");
         Check(bud.Lane == wolf.Lane && bud.Begin >= _cues
             .Where(c => c.Kind is "struck" or "unit_died" or "hero_died").Max(c => c.End),

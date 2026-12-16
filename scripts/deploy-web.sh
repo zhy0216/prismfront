@@ -51,7 +51,7 @@ if [[ "${1:-}" != --deploy-only ]]; then
     mkdir "$work/web"
     cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
     for texture in assets/*.png.import assets/cards/*.png.import assets/heroes/*.webp.import; do
-        # 英雄头像每格最多 256 像素。混有随从和法术的图集保留原尺寸，供卡牌详情放大。
+        # 英雄头像每格最多 256 像素。混有小兵和法术的图集保留原尺寸，供卡牌详情放大。
         quality=0.88
         limit=0
         if [[ "$texture" == assets/cards/* ]]; then quality=0.80; fi

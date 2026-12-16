@@ -54,29 +54,29 @@ public partial class Front
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
-        if (source.Id is "PF1_B01" or "PF1_B27" or "PF1_R49") return second ? "选择另一名友军交换位置" : "选择第一名友军";
-        if (source.Id == "PF1_G47") return second ? "选择另一名友方随从换位" : "选择第一名友方随从";
-        if (source.Id == "PF1_B45") return second ? "选择另一名敌军交换位置" : "选择第一名敌军";
-        if (source.Id == "PF1_G11") return second ? "选择与之互击的敌军" : "选择发起决斗的随从";
-        if (source.Id is "PF1_R11" or "PF1_R54") return second ? "选择与之互击的敌军" : "选择发起决斗的英雄";
-        if (source.Id == "PF1_R60") return second ? "选择要攻击的敌方随从" : "选择出击的英雄";
-        if (source.Id == "PF1_R09") return second ? "选择要攻击的敌军" : "选择突袭的英雄";
+        if (source.Id is "PF1_B01" or "PF1_B27" or "PF1_R49") return second ? "选择另一名友军换位" : "选择第一名友军";
+        if (source.Id == "PF1_G47") return second ? "选择另一名友方小兵换位" : "选择第一名友方小兵";
+        if (source.Id == "PF1_B45") return second ? "选择另一名敌军换位" : "选择第一名敌军";
+        if (source.Id == "PF1_G11") return second ? "选择与之战斗的敌军" : "选择发起战斗的小兵";
+        if (source.Id is "PF1_R11" or "PF1_R54") return second ? "选择与之战斗的敌军" : "选择发起战斗的英雄";
+        if (source.Id == "PF1_R60") return second ? "选择要攻击的敌方小兵" : "选择发动攻击的英雄";
+        if (source.Id == "PF1_R09") return second ? "选择要攻击的敌军" : "选择发动攻击的英雄";
         if ((string?)prompt["kind"] == "choose_one") return "选择效果";
         var targets = prompt["options"]!.AsArray().Select(o => Entity((int)o!)).ToArray();
         bool allies = targets.Any(e => (int)e["owner"]! == Seat);
         bool enemies = targets.Any(e => (int)e["owner"]! != Seat);
         if (GroupSpell) return source.Id switch
         {
-            "PF1_G25" or "PF1_G33" => "强化己方全体随从",
-            "PF1_B20" => "消灭已沉默的敌军",
+            "PF1_G25" or "PF1_G33" => "强化己方全体小兵",
+            "PF1_B20" => "杀戮已沉默的敌军",
             "PF1_G35" => "治疗全体友军",
             "PF1_G56" => "强化嘲讽友军",
             "PF1_G62" => "强化己方灵芽",
             "PF1_R56" => "强化己方全体英雄",
-            "PF1_R69" => "强化正面无敌军的英雄",
+            "PF1_R69" => "强化未受反抗的英雄",
             "PF1_B41" => "攻击受伤敌军",
-            "PF1_B48" => "眩晕羸弱敌军",
-            "PF1_B69" => "弹回低费敌方随从",
+            "PF1_B48" => "晕眩虚弱敌军",
+            "PF1_B69" => "弹开低费敌方小兵",
             _ => allies ? "强化全体友军" : "攻击全体敌军"
         };
         if (targets.Any(e => e["slot"] == null)) return "选择单位或基地";
@@ -86,7 +86,7 @@ public partial class Front
         var definition = GameMatch.Definitions[source.Id];
         var play = source.Hero ? definition.Active!.Play : definition.Play;
         if (play.Target is Selector.Filter { Kind: { } kind })
-            return $"选择一名{(allies ? "友方" : "敌方")}{(kind == "hero" ? "英雄" : "随从")}";
+            return $"选择一名{(allies ? "友方" : "敌方")}{(kind == "hero" ? "英雄" : "小兵")}";
         return allies ? "选择一名友军" : "选择一名敌军";
     }
 
@@ -309,9 +309,9 @@ public partial class Front
     private static string BounceLabel(string destination) => destination switch
     {
         "fountain" => "下轮归队",
-        "hand" => "弹回手牌",
+        "hand" => "弹开·回手",
         "graveyard" => "消散",
-        _ => "弹回"
+        _ => CardKeywords.Bounce
     };
 
     private void CollectEffect(JsonObject effect)
@@ -320,17 +320,17 @@ public partial class Front
         string? kind = (string?)effect["name"];
         string value = kind switch
         {
-            "damaged" when (bool?)effect["piercing"] == true => $"穿刺−{effect["amount"]}",
+            "damaged" when (bool?)effect["piercing"] == true => $"{CardKeywords.Piercing}−{effect["amount"]}",
             "damaged" => $"−{effect["amount"]}",
             "armor_absorbed" => $"甲−{effect["amount"]}",
             "healed" => $"+{effect["amount"]}",
             "buffed" => BuffLabel((string)effect["ench"]!),
-            "skill_refreshed" => "技能刷新",
-            "skill_cooled" => $"冷却−{effect["amount"]}",
-            "stunned" => "眩晕",
+            "skill_refreshed" => "刷新技能",
+            "skill_cooled" => $"加速{effect["amount"]}轮",
+            "stunned" => CardKeywords.Stun,
             "silenced" => "沉默",
             "purified" => (int)Entity(id)["owner"]! == Seat ? "净化" : "驱散",
-            "destroyed" => "消灭",
+            "destroyed" => CardKeywords.Slay,
             "unit_bounced" when Recalling => "",
             "unit_bounced" => BounceLabel((string)effect["destination"]!),
             "shield_broken" => "破盾",
@@ -341,7 +341,7 @@ public partial class Front
         {
             "armor_absorbed" => Steel,
             "unit_bounced" or "purified" => Cyan,
-            "healed" or "buffed" or "skill_refreshed" or "skill_cooled" when value != "羸弱" => Aqua,
+            "healed" or "buffed" or "skill_refreshed" or "skill_cooled" when value != CardKeywords.Feeble => Aqua,
             _ => Coral
         };
         if (!_previewLabels.TryGetValue(id, out var labels)) _previewLabels[id] = labels = [];
@@ -353,7 +353,7 @@ public partial class Front
         var enchantment = GameMatch.EnchantmentDefinitions[key];
         var flags = enchantment.Bonus.Flags;
         var stats = enchantment.Bonus.Stats;
-        if (flags.Contains(UnitFlag.Feeble)) return "羸弱";
+        if (flags.Contains(UnitFlag.Feeble)) return CardKeywords.Feeble;
         if (flags.Contains(UnitFlag.Taunt)) return stats.Armor > 0 ? $"嘲讽 +{stats.Armor}甲" : "嘲讽";
         if (flags.Contains(UnitFlag.DivineShield)) return "圣盾";
         if (enchantment.SetsDirection) return stats.Direction < 0 ? "左斜攻" : "右斜攻";

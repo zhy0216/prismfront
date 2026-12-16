@@ -30,7 +30,7 @@ public static class CardTools
                 var descriptions = Read(args.ElementAtOrDefault(3) ?? Descriptions);
                 CardValidator.Validate(bundle, decks, descriptions);
                 Godot.GD.Print($"卡表校验通过 · {bundle["bundleId"]} · {bundle["cards"]!.AsObject().Count} 张卡 · " +
-                    $"{bundle["enchantments"]!.AsObject().Count} 种附魔 · {decks.Count} 套预构筑");
+                    $"{bundle["enchantments"]!.AsObject().Count} 种魔咒 · {decks.Count} 套预构筑");
                 break;
             default:
                 throw new ArgumentException("ir-print <ID>... | ir-diff <旧卡表> <新卡表> | " +
@@ -88,19 +88,19 @@ public static class CardTools
                 {
                     var key = (string)action["ench"]!;
                     attachments[key] = bundle["enchantments"]?[key]?.DeepClone()
-                        ?? throw new InvalidDataException($"{id} 引用了不存在的附魔 {key}");
+                        ?? throw new InvalidDataException($"{id} 引用了不存在的魔咒 {key}");
                 }
                 foreach (var action in Objects(card).Where(n => (string?)n["op"] == "act.summon"))
                 {
                     var key = (string)action["card"]!;
                     selected[key] = bundle["cards"]?[key]?.DeepClone()
-                        ?? throw new InvalidDataException($"{id} 引用了不存在的衍生随从 {key}");
+                        ?? throw new InvalidDataException($"{id} 引用了不存在的衍生小兵 {key}");
                     texts[key] = descriptions[key]?.DeepClone();
                 }
             }
             else if (bundle["enchantments"]?[id] is JsonObject enchantment)
                 attachments[id] = enchantment.DeepClone();
-            else throw new ArgumentException($"找不到卡牌或附魔 {id}");
+            else throw new ArgumentException($"找不到卡牌或魔咒 {id}");
         }
         return new() { ["cards"] = selected, ["enchantments"] = attachments, ["descriptions"] = texts };
     }
@@ -122,7 +122,7 @@ public static class CardTools
                 else Compare($"{section}.{id}", oldMap[id], newMap[id]);
             }
         }
-        return lines.Count == 0 ? "卡牌与附魔无变更" : string.Join('\n', lines);
+        return lines.Count == 0 ? "卡牌与魔咒无变更" : string.Join('\n', lines);
 
         static bool ValidId(JsonNode? entry, string id) => entry is JsonObject obj && (string?)obj["id"] == id;
 

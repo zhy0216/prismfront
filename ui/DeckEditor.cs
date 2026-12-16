@@ -250,7 +250,7 @@ public partial class Front
             var row = new Rect2(1141, 609, 360, 56);
             Panel(row, Alpha(token.Tint, .09f), row.HasPoint(_pointer) ? Ivory : token.Tint);
             DrawCardArt(token.Thumbnail, new(1151, 614, 46, 46));
-            Text($"衍生随从    ·    {token.Name}    ›", 1346, 636, 20, Ivory);
+            Text($"衍生小兵    ·    {token.Name}    ›", 1346, 636, 20, Ivory);
             _hits.Add(new(row, () => _detail = token, token));
         }
     }

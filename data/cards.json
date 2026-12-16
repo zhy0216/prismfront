@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@6434c40cd061bb6d",
+  "bundleId": "pf1@eb4264c10cafaf9b",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -52,7 +52,7 @@
           "en": "Refraction Swap"
         },
         "text": {
-          "zh": "迅捷。交换两名友军，抽1张。"
+          "zh": "快速施法。两名友军换位，抽1张。"
         },
         "kind": "spell",
         "cost": 1,
@@ -114,7 +114,7 @@
           "en": "Lightdraw"
         },
         "text": {
-          "zh": "抽2张牌，回复1光晶。"
+          "zh": "抽2张牌，回复1魔力。"
         },
         "kind": "spell",
         "cost": 2,
@@ -271,7 +271,7 @@
           "en": "Warp Apprentice"
         },
         "text": {
-          "zh": "入场时跃迁至己方最左空格。"
+          "zh": "出牌效果，跃迁至己方最左空格。"
         },
         "kind": "minion",
         "cost": 1,
@@ -311,7 +311,7 @@
           "en": "Memory Scholar"
         },
         "text": {
-          "zh": "入场时抽1张牌。"
+          "zh": "出牌效果，抽1张牌。"
         },
         "kind": "minion",
         "cost": 3,
@@ -347,7 +347,7 @@
           "en": "Inversion Pull"
         },
         "text": {
-          "zh": "左拉敌军一格，抽1张，回复1光晶。"
+          "zh": "左拉敌军一格，抽1张，回复1魔力。"
         },
         "kind": "spell",
         "cost": 2,
@@ -399,7 +399,7 @@
           "en": "Frostglass Storm"
         },
         "text": {
-          "zh": "全体敌军受3伤，随从再受2伤。"
+          "zh": "全体敌军受3伤，小兵再受2伤。"
         },
         "kind": "spell",
         "cost": 5,
@@ -452,7 +452,7 @@
           "en": "Astral Tide"
         },
         "text": {
-          "zh": "迅捷。回复3光晶，不超过本轮上限。"
+          "zh": "快速施法。回复3魔力，不超过上限。"
         },
         "kind": "spell",
         "cost": 1,
@@ -486,7 +486,7 @@
           "en": "Lightfoot Courier"
         },
         "text": {
-          "zh": "迅捷。入场时抽1张牌。"
+          "zh": "快速施法。出牌效果，抽1张牌。"
         },
         "kind": "minion",
         "cost": 2,
@@ -524,7 +524,7 @@
           "en": "Shard Adept"
         },
         "text": {
-          "zh": "每次战前对正面敌军造成2点穿刺伤害。"
+          "zh": "每次战前对正面敌军造成2点透甲伤害。"
         },
         "kind": "minion",
         "cost": 4,
@@ -571,7 +571,7 @@
           "en": "Brittle Prism"
         },
         "text": {
-          "zh": "迅捷。敌军受1伤，连同两侧本轮羸弱。"
+          "zh": "快速施法。敌军受1伤并连同近邻虚弱。"
         },
         "kind": "spell",
         "cost": 1,
@@ -627,7 +627,7 @@
           "en": "Tidal Prison"
         },
         "text": {
-          "zh": "眩晕一名敌军，造成2点穿刺伤害。"
+          "zh": "晕眩一名敌军，造成2点透甲伤害。"
         },
         "kind": "spell",
         "cost": 4,
@@ -889,7 +889,7 @@
           "en": "Thorn Guardian"
         },
         "text": {
-          "zh": "反击。对攻击者造成2点伤害。"
+          "zh": "反伤。对攻击者造成2点伤害。"
         },
         "kind": "minion",
         "cost": 2,
@@ -1019,7 +1019,7 @@
           "en": "Battlebloom"
         },
         "text": {
-          "zh": "每次战后获得+1/+1。"
+          "zh": "每次战斗后获得+1/+1。"
         },
         "kind": "minion",
         "cost": 4,
@@ -1062,7 +1062,7 @@
           "en": "Canopy Elder"
         },
         "text": {
-          "zh": "光环。相邻友方随从攻击力+1。"
+          "zh": "灵气。近邻小兵攻击力+1。"
         },
         "kind": "minion",
         "cost": 4,
@@ -1242,7 +1242,7 @@
           "en": "Mossback Tortoise"
         },
         "text": {
-          "zh": "护甲3。每次战后恢复2点生命。"
+          "zh": "护甲3。每次战斗后恢复2点生命。"
         },
         "kind": "minion",
         "cost": 5,
@@ -1330,7 +1330,7 @@
           "en": "Bark Singer"
         },
         "text": {
-          "zh": "入场时，相邻友军永久护甲+1。"
+          "zh": "出牌效果，近邻永久护甲+1。"
         },
         "kind": "minion",
         "cost": 4,
@@ -1548,15 +1548,15 @@
           "atk": 3,
           "health": 6
         },
-        "theme": "随从共生",
+        "theme": "小兵共生",
         "partner": "PF1_HERO_BLUE",
-        "combo": "让导师把随从换到贤者身旁，用连枝强化它们，战后再回血。",
+        "combo": "让导师把小兵换到贤者身旁，用连枝强化它们，战斗后再回血。",
         "signature": "PF1_G18"
       },
       "script": {
         "passive": {
           "name": "同根",
-          "text": "战后为相邻友军各恢复2点生命。",
+          "text": "战斗后，为近邻各恢复2点生命。",
           "triggers": [
             {
               "on": "combat_ended",
@@ -1578,7 +1578,7 @@
         },
         "active": {
           "name": "连枝",
-          "text": "相邻友方随从各永久获得+1/+1。",
+          "text": "近邻小兵各永久获得+1/+1。",
           "cost": 1,
           "cooldown": 2,
           "target": {
@@ -1631,7 +1631,7 @@
         },
         "theme": "英雄突击",
         "partner": "PF1_HERO_FORGE",
-        "combo": "催锋交给汗王可以触发战意，交给督军攻击随从则能触发围城。",
+        "combo": "催锋交给汗王可以触发战意，交给督军攻击小兵则能触发围城。",
         "signature": "PF1_R17"
       },
       "script": {
@@ -1666,7 +1666,7 @@
         },
         "active": {
           "name": "催锋",
-          "text": "迅捷。令一名友方英雄立即攻击正面敌军。",
+          "text": "快速施法。令友方英雄对正面敌军发动攻击。",
           "cost": 3,
           "cooldown": 2,
           "quick": true,
@@ -1825,7 +1825,7 @@
           "en": "Slant Spearman"
         },
         "text": {
-          "zh": "迅捷。入场选左或右斜攻，空则直攻。"
+          "zh": "快速施法。出牌效果，选择左或右斜攻。"
         },
         "kind": "minion",
         "cost": 2,
@@ -1888,7 +1888,7 @@
           "en": "Linebreaker"
         },
         "text": {
-          "zh": "顺劈。对目标两侧敌军各造成1点伤害。"
+          "zh": "顺势。目标的近邻各受1伤。"
         },
         "kind": "minion",
         "cost": 3,
@@ -1940,7 +1940,7 @@
           "en": "Siege Behemoth"
         },
         "text": {
-          "zh": "自身和相邻友方英雄攻击随从时攻城1。"
+          "zh": "自身和近邻英雄攻击小兵时攻城1。"
         },
         "kind": "minion",
         "cost": 2,
@@ -2135,7 +2135,7 @@
           "en": "Solar Assault"
         },
         "text": {
-          "zh": "令一名友方英雄立即攻击一名敌军。"
+          "zh": "令友方英雄对一名敌军发动攻击。"
         },
         "kind": "spell",
         "cost": 3,
@@ -2285,7 +2285,7 @@
           "en": "Emberhoof Vanguard"
         },
         "text": {
-          "zh": "迅捷。自身羸弱。"
+          "zh": "快速施法。自身虚弱。"
         },
         "kind": "minion",
         "cost": 2,
@@ -2316,7 +2316,7 @@
           "en": "Ironmane Champion"
         },
         "text": {
-          "zh": "护甲2。入场时嘲讽。"
+          "zh": "护甲2。嘲讽。"
         },
         "kind": "minion",
         "cost": 4,
@@ -2347,7 +2347,7 @@
           "en": "Breach Herald"
         },
         "text": {
-          "zh": "入场时，正面敌军本轮羸弱。"
+          "zh": "出牌效果，弱化正面敌军。"
         },
         "kind": "minion",
         "cost": 3,
@@ -2388,7 +2388,7 @@
           "en": "Searing Heart"
         },
         "text": {
-          "zh": "友方英雄+1/+1，正面本轮羸弱。"
+          "zh": "友方英雄+1/+1，正面本轮虚弱。"
         },
         "kind": "spell",
         "cost": 2,
@@ -2482,7 +2482,7 @@
           "en": "Moonwood Pup"
         },
         "text": {
-          "zh": "羸弱。只能通过召唤入场。"
+          "zh": "虚弱。只能通过召唤上场。"
         },
         "kind": "minion",
         "colors": [
@@ -2529,7 +2529,7 @@
       "script": {
         "passive": {
           "name": "鹰阵",
-          "text": "斜攻的友军攻击+1。",
+          "text": "灵气。斜攻的友军攻击+1。",
           "auras": [
             {
               "zone": "board",
@@ -2550,7 +2550,7 @@
         },
         "active": {
           "name": "掠翼",
-          "text": "本轮自身和两侧直攻友军向左或右斜攻。",
+          "text": "本轮自身和直攻的近邻向左或右斜攻。",
           "cost": 1,
           "cooldown": 2,
           "chooseOne": [
@@ -2638,13 +2638,13 @@
         },
         "theme": "重锤围城",
         "partner": "PF1_HERO_RED",
-        "combo": "让督军站在攻城巨兽身旁，催锋命令督军攻击随从，合计攻城3伤。",
+        "combo": "让督军站在攻城巨兽身旁，催锋命令督军攻击小兵，合计攻城3伤。",
         "signature": "PF1_R06"
       },
       "script": {
         "passive": {
           "name": "围城",
-          "text": "自身攻击随从时，敌方基地受2伤。",
+          "text": "自身攻击小兵时攻城2。",
           "triggers": [
             {
               "on": "struck",
@@ -2678,7 +2678,7 @@
         },
         "active": {
           "name": "淬火",
-          "text": "迅捷。自身本轮攻击和护甲各+2。",
+          "text": "快速施法。自身本轮攻击和护甲各+2。",
           "cost": 2,
           "cooldown": 2,
           "quick": true,
@@ -2723,13 +2723,13 @@
         },
         "theme": "集火溢伤",
         "partner": "PF1_HERO_MIRROR",
-        "combo": "用脆化棱镜标记相邻三格，再用合围集火最弱的敌军。",
+        "combo": "用脆化棱镜弱化敌军及其近邻，再用合围集火残血目标。",
         "signature": "PF1_R16"
       },
       "script": {
         "passive": {
           "name": "冲阵",
-          "text": "正面敌军羸弱。",
+          "text": "灵气。正面敌军虚弱。",
           "auras": [
             {
               "zone": "board",
@@ -2799,7 +2799,7 @@
         },
         "theme": "烈日蓄势",
         "partner": "PF1_HERO_FROST",
-        "combo": "先用寒星眩晕敌军，再用焚心烙印灼伤敌方基地。",
+        "combo": "先用寒星晕眩敌军，再用焚心烙印灼伤敌方基地。",
         "signature": "PF1_R25"
       },
       "script": {
@@ -2896,15 +2896,15 @@
           "health": 5,
           "armor": 1
         },
-        "theme": "随从决斗",
+        "theme": "小兵决斗",
         "partner": "PF1_HERO_BREACH",
-        "combo": "让随从与犀王正面的敌军决斗，把多余伤害打进敌方基地。",
+        "combo": "让小兵与犀王正面的虚弱敌军战斗，把溢伤打进敌方基地。",
         "signature": "PF1_G11"
       },
       "script": {
         "passive": {
           "name": "授艺",
-          "text": "友方随从攻击敌军后若存活，获得+1/+1。",
+          "text": "友方小兵攻击敌军后若存活，获得+1/+1。",
           "triggers": [
             {
               "on": "struck",
@@ -2940,7 +2940,7 @@
         },
         "active": {
           "name": "架势",
-          "text": "迅捷。一名友方随从本轮攻击和护甲各+2。",
+          "text": "快速施法。友方小兵本轮攻击和护甲各+2。",
           "cost": 1,
           "cooldown": 2,
           "quick": true,
@@ -2992,15 +2992,15 @@
           "health": 6,
           "armor": 1
         },
-        "theme": "嘲讽反击",
+        "theme": "嘲讽反伤",
         "partner": "PF1_HERO_STAR",
-        "combo": "星图指引刷新荆棘甲，让两名反击随从同时掩护队伍。",
+        "combo": "星图指引刷新荆棘甲，让两名反伤小兵同时掩护队伍。",
         "signature": "PF1_G21"
       },
       "script": {
         "passive": {
           "name": "棘刺",
-          "text": "每次受攻击时，对攻击者反击2伤。",
+          "text": "每次受到攻击时，对攻击者反伤2。",
           "triggers": [
             {
               "on": "struck",
@@ -3025,7 +3025,7 @@
         },
         "active": {
           "name": "荆棘甲",
-          "text": "一名友方随从嘲讽一次，本轮获得3点护甲。",
+          "text": "一名友方小兵嘲讽一次，本轮获得3点护甲。",
           "cost": 2,
           "cooldown": 2,
           "play": [
@@ -3084,7 +3084,7 @@
       "script": {
         "passive": {
           "name": "月铠",
-          "text": "己方月林幼狼护甲+1。",
+          "text": "灵气。己方月林幼狼护甲+1。",
           "auras": [
             {
               "zone": "board",
@@ -3153,15 +3153,15 @@
           "atk": 4,
           "health": 7
         },
-        "theme": "战后成长",
+        "theme": "战斗后成长",
         "partner": "PF1_HERO_FROST",
-        "combo": "用霜环术冻住敌军，让花母身旁的灵芽活到战后。",
+        "combo": "用霜环术晕眩敌军，让花母身旁的灵芽活到战斗后。",
         "signature": "PF1_G25"
       },
       "script": {
         "passive": {
           "name": "繁花",
-          "text": "战后，相邻友方随从各永久获得+1/+1。",
+          "text": "战斗后，近邻小兵各永久获得+1/+1。",
           "triggers": [
             {
               "on": "combat_ended",
@@ -3238,9 +3238,9 @@
           "atk": 2,
           "health": 6
         },
-        "theme": "回晶续牌",
+        "theme": "回魔续牌",
         "partner": "PF1_HERO_DUEL",
-        "combo": "先给随从架势，再用星图指引刷新斗魁，让第二名随从也摆好架势。",
+        "combo": "先给小兵架势，再用星图指引刷新斗魁，让第二名小兵也摆好架势。",
         "signature": "PF1_B18"
       },
       "script": {
@@ -3269,7 +3269,7 @@
         },
         "active": {
           "name": "星辉",
-          "text": "迅捷。抽1张牌，回复3光晶，不超过上限。",
+          "text": "快速施法。抽1张牌，回复3魔力。",
           "cost": 1,
           "cooldown": 3,
           "quick": true,
@@ -3351,7 +3351,7 @@
         },
         "active": {
           "name": "裁决",
-          "text": "沉默一名敌军。若已沉默，改为消灭它。",
+          "text": "沉默一名敌军。若已沉默，改为杀戮它。",
           "cost": 2,
           "cooldown": 3,
           "target": {
@@ -3412,13 +3412,13 @@
         },
         "theme": "碎镜扫场",
         "partner": "PF1_HERO_DUEL",
-        "combo": "脆化棱镜标记三格，再让随从用林间决斗打出溢伤。",
+        "combo": "脆化棱镜弱化敌军及其近邻，再用林间决斗打出溢伤。",
         "signature": "PF1_B13"
       },
       "script": {
         "passive": {
           "name": "碎镜",
-          "text": "战前对正面羸弱的敌军造成2点穿刺伤害。",
+          "text": "战前对正面虚弱的敌军造成2点透甲伤害。",
           "triggers": [
             {
               "on": "combat_began",
@@ -3451,7 +3451,7 @@
         },
         "active": {
           "name": "镜裂",
-          "text": "一名敌军本轮羸弱并受2点穿刺伤害。",
+          "text": "一名敌军本轮虚弱并受2点透甲伤害。",
           "cost": 2,
           "cooldown": 2,
           "target": {
@@ -3507,7 +3507,7 @@
       "script": {
         "passive": {
           "name": "冰甲",
-          "text": "每有一名敌军陷入眩晕，自身本轮护甲+1。",
+          "text": "每有一名敌军陷入晕眩，自身本轮护甲+1。",
           "triggers": [
             {
               "on": "stunned",
@@ -3533,7 +3533,7 @@
         },
         "active": {
           "name": "霜封",
-          "text": "眩晕一名敌军。若已眩晕，改为造成4伤。",
+          "text": "晕眩一名敌军。若已晕眩，改为造成4伤。",
           "cost": 2,
           "cooldown": 2,
           "target": {
@@ -3626,7 +3626,7 @@
           "en": "Leftwing Kestrel"
         },
         "text": {
-          "zh": "迅捷。向左斜攻，无目标则直攻。"
+          "zh": "快速施法。向左斜攻，无目标则直攻。"
         },
         "kind": "minion",
         "cost": 3,
@@ -3655,7 +3655,7 @@
           "en": "Windchaser"
         },
         "text": {
-          "zh": "入场时将正面敌军右推一格。"
+          "zh": "出牌效果，右推正面敌军一格。"
         },
         "kind": "minion",
         "cost": 6,
@@ -3695,7 +3695,7 @@
           "en": "Whirling Gale"
         },
         "text": {
-          "zh": "迅捷。一名敌军受1伤，再左移一格。"
+          "zh": "快速施法。敌军受1伤，再左移一格。"
         },
         "kind": "spell",
         "cost": 1,
@@ -3741,7 +3741,7 @@
           "en": "Furnace Colossus"
         },
         "text": {
-          "zh": "每次战前对正面随从造成3点伤害。"
+          "zh": "每次战前对正面小兵造成3点伤害。"
         },
         "kind": "minion",
         "cost": 8,
@@ -3848,7 +3848,7 @@
           "en": "Cinder Raven"
         },
         "text": {
-          "zh": "入场时相邻友方英雄永久+1攻。"
+          "zh": "出牌效果，近邻英雄永久+1攻。"
         },
         "kind": "minion",
         "cost": 3,
@@ -3937,7 +3937,7 @@
           "en": "Solar Brand"
         },
         "text": {
-          "zh": "敌军受3伤。已伤或眩晕则基地受2伤。"
+          "zh": "敌军受3伤。已伤或晕眩则基地受2伤。"
         },
         "kind": "spell",
         "cost": 3,
@@ -4020,7 +4020,7 @@
           "en": "Interwoven Boughs"
         },
         "text": {
-          "zh": "迅捷。召唤灵芽，己方随从生命+1。"
+          "zh": "快速施法。召唤灵芽，己方小兵+1血。"
         },
         "kind": "spell",
         "cost": 1,
@@ -4068,7 +4068,7 @@
           "en": "Hunt Champion"
         },
         "text": {
-          "zh": "每次攻击随从时，抽1张牌。"
+          "zh": "每次攻击小兵时，抽1张牌。"
         },
         "kind": "minion",
         "cost": 3,
@@ -4124,7 +4124,7 @@
           "en": "Briarback"
         },
         "text": {
-          "zh": "入场时嘲讽。对每个攻击者反击1伤。"
+          "zh": "嘲讽。对每个攻击者反伤1。"
         },
         "kind": "minion",
         "cost": 8,
@@ -4176,7 +4176,7 @@
           "en": "Willow Guard"
         },
         "text": {
-          "zh": "入场时相邻友方随从本轮+3甲。"
+          "zh": "出牌效果，近邻小兵本轮+3甲。"
         },
         "kind": "minion",
         "cost": 3,
@@ -4220,7 +4220,7 @@
           "en": "Challenging Vines"
         },
         "text": {
-          "zh": "友方随从嘲讽一次，永久+1甲。"
+          "zh": "友方小兵嘲讽一次，永久+1甲。"
         },
         "kind": "spell",
         "cost": 1,
@@ -4269,7 +4269,7 @@
           "en": "Dewspring Doe"
         },
         "text": {
-          "zh": "每次战后，相邻友军各恢复2点生命。"
+          "zh": "每次战斗后，近邻各恢复2点生命。"
         },
         "kind": "minion",
         "cost": 2,
@@ -4315,7 +4315,7 @@
           "en": "Spring Sower"
         },
         "text": {
-          "zh": "每次战后，在最左空格召唤1/2灵芽。"
+          "zh": "战斗后，在最左空格召唤1/2灵芽。"
         },
         "kind": "minion",
         "cost": 4,
@@ -4359,7 +4359,7 @@
           "en": "Meadow Tide"
         },
         "text": {
-          "zh": "己方全体随从永久获得+1/+1。"
+          "zh": "己方全体小兵永久获得+1/+1。"
         },
         "kind": "spell",
         "cost": 3,
@@ -4432,7 +4432,7 @@
           "en": "Return Current"
         },
         "text": {
-          "zh": "迅捷。弹回一名友军，抽1张。"
+          "zh": "快速施法。弹开一名友军，抽1张。"
         },
         "kind": "spell",
         "cost": 1,
@@ -4525,7 +4525,7 @@
           "en": "Starlit Guidance"
         },
         "text": {
-          "zh": "迅捷。刷新技能，本轮+2甲，抽1张。"
+          "zh": "快速施法。刷新，本轮+2甲，抽1张。"
         },
         "kind": "spell",
         "cost": 2,
@@ -4577,7 +4577,7 @@
           "en": "Rift Provost"
         },
         "text": {
-          "zh": "入场沉默正面敌军，已沉默则改为弹回。"
+          "zh": "出牌时沉默正面敌军，已沉默则弹开。"
         },
         "kind": "minion",
         "cost": 3,
@@ -4642,7 +4642,7 @@
           "en": "Oblivion"
         },
         "text": {
-          "zh": "消灭全体已沉默的敌军。"
+          "zh": "杀戮全体已沉默的敌军。"
         },
         "kind": "spell",
         "cost": 3,
@@ -4689,7 +4689,7 @@
           "en": "Ring of Silence"
         },
         "text": {
-          "zh": "沉默一名敌军及其两侧敌军。"
+          "zh": "沉默一名敌军及其近邻。"
         },
         "kind": "spell",
         "cost": 2,
@@ -4735,7 +4735,7 @@
           "en": "Mist Acolyte"
         },
         "text": {
-          "zh": "入场时使正面敌军本轮眩晕。"
+          "zh": "出牌效果，使正面敌军本轮晕眩。"
         },
         "kind": "minion",
         "cost": 2,
@@ -4776,7 +4776,7 @@
           "en": "Icebound Warden"
         },
         "text": {
-          "zh": "战前对正面眩晕的敌军造成4伤。"
+          "zh": "战前对正面晕眩的敌军造成4伤。"
         },
         "kind": "minion",
         "cost": 8,
@@ -4832,7 +4832,7 @@
           "en": "Ring of Frost"
         },
         "text": {
-          "zh": "使一名敌军及其两侧敌军本轮眩晕。"
+          "zh": "晕眩一名敌军及其近邻，持续本轮。"
         },
         "kind": "spell",
         "cost": 5,
@@ -4882,7 +4882,7 @@
           "en": "Rime Star"
         },
         "text": {
-          "zh": "迅捷。眩晕一名敌军并造成1伤。"
+          "zh": "快速施法。晕眩敌军并造成1点伤害。"
         },
         "kind": "spell",
         "cost": 2,
@@ -4929,7 +4929,7 @@
           "en": "Embermane Courser"
         },
         "text": {
-          "zh": "迅捷。绿援入场获得+1/+1。"
+          "zh": "快速施法。绿援出牌时获得+1/+1。"
         },
         "kind": "minion",
         "cost": 2,
@@ -5028,7 +5028,7 @@
           "en": "Rightwing Falcon"
         },
         "text": {
-          "zh": "优先右斜攻。蓝援眩晕正面敌军。"
+          "zh": "优先右斜攻。蓝援晕眩正面敌军。"
         },
         "kind": "minion",
         "cost": 3,
@@ -5132,7 +5132,7 @@
           "en": "Forge Ram"
         },
         "text": {
-          "zh": "攻击随从时攻城1。绿援入场+1甲。"
+          "zh": "攻击小兵时攻城1。绿援出牌时+1甲。"
         },
         "kind": "minion",
         "cost": 5,
@@ -5210,7 +5210,7 @@
           "en": "Furnace Burst"
         },
         "text": {
-          "zh": "敌军受3伤。蓝援两侧各受2伤。"
+          "zh": "敌军受3伤。蓝援近邻各受2伤。"
         },
         "kind": "spell",
         "cost": 3,
@@ -5264,7 +5264,7 @@
           "en": "Ironmane Bison"
         },
         "text": {
-          "zh": "入场时嘲讽。绿援获得+1/+1。"
+          "zh": "嘲讽。绿援出牌时获得+1/+1。"
         },
         "kind": "minion",
         "cost": 7,
@@ -5310,7 +5310,7 @@
           "en": "Seismic Rift"
         },
         "text": {
-          "zh": "迅捷。敌军本轮羸弱。蓝援眩晕。"
+          "zh": "快速施法。弱化敌军。蓝援晕眩目标。"
         },
         "kind": "spell",
         "cost": 1,
@@ -5478,7 +5478,7 @@
           "en": "Honeybell Hummer"
         },
         "text": {
-          "zh": "入场相邻友军+1甲。蓝援抽1张。"
+          "zh": "出牌效果，近邻+1甲。蓝援抽1张。"
         },
         "kind": "minion",
         "cost": 3,
@@ -5531,7 +5531,7 @@
           "en": "Ivy Dance"
         },
         "text": {
-          "zh": "友军及两侧+1甲。红援本轮+2攻。"
+          "zh": "友军及近邻+1甲。红援本轮+2攻。"
         },
         "kind": "spell",
         "cost": 3,
@@ -5670,7 +5670,7 @@
           "en": "Moonlit Spring"
         },
         "text": {
-          "zh": "随从+2血。蓝援相邻英雄冷却减1轮。"
+          "zh": "小兵+2血。蓝援近邻英雄加速1轮。"
         },
         "kind": "spell",
         "cost": 1,
@@ -5732,7 +5732,7 @@
           "en": "Roseback Drake"
         },
         "text": {
-          "zh": "受攻击反击2伤。蓝援嘲讽一次。"
+          "zh": "反伤2。蓝援出牌时嘲讽一次。"
         },
         "kind": "minion",
         "cost": 5,
@@ -5796,7 +5796,7 @@
           "en": "Briar Crown"
         },
         "text": {
-          "zh": "随从+1甲并嘲讽。红援+1/+1。"
+          "zh": "小兵+1甲并嘲讽。红援+1/+1。"
         },
         "kind": "spell",
         "cost": 2,
@@ -5858,7 +5858,7 @@
           "en": "Moonwood Tracker"
         },
         "text": {
-          "zh": "入场召唤幼狼。红援幼狼本轮+2攻。"
+          "zh": "出牌时召唤幼狼。红援幼狼本轮+2攻。"
         },
         "kind": "minion",
         "cost": 4,
@@ -5915,7 +5915,7 @@
           "en": "Moonwood Vigil"
         },
         "text": {
-          "zh": "己方随从本轮+2甲。蓝援抽1张。"
+          "zh": "己方小兵本轮+2甲。蓝援抽1张。"
         },
         "kind": "spell",
         "cost": 3,
@@ -5976,7 +5976,7 @@
           "en": "Garland Bear"
         },
         "text": {
-          "zh": "战后两侧+1血。红援本轮自身+2攻。"
+          "zh": "战斗后近邻+1血。红援本轮自加2攻。"
         },
         "kind": "minion",
         "cost": 6,
@@ -6091,7 +6091,7 @@
           "en": "Mirror Marten"
         },
         "text": {
-          "zh": "入场左拉正面敌军。红援先打2伤。"
+          "zh": "出牌时左拉正面敌军。红援先打2伤。"
         },
         "kind": "minion",
         "cost": 6,
@@ -6147,7 +6147,7 @@
           "en": "Twin Mirrors"
         },
         "text": {
-          "zh": "交换两名友军。绿援各+1/+1。"
+          "zh": "两名友军换位。绿援各+1/+1。"
         },
         "kind": "spell",
         "cost": 3,
@@ -6221,7 +6221,7 @@
           "en": "Sundial Owl"
         },
         "text": {
-          "zh": "入场相邻英雄冷却减1轮。绿援+1甲。"
+          "zh": "出牌时近邻英雄加速1轮。绿援+1甲。"
         },
         "kind": "minion",
         "cost": 4,
@@ -6278,7 +6278,7 @@
           "en": "Convergence"
         },
         "text": {
-          "zh": "迅捷。抽1张。红援全队冷却减1轮。"
+          "zh": "快速施法。抽1张。红援全队加速1轮。"
         },
         "kind": "spell",
         "cost": 1,
@@ -6331,7 +6331,7 @@
           "en": "Hush Cat"
         },
         "text": {
-          "zh": "入场沉默正面敌军。红援再打2伤。"
+          "zh": "出牌时沉默正面敌军。红援再打2伤。"
         },
         "kind": "minion",
         "cost": 4,
@@ -6437,7 +6437,7 @@
           "en": "Mirror Seahorse"
         },
         "text": {
-          "zh": "本轮正面敌军羸弱。绿援全队+1甲。"
+          "zh": "出牌时弱化正面敌军。绿援全队+1甲。"
         },
         "kind": "minion",
         "cost": 6,
@@ -6492,7 +6492,7 @@
           "en": "Shattertide"
         },
         "text": {
-          "zh": "敌军受2点穿刺。红援本轮羸弱。"
+          "zh": "敌军受2点透甲。红援本轮虚弱。"
         },
         "kind": "spell",
         "cost": 2,
@@ -6544,7 +6544,7 @@
           "en": "Frostfield Hare"
         },
         "text": {
-          "zh": "入场眩晕正面敌军。绿援+1/+1。"
+          "zh": "出牌时晕眩正面敌军。绿援+1/+1。"
         },
         "kind": "minion",
         "cost": 4,
@@ -6598,7 +6598,7 @@
           "en": "Frostfire Weave"
         },
         "text": {
-          "zh": "眩晕敌军。红援两侧各受1伤。"
+          "zh": "晕眩敌军。红援近邻各受1伤。"
         },
         "kind": "spell",
         "cost": 2,
@@ -6653,7 +6653,7 @@
           "en": "Scarlet Tiger"
         },
         "text": {
-          "zh": "用盟誓留下伤口，再与强敌互击。"
+          "zh": "用盟誓留下伤口，再与强敌战斗。"
         },
         "kind": "hero",
         "colors": [
@@ -6667,14 +6667,14 @@
         },
         "theme": "负伤决斗",
         "partner": "PF1_HERO_HERBALIST",
-        "combo": "互击后用敷药恢复2血，留一点伤就能保住怒痕。",
+        "combo": "用搏命后再用敷药恢复2血，留一点伤就能保住怒痕。",
         "signature": "PF1_R40",
         "art": "pf1/hero-tiger-scarlet-tiger"
       },
       "script": {
         "passive": {
           "name": "怒痕",
-          "text": "自身受伤时攻击+2。",
+          "text": "灵气。自身受伤时攻击+2。",
           "auras": [
             {
               "zone": "board",
@@ -6693,7 +6693,7 @@
         },
         "active": {
           "name": "搏命",
-          "text": "自身与一名敌军立即互击。",
+          "text": "自身与一名敌军立即战斗。",
           "cost": 2,
           "cooldown": 2,
           "target": {
@@ -6724,7 +6724,7 @@
           "en": "Scar Cub"
         },
         "text": {
-          "zh": "入场时对正面敌军造成1点穿刺。"
+          "zh": "出牌效果，正面敌军受1点透甲伤害。"
         },
         "kind": "minion",
         "cost": 1,
@@ -6765,7 +6765,7 @@
           "en": "Cinder Pit Fighter"
         },
         "text": {
-          "zh": "自身受伤时攻击+3。"
+          "zh": "灵气。自身受伤时攻击+3。"
         },
         "kind": "minion",
         "cost": 8,
@@ -6808,7 +6808,7 @@
           "en": "Bloodhound"
         },
         "text": {
-          "zh": "入场敌方伤员各受1伤。绿援+2血。"
+          "zh": "出牌时敌方伤员各受1伤。绿援+2血。"
         },
         "kind": "minion",
         "cost": 4,
@@ -6926,7 +6926,7 @@
           "en": "Blood Pact"
         },
         "text": {
-          "zh": "友方英雄+2/+1，再受1点穿刺。"
+          "zh": "友方英雄+2/+1，再受1点透甲。"
         },
         "kind": "spell",
         "cost": 2,
@@ -7025,7 +7025,7 @@
           "en": "Tiger Gaze"
         },
         "text": {
-          "zh": "敌军本轮羸弱。蓝援造成1点穿刺。"
+          "zh": "敌军本轮虚弱。蓝援造成1点透甲。"
         },
         "kind": "spell",
         "cost": 1,
@@ -7092,7 +7092,7 @@
         },
         "theme": "换位突袭",
         "partner": "PF1_HERO_HERON",
-        "combo": "白鹭在场时与随从换位，少主加攻且随从永久成长。",
+        "combo": "白鹭在场时与小兵换位，少主加攻且小兵永久成长。",
         "signature": "PF1_R46",
         "art": "pf1/hero-rider-wind-rider"
       },
@@ -7130,7 +7130,7 @@
         },
         "active": {
           "name": "换骑",
-          "text": "迅捷。与另一名友军换位。",
+          "text": "快速施法。与另一名友军换位。",
           "cost": 1,
           "cooldown": 2,
           "quick": true,
@@ -7168,7 +7168,7 @@
           "en": "Steppe Courier"
         },
         "text": {
-          "zh": "入场时相邻友军本轮各+1攻。"
+          "zh": "出牌效果，近邻本轮各+1攻。"
         },
         "kind": "minion",
         "cost": 1,
@@ -7257,7 +7257,7 @@
           "en": "Dune Rider"
         },
         "text": {
-          "zh": "入场右移一格。蓝援抽1张。"
+          "zh": "出牌效果，右移一格。蓝援抽1张。"
         },
         "kind": "minion",
         "cost": 5,
@@ -7356,7 +7356,7 @@
           "en": "Dust Wall"
         },
         "text": {
-          "zh": "敌军两侧各受4伤，再右推目标一格。"
+          "zh": "敌军近邻各受4伤，再右推目标一格。"
         },
         "kind": "spell",
         "cost": 4,
@@ -7456,7 +7456,7 @@
           "en": "Brand of Speed"
         },
         "text": {
-          "zh": "交换两名友军。绿援各永久+1甲。"
+          "zh": "两名友军换位。绿援各永久+1甲。"
         },
         "kind": "spell",
         "cost": 3,
@@ -7543,9 +7543,9 @@
           "health": 7,
           "armor": 0
         },
-        "theme": "受击攻城",
+        "theme": "受击震城",
         "partner": "PF1_HERO_SHELL",
-        "combo": "铜角靠近玄甲长老再开固守，每挡一次攻击都能攻城。",
+        "combo": "铜角靠近玄甲长老再开固守，每挡一次攻击都能触发震城。",
         "signature": "PF1_R53",
         "art": "pf1/hero-bull-bronzehorn-khan"
       },
@@ -7609,7 +7609,7 @@
           "en": "Iron Boar"
         },
         "text": {
-          "zh": "攻击随从时攻城2。"
+          "zh": "攻击小兵时攻城2。"
         },
         "kind": "minion",
         "cost": 2,
@@ -7669,7 +7669,7 @@
           "en": "Shield Companion"
         },
         "text": {
-          "zh": "相邻友方英雄受攻击时，反击1伤。"
+          "zh": "近邻英雄受攻击时，对攻击者反伤1。"
         },
         "kind": "minion",
         "cost": 4,
@@ -7726,7 +7726,7 @@
           "en": "Copper Yak"
         },
         "text": {
-          "zh": "入场嘲讽。绿援相邻英雄+1甲。"
+          "zh": "嘲讽。绿援出牌时近邻英雄+1甲。"
         },
         "kind": "minion",
         "cost": 6,
@@ -7836,7 +7836,7 @@
           "en": "Lock Horns"
         },
         "text": {
-          "zh": "友方英雄本轮+2甲并与敌军互击。"
+          "zh": "友方英雄本轮+2甲并与敌军战斗。"
         },
         "kind": "spell",
         "cost": 3,
@@ -8018,7 +8018,7 @@
           "en": "Crimson Vulture"
         },
         "text": {
-          "zh": "斜攻切入密集阵线，顺劈两侧。"
+          "zh": "斜攻切入敌阵，顺势伤及目标近邻。"
         },
         "kind": "hero",
         "colors": [
@@ -8030,16 +8030,16 @@
           "atk": 5,
           "health": 5
         },
-        "theme": "斜掠顺劈",
+        "theme": "斜掠顺势",
         "partner": "PF1_HERO_TEMPEST",
-        "combo": "鹫王先用弧光斩打出顺劈，唤雷师再用落雷收掉残兵。",
+        "combo": "鹫王先用弧光斩触发顺势，唤雷师再用落雷收掉残兵。",
         "signature": "PF1_R60",
         "art": "pf1/hero-kite-crimson-vulture"
       },
       "script": {
         "passive": {
           "name": "扑翼",
-          "text": "自身攻击敌军时，目标两侧各受2伤。",
+          "text": "顺势。攻击目标的近邻各受2伤。",
           "triggers": [
             {
               "on": "struck",
@@ -8133,7 +8133,7 @@
           "en": "Scarlet Kite"
         },
         "text": {
-          "zh": "优先左斜攻。入场对正面敌军造成1伤。"
+          "zh": "左斜攻。出牌效果，正面敌军受1伤。"
         },
         "kind": "minion",
         "cost": 3,
@@ -8174,7 +8174,7 @@
           "en": "Twin Fang Hunter"
         },
         "text": {
-          "zh": "攻击敌军时，目标两侧各受2伤。"
+          "zh": "顺势。目标的近邻各受2伤。"
         },
         "kind": "minion",
         "cost": 7,
@@ -8231,7 +8231,7 @@
           "en": "White Ruff"
         },
         "text": {
-          "zh": "优先右斜攻。绿援入场相邻友军回2血。"
+          "zh": "右斜攻。绿援出牌时近邻各回2血。"
         },
         "kind": "minion",
         "cost": 4,
@@ -8278,7 +8278,7 @@
           "en": "Crescent Slash"
         },
         "text": {
-          "zh": "友方英雄立即攻击一名敌方随从。"
+          "zh": "令友方英雄对敌方小兵发动攻击。"
         },
         "kind": "spell",
         "cost": 2,
@@ -8334,7 +8334,7 @@
           "en": "Featherfall"
         },
         "text": {
-          "zh": "敌军及其两侧各受2伤，目标羸弱一轮。"
+          "zh": "弱化敌军，目标及其近邻各受2伤。"
         },
         "kind": "spell",
         "cost": 4,
@@ -8442,7 +8442,7 @@
           "en": "Red Quill"
         },
         "text": {
-          "zh": "友方英雄+1攻。蓝援正面敌军眩晕。"
+          "zh": "快速施法。英雄+1攻。蓝援晕眩正面。"
         },
         "kind": "spell",
         "cost": 1,
@@ -8516,14 +8516,14 @@
         },
         "theme": "空位追击",
         "partner": "PF1_HERO_WHALE",
-        "combo": "星鲸弹回正面敌军，狮后借空位给英雄加攻。",
+        "combo": "星鲸弹开正面小兵，狮后的逐日使未受反抗的英雄加攻。",
         "signature": "PF1_R67",
         "art": "pf1/hero-lioness-dawn-lioness"
       },
       "script": {
         "passive": {
           "name": "逐日",
-          "text": "正面无敌军的友方英雄攻击+1。",
+          "text": "灵气。未受反抗的友方英雄攻击+1。",
           "auras": [
             {
               "zone": "board",
@@ -8586,7 +8586,7 @@
           "en": "Golden Cub"
         },
         "text": {
-          "zh": "正面无敌军时攻击+1。"
+          "zh": "灵气。未受反抗时攻击+1。"
         },
         "kind": "minion",
         "cost": 1,
@@ -8629,7 +8629,7 @@
           "en": "Daybreak Herald"
         },
         "text": {
-          "zh": "战前相邻英雄若正面无人，永久+1攻。"
+          "zh": "战前，未受反抗的近邻英雄永久+1攻。"
         },
         "kind": "minion",
         "cost": 5,
@@ -8683,7 +8683,7 @@
           "en": "Sun Jackal"
         },
         "text": {
-          "zh": "入场右推正面敌军。绿援自身+1甲。"
+          "zh": "出牌效果，右推正面敌军。绿援+1甲。"
         },
         "kind": "minion",
         "cost": 4,
@@ -8788,7 +8788,7 @@
           "en": "Open Gates"
         },
         "text": {
-          "zh": "弹回敌方随从，敌方基地受3伤。"
+          "zh": "弹开敌方小兵，敌方基地受3伤。"
         },
         "kind": "spell",
         "cost": 5,
@@ -8838,7 +8838,7 @@
           "en": "Flying Colors"
         },
         "text": {
-          "zh": "正面无敌军的友方英雄永久+1/+1。"
+          "zh": "未受反抗的友方英雄永久+1/+1。"
         },
         "kind": "spell",
         "cost": 2,
@@ -8894,7 +8894,7 @@
           "en": "First Light"
         },
         "text": {
-          "zh": "敌方基地受2伤。蓝援回复1光晶。"
+          "zh": "敌方基地受2伤。蓝援回复1魔力。"
         },
         "kind": "spell",
         "cost": 2,
@@ -8942,7 +8942,7 @@
           "en": "Mossvale Herbalist"
         },
         "text": {
-          "zh": "照料伤员，受伤随从战后成长。"
+          "zh": "照料伤员，受伤小兵战斗后成长。"
         },
         "kind": "hero",
         "colors": [
@@ -8956,14 +8956,14 @@
         },
         "theme": "伤后滋养",
         "partner": "PF1_HERO_TIGER",
-        "combo": "虎侯互击后涂上琥珀膏，保住生命再决定要不要回满。",
+        "combo": "虎侯用过搏命后涂上琥珀膏，保住生命再决定要不要回满。",
         "signature": "PF1_G40",
         "art": "pf1/hero-herbalist-mossvale-herbalist"
       },
       "script": {
         "passive": {
           "name": "结痂",
-          "text": "战后，受伤的己方随从永久+1/+1。",
+          "text": "战斗后，受伤的己方小兵永久+1/+1。",
           "triggers": [
             {
               "on": "combat_ended",
@@ -9028,7 +9028,7 @@
           "en": "Herb Hare"
         },
         "text": {
-          "zh": "入场时相邻受伤友军永久+1血。"
+          "zh": "出牌效果，受伤近邻永久+1血。"
         },
         "kind": "minion",
         "cost": 1,
@@ -9072,7 +9072,7 @@
           "en": "Fern Bear"
         },
         "text": {
-          "zh": "每次战后自身恢复2血。"
+          "zh": "每次战斗后自身恢复2血。"
         },
         "kind": "minion",
         "cost": 6,
@@ -9115,7 +9115,7 @@
           "en": "Vale Apprentice"
         },
         "text": {
-          "zh": "入场治疗相邻友军1血。蓝援抽1张。"
+          "zh": "出牌效果，治疗近邻1血。蓝援抽1张。"
         },
         "kind": "minion",
         "cost": 3,
@@ -9217,7 +9217,7 @@
           "en": "Amber Balm"
         },
         "text": {
-          "zh": "迅捷。友军永久+2血。"
+          "zh": "快速施法。友军永久+2血。"
         },
         "kind": "spell",
         "cost": 1,
@@ -9256,7 +9256,7 @@
           "en": "Late Bloom"
         },
         "text": {
-          "zh": "受伤友方随从永久+3/+3。"
+          "zh": "受伤友方小兵永久+3/+3。"
         },
         "kind": "spell",
         "cost": 3,
@@ -9360,7 +9360,7 @@
           "en": "Jade Heron"
         },
         "text": {
-          "zh": "让随从随风迁徙，每次移动都能成长。"
+          "zh": "让小兵随风迁徙，每次移动都能成长。"
         },
         "kind": "hero",
         "colors": [
@@ -9372,16 +9372,16 @@
           "atk": 4,
           "health": 6
         },
-        "theme": "随从迁徙",
+        "theme": "小兵迁徙",
         "partner": "PF1_HERO_RIDER",
-        "combo": "少主与友方随从换骑，随从成长后再用迁徙换线。",
+        "combo": "少主与友方小兵换骑，小兵成长后再用迁徙换线。",
         "signature": "PF1_G47",
         "art": "pf1/hero-heron-jade-heron"
       },
       "script": {
         "passive": {
           "name": "轻羽",
-          "text": "己方随从移动后永久+1/+1。",
+          "text": "己方小兵移动后永久+1/+1。",
           "triggers": [
             {
               "on": "unit_moved",
@@ -9412,7 +9412,7 @@
         },
         "active": {
           "name": "迁徙",
-          "text": "友方随从移至最左空格，本轮+2甲。",
+          "text": "友方小兵移至最左空格，本轮+2甲。",
           "cost": 1,
           "cooldown": 2,
           "target": {
@@ -9455,7 +9455,7 @@
           "en": "River Kingfisher"
         },
         "text": {
-          "zh": "入场时左移一格。"
+          "zh": "出牌效果，左移一格。"
         },
         "kind": "minion",
         "cost": 1,
@@ -9540,7 +9540,7 @@
           "en": "Jade Dragonfly"
         },
         "text": {
-          "zh": "迅捷。红援入场右移一格。"
+          "zh": "快速施法。红援出牌时右移一格。"
         },
         "kind": "minion",
         "cost": 3,
@@ -9584,7 +9584,7 @@
           "en": "Silk Dancer"
         },
         "text": {
-          "zh": "入场时相邻友军依次移至最左空格。"
+          "zh": "出牌效果，近邻依次移至最左空格。"
         },
         "kind": "minion",
         "cost": 6,
@@ -9627,7 +9627,7 @@
           "en": "Dance of Cranes"
         },
         "text": {
-          "zh": "交换两名友方随从，各永久+1血。"
+          "zh": "两名友方小兵换位，各永久+1血。"
         },
         "kind": "spell",
         "cost": 1,
@@ -9703,7 +9703,7 @@
           "en": "River Path"
         },
         "text": {
-          "zh": "友方随从右移两格，永久+1/+1。"
+          "zh": "友方小兵右移两格，永久+1/+1。"
         },
         "kind": "spell",
         "cost": 3,
@@ -9752,7 +9752,7 @@
           "en": "Leaf Ferry"
         },
         "text": {
-          "zh": "友方随从左移一格。蓝援抽1张。"
+          "zh": "友方小兵左移一格。蓝援抽1张。"
         },
         "kind": "spell",
         "cost": 1,
@@ -9807,7 +9807,7 @@
           "en": "Elder Shell"
         },
         "text": {
-          "zh": "守在同伴之间，重甲随从接敌。"
+          "zh": "守在同伴之间，重甲小兵接敌。"
         },
         "kind": "hero",
         "colors": [
@@ -9829,7 +9829,7 @@
       "script": {
         "passive": {
           "name": "甲阵",
-          "text": "相邻友军护甲+1。",
+          "text": "灵气。近邻护甲+1。",
           "auras": [
             {
               "zone": "board",
@@ -9847,7 +9847,7 @@
         },
         "active": {
           "name": "覆甲",
-          "text": "友方随从永久+1/+1，并嘲讽一次。",
+          "text": "友方小兵永久+1/+1，并嘲讽一次。",
           "cost": 1,
           "cooldown": 2,
           "target": {
@@ -9887,7 +9887,7 @@
           "en": "Scale Burrower"
         },
         "text": {
-          "zh": "护甲2。入场时嘲讽。"
+          "zh": "护甲2。出牌效果，嘲讽。"
         },
         "kind": "minion",
         "cost": 4,
@@ -9925,7 +9925,7 @@
           "en": "Mountain Sentinel"
         },
         "text": {
-          "zh": "入场时嘲讽。战后永久获得1甲。"
+          "zh": "嘲讽。战斗后永久获得1甲。"
         },
         "kind": "minion",
         "cost": 5,
@@ -9972,7 +9972,7 @@
           "en": "Gilt Scarab"
         },
         "text": {
-          "zh": "护甲1。蓝援相邻友军本轮+1甲。"
+          "zh": "护甲1。蓝援近邻本轮+1甲。"
         },
         "kind": "minion",
         "cost": 1,
@@ -10019,7 +10019,7 @@
           "en": "Mossback Sentry"
         },
         "text": {
-          "zh": "入场嘲讽，相邻友方随从永久+1甲。"
+          "zh": "嘲讽。出牌效果，近邻小兵永久+1甲。"
         },
         "kind": "minion",
         "cost": 3,
@@ -10067,7 +10067,7 @@
           "en": "Deep Bark"
         },
         "text": {
-          "zh": "一名友方随从永久+2甲。"
+          "zh": "一名友方小兵永久+2甲。"
         },
         "kind": "spell",
         "cost": 2,
@@ -10116,7 +10116,7 @@
           "en": "Shelter"
         },
         "text": {
-          "zh": "迅捷。友方随从恢复3血，本轮+3甲。"
+          "zh": "快速施法。小兵恢复3血，本轮+3甲。"
         },
         "kind": "spell",
         "cost": 2,
@@ -10255,7 +10255,7 @@
       "script": {
         "passive": {
           "name": "萌荫",
-          "text": "己方灵芽攻击+1。",
+          "text": "灵气。己方灵芽攻击+1。",
           "auras": [
             {
               "zone": "board",
@@ -10314,7 +10314,7 @@
           "en": "Oakling"
         },
         "text": {
-          "zh": "战后自身永久+1血。"
+          "zh": "战斗后自身永久+1血。"
         },
         "kind": "minion",
         "cost": 1,
@@ -10357,7 +10357,7 @@
           "en": "Acorn Squirrel"
         },
         "text": {
-          "zh": "入场召唤一株灵芽。"
+          "zh": "出牌效果，召唤一株灵芽。"
         },
         "kind": "minion",
         "cost": 2,
@@ -10395,7 +10395,7 @@
           "en": "Bloom Owl"
         },
         "text": {
-          "zh": "战后灵芽永久+1攻。红援自身+1攻。"
+          "zh": "战斗后灵芽永久+1攻。红援自加1攻。"
         },
         "kind": "minion",
         "cost": 5,
@@ -10632,7 +10632,7 @@
           "en": "Mist Panther"
         },
         "text": {
-          "zh": "弹走守军，为随从留出直攻路线。"
+          "zh": "右推守军，为小兵留出直攻路线。"
         },
         "kind": "hero",
         "colors": [
@@ -10647,14 +10647,14 @@
         },
         "theme": "林隙伏击",
         "partner": "PF1_HERO_WHALE",
-        "combo": "星鲸先弹回守军，豹姬再让正面空出的随从加攻。",
+        "combo": "星鲸弹开守军，豹姬的潜行使未受反抗的小兵加攻。",
         "signature": "PF1_G64",
         "art": "pf1/hero-panther-mist-panther"
       },
       "script": {
         "passive": {
           "name": "潜行",
-          "text": "正面无敌军的友方随从攻击+1。",
+          "text": "灵气。未受反抗的友方小兵攻击+1。",
           "auras": [
             {
               "zone": "board",
@@ -10679,7 +10679,7 @@
         },
         "active": {
           "name": "伏击",
-          "text": "友方随从永久+1攻，右推正面敌军。",
+          "text": "友方小兵永久+1攻，右推正面敌军。",
           "cost": 1,
           "cooldown": 2,
           "target": {
@@ -10722,7 +10722,7 @@
           "en": "Dappled Leopard"
         },
         "text": {
-          "zh": "入场时正面无敌军则永久+1/+1。"
+          "zh": "出牌效果，未受反抗则永久+1/+1。"
         },
         "kind": "minion",
         "cost": 2,
@@ -10774,7 +10774,7 @@
           "en": "Night Badger"
         },
         "text": {
-          "zh": "有正面敌军时护甲+2。"
+          "zh": "灵气。正面有敌军时护甲+2。"
         },
         "kind": "minion",
         "cost": 4,
@@ -10817,7 +10817,7 @@
           "en": "Mist Scout"
         },
         "text": {
-          "zh": "入场左拉正面敌军。蓝援自身+2血。"
+          "zh": "出牌效果，左拉正面敌军。蓝援+2血。"
         },
         "kind": "minion",
         "cost": 3,
@@ -10870,7 +10870,7 @@
           "en": "Veiled Ranger"
         },
         "text": {
-          "zh": "战后为正面无敌军的己方随从+1血。"
+          "zh": "战斗后，未受反抗的己方小兵+1血。"
         },
         "kind": "minion",
         "cost": 7,
@@ -10923,7 +10923,7 @@
           "en": "Clearing Mist"
         },
         "text": {
-          "zh": "友方随从及其两侧永久+2血。"
+          "zh": "友方小兵及其近邻永久+2血。"
         },
         "kind": "spell",
         "cost": 3,
@@ -10975,7 +10975,7 @@
           "en": "On the Trail"
         },
         "text": {
-          "zh": "友方随从+1/+1，左拉正面敌军。"
+          "zh": "友方小兵+1/+1，左拉正面敌军。"
         },
         "kind": "spell",
         "cost": 2,
@@ -11027,7 +11027,7 @@
           "en": "Panther Eyes"
         },
         "text": {
-          "zh": "友方随从本轮+2攻。红援永久+1攻。"
+          "zh": "友方小兵本轮+2攻。红援永久+1攻。"
         },
         "kind": "spell",
         "cost": 1,
@@ -11082,7 +11082,7 @@
           "en": "Eclipse Oracle"
         },
         "text": {
-          "zh": "用穿刺留下伤口，战前追击伤员。"
+          "zh": "用透甲留下伤口，战前追击伤员。"
         },
         "kind": "hero",
         "colors": [
@@ -11097,7 +11097,7 @@
         },
         "theme": "伤员追猎",
         "partner": "PF1_HERO_TIGER",
-        "combo": "虎侯先与敌军互击，蚀月再追击幸存的敌军。",
+        "combo": "虎侯先与敌军战斗，蚀月再追击幸存的敌军。",
         "signature": "PF1_B38",
         "art": "pf1/hero-eclipse-eclipse-oracle"
       },
@@ -11129,7 +11129,7 @@
         },
         "active": {
           "name": "点星",
-          "text": "对敌军造成1点穿刺，抽1张。",
+          "text": "对敌军造成1点透甲，抽1张。",
           "cost": 2,
           "cooldown": 2,
           "target": {
@@ -11166,7 +11166,7 @@
           "en": "Gloam Bat"
         },
         "text": {
-          "zh": "入场对正面伤员造成2伤。绿援+1甲。"
+          "zh": "出牌时正面伤员受2伤。绿援+1甲。"
         },
         "kind": "minion",
         "cost": 1,
@@ -11279,7 +11279,7 @@
           "en": "Waning Moon"
         },
         "text": {
-          "zh": "敌军受2点穿刺。若已受伤，先抽1张。"
+          "zh": "敌军受2点透甲。若已受伤，先抽1张。"
         },
         "kind": "spell",
         "cost": 2,
@@ -11340,7 +11340,7 @@
           "en": "Meteor Rain"
         },
         "text": {
-          "zh": "全体敌军受3伤，幸存伤员再受2穿刺。"
+          "zh": "全体敌军受3伤，幸存伤员再受2透甲。"
         },
         "kind": "spell",
         "cost": 7,
@@ -11394,7 +11394,7 @@
           "en": "Silver Needles"
         },
         "text": {
-          "zh": "迅捷。敌军及两侧各受1伤。"
+          "zh": "快速施法。敌军及近邻各受1伤。"
         },
         "kind": "spell",
         "cost": 1,
@@ -11443,7 +11443,7 @@
           "en": "Blood Moon"
         },
         "text": {
-          "zh": "全体受伤敌军各受5点穿刺。"
+          "zh": "全体受伤敌军各受5点透甲。"
         },
         "kind": "spell",
         "cost": 5,
@@ -11544,7 +11544,7 @@
           "en": "Tide Navigator"
         },
         "text": {
-          "zh": "挪动敌军，利用羸弱打出溢伤。"
+          "zh": "挪动敌军，利用虚弱打出溢伤。"
         },
         "kind": "hero",
         "colors": [
@@ -11558,14 +11558,14 @@
         },
         "theme": "推拉破绽",
         "partner": "PF1_HERO_RIDER",
-        "combo": "先左拉守军使其羸弱，少主换骑加攻后迎头痛击。",
+        "combo": "先左拉守军使其虚弱，少主换骑加攻后迎头痛击。",
         "signature": "PF1_B45",
         "art": "pf1/hero-surf-tide-navigator"
       },
       "script": {
         "passive": {
           "name": "失衡",
-          "text": "敌军移动后，该敌军本轮羸弱。",
+          "text": "每当敌军移动，本轮弱化该敌军。",
           "triggers": [
             {
               "on": "unit_moved",
@@ -11592,7 +11592,7 @@
         },
         "active": {
           "name": "引潮",
-          "text": "左拉敌军两格，回复1光晶。",
+          "text": "左拉敌军两格，回复1魔力。",
           "cost": 2,
           "cooldown": 1,
           "target": {
@@ -11628,7 +11628,7 @@
           "en": "Tide Otter"
         },
         "text": {
-          "zh": "入场右推正面敌军两格。绿援+1甲。"
+          "zh": "出牌时右推正面敌军两格。绿援+1甲。"
         },
         "kind": "minion",
         "cost": 3,
@@ -11681,7 +11681,7 @@
           "en": "Deep Manta"
         },
         "text": {
-          "zh": "入场左拉正面敌军两格，再抽1张。"
+          "zh": "出牌效果，左拉正面敌军两格，抽1张。"
         },
         "kind": "minion",
         "cost": 5,
@@ -11728,7 +11728,7 @@
           "en": "Turning Tide"
         },
         "text": {
-          "zh": "交换两名敌军并抽1张。"
+          "zh": "两名敌军换位，抽1张。"
         },
         "kind": "spell",
         "cost": 2,
@@ -11834,7 +11834,7 @@
           "en": "Twin Current"
         },
         "text": {
-          "zh": "迅捷。友军与其正面敌军各左移一格。"
+          "zh": "快速施法。友军和正面敌军各左移一格。"
         },
         "kind": "spell",
         "cost": 1,
@@ -11883,7 +11883,7 @@
           "en": "Ice Narrows"
         },
         "text": {
-          "zh": "全体羸弱敌军眩晕，抽1张。"
+          "zh": "全体虚弱敌军晕眩，抽1张。"
         },
         "kind": "spell",
         "cost": 3,
@@ -11990,7 +11990,7 @@
           "en": "Hour Keeper"
         },
         "text": {
-          "zh": "站在搭档之间，提前恢复技能。"
+          "zh": "站在搭档之间，帮近邻英雄加速。"
         },
         "kind": "hero",
         "colors": [
@@ -12005,14 +12005,14 @@
         },
         "theme": "冷却调度",
         "partner": "PF1_HERO_BULL",
-        "combo": "铜角固守后让守望者站在旁边，战后减冷却便能下轮再用。",
+        "combo": "铜角固守后让守望者站在旁边，战斗后加速便能下轮再用。",
         "signature": "PF1_B52",
         "art": "pf1/hero-clock-hour-keeper"
       },
       "script": {
         "passive": {
           "name": "报时",
-          "text": "战后，相邻友方英雄冷却减1轮。",
+          "text": "战斗后，近邻英雄加速1轮。",
           "triggers": [
             {
               "on": "combat_ended",
@@ -12038,7 +12038,7 @@
         },
         "active": {
           "name": "拨针",
-          "text": "另一名友方英雄冷却减1轮，抽1张。",
+          "text": "另一名友方英雄加速1轮，抽1张。",
           "cost": 1,
           "cooldown": 3,
           "target": {
@@ -12084,7 +12084,7 @@
           "en": "Clockwork Owl"
         },
         "text": {
-          "zh": "入场回复1光晶。绿援相邻友军+1血。"
+          "zh": "出牌效果，回1魔力。绿援近邻+1血。"
         },
         "kind": "minion",
         "cost": 3,
@@ -12137,7 +12137,7 @@
           "en": "Tower Scribe"
         },
         "text": {
-          "zh": "每次战后抽1张。"
+          "zh": "每次战斗后抽1张。"
         },
         "kind": "minion",
         "cost": 6,
@@ -12180,7 +12180,7 @@
           "en": "Reversing Glass"
         },
         "text": {
-          "zh": "迅捷。友方英雄冷却减2轮，回1晶。"
+          "zh": "快速施法。英雄加速2轮，回复1魔力。"
         },
         "kind": "spell",
         "cost": 2,
@@ -12230,7 +12230,7 @@
           "en": "Pendulum"
         },
         "text": {
-          "zh": "选择抽2张或回复4光晶。"
+          "zh": "选择抽2张或回复4魔力。"
         },
         "kind": "spell",
         "cost": 2,
@@ -12262,7 +12262,7 @@
           {
             "id": "time",
             "text": {
-              "zh": "回复4光晶"
+              "zh": "回复4魔力"
             },
             "play": [
               {
@@ -12328,7 +12328,7 @@
           "en": "Twin Candles"
         },
         "text": {
-          "zh": "英雄及两侧英雄减1轮冷却，抽1张。"
+          "zh": "英雄及近邻英雄加速1轮，抽1张。"
         },
         "kind": "spell",
         "cost": 2,
@@ -12391,7 +12391,7 @@
           "en": "Pocket Watch"
         },
         "text": {
-          "zh": "友方英雄本轮+2甲。红援冷却减1轮。"
+          "zh": "友方英雄本轮+2甲。红援加速1轮。"
         },
         "kind": "spell",
         "cost": 1,
@@ -12461,7 +12461,7 @@
         },
         "theme": "连锁雷暴",
         "partner": "PF1_HERO_KITE",
-        "combo": "落雷先削弱两侧，鹫王再攻击中间敌军触发扑翼。",
+        "combo": "先用落雷打伤敌军及其近邻，鹫王再攻击中间敌军触发扑翼。",
         "signature": "PF1_B59",
         "art": "pf1/hero-tempest-storm-caller"
       },
@@ -12495,7 +12495,7 @@
         },
         "active": {
           "name": "落雷",
-          "text": "敌军受2伤，目标两侧各受1伤。",
+          "text": "敌军受2伤，目标近邻各受1伤。",
           "cost": 2,
           "cooldown": 2,
           "target": {
@@ -12534,7 +12534,7 @@
           "en": "Storm Petrel"
         },
         "text": {
-          "zh": "入场正面敌军受1伤。红援再受1伤。"
+          "zh": "出牌时正面敌军受1伤。红援再受1伤。"
         },
         "kind": "minion",
         "cost": 2,
@@ -12590,7 +12590,7 @@
           "en": "Thunder Giant"
         },
         "text": {
-          "zh": "入场时正面敌军两侧各受3伤。"
+          "zh": "出牌效果，正面敌军的近邻各受3伤。"
         },
         "kind": "minion",
         "cost": 7,
@@ -12633,7 +12633,7 @@
           "en": "Chain Lightning"
         },
         "text": {
-          "zh": "敌军及其两侧各受2伤，回复1光晶。"
+          "zh": "敌军及其近邻各受2伤，回复1魔力。"
         },
         "kind": "spell",
         "cost": 4,
@@ -12688,7 +12688,7 @@
           "en": "Eye of the Storm"
         },
         "text": {
-          "zh": "眩晕敌军，目标两侧各受2伤。"
+          "zh": "晕眩敌军，目标近邻各受2伤。"
         },
         "kind": "spell",
         "cost": 4,
@@ -12737,7 +12737,7 @@
           "en": "Ball Lightning"
         },
         "text": {
-          "zh": "敌军受3伤，若是随从先抽1张。"
+          "zh": "敌军受3伤，若是小兵先抽1张。"
         },
         "kind": "spell",
         "cost": 2,
@@ -12797,7 +12797,7 @@
           "en": "Island Tempest"
         },
         "text": {
-          "zh": "所有敌军各受5点穿刺。"
+          "zh": "所有敌军各受5点透甲。"
         },
         "kind": "spell",
         "cost": 8,
@@ -12838,7 +12838,7 @@
           "en": "Thunder Spire"
         },
         "text": {
-          "zh": "抽1张。绿援敌方随从各受2伤。"
+          "zh": "抽1张。绿援敌方小兵各受2伤。"
         },
         "kind": "spell",
         "cost": 2,
@@ -12890,7 +12890,7 @@
           "en": "Astral Whale"
         },
         "text": {
-          "zh": "回收友军入场效果，弹走对面守军。"
+          "zh": "重用友军出牌效果，弹开敌方守军。"
         },
         "kind": "hero",
         "colors": [
@@ -12902,16 +12902,16 @@
           "atk": 2,
           "health": 7
         },
-        "theme": "回潮弹回",
+        "theme": "回潮弹开",
         "partner": "PF1_HERO_LIONESS",
-        "combo": "弹回正面随从腾出空位，狮后的逐日立刻为英雄加攻。",
+        "combo": "弹开正面小兵腾出空位，狮后的逐日立刻为英雄加攻。",
         "signature": "PF1_B66",
         "art": "pf1/hero-whale-astral-whale"
       },
       "script": {
         "passive": {
           "name": "鲸歌",
-          "text": "战前若正面无敌军，抽1张。",
+          "text": "战前若未受反抗，抽1张。",
           "triggers": [
             {
               "on": "combat_began",
@@ -12940,7 +12940,7 @@
         },
         "active": {
           "name": "退潮",
-          "text": "弹回一名敌方随从。",
+          "text": "弹开一名敌方小兵。",
           "cost": 2,
           "cooldown": 2,
           "target": {
@@ -12972,7 +12972,7 @@
           "en": "Moonbay Dolphin"
         },
         "text": {
-          "zh": "入场弹回正面费用不高于2的随从。"
+          "zh": "出牌时弹开正面费用不超过2的小兵。"
         },
         "kind": "minion",
         "cost": 2,
@@ -13015,7 +13015,7 @@
           "en": "Silver Jelly"
         },
         "text": {
-          "zh": "入场眩晕正面敌军。绿援召唤灵芽。"
+          "zh": "出牌时晕眩正面敌军。绿援召唤灵芽。"
         },
         "kind": "minion",
         "cost": 5,
@@ -13070,7 +13070,7 @@
           "en": "Returning Wave"
         },
         "text": {
-          "zh": "弹回敌方随从。若已受伤，先抽1张。"
+          "zh": "弹开敌方小兵。若已受伤，先抽1张。"
         },
         "kind": "spell",
         "cost": 2,
@@ -13133,7 +13133,7 @@
           "en": "Sea in a Shell"
         },
         "text": {
-          "zh": "弹回友方随从，抽2张。"
+          "zh": "弹开友方小兵，抽2张。"
         },
         "kind": "spell",
         "cost": 2,
@@ -13181,7 +13181,7 @@
           "en": "Tidal Gate"
         },
         "text": {
-          "zh": "弹回一名敌方英雄。"
+          "zh": "弹开一名敌方英雄。"
         },
         "kind": "spell",
         "cost": 5,
@@ -13222,7 +13222,7 @@
           "en": "Sea Mist"
         },
         "text": {
-          "zh": "弹回所有费用不超过4的敌方随从。"
+          "zh": "弹开所有费用不超过4的敌方小兵。"
         },
         "kind": "spell",
         "cost": 6,
@@ -13277,7 +13277,7 @@
           "en": "Whale Tail"
         },
         "text": {
-          "zh": "眩晕敌军。红援再右推两格。"
+          "zh": "晕眩敌军。红援再右推两格。"
         },
         "kind": "spell",
         "cost": 3,

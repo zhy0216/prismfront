@@ -21,7 +21,7 @@ public partial class Front : Control
     ];
     private static readonly string[] DeckNotes = [
         "邻位突击", "沉默包抄", "攻城决斗", "狼群集火", "冰火连击",
-        "负伤追击", "换位成长", "重甲反攻", "灵芽雷暴", "弹回直攻", "英雄攻城", "随从守线", "回晶清场"
+        "负伤追击", "换位成长", "重甲反攻", "灵芽雷暴", "弹开直攻", "英雄攻城", "小兵守线", "回魔清场"
     ];
     private float _clock, _entered, _noticeUntil;
     private float Age => _clock - _entered;

@@ -33,7 +33,7 @@ public partial class Front
         "shield_broken" or "armor_absorbed" => Sound.Shield,
         "healed" or "purified" => Sound.Heal,
         "initiative" => Sound.Cast,
-        "buffed" or "skill_refreshed" or "skill_cooled" => cue.Label == "羸弱" ? Sound.Curse : Sound.Buff,
+        "buffed" or "skill_refreshed" or "skill_cooled" => cue.Label == CardKeywords.Feeble ? Sound.Curse : Sound.Buff,
         "silenced" or "stunned" or "destroyed" => Sound.Curse,
         "unit_died" => Sound.Death,
         "hero_died" => Sound.Return,
@@ -115,7 +115,7 @@ public partial class Front
             Cue Add(float begin, float span, string? effect = null, int? from = null)
             {
                 string label = kind == "unit_bounced" ? (string)e["destination"]! :
-                    e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? "穿刺" :
+                    e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
                     kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.EnchantmentDefinitions.ContainsKey(ench)
                         ? BuffLabel(ench) : "";
                 var summon = kind == "unit_summoned" && e["attack"] != null
@@ -242,7 +242,7 @@ public partial class Front
                     break;
                 case "action_taken" when (string?)e["skill"] is string skill:
                     _quick = (bool?)e["quick"] == true;
-                    _action = $"塔技能 · {TowerInfo(skill).Name} · {e["cost"]} 光晶";
+                    _action = $"塔技能 · {TowerInfo(skill).Name} · {e["cost"]} 魔力";
                     if (skill == "initiative") Add(0, .38f, "initiative", (int)e["player"]!);
                     break;
                 case "action_taken" when (string?)e["kind"] == "shift": _action = "调遣"; break;
@@ -670,7 +670,7 @@ public partial class Front
     {
         { Label: "溢伤" } or { Kind: "shield_broken" } => Gold,
         { Kind: "armor_absorbed" } => Steel,
-        { Label: "羸弱" } or { Kind: "damaged" } => Coral,
+        { Label: CardKeywords.Feeble } or { Kind: "damaged" } => Coral,
         { Kind: "buffed" or "skill_refreshed" or "skill_cooled" or "healed" } => new("83ffb8"),
         _ => new("97deff")
     };
@@ -681,7 +681,7 @@ public partial class Front
         bool damage = cue.Kind == "damaged";
         bool shield = cue.Kind == "shield_broken";
         bool armor = cue.Kind == "armor_absorbed";
-        bool aid = cue.Kind is "buffed" or "skill_refreshed" or "skill_cooled" or "healed" && cue.Label != "羸弱";
+        bool aid = cue.Kind is "buffed" or "skill_refreshed" or "skill_cooled" or "healed" && cue.Label != CardKeywords.Feeble;
         bool withHeal = cue.Kind == "buffed" && _cues.Exists(c => c.Id == cue.Id && c.Kind == "healed");
         Color hue = ImpactColor(cue);
         float radius = 60 * Ease(t);
@@ -733,14 +733,14 @@ public partial class Front
         string value = cue.Kind switch
         {
             "buffed" => cue.Label.Length > 0 ? cue.Label : "强化",
-            "skill_refreshed" => "技能刷新",
-            "skill_cooled" => $"冷却−{cue.Amount}",
+            "skill_refreshed" => "刷新技能",
+            "skill_cooled" => $"加速{cue.Amount}轮",
             "armor_absorbed" => $"甲−{cue.Amount}",
             "silenced" => "沉默",
             "purified" => (int)Entity(cue.Source)["owner"]! == (int)Entity(cue.Id)["owner"]! ? "净化" : "驱散",
-            "stunned" => "眩晕",
+            "stunned" => CardKeywords.Stun,
             "shield_broken" => "抵挡",
-            "destroyed" => "消灭",
+            "destroyed" => CardKeywords.Slay,
             "healed" => $"+{cue.Amount}",
             _ => $"{cue.Label}−{cue.Amount}"
         };

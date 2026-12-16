@@ -91,7 +91,7 @@ public partial class Front
         int spells = _roster.SelectMany(id => _library.Heroes[id].Cards)
             .Where(c => c.Spell).Sum(c => _composition.Copies(c.Id));
         bool ready = _composition.Ready;
-        Text($"{total} / {GameMatch.DeckSize} 张   ·   随从 {total - spells}   法术 {spells}", x, 182, 17, ready ? Aqua : Mist, false);
+        Text($"{total} / {GameMatch.DeckSize} 张   ·   小兵 {total - spells}   法术 {spells}", x, 182, 17, ready ? Aqua : Mist, false);
         for (int i = 0; i < GameMatch.HeroesPerDeck; i++) DeckGroup(i, replacing);
         if (LastDeckRow > 0)
         {

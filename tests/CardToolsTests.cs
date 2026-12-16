@@ -48,9 +48,9 @@ public static class CardToolsTests
         Reject("不能与卡牌同色", (b, _, _) => Aid(b)["color"] = "red");
         Reject("至多有一种援色", (b, _, _) => Aid(b).Parent!.AsArray().Add(Aid(b).DeepClone()));
         Reject("援色只能", (b, _, _) => Aid(b)["do"]![0] = Aid(b).DeepClone());
-        Reject("冷却缩减", (b, _, _) => b["cards"]!["PF1_B28"]!["script"]!["play"]![0]!["amount"] = 0);
-        Reject("回复光晶", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["amount"] = 0);
-        Reject("己方光晶", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["player"]!["op"] = "sel.self");
+        Reject("加速轮数", (b, _, _) => b["cards"]!["PF1_B28"]!["script"]!["play"]![0]!["amount"] = 0);
+        Reject("回复魔力", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["amount"] = 0);
+        Reject("己方魔力", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["player"]!["op"] = "sel.self");
         Reject("不支持字段", (b, _, _) => b["cards"]!["PF1_B16"]!["script"]!["play"]![0]!["amount"] = 1);
         Reject("target", (b, _, _) => b["cards"]!["PF1_B16"]!["script"]!["play"]![0]!.AsObject().Remove("target"));
         Reject("未知状态", (b, _, _) => b["cards"]!["PF1_B20"]!["script"]!["target"]!["hasFlag"] = "unknown");
@@ -130,12 +130,12 @@ public static class CardToolsTests
         Reject("嘲讽", (b, _, _) => b["enchantments"]!["PF1_TAUNT_ENCH"]!["duration"] = "permanent");
         Reject("嘲讽", (b, _, _) => Skills(b, "BREACH")["passive"]!["auras"]![0]!["flags"]![0] = "taunt");
         Reject("初始状态", (b, _, _) => b["cards"]!["PF1_R12"]!["data"]!["flags"]![0] = "fake");
-        Reject("迅捷", (b, _, _) => b["cards"]!["PF1_B13"]!["data"]!["quick"] = "true");
-        Reject("穿刺", (b, _, _) => b["cards"]!["PF1_B12"]!["script"]!["triggers"]![0]!["do"]![0]!["piercing"] = 1);
+        Reject("快速施法", (b, _, _) => b["cards"]!["PF1_B13"]!["data"]!["quick"] = "true");
+        Reject("透甲", (b, _, _) => b["cards"]!["PF1_B12"]!["script"]!["triggers"]![0]!["do"]![0]!["piercing"] = 1);
         Reject("召唤数量", (b, _, _) => b["cards"]!["PF1_G17"]!["script"]!["play"]![0]!["count"] = 0);
         foreach (string key in new[] { "PF1_G14", "PF1_HERO_GREEN", "missing" })
-            Reject("衍生随从", (b, _, _) => b["cards"]!["PF1_G17"]!["script"]!["play"]![0]!["card"] = key);
-        Reject("衍生随从", (b, _, _) => b["cards"]!["PF1_WOLF"]!["data"]!["hero"] = "PF1_HERO_GREEN");
+            Reject("衍生小兵", (b, _, _) => b["cards"]!["PF1_G17"]!["script"]!["play"]![0]!["card"] = key);
+        Reject("衍生小兵", (b, _, _) => b["cards"]!["PF1_WOLF"]!["data"]!["hero"] = "PF1_HERO_GREEN");
 
         var extract = CardTools.Select(bundle, descriptions, ["PF1_G07", "PF1_G07", "PF1_G10_ENCH"]);
         Check(extract["cards"]!.AsObject().Count == 1 && extract["enchantments"]!.AsObject().Count == 2
@@ -152,7 +152,7 @@ public static class CardToolsTests
 
         var next = bundle.DeepClone().AsObject();
         next["createdAt"] = "changed metadata";
-        Check(CardTools.Diff(bundle, next) == "卡牌与附魔无变更", "ignore metadata");
+        Check(CardTools.Diff(bundle, next) == "卡牌与魔咒无变更", "ignore metadata");
         next["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["amount"] = 4;
         next["cards"]!.AsObject().Remove("PF1_R01");
         next["enchantments"]!["NEW"] = new JsonObject { ["id"] = "NEW" };

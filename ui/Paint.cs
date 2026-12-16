@@ -198,9 +198,9 @@ public partial class Front
         }
         if (c.Quick)
         {
-            var tag = tr + new Vector2(-23, 14) * k;
-            Panel(Center(tag, new Vector2(54, 27) * k), Ink, Gold, 5 * k);
-            Text("迅捷", tag.X, tag.Y, Math.Max(1, (int)(16 * k)), Gold);
+            var tag = tr + new Vector2(-34, 14) * k;
+            Panel(Center(tag, new Vector2(76, 27) * k), Ink, Gold, 5 * k);
+            Text(CardKeywords.Quickcast, tag.X, tag.Y, Math.Max(1, (int)(16 * k)), Gold);
         }
         if (c.Signature)
         {

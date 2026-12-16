@@ -116,7 +116,7 @@ export function renderSkills(panel, card, bundle, ui) {
       const of = selector('判断对象', cond, 'of', context);
       if (cond.op === 'cond.has_flag') panel.append(row(of, options('具有状态', cond, 'flag', flags)));
       else if (cond.op === 'cond.is_kind')
-        panel.append(row(of, options('单位类型', cond, 'kind', { hero: '英雄', minion: '随从' })));
+        panel.append(row(of, options('单位类型', cond, 'kind', { hero: '英雄', minion: '小兵' })));
       else panel.append(of);
     }
   }
@@ -128,26 +128,26 @@ export function renderSkills(panel, card, bundle, ui) {
       case 'act.draw':
         box.append(number('抽牌数量', action, 'count', 1, null, null, 1));
         break;
-      case 'act.restore_crystals': box.append(amount('光晶数量')); break;
+      case 'act.restore_crystals': box.append(amount('魔力数量')); break;
       case 'act.summon':
-        box.append(row(options('衍生随从', action, 'card', tokens), number('召唤数量', action, 'count', 1)));
+        box.append(row(options('衍生小兵', action, 'card', tokens), number('召唤数量', action, 'count', 1)));
         break;
       case 'act.hit':
-        box.append(row(target(), amount('伤害')), toggle('穿刺', !!action.piercing,
+        box.append(row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
           on => { if (on) action.piercing = true; else delete action.piercing; }));
         break;
       case 'act.heal': box.append(row(target(), amount('治疗量'))); break;
       case 'act.shift': box.append(row(target(), number('移动格数（左负右正）', action, 'delta'))); break;
       case 'act.refresh_skill':
         box.append(row(target(), dropdown('冷却方式', 'amount' in action ? 'reduce' : 'reset',
-          { reduce: '减少轮数', reset: '重置冷却' }, value => {
+          { reduce: '加速（缩短冷却）', reset: '刷新（清零冷却）' }, value => {
             if (value === 'reset') delete action.amount; else action.amount = 1;
           })));
-        if ('amount' in action) box.append(amount('冷却缩减'));
+        if ('amount' in action) box.append(amount('加速轮数'));
         break;
-      case 'act.buff': box.append(target(), options('附魔', action, 'ench', enchantments)); break;
+      case 'act.buff': box.append(target(), options('魔咒', action, 'ench', enchantments)); break;
       case 'act.set_flag':
-        box.append(row(target(), options('状态', action, 'flag', { stunned: '眩晕', divine_shield: '圣盾' })),
+        box.append(row(target(), options('状态', action, 'flag', { stunned: flags.stunned, divine_shield: flags.divine_shield })),
           toggle('赋予状态（关闭则移除）', action.value, value => { action.value = value; }));
         break;
       case 'act.set_tag':
@@ -279,7 +279,7 @@ export function renderSkills(panel, card, bundle, ui) {
     if (intercept) box.append(el('p', 'hint', '取消符合条件的伤害，再执行以下状态变化。'));
     else box.append(dropdown('触发时机', on, timing, value => {
       if (buffOnly(value) && rule.do.some(a => a.op !== 'act.buff')) {
-        return '移动和眩晕时只能附魔。请先把效果改为「附魔」。';
+        return '移动和晕眩时只能附魔。请先把效果改为「附魔」。';
       }
       if (value !== 'struck' && (usesSelector(rule, 'sel.event', 'source') || usesSelector(rule, 'num.field')) ||
           !buffOnly(value) && !['struck', 'spell_resolved'].includes(value) && usesSelector(rule, 'sel.event')) {
@@ -305,7 +305,7 @@ export function renderSkills(panel, card, bundle, ui) {
   }
 
   function aura(box, rule) {
-    box.append(selector('光环范围', rule, 'affects', scope));
+    box.append(selector('灵气范围', rule, 'affects', scope));
     const mods = rule.mods ?? {};
     const values = row();
     for (const [key, label] of Object.entries(stats)) {
@@ -364,7 +364,7 @@ export function renderSkills(panel, card, bundle, ui) {
     }
     if (key === 'active') {
       body.append(row(number('技能费用', rule, 'cost', 1, 'cost', 10), number('冷却轮数', rule, 'cooldown', 1)),
-        toggle('技能迅捷', !!rule.quick, on => { if (on) rule.quick = true; else delete rule.quick; }));
+        toggle('快速施法', !!rule.quick, on => { if (on) rule.quick = true; else delete rule.quick; }));
       play(body, rule, true);
     } else if (key === 'play') play(body, rule, false);
     else if (key === 'auras' || rule.auras) aura(body, rule.auras?.[0] ?? rule);
@@ -383,7 +383,7 @@ export function renderSkills(panel, card, bundle, ui) {
         collapsed.delete(skill);
         redraw(skill);
       })));
-    const hint = !data.collectible && data.kind === 'minion' ? '衍生随从不能添加技能，可在「卡牌属性」调整初始状态。'
+    const hint = !data.collectible && data.kind === 'minion' ? '衍生小兵不能添加技能，可在「卡牌属性」调整初始状态。'
       : data.kind === 'hero' ? '主动和被动各限一个，可留空。请同步检查技能说明和卡面文案。'
       : '效果按顺序结算。修改技能后，请同步检查卡面文案。';
     panel.replaceChildren(heading, el('p', 'hint', hint));

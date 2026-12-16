@@ -1,15 +1,14 @@
 import { renderSkills } from './skill-editor.js';
-import { skillList } from './skills.mjs';
+import { cardWords, flags as flagNames, skillList } from './skills.mjs';
 
 const $ = selector => document.querySelector(selector);
 const colors = { red: '燎火汗庭', green: '翠冠议会', blue: '折光学府' };
-const kinds = { hero: '英雄', minion: '随从', spell: '法术', token: '衍生随从' };
+const kinds = { hero: '英雄', minion: '小兵', spell: '法术', token: '衍生小兵' };
 const rarities = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
 const sets = { pf1: '基础', breakthrough: '破阵', alliance: '三色联动' };
 const kind = data => data.kind === 'minion' && !data.collectible ? 'token' : data.kind;
 const pretty = value => JSON.stringify(value, null, 2);
 const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
-const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
 
 let snapshot, cards, sorted, visible = [], color = '';
 let draft, description, invalidScript = false, saving = false;
@@ -122,18 +121,17 @@ function preview() {
   $('#name').textContent = data.name.zh || '未命名';
   $('#name').style.fontSize = Math.min(9, 80 / Math.max(1, data.name.zh.length)) + 'cqw';
   $('.kind span').textContent = kinds[kind(data)] + '  ·  ' + rarities[data.rarity];
-  // Let the browser balance the lines without splitting terms like 敌军.
   const text = el('span');
-  for (const { segment } of words.segment(compare ? snapshot.descriptions[id] : description))
-    text.append(el('span', 'word', segment));
+  for (const word of cardWords(compare ? snapshot.descriptions[id] : description))
+    text.append(el('span', 'word', word));
   $('#text').replaceChildren(text);
   $('#cost').hidden = !data.collectible;
   $('#cost').textContent = data.cost ?? '–';
   const badges = [];
-  if (data.quick) badges.push('迅捷');
+  if (data.quick) badges.push('快速施法');
   if (data.tags?.direction) badges.push(data.tags.direction < 0 ? '左斜攻' : '右斜攻');
   if (signature(draft)) badges.push('招牌');
-  for (const flag of data.flags || []) badges.push(flag === 'feeble' ? '羸弱' : '入场嘲讽');
+  for (const flag of data.flags || []) badges.push(flagNames[flag] ?? flag);
   const support = Array.isArray(script.play) && script.play.find(action => action?.op === 'act.support');
   if (support) badges.push(({ red: '红', green: '绿', blue: '蓝' }[support.color] || '?') + '援');
   $('#badges').replaceChildren(...badges.map(b => el('span', '', b)));
@@ -275,10 +273,10 @@ function properties() {
   panel.append(el('h3', '', '战斗属性'), row(...values));
   const toggles = el('div', 'toggles');
   if (data.collectible)
-    toggles.append(toggle('迅捷', !!data.quick, on => { if (on) data.quick = true; else delete data.quick; }));
+    toggles.append(toggle('快速施法', !!data.quick, on => { if (on) data.quick = true; else delete data.quick; }));
   if (data.kind === 'minion') {
-    for (const [key, label] of [['taunt', '入场嘲讽'], ['feeble', '羸弱']]) {
-      toggles.append(toggle(label, data.flags?.includes(key), on => {
+    for (const key of ['taunt', 'feeble']) {
+      toggles.append(toggle(flagNames[key], data.flags?.includes(key), on => {
         const flags = new Set(data.flags);
         if (on) flags.add(key); else flags.delete(key);
         if (flags.size) data.flags = [...flags]; else delete data.flags;
@@ -288,7 +286,7 @@ function properties() {
   if (data.tags) {
     const direction = el('select');
     direction.setAttribute('aria-label', '攻击方向');
-    direction.title = '斜攻只能指向相邻敌军。该侧无人或目标离开时改攻正面。';
+    direction.title = '斜攻只能指向斜前方的敌军。该侧无人或目标离开时改攻正面。';
     for (const [label, value] of [['正面', 0], ['左斜攻', -1], ['右斜攻', 1]])
       direction.add(new Option(label, value));
     direction.value = data.tags.direction ?? 0;
@@ -371,7 +369,7 @@ function scriptInfo() {
   if (invalidScript) return;
   for (const [id, enchantment] of Object.entries(snapshot.bundle.enchantments)) {
     if (!$('#code').value.includes('"' + id + '"')) continue;
-    if (!refs.childElementCount) refs.append(el('h3', '', '引用的附魔（只读）'));
+    if (!refs.childElementCount) refs.append(el('h3', '', '引用的魔咒（只读）'));
     refs.append(el('pre', '', pretty(enchantment)));
   }
 }

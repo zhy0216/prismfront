@@ -2,12 +2,36 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadCards } from '../scripts/card-editor/storage.mjs';
 import {
-  addSkill, allowedActions, availableSkills, changeTargetMode, groupPlay, newAction,
-  removeSkill, skillList, usesSelector, zone,
+  actions, addSkill, allowedActions, availableSkills, cardWords, changeTargetMode, flags, groupPlay, newAction,
+  removeSkill, ruleNames, selectorName, skillList, timing, usesSelector, zone,
 } from '../scripts/card-editor/skills.mjs';
 
 const { bundle } = loadCards();
 const copy = id => structuredClone(bundle.cards[id]);
+
+test('卡面预览换行时保持关键词和数值完整', () => {
+  const text = '快速施法。绿援出牌时未受反抗的近邻+1/+1。';
+  const parts = [...cardWords(text)];
+  assert.equal(parts.join(''), text);
+  for (const term of ['快速施法', '绿援', '出牌时', '未受反抗', '近邻', '+1/+1'])
+    assert.ok(parts.includes(term), term);
+});
+
+test('编辑器区分战斗、发动攻击和战斗后，目标与状态沿用牌面用词', () => {
+  assert.equal(actions['act.duel'], '战斗');
+  assert.equal(actions['act.strike'], '发动攻击');
+  assert.equal(timing.combat_ended, '战斗后');
+  assert.equal(actions['act.bounce'], '弹开');
+  assert.equal(actions['act.destroy'], '杀戮');
+  assert.equal(ruleNames.auras, '灵气');
+  assert.equal(skillList(copy('PF1_R03'))[0].title, '出牌效果');
+  assert.equal(flags.stunned, '晕眩');
+  assert.equal(flags.feeble, '虚弱');
+  assert.equal(flags.divine_shield, '圣盾');
+  assert.equal(selectorName({ op: 'sel.adjacent', of: { op: 'sel.target' } }), '所选目标的近邻');
+  const of = zone('friendly');
+  assert.equal(selectorName({ op: 'sel.filter', of, kind: 'minion', blocked: false }), '友方小兵（未受反抗）');
+});
 
 test('读取全卡表不改写脚本，逐个删除技能后不留空数组或悬空目标', () => {
   for (const original of Object.values(bundle.cards)) {
@@ -19,7 +43,7 @@ test('读取全卡表不改写脚本，逐个删除技能后不留空数组或�
   }
 });
 
-test('可重复添加触发和光环，删除其中一个不会改变其他技能或模板', () => {
+test('可重复添加触发和灵气，删除其中一个不会改变其他技能或模板', () => {
   const card = copy('PF1_R05');
   const second = addSkill(card, 'triggers');
   addSkill(card, 'auras');
@@ -36,7 +60,7 @@ test('可重复添加触发和光环，删除其中一个不会改变其他技�
   assert.equal(card.script.play, undefined);
 });
 
-test('按英雄、法术和衍生随从限定技能类型，主动、被动可分别替换', () => {
+test('按英雄、法术和衍生小兵限定技能类型，主动、被动可分别替换', () => {
   const hero = copy('PF1_HERO_MOON');
   assert.deepEqual(availableSkills(hero), {});
   removeSkill(hero.script, skillList(hero).find(s => s.key === 'active'));

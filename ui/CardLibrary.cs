@@ -1,6 +1,7 @@
 using Godot;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Prismfront;
 
@@ -33,21 +34,29 @@ internal record Card(string Id, string Name, string English, string Kind, string
     public string[] Caption { get; } = CaptionRows(Text, Support);
     public string[] HandCaption { get; } = BalanceRows(Text);
 
+    // These common phrases need no tooltip, but read better on one line.
+    private static readonly Regex CaptionPhrase = new(
+        @"[敌友]军|[敌友己]方|[一两][名格次]|最左空格|基地|攻击者|恢复|回复|清除|超过|依次|造成");
+
     // Hand cards and the editor sidebar keep the full wording. Balance two lines
-    // without splitting a stat such as +1/+1 or starting with punctuation.
+    // without splitting a keyword or stat, or starting with punctuation.
     internal static string[] BalanceRows(string text)
     {
         static int Width(char c) => char.IsAscii(c) ? 1 : 2;
         int total = text.Sum(Width);
         if (total <= 17) return [text];
+        var keywords = CardKeywords.Find(text).ToArray();
+        var phrases = CaptionPhrase.Matches(text);
         int left = 0, split = 0, best = int.MaxValue;
         for (int i = 1; i < text.Length; i++)
         {
             left += Width(text[i - 1]);
             if (text[i] is '，' or '。' || char.IsAscii(text[i - 1])) continue;
+            if (keywords.Any(k => k.Index < i && i < k.Index + k.Word.Length)) continue;
             int score = Math.Abs(2 * left - total);
+            if (phrases.Any(p => p.Index < i && i < p.Index + p.Length)) score += 8;
             if (text[i - 1] is '，' or '。') score -= 4;
-            if (i >= 2 && text[(i - 2)..i] is "英雄" or "友军" or "敌军") score -= 3;
+            if (i >= 2 && text[(i - 2)..i] is "英雄" or "友军" or "敌军" or "小兵") score -= 3;
             if (score >= best) continue;
             best = score;
             split = i;
@@ -62,24 +71,13 @@ internal record Card(string Id, string Name, string English, string Kind, string
         if (support != null && text.LastIndexOf("。" + support.Label, StringComparison.Ordinal) is > 0 and int marker)
             return [.. BalanceRows(text[..marker]), text[(marker + 1)..]];
         if (text.Length <= 10) return [text];
-        string[] endings = ["，", "。", "选择", "消灭", "随从时", "移至", "单位", "攻击者", "基地", "随从",
-            "友军", "敌军", "最左空格", "时", "获得", "召唤"];
-        int split = (text.Length + 1) / 2;
-        foreach (var word in endings)
-        {
-            int limit = Math.Min(text.Length - 3, word is "，" or "。" ? 12 : 10);
-            int index = text.AsSpan(0, limit).LastIndexOf(word);
-            if (index < 0 || text.Length - index - word.Length > 10) continue;
-            split = index + word.Length;
-            break;
-        }
-        return [text[..split].TrimEnd('。', '，'), text[split..]];
+        return BalanceRows(text).Select(row => row.TrimEnd('。', '，')).ToArray();
     }
 
     public bool Hero => Kind == "hero";
     public bool Spell => Kind == "spell";
     public bool Signature => HeroId != null && GameMatch.SignatureCards[HeroId] == Id;
-    public string Type => Hero ? "承光者" : Spell ? "法术" : Collectible ? "随从" : "衍生随从";
+    public string Type => Hero ? "英雄" : Spell ? "法术" : Collectible ? "小兵" : "衍生小兵";
     public Color Tint => FactionTint(Faction);
     public static Color FactionTint(string faction) => new(faction switch { "red" => "ff805d", "green" => "67ebb1", _ => "7cbdff" });
 }

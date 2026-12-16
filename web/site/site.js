@@ -80,7 +80,7 @@ function showHero(id) {
     title.textContent = label + ' · ' + item.name;
     if (item.cost !== undefined) {
       const price = document.createElement('small');
-      price.textContent = item.cost + ' 光晶' + (item.cooldown ? ' · 冷却 ' + item.cooldown + ' 轮' : '');
+      price.textContent = item.cost + ' 魔力' + (item.cooldown ? ' · 冷却 ' + item.cooldown + ' 轮' : '');
       title.append(price);
     }
     const text = document.createElement('dd');

@@ -135,7 +135,7 @@ public partial class Front
             Notify(reason switch
             {
                 "color_locked" => $"{lockReason}，暂时无法打出此牌",
-                "not_enough_crystals" => "本轮光晶不足",
+                "not_enough_crystals" => "本轮魔力不足",
                 "no_target" => Face(id).Id == "PF1_G17" ? "战线已满，无法召唤" : "当前没有合法目标",
                 "slot_occupied" => "战线已满",
                 _ => Deploying ? "请先完成英雄部署" : "当前无法打出这张牌"
@@ -267,14 +267,14 @@ public partial class Front
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
         if (MyPrompt || Choosing) return "选择目标";
         if (CanPass && QuickReady) return "抢先 · 继续行动";
-        if (CanPass && _quick) return "迅捷 · 继续行动";
+        if (CanPass && _quick) return "快速施法 · 继续行动";
         return CanPass ? "我方行动" : "等待对手";
     }
 
     private string Hint()
     {
         if (LessonCaption is { } caption) return caption;
-        if (Busy && _combat) return ResolvingCombat ? "双方同时出击" : "补充手牌与光晶";
+        if (Busy && _combat) return ResolvingCombat ? "双方同时出击" : "补充手牌与魔力";
         if (Watching)
         {
             if (View["winner"] is { } result) return result.ToString() == "draw" ? "平局" : $"玩家 {(int)result + 1} 获胜";
@@ -286,9 +286,9 @@ public partial class Front
         if (MyPrompt) return PromptHint();
         if (Moving) return "选择己方格，已有友军则互换";
         if (PickingMover) return "选择可调遣的友军";
-        if (Recalling) return _selected == 0 ? "选择复燃泉中的一名英雄" : "选择空格或顶替己方英雄";
+        if (Recalling) return _selected == 0 ? "选择泉水中的一名英雄" : "选择空格或顶替己方英雄";
         if (_towerSkill == "purify") return "解除友军负面效果或驱散敌军增益";
-        if (_towerSkill == "bounce") return "选择要弹回的友军";
+        if (_towerSkill == "bounce") return "选择要弹开的友军";
         if (!CanPass) return _action.Length > 0 ? _action : "等待对手完成行动";
         if (_selected > 0) return "选择己方空格";
         if ((int?)View["consecutivePasses"] > 0) return "对手已让过";
@@ -359,10 +359,10 @@ public partial class Front
             index++;
         }
         if ((bool?)flags["divine_shield"] == true) Flag("圣盾", new("ffdf94"), new("402c13ee"));
-        if ((bool?)flags["stunned"] == true) Flag("眩晕", new("aeeaff"), new("142e47"));
+        if ((bool?)flags["stunned"] == true) Flag(CardKeywords.Stun, new("aeeaff"), new("142e47"));
         if ((bool?)flags["silenced"] == true) Flag("沉默", Muted, Ink);
         if ((bool?)flags["taunt"] == true) Flag("嘲讽", Steel, Ink);
-        if ((bool?)flags["feeble"] == true) Flag("羸弱", Coral, Ink);
+        if ((bool?)flags["feeble"] == true) Flag(CardKeywords.Feeble, Coral, Ink);
         if (direction != 0) Flag(direction == 1 ? "右斜" : "左斜", Aqua, Ink);
     }
 }

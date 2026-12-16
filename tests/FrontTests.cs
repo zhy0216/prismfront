@@ -28,11 +28,24 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
-        var keywords = CardKeywords.Find("迅捷。绿援入场获得+1/+1，再抽2张牌。").ToArray();
-        Check(keywords.Select(k => k.Word).SequenceEqual(["迅捷", "绿援", "入场", "+1/+1", "抽2张牌"]),
+        var keywords = CardKeywords.Find("快速施法。绿援出牌时获得+1/+1，再抽2张牌。").ToArray();
+        Check(keywords.Select(k => k.Word).SequenceEqual(["快速施法", "绿援", "出牌时", "+1/+1", "抽2张牌"]),
             "adjacent keywords and numeric effects have distinct hit regions");
-        Check(CardKeywords.Find("护甲和+2甲").Select(k => k.Rule).Distinct().Count() == 1,
-            "abbreviated armor shares its explanation");
+        var armor = CardKeywords.Find("护甲、2甲、+2甲和透甲").ToArray();
+        Check(armor.Length == 4 && armor.Take(3).All(k => k.Rule == armor[0].Rule) &&
+            armor[3].Word == "透甲" && armor[3].Rule.Contains("不消耗护甲"),
+            "numeric armor shares the armor rule, piercing bypasses it");
+        Check(CardKeywords.Find("战斗后发动攻击，战斗阶段前与小兵战斗。").Select(k => k.Word)
+            .SequenceEqual(["战斗后", "发动攻击", "战斗阶段", "小兵", "战斗"]),
+            "longer combat keywords take precedence over battle");
+        Check(CardKeywords.Find("出牌时触发出牌效果").Select(k => k.Rule).Distinct().Count() == 1,
+            "the short play label explains the same trigger");
+        static void CheckCaptions(string id, string text, string[] rows)
+        {
+            var expected = CardKeywords.Find(text).Select(k => k.Word);
+            Check(rows.SelectMany(CardKeywords.Find).Select(k => k.Word).SequenceEqual(expected),
+                $"keywords stay intact in {id} captions: {string.Join(" / ", rows)}");
+        }
         Check(cards.All.Values.Count(c => c.Collectible) == 210 &&
             cards.Heroes.Values.All(h => h.Cards.Length == GameMatch.KindsPerHero &&
                 h.Cards.Count(c => c.Support != null && c.Spell) == 1 &&
@@ -49,12 +62,23 @@ public partial class Front
                 $"square thumbnail within atlas for {card.Id}");
             if (card.Hero)
             {
+                var profile = cards.Heroes[card.Id];
+                if (profile.Passive is { } passive) CheckCaptions(card.Id, passive.Text, passive.Caption);
+                if (profile.Active is { } active)
+                {
+                    CheckCaptions(card.Id, active.Text, active.Caption);
+                    Check(active.Text.Contains("快速施法") == GameMatch.Definitions[card.Id].Active!.Quick,
+                        $"active skill quickcast matches its script on {card.Id}");
+                }
                 var (scene, region) = card.Illustration;
                 Check(scene.ResourcePath == $"res://assets/heroes/{card.Id}.webp" && scene != atlas &&
                     scene.GetWidth() == scene.GetHeight() && region == new Rect2(Vector2.Zero, scene.GetSize()),
                     $"hero card uses the full scene separately from its thumbnail for {card.Id}");
             }
             else Check(card.Illustration == card.Thumbnail, $"non-hero uses the same art at all sizes for {card.Id}");
+            Check(card.Quick == card.Text.Contains("快速施法"), $"printed quickcast matches {card.Id}");
+            CheckCaptions(card.Id, card.Text, card.HandCaption);
+            CheckCaptions(card.Id, card.Text, card.Caption);
             Check(string.Concat(card.HandCaption) == card.Text && card.HandCaption.Length <= 2 &&
                 card.HandCaption.All(s => s[0] is not ('，' or '。')), $"full hand caption for {card.Id}");
             if (card.Support is { } support)
@@ -754,7 +778,7 @@ public partial class Front
         var lane = Lane(true, 4);
         BeginDrag(tray.GetCenter(), lane.GetCenter());
         yield return 0;
-        Check(_projected[4] == 65 && _draft.Count == 0 && DeploymentHint().Contains("弹回") &&
+        Check(_projected[4] == 65 && _draft.Count == 0 && DeploymentHint().Contains("弹开") &&
             DeploymentColors().SetEquals(["red", "blue"]), "preview the displaced sage and loss of green");
         Capture("deploy-bounce");
         Release();
@@ -888,7 +912,7 @@ public partial class Front
         while (Busy) yield return 0;
         yield return 0;
         Check(Seat == 0 && CanPass && (int)View["players"]![0]!["crystals"]! == 5 &&
-            _history[^1].Title.Contains("回3光晶"), "quick refill restores mana and appears in public history");
+            _history[^1].Title.Contains("回3魔力"), "quick refill restores mana and appears in public history");
         var starlight = _hits.Single(hit => hit.Skill && hit.Card?.Id == "PF1_HERO_STAR").Box.GetCenter();
         _GuiInput(new InputEventMouseMotion { Position = starlight });
         yield return 0;

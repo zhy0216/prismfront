@@ -13,10 +13,10 @@ public partial class Front
     private string SkillReason(JsonNode? option) => (string?)option?["reason"] switch
     {
         "skill_used" or "skill_cooldown" => CooldownStatus((int)option["cooldown"]!),
-        "not_enough_crystals" => "光晶不足",
+        "not_enough_crystals" => "魔力不足",
         "no_target" => "暂无可用目标",
         "silenced" => "已沉默",
-        "stunned" => "已眩晕",
+        "stunned" => "已晕眩",
         "wrong_player" or "awaiting_input" => "等待对手",
         _ => ""
     };
