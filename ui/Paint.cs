@@ -144,14 +144,6 @@ public partial class Front
             Spark(prism, 23 + 9 * Mathf.Sin(2 * _clock), Alpha(Ivory, .86f));
         }
         else DrawRect(ScreenRect, Alpha(Ink, _page == Page.Gallery ? .86f : .8f));
-        for (int i = 0; i < 72; i++)
-        {
-            float phase = (i * 0.4831f + _clock * .035f) % 1;
-            Vector2 p = new(i * 1133 % 1600 + 16 * Mathf.Sin(i + 7 * phase), 920 - phase * 940);
-            float a = .65f * Mathf.Sin(phase * Mathf.Pi);
-            if (i % 8 == 0) Spark(p, 4, Alpha(Gold, a));
-            else DrawCircle(p, i % 3 * .5f + .8f, Alpha(Ivory, a));
-        }
     }
 
     private void DrawCardArt(CardArt art, Rect2 box, Color? modulate = null) =>

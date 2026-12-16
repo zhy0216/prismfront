@@ -158,17 +158,6 @@ stage.addEventListener('touchend', event => {
   feature(picks[(index + (dx < 0 ? 1 : -1) + picks.length) % picks.length]);
 }, { passive: true });
 
-const motes = get('.motes');
-for (let i = 0; i < 36; i++) {
-  const particle = document.createElement('i');
-  particle.style.left = Math.random() * 100 + '%';
-  particle.style.top = Math.random() * 100 + '%';
-  particle.style.setProperty('--size', 1 + Math.random() * 2 + 'px');
-  particle.style.setProperty('--duration', 7 + Math.random() * 9 + 's');
-  particle.style.setProperty('--delay', -Math.random() * 16 + 's');
-  motes.append(particle);
-}
-
 const screenshot = get('.screenshot img');
 for (const step of all('.steps details')) {
   step.addEventListener('toggle', () => {

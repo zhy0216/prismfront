@@ -150,9 +150,9 @@ nav [aria-current]::after {
   background: #060e19;
   overflow: hidden;
 }
-.scene, .scene::after, .panorama, .backdrop, .motes { position: absolute; inset: 0; }
+.scene, .scene::after, .panorama, .backdrop { position: absolute; inset: 0; }
 .scene {
-  --pan: 47%;
+  --pan: 43%;
   top: var(--bar);
   z-index: -1;
   pointer-events: none;
@@ -208,31 +208,16 @@ nav [aria-current]::after {
     linear-gradient(90deg, #030a15ab 0%, #040b1866 29%, transparent 54%),
     linear-gradient(0deg, #060e19 0%, #060e19ad 10%, transparent 35%, transparent 93%, #040b1721);
 }
-.motes { z-index: 1; }
-.motes i {
-  position: absolute;
-  background: #fff3c4;
-  width: var(--size);
-  height: var(--size);
-  box-shadow: 0 0 6px 1px #ffc76f;
-  opacity: 0;
-  animation: drift var(--duration) var(--delay) linear infinite;
-}
-@keyframes drift {
-  0% { transform: translate(-24px, 42px) rotate(45deg); }
-  40% { opacity: .9; }
-  100% { transform: translate(28px, -120px) rotate(155deg); }
-}
 .intro {
   position: absolute;
   top: calc(var(--bar) + var(--art-height) * .489);
-  left: 24%;
+  left: 22.5%;
   width: clamp(390px, 35.5vw, 720px);
   text-align: center;
   transform: translate(-50%, -50%);
 }
 h1 {
-  width: min(100%, calc(var(--art-height) * .72));
+  width: min(100%, 32vw, calc(var(--art-height) * .72));
   margin: auto;
   display: grid;
   justify-items: center;
@@ -638,9 +623,8 @@ dialog a { text-decoration: underline; }
   nav { gap: 30px; }
   .tools { gap: 15px; }
   .enter { width: 128px; font-size: 15px; }
-  .intro { left: 23.5%; width: 36vw; }
+  .intro { width: 36vw; }
   .intro p { letter-spacing: .16em; }
-  .scene { --pan: 44%; }
   .steps summary { padding-block: 17px; }
   .steps details p { margin-bottom: 17px; }
   .lesson { grid-template-columns: 1.4fr 1fr; }
@@ -674,7 +658,7 @@ dialog a { text-decoration: underline; }
   nav.open { display: block; }
   nav a { min-height: 58px; justify-content: center; border-bottom: 1px solid var(--line); }
   nav [aria-current]::before, nav [aria-current]::after { display: none; }
-  .intro { width: 39vw; left: 23%; }
+  .intro { width: 39vw; }
   .intro p { font-size: 15px; letter-spacing: .1em; margin-block: 25px 32px; }
   .actions { gap: 23px; }
   .start { width: 175px; height: 54px; font-size: 18px; }
@@ -797,7 +781,7 @@ dialog a { text-decoration: underline; }
        (min-height: 550px) and (max-height: 660px) and (max-width: 740px) {
   .hero { --art-height: max(418px, calc(100svh - var(--bar))); }
   .scene { height: 60%; }
-  .intro { width: 94%; }
+  .intro { width: 94%; top: calc(var(--bar) + var(--art-height) * .435); }
   h1 {
     width: min(92%, calc(var(--art-height) * .66));
     grid-template-columns: 26% 1fr;
@@ -812,7 +796,7 @@ dialog a { text-decoration: underline; }
 @media (max-height: 549px) and (orientation: landscape) {
   :root { --bar: 52px; }
   .hero { --art-height: max(262px, calc(100svh - var(--bar))); }
-  .intro { width: min(36vw, 78vh); left: 24%; }
+  .intro { width: min(36vw, 78vh); left: 22.5%; }
   .intro p { font-size: 13px; margin-block: 14px 18px; letter-spacing: .04em; white-space: nowrap; }
   .start { width: 138px; font-size: 14px; height: 42px; }
   .actions { gap: 16px; }
@@ -834,5 +818,4 @@ dialog a { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .motes { display: none; }
 }

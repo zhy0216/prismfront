@@ -600,7 +600,7 @@ Correct the blue merman's outstretched blue hand as he reaches forward toward th
 
 ## 九位英雄换将
 
-本次卡面和场景使用内置 imagegen 生成。每组按左上、右上、左下、右下排列。头像参考提交 `b60a34c` 中的 `assets/cards/khanate.png`，再以新头像图集为参考生成同组的场景。以下为各组的完整提示词。
+当前版本见[小尺寸重绘](#小尺寸重绘)。初版卡面和场景使用内置 imagegen 生成。每组按左上、右上、左下、右下排列。头像参考提交 `b60a34c` 中的 `assets/cards/khanate.png`，再以新头像图集为参考生成同组的场景。以下为各组初版的完整提示词。
 
 - 头像在 [游戏图集](../assets/cards) 中保留原卡所在的格子，原图集中的其他格子保持不变。新衍生小兵在 [echoes.png](../assets/cards/echoes.png) 中从左到右为残影、树卫。绯契使用 [pact.png](../assets/cards/pact.png) 第四行第三格。
 - 九幅[英雄场景](../assets/heroes)按卡牌 ID 保存为 WebP，每边内缩 4 像素取景。衍生小兵和法术只使用头像图集中的画面。
@@ -670,4 +670,99 @@ UPPER LEFT: The intense silver-haired man with triangular mirror monocle steps t
 UPPER RIGHT: The stormy bird-headed scholar with a blue feathered face and white crest and brass orrery gorget conducting a giant fork of lightning across exactly three glowing blue orbs suspended in the gale. A furious blue-violet thunderstorm against a dark sea.
 LOWER LEFT: Ghostly icy blue translucent faceless specter with rippling ghost hair, dissolving into glass mirror shards in a midnight blue chamber of mirrors.
 LOWER RIGHT: A red ribbon and a red golden lioness mask, floating in a beam of brilliant crimson light above the dark tiled roofs of an ancient fortress.
+```
+
+## 小尺寸重绘
+
+用内置 imagegen 分别重绘九位英雄的头像和场景，另改了残影、树卫和绯契。以选牌和战场中的实际大小检查轮廓。人脸、手势和代表技能的一道光优先，背景、披风和头发用大块明暗区分。去掉漂浮光点、散落冰屑、火星、密集刺绣和金属碎纹。
+
+第一张图为换将初版的四宫格原画，对应提交 `88b234a`。第二张图为[原有场景的笔触与明暗参考](../assets/heroes/PF1_HERO_DUEL.webp)。每次使用共同提示词，换行后接一组描述。原画顺序均为左上、右上、左下、右下。
+
+- 卡面取自重绘后的头像组，按原坐标打包到 [PNG 图集](../assets/cards)中的 `academy`、`grove`、`khanate`、`tide`、`rising`、`pact` 和 `echoes`。官网需要的五张图集另存为同名 WebP。
+- [英雄场景](../assets/heroes)从场景组每格四边各内缩 4 像素，按原卡牌 ID 保存为 619 × 619 的 WebP。场景组中额外画出的衍生小兵和法术不打包。
+- 官网横幅的重绘提示词见[官网美术](官网美术.md#横幅简化)。
+
+### 重绘共同提示词
+
+```text
+Use case: identity-preserve. Image 1 is the four-square edit target from our own game Prismfront. Image 2 is only a reference for the desired simplicity, dramatic lighting and classical painted surface. Do NOT copy its subject. Hand-repaint the four original characters of Image 1 with the same facial identities, skin tones, expressions, poses, species, direction, palette, positions and distinctive silhouettes, while removing the visual clutter. The most important change is a very large reduction in detail. These will be printed at only 90 pixels across. Group colors and values so they read instantly from a distance. In each tile use a single, strong sweep of raking light on the face, rich deep shadows as broad continuous shapes, a few beautifully placed, wide soft-edged brush strokes, smooth luminous paint and simple contours. Keep natural anatomy and expressive eyes in realistic classical oil portraiture, with care and precision only at the faces. Make light and shadow feel sculpted, not flat. Rich in tone, extremely quiet in texture. Group hair into solid flowing locks. Clothes are plain velvet or silk with a few large folds. Simplify all ornament to a single broad shape. Unbroken areas of quiet color must occupy most of each picture.
+REMOVE all stippling, speckling, sparks, dots, floating lights, embers, droplets, confetti, debris, grain, flecks, glints, flying petals, filigree, embroidery, scratches, tiny leaves, fussy detail, broken brush textures, stray hair strands, and repeated patterns everywhere. No sharpening halos, HDR noise or blur filter. Never a photograph, cartoon, 3D render, anime or flat graphic.
+Keep exactly the input SQUARE 2 by 2 atlas, four independent full-bleed square paintings touching at the exact middle of each axis. Straight edges with no divider, no gutter, no border, no letters, text, frames, logos, signatures or UI. No part of one picture crosses into another.
+```
+
+### [绯影猎姬](../assets/heroes/PF1_HERO_LIONESS.webp) · [霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp) · [赤焰舞者](../assets/heroes/PF1_HERO_SUN.webp) · [不灭先锋](../assets/heroes/PF1_HERO_RIDER.webp)
+
+头像
+
+```text
+These are 4 tight bust portraits. Keep the close crop of Image 1. Soft and absolutely plain dark colored backgrounds. Keep the eyes and faces the focal points.
+UPPER LEFT. Deep brown-skinned woman in three-quarter turn in the crimson cat-eared half-mask. Keep her smart hazel eyes, a simple gold edge on the mask, a large neat sweep of black braids, and pure plain scarlet cloak. Deep wine ground.
+UPPER RIGHT. Tranquil mature South Asian woman with silvery eyes, swept-up dark teal bun, simplified silver feather band and just one drop of ice as an earring. Smooth cobalt high collar, no patterns, navy teal ground.
+LOWER LEFT. Joyous brown-skinned fire dancer with cropped black curls, plain gold earring, deep ruby silk, a simple broad fan of three or four flame-gold feathers rising from her brow. One soft warm arc of light at the shoulder, deep carmine ground.
+LOWER RIGHT. Resolute black ram-headed man with warm eyes, bold monumental pair of curved horns lit on one edge, plain red mantle held by a simple bronze round clasp, dark wine ground. Keep a single smooth line of warmth on the cheek.
+```
+
+场景
+
+```text
+These are four dynamic narrative scenes. Keep the physical gestures, perspective and magic, and remove almost all environment detail. Bring the heads and upper bodies closer so their faces anchor each picture.
+TOP LEFT. The dark-skinned woman with the crimson feline eye mask and very dark swept braids crouches in a swift low leap towards us. Emphasize the crimson mask and the foreshortened hand braced on a single smooth dark ledge. Her plain scarlet cloak sweeps back. Replace the entire busy city with one deep wine shadow and one warm soft diagonal wedge of light, a single distant suggestion of an arch. No tiles.
+TOP RIGHT. The South Asian woman with her dark teal bun, silver feather band and a single large blue drop earring raises her open palm. Plain cobalt robes. One broad, fluid, luminous translucent ice-blue ribbon curls gracefully up to her palm. A quiet teal glacial gradient, soft distant mountain silhouette. No crystals or splashes.
+BOTTOM LEFT. The joyful brown-skinned dancer with cropped curls and broad molten gold feather fan tilts her face up, one arm high, one low. Deep plain carmine fabric. One flowing simple golden flame ribbon loops in an S across the scene, clearly separated from her face and arms. A soft warm atmospheric red court in shadow. No architecture or confetti.
+BOTTOM RIGHT. The dark ram-headed warrior with large curled horns and an unbroken plain scarlet mantle extends his hand as he rises. Single broad bronze breastplate. Behind him one majestic orange phoenix in flight made of a single sweep of fire against deep red smoke. No scales, little tongues of fire or ground detail.
+```
+
+### [翠冠驭灵者](../assets/heroes/PF1_HERO_GREEN.webp) · [雾林猎后](../assets/heroes/PF1_HERO_PANTHER.webp) · [森林孕育者](../assets/heroes/PF1_HERO_STAG.webp) · [树卫](../assets/cards/echoes.png)
+
+头像
+
+```text
+These are four powerful close cropped bust portraits against dark deep forest green grounds. Keep only the large defining shapes and the focal faces in the light. No visible environment. No foliage textures, no flowers or flecks.
+UPPER LEFT. Kindly old woodland spirit, wise aged face smiling at one golden butterfly on his raised finger, flowing white beard painted in large locks, a simple crown of three rolled fern fronds and plain deep green cloak.
+UPPER RIGHT. The black panther woman with a single simple gold crescent earring, pale green eyes, plain moss green hood and one forepaw braced on a dark ledge. A diagonal wash of mist in the distance. No quiver.
+LOWER LEFT. Noble white stag in profile against deep quiet forest green, upward gaze, warm ivory flowing mane. Keep the large dark antlers beautifully legible and almost bare with one sprig of oak and one golden acorn. Plain deep green cloak with one simple round gold clasp.
+LOWER RIGHT. Protective tree guardian formed of just a few large sculptural, interlocking wooden planes. Characterful heroic wood face, subtle amber eyes, wooden hands clasp a plain staff. A single sprig with two bold fresh leaves emerging at the shoulder.
+```
+
+场景
+
+```text
+These are four dynamic narrative scenes. Keep only the important storytelling gestures, characters and light. Enlarge their upper bodies slightly. Use luminous forest greens with soft golden light and distant silhouettes of tree trunks in mist. Environments are beautifully sparse, mostly moody color fields. No streams of magic, fern textures, acorns, flecks or busy foliage anywhere.
+TOP LEFT. The kind old woodland man with long silver beard, crown of a few rolled green ferns, moss green plain cloak. He gently embraces the rust colored fox, and one large golden butterfly glows in his cupped palm. Soft amber light touches his smiling face, closed eyes and the fox's muzzle. No flowers.
+TOP RIGHT. The sleek dark female panther hunter with plain green hood and simple gold crescent earring leaps to the right with one large black paw outstretched. Green fabric billows behind her. Beneath her a single smaller ocher hunting cat leaps in the same direction, softly in shadow, barely any markings on it. Smooth pale green mist in the distance.
+BOTTOM LEFT. The noble cream white stag with plain deep green cloak and large clean branching antlers lowers its head over a single glowing seedling with two broad leaves. Soft golden light on the face. One plain gold medallion, bare antlers. Clear negative space.
+BOTTOM RIGHT. A colossal tree guardian protecting a single pale flower below with a huge wooden hand. Head and body formed from a few very large smooth interlocking planes of wood and moss, amber eyes. One soft shaft of gold light.
+```
+
+### [镜界行者](../assets/heroes/PF1_HERO_BLUE.webp) · [天穹蓄雷者](../assets/heroes/PF1_HERO_TEMPEST.webp) · [残影](../assets/cards/echoes.png) · [绯契](../assets/cards/pact.png)
+
+头像
+
+```text
+Four tight icons. Keep the exact crop and focal point of each tile with simple dark negative space around it.
+UPPER LEFT. The tanned silver-haired man with a simple triangular glass eyepatch, a high ponytail tied with one blue ribbon, blue mantle with one simple bronze clasp. Painterly warm sunlight on his face. Solid midnight blue ground, no shards.
+UPPER RIGHT. Indigo raven mystic with a long white feather crest rising from his head in two solid bands. Alert gaze, plain purple cloak with one architectural collar of smooth gold. Only two blue stones with one clean bolt of lightning connecting them. Simple atmospheric indigo background.
+LOWER LEFT. A transparent blue glass mirage of the mage in profile turning to the left. Keep his high ponytail. Make him a radiant clean silhouette with a few large broad translucent glacier planes, lit along one edge by soft cyan light on a dark navy ground. Unbroken, no shards or cracks.
+LOWER RIGHT. Inanimate, symmetrical crimson feline half mask with gold edging and sharp ears. Empty black eye openings. Smooth red lacquer with one large jewel in the center. A sweeping single scarlet band of plain silk on a deep wine ground. No person behind the mask.
+```
+
+场景
+
+```text
+These are four narrative paintings. Strong unbroken mid-tones, graceful diagonals, bare deep blue and purple atmospheric backgrounds, large gestures, beautiful quiet shadows. Enlarge the two heroes' faces slightly.
+TOP LEFT. Our warm brown-skinned wizard with silver hair swept into a high ponytail, one triangular glass eyepatch and a plain flowing cobalt coat reaches forward. Keep the arch of the mirror, a single simple sweep of cool cyan glass on the right, with his dim transparent head in profile reflected behind it. Eliminate all background objects and architecture. No small shards.
+TOP RIGHT. The indigo raven mystic with the smooth white windswept crest, a single broad plain gold collar and purple mantle. Keep three blue orbs held in two talons. Connect the three orbs by ONE clean angular band of white-violet lightning with no branching. Deep violet stormy sky painted in broad quiet planes. No waves, trinkets or background lightning.
+BOTTOM LEFT. His ethereal icy-blue reflection in left-facing profile, ponytail and arm extended. A smooth translucent ice sculpture in luminous large facets against a simple midnight ground. No shards or mirrors.
+BOTTOM RIGHT. A single floating ruby cat-eared half mask, two empty black eye openings, smooth red lacquer with a simple gold edge and broad plain scarlet ribbon against deep wine red shadows. Remove the city.
+```
+
+### 镜界行者与天穹蓄雷者的场景修正
+
+将上一组场景作为唯一输入图，修正手势、镜中眼罩和闪电走向。
+
+```text
+Use case: precise-object-edit. Image 1 is the artwork to correct. Retain the exact same SQUARE 2x2 composition, subject positions, dramatic lighting, colors and broad, simple painterly oil style in each quadrant. Preserve the beautiful large quiet shapes and all identities. Only correct two things in the TOP row.
+UPPER LEFT ONLY: the white-haired man's outstretched hand needs a natural, anatomically correct shape, with exactly FIVE clear separate human digits (thumb and four fingers) all visible, all inside his own quadrant, including the tip of his pinky. Pose his right hand open, gently fanning in perspective, a little higher so it is wholly in frame. His luminous mirror reflection should bear his same simple triangular eyepatch.
+UPPER RIGHT ONLY: The three blue orbs between the raven's talons should be connected in the same order by a clean, natural, white-violet lightning bolt with just two or three zigzags between each pair, with a gentle luminous glow. NO straight connector lines, NO arrows or arrowheads. No branches, dots or sparks. Keep the raven as-is.
+Do not change the lower two paintings. No added detail. No noise, scattered specks, filigree, sparks, embroidery, small decorations, stars, markings, paper texture, borders, words, type or signatures. Keep the four pictures completely separate, meeting precisely at 50 percent, full bleed.
 ```
