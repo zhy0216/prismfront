@@ -34,8 +34,6 @@ public sealed partial class GameMatch
         .ToDictionary(entry => entry.Name, entry => CardCompiler.ReadEnchantment(entry.Value));
     internal static readonly IReadOnlyDictionary<string, string> HeroColors = Definitions
         .Where(card => card.Value.Kind == "hero").ToDictionary(card => card.Key, card => card.Value.Colors[0]);
-    internal static readonly IReadOnlyDictionary<string, string> SignatureCards = HeroColors.Keys
-        .ToDictionary(id => id, id => Cards.GetProperty(id).GetProperty("data").GetProperty("signature").GetString()!);
     private static readonly Dictionary<string, string> CardOwners = Cards.EnumerateObject()
         .Where(c => c.Value.GetProperty("data").GetProperty("collectible").GetBoolean())
         .ToDictionary(c => c.Name, c => c.Value.GetProperty("data").GetProperty("hero").GetString()!);
@@ -54,15 +52,10 @@ public sealed partial class GameMatch
 
     internal static IReadOnlyList<string> ExclusiveCards(string hero) => HeroPools[hero];
 
-    // Start with all seven options, three signatures and a second copy of
-    // the cheapest other card. None of the copies are mandatory in a save.
-    internal static IEnumerable<string> DefaultHeroCards(string hero)
-    {
-        var pool = ExclusiveCards(hero);
-        string signature = SignatureCards[hero];
-        string extra = pool.First(id => id != signature);
-        return pool.SelectMany(id => Enumerable.Repeat(id, id == signature ? MaxCopies : id == extra ? 2 : 1));
-    }
+    // Include every card, then give the cheapest three a second copy.
+    internal static IEnumerable<string> DefaultHeroCards(string hero) =>
+        ExclusiveCards(hero).SelectMany((id, index) =>
+            Enumerable.Repeat(id, index < CardsPerHero - KindsPerHero ? 2 : 1));
 
     public static string[] BuildDeck(params string[] heroes)
     {

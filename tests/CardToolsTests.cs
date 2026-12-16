@@ -55,12 +55,9 @@ public static class CardToolsTests
         Reject("target", (b, _, _) => b["cards"]!["PF1_B16"]!["script"]!["play"]![0]!.AsObject().Remove("target"));
         Reject("未知状态", (b, _, _) => b["cards"]!["PF1_B20"]!["script"]!["target"]!["hasFlag"] = "unknown");
         Reject("纯色牌组", (_, p, _) => p["red"] = p["mixed"]!.DeepClone());
-        Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_HERO_RED");
-        Reject("联动英雄", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["partner"] = "PF1_R03");
-        foreach (var bad in new[] { "PF1_B01", "PF1_R20", "PF1_WOLF", "PF1_HERO_RED", "UNKNOWN" })
-            Reject("招牌卡", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!["signature"] = bad);
-        Reject("signature", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]!.AsObject().Remove("signature"));
-        Reject("招牌卡", (b, _, _) => b["cards"]!["PF1_R17"]!["data"]!["signature"] = "PF1_R17");
+        foreach (var field in new[] { "signature", "partner", "combo" })
+            Reject($"不支持字段 {field}", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]![field] = "unused");
+        Reject("只有英雄可声明主题", (b, _, _) => b["cards"]!["PF1_R17"]!["data"]!["theme"] = "英雄突击");
         static JsonObject Skills(JsonObject b, string hero) => b["cards"]!["PF1_HERO_" + hero]!["script"]!.AsObject();
         var withoutSkills = bundle.DeepClone().AsObject();
         Skills(withoutSkills, "RED").Clear();

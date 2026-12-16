@@ -128,9 +128,7 @@ internal sealed record Simulation(string Preset, int Seed, int Games, int MaxSte
                 casts = x.Value.Casts,
                 triggers = x.Value.Triggers,
                 refreshes = x.Value.Refreshes,
-                cooldownRoundsSaved = x.Value.RoundsSaved,
-                signature = GameMatch.SignatureCards[x.Key],
-                signaturePlays = stats.GetValueOrDefault(GameMatch.SignatureCards[x.Key])?.Played ?? 0
+                cooldownRoundsSaved = x.Value.RoundsSaved
             })
         })!.AsObject();
     }

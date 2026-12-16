@@ -18,7 +18,7 @@ public partial class Front
     private Rect2 HeroThumb => new(HeroTrack.Position.X + _heroScroll * HeroThumbStep, HeroTrack.Position.Y,
         VisibleHeroes * HeroThumbStep, HeroTrack.Size.Y);
 
-    // Links from the menu, a partner or the deck can point outside the visible row.
+    // Links from the menu or the deck can point outside the visible row.
     private void SelectHero(HeroProfile profile)
     {
         if (_profile?.Hero.Faction != profile.Hero.Faction)

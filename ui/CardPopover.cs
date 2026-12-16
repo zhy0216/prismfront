@@ -161,7 +161,7 @@ public partial class Front
                 Line($"主动 · {active.Name}    {active.Cost} 魔力    {active.Timing}", Cyan, 16);
                 Line(active.Text, Bright);
             }
-            Line($"招牌卡 · {profile.Signature.Name}", Gold, 16);
+            if (profile.SkillCount == 0) Line(card.Text, Bright);
             if ((int?)unit?["skillCooldown"] is > 0 and int remaining)
                 Line(CooldownStatus(remaining), Gold, 16);
             else if (hit.Skill) Line(SkillReason(SkillOption(hit.Unit)), Coral, 16);
@@ -195,7 +195,7 @@ public partial class Front
         var hue = Tone(card);
         DrawRect(new(x, box.Position.Y, 4, 49), hue);
         Hud(card.Name, x + 20, y, 21, Bright, 191, true, HorizontalAlignment.Left);
-        string type = (card.Signature ? "招牌卡 · " : "") + card.Type;
+        string type = card.Type;
         if (card.Collectible) type += $"   {card.Cost} 魔力";
         RulesText(type, x + width - 20 - _sans.GetStringSize(type, fontSize: 16).X, y, 16, hue, 185, false);
         DrawLine(new(x + 20, y + 24), new(x + width - 20, y + 24), SlateEdge);

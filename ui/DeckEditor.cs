@@ -80,12 +80,6 @@ public partial class Front
         Header(edit ? "编辑牌组" : "卡牌图鉴");
         if (edit)
         {
-            var partner = _profile.Partner;
-            var link = new Rect2(230, 48, 325, 51);
-            DrawCardArt(partner.Thumbnail, new(232, 49, 48, 48));
-            string label = _roster.Contains(partner.Id) ? "队内联动" : "推荐搭档";
-            Text($"{label}   ·   {partner.Name}   ›", 410, 73, 20, link.HasPoint(_pointer) ? Ivory : partner.Tint);
-            _hits.Add(new(link, () => SelectHero(_library.Heroes[partner.Id]), partner));
             Button(EditorTowerButton, $"塔技能 · {TowerInfo(_composition.TowerSkill).Name}  ›",
                 () => ShowDeckDialog(DeckDialog.Tower), size: 20);
             Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));
@@ -135,18 +129,12 @@ public partial class Front
         }
 
         if (edit) DeckSummary(full && !joined);
-        else
-        {
-            Panel(new(1102, 135, 438, 730), Alpha(Ink, .92f), Alpha(Gold, .8f), 18);
-            GalleryIllustration();
-            PartnerGuide();
-        }
+        else GalleryIllustration();
         var focus = At(_pointer)?.Card;
         string hint = !edit ? "每位英雄有 7 种专属卡   ·   红援、绿援、蓝援在己方对应颜色的英雄在场时生效" :
-            !joined ? "将英雄拖入右侧牌组   ·   默认带入 3 张招牌卡和 7 张其他专属卡   ·   均可调整" :
+            !joined ? "将英雄拖入右侧牌组   ·   每位英雄带 10 张专属卡，数量可调整" :
             "同名最多 3 张   ·   配满后点加号选择换出的牌，也可拖动专属卡直接替换";
-        if (focus != null) hint = edit && focus == _profile.Partner && _pointer.Y < 110
-            ? _profile.Combo : $"{focus.Name}   ·   {focus.Text}";
+        if (focus != null) hint = $"{focus.Name}   ·   {focus.Text}";
         if (focus?.Support is { } support)
             hint += edit && !HasSupport(support) ? $"    ·    队内缺少{support.ColorName}色英雄，仍可使用基础效果"
                 : $"    ·    己方{support.ColorName}色英雄在场时触发{support.Label}";
@@ -177,10 +165,7 @@ public partial class Front
                 Text(skill.Caption[i], x, y + 34 + i * 25, 18, Ivory, false, 212);
         }
         if (_profile.SkillCount == 0)
-        {
             Text(_profile.Theme, x, 508, 20, Gold, width: 210);
-            Text($"攻击 {hero.Attack}   护甲 {hero.Armor}   生命 {hero.Health}", x, 564, 17, Ivory, false, 210);
-        }
         if (_profile.Passive is { } passive) Skill(passive, "被动", _profile.Active == null ? 505 : 440, Gold);
         if (_profile.Active is { } active)
         {
@@ -191,7 +176,7 @@ public partial class Front
             Text(active.Timing, x + 20, y + 94, 17, Aqua, false);
         }
         Rule(x, 670, 182);
-        Text($"招牌  ·  {_profile.Signature.Name}", x, 706, 19, Gold, width: 210);
+        Text($"攻击 {hero.Attack}   护甲 {hero.Armor}   生命 {hero.Health}", x, 706, 17, Ivory, false, 210);
 
         int total = _composition.Total(hero.Id);
         if (_pendingCopy != null) Text($"换入 1 张{_pendingCopy.Name}", x, 762, 18, Aqua, width: 210);
@@ -211,11 +196,10 @@ public partial class Front
         var heroLink = new Rect2(66, 475, 136, 61);
         Text(hero.Name, 134, 490, 22, heroLink.HasPoint(_pointer) ? Ivory : hero.Tint, width: 128);
         _hits.Add(new(heroLink, () => _detail = hero, hero));
+        Text($"同名最多 {GameMatch.MaxCopies} 张", 134, 520, 16, Mist, false);
+        Text(_profile.Theme, 790, 490, 17, hero.Tint, width: 185);
         if (_profile.SkillCount == 0)
-        {
-            Text(_profile.Theme, 267, 504, 17, Gold, width: 134);
-            Text($"攻击 {hero.Attack}     护甲 {hero.Armor}     生命 {hero.Health}", 509, 504, 17, Ivory, false, 359);
-        }
+            Text(hero.Text, 509, 504, 17, Ivory, false, 359);
         if (_profile.Passive is { } passive)
         {
             Text($"被动  ·  {passive.Name}", 267, 490, 17, Gold);
@@ -229,44 +213,29 @@ public partial class Front
             Text(active.Text, 509, 519, 17, Ivory, false, 359);
             Text(active.Timing, 790, 519, 17, Aqua, false);
         }
-        Text($"同名最多 {GameMatch.MaxCopies} 张", 134, 520, 16, Mist, false);
-        Text($"招牌  ·  {_profile.Signature.Name}", 790, 490, 17, Gold, width: 185);
         Button(new(893, 484, 165, 46), "英雄详情", () => _detail = hero, size: 20);
     }
 
     private void GalleryIllustration()
     {
         var hero = _profile.Hero;
-        Text(hero.Name, 1321, 177, 31, Ivory);
-        Text(hero.English, 1321, 219, 19, Gold, false);
-        var portrait = Center(new(1321, 421), new(336, 336));
+        Panel(new(1102, 135, 438, 730), Alpha(Ink, .92f), Alpha(Gold, .8f), 18);
+        Text(hero.Name, 1321, 184, 31, Ivory);
+        Text(hero.English, 1321, 226, 19, Gold, false);
+        var portrait = Center(new(1321, 450), new(374, 374));
         Panel(portrait.Grow(4), Ink, hero.Tint, 3);
         DrawCardArt(hero.Illustration, portrait);
         _hits.Add(new(portrait, () => _detail = hero, hero));
-        if (_profile.Tokens.Length == 0)
-            Text(hero.Text, 1321, 636, 19, Mist, false);
+        Text($"攻击 {hero.Attack}      护甲 {hero.Armor}      生命 {hero.Health}", 1321, 684, 21, hero.Tint);
+        Rule(1321, 719, 360);
+        Text(hero.Text, 1321, _profile.Tokens.Length == 0 ? 785 : 751, 19, Mist, false, 380);
         foreach (var token in _profile.Tokens)
         {
-            var row = new Rect2(1141, 609, 360, 56);
+            var row = new Rect2(1141, 784, 360, 56);
             Panel(row, Alpha(token.Tint, .09f), row.HasPoint(_pointer) ? Ivory : token.Tint);
-            DrawCardArt(token.Thumbnail, new(1151, 614, 46, 46));
-            Text($"衍生小兵    ·    {token.Name}    ›", 1346, 636, 20, Ivory);
+            DrawCardArt(token.Thumbnail, new(1151, 789, 46, 46));
+            Text($"衍生小兵    ·    {token.Name}    ›", 1346, 812, 20, Ivory);
             _hits.Add(new(row, () => _detail = token, token));
         }
-    }
-
-    private void PartnerGuide()
-    {
-        const int y = 686;
-        var partner = _profile.Partner;
-        Rule(1321, y, 360);
-        var row = new Rect2(1135, y + 8, 372, 60);
-        DrawCardArt(partner.Thumbnail, new(1152, y + 15, 46, 46));
-        Text($"推荐搭档   ·   {partner.Name}   ›", 1351, y + 37, 21, row.HasPoint(_pointer) ? Ivory : partner.Tint);
-        _hits.Add(new(row, () => SelectHero(_library.Heroes[partner.Id]), partner));
-        string combo = _profile.Combo;
-        int split = combo.IndexOf('，') + 1;
-        Text(combo[..split], 1321, y + 86, 18, Ivory, false, 383);
-        Text(combo[split..], 1321, y + 115, 18, Ivory, false, 383);
     }
 }

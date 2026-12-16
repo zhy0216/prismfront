@@ -68,7 +68,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 card, "卡牌 ID 或卡集错误");
             var data = Object(card, "data");
             Only(data, "name", "text", "kind", "colors", "rarity", "art", "collectible", "tags", "cost", "hero",
-                "quick", "flags", "theme", "partner", "combo", "signature");
+                "quick", "flags", "theme");
             Text(Object(data, "name"), "zh");
             Text(Object(data, "name"), "en");
             if (data.ContainsKey("text")) Text(Object(data, "text"), "zh");
@@ -85,9 +85,6 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             {
                 Require(!collectible && data["cost"] == null && data["hero"] == null, data, "英雄属性错误");
                 Text(data, "theme");
-                Text(data, "combo");
-                string partner = Text(data, "partner");
-                Require(id != partner && (string?)cards[partner]?["data"]?["kind"] == "hero", data, "联动英雄无效");
             }
             else if (!collectible)
                 Require(kind == "minion" && data["cost"] == null && data["hero"] == null &&
@@ -99,8 +96,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     && Int(data, "cost") >= 0, data, "所属英雄与颜色不匹配或费用为负");
             }
             if (kind != "hero")
-                Require(data["theme"] == null && data["partner"] == null && data["combo"] == null &&
-                    data["signature"] == null, data, "只有英雄可声明主题、招牌卡和联动");
+                Require(data["theme"] == null, data, "只有英雄可声明主题");
             if (data.ContainsKey("quick"))
                 Require(collectible && Int(data, "cost") > 0 && data["quick"] is JsonValue quick &&
                     quick.TryGetValue<bool>(out _), data, "快速施法须为有费用卡牌的布尔字段");
@@ -137,8 +133,6 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         {
             int pool = cards.Count(p => (string?)p.Value?["data"]?["hero"] == hero);
             Require(pool == GameMatch.KindsPerHero, card!, $"{hero} 需要 {GameMatch.KindsPerHero} 种专属卡");
-            string signature = Text(card!["data"]!, "signature");
-            Require((string?)cards[signature]?["data"]?["hero"] == hero, card, "招牌卡必须是自己的专属卡");
         }
         foreach (var name in GameMatch.MixedPresets.Concat(GameMatch.ColorPresets)) Items(presets, name);
         foreach (var (name, _) in presets)

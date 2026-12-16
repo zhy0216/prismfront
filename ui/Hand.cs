@@ -134,11 +134,6 @@ public partial class Front
         DrawRect(new(1, 43, 37, 2), hue);
         Figure(card.Cost, 19, 22, 25, Colors.White);
         if (card.Quick) Icon(Glyph.Bolt, new(135, 26), 22);
-        if (card.Signature)
-        {
-            Plate(new(40, 4, 46, 24), new("503114"), Gold);
-            Hud("招牌", 63, 16, 15, Ivory);
-        }
         if (card.Support is { } support)
         {
             Color tint = supported == false ? Muted : support.Tint;

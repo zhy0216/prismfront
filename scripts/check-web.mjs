@@ -19,7 +19,7 @@ function verify(directory) {
   const heroes = JSON.parse(data || '{}');
   for (const id of heroIds) {
     const hero = heroes[id];
-    if (!hero?.name || !hero.active?.text || !hero.passive?.text || !hero.signature?.text)
+    if (!hero?.name || !hero.active?.text || !hero.passive?.text)
       throw Error('官网英雄数据不完整 ' + id);
   }
   if (!readFileSync('play/index.html', 'utf8').includes('const TWODOG_PCK_GZ = true;'))

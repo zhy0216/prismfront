@@ -90,8 +90,8 @@ public static partial class RulesTests
             GameMatch.ValidateDeck(cards);
             Check(cards.Length == 30 && cards.Distinct().Count() == 21, preset.Name);
             var heroes = cards.GroupBy(key => GameMatch.Cards.GetProperty(key).GetProperty("data").GetProperty("hero").GetString());
-            Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10 &&
-                g.Count(key => key == GameMatch.SignatureCards[g.Key!]) == 3), "preset signatures and quota");
+            Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10 && g.Distinct().Count() == 7),
+                "presets include every exclusive card and ten cards per hero");
         }
 
         var deck = GameMatch.BuildDeck("PF1_HERO_FROST", "PF1_HERO_GREEN", "PF1_HERO_RED").Reverse().ToArray();
@@ -110,7 +110,7 @@ public static partial class RulesTests
         }
         InvalidDeck(deck[..^1]);
         InvalidDeck([.. deck, "PF1_R11"]);
-        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_R17", "PF1_B01", "PF1_BUD", "PF1_G01" })
+        foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_B01", "PF1_BUD", "PF1_G01" })
         {
             deck[9] = id!;
             InvalidDeck(deck);
@@ -119,6 +119,8 @@ public static partial class RulesTests
         InvalidDeck(deck); // Same color, but a fourth owner.
         deck[9] = "PF1_G18";
         InvalidDeck(deck); // All card counts are legal, but two heroes now have 9 and 11.
+        deck[8] = deck[9] = "PF1_R07";
+        InvalidDeck(deck); // Four copies, still ten cards per hero.
     }
 
     private static void HeroRosters()
@@ -166,10 +168,9 @@ public static partial class RulesTests
                 Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_SPRING"]),
                 "each seat deploys only its own heroes");
             Check(deck.Length == 30 && deck.Distinct().Count() == 21 && roster.All(hero =>
-                deck.Count(c => c == GameMatch.SignatureCards[hero]) == 3 &&
-                GameMatch.ExclusiveCards(hero).Where(id => id != GameMatch.SignatureCards[hero])
-                    .Select(id => deck.Count(c => c == id)).SequenceEqual([2, 1, 1, 1, 1, 1])),
-                "all signatures start at three, with seven flexible support cards");
+                GameMatch.ExclusiveCards(hero).Select(id => deck.Count(c => c == id))
+                    .SequenceEqual([2, 2, 2, 1, 1, 1, 1])),
+                "each default group doubles the first three cards in cost and ID order");
         }
         Check(tested == 4060, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],

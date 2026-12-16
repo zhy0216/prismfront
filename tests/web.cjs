@@ -2,7 +2,6 @@
 const assert = require('node:assert/strict');
 const { chromium, expect } = require('@playwright/test');
 const { cards } = require('../data/cards.json');
-const descriptions = require('../data/descriptions.json');
 
 const root = new URL(process.argv[2] || 'http://127.0.0.1:8080/');
 
@@ -61,10 +60,8 @@ async function testSite(browser) {
       await expect(find('.painting')).toHaveAttribute('src', 'images/' + id + '.webp');
       await find('.painting').evaluate(image => image.decode());
       await expect(hero.locator('span')).toHaveCSS('background-image', /\/images\/[a-z]+\.webp/);
-      await expect(find('.bio')).toContainText(script.active.text);
-      await expect(find('.bio')).toContainText(script.passive.text);
-      await expect(find('.bio')).toContainText(cards[data.signature].data.name.zh);
-      await expect(find('.bio')).toContainText(descriptions[data.signature]);
+      await expect(find('.bio dd')).toHaveText([script.passive.text, script.active.text]);
+      await expect(find('.bio dt small')).toHaveText(script.active.cost + ' 魔力 · 冷却 ' + script.active.cooldown + ' 轮');
       const guide = new URL(await find('.card-guide').getAttribute('href'), root);
       const pdfPage = ({ red: 1, green: 2, blue: 3 })[data.colors[0]] + (set === 'rising' ? 3 : 0);
       assert.equal(guide.href, new URL('hero-cards.pdf#page=' + pdfPage, root).href);

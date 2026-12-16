@@ -52,9 +52,9 @@ public partial class Front
                 h.Cards.Where(c => c.Support != null).Select(c => c.Support!.Faction).Order()
                     .SequenceEqual(Factions.Where(f => f != h.Hero.Faction).Order())),
             "each hero has one card supported by each other color");
-        Check(cards.Heroes.Count == 30 && cards.All.Values.Count(c => c.Signature) == 30 &&
-            cards.Heroes.Values.All(h => h.Signature.HeroId == h.Hero.Id && (h.Active == null || h.Active.Cooldown >= 1)),
-            "gallery and hand agree on one signature per hero and a cooldown per active skill");
+        Check(cards.Heroes.Count == 30 && cards.Heroes.Values.All(h =>
+            h.Cards.All(c => c.HeroId == h.Hero.Id) && (h.Active == null || h.Active.Cooldown >= 1)),
+            "gallery groups cards by owner and shows a cooldown per active skill");
         foreach (var card in cards.All.Values)
         {
             var (atlas, crop) = card.Thumbnail;
@@ -294,6 +294,7 @@ public partial class Front
         while (Age < .6f) yield return 0;
         Check(_page == Page.DeckEditor && !DeckChanged && _roster.SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
             "edit selected heroes");
+        Check(!_hits.Any(h => h.Card != null && h.Box.Position.Y < 110), "editor header has no hero shortcuts");
         _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(5).GetCenter() });
         yield return 0;
         Capture("deck-editor");
@@ -390,9 +391,8 @@ public partial class Front
         yield return 0;
         Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_BLUE"]) &&
             !CurrentDeck.Cards.Contains("PF1_R18"), "two red heroes, draft isolated");
-        Check(_profile.Signature.Id == "PF1_R20" &&
-            _profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([3, 2, 1, 1, 1, 1, 1]),
-            "new heroes start with three signatures and every support card");
+        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 2, 2, 1, 1, 1, 1]),
+            "new heroes start with all seven cards, doubling the first three");
         Check(HasSupport(_library.Get("PF1_R28").Support!) && !HasSupport(_library.Get("PF1_R29").Support!),
             "deck support follows the replacement hero's color");
         _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(1).GetCenter() });
@@ -407,7 +407,7 @@ public partial class Front
         Capture("deck-exchange");
         Release();
         yield return 0;
-        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 2, 1, 1, 1, 1, 2]) &&
+        Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([1, 2, 2, 1, 1, 1, 2]) &&
             _composition.Copies("PF1_R01") == 2, "direct swap within a full group preserves other heroes");
         Back();
         yield return 0;
@@ -442,7 +442,7 @@ public partial class Front
         Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == "烈焰前线", "saved and selected");
         var saved = CurrentDeck.Cards;
         Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R29") == 2 &&
-            saved.Count(id => id == "PF1_R19") == 2 && saved.Count(id => id == "PF1_R20") == 2,
+            saved.Count(id => id == "PF1_R19") == 2 && saved.Count(id => id == "PF1_R20") == 1,
             "save uses the custom quantities for all thirty cards");
         foreach (int step in OpenEditorDecks()) yield return step;
         while (Age < .5f) yield return 0;
@@ -1101,7 +1101,8 @@ public partial class Front
         Capture("gallery");
         Click(1321, 421);
         yield return 0;
-        Check(_detail == _profile.Hero, "open the selected hero's illustration from the gallery");
+        Check(_detail == _profile.Hero && _hits.All(h => h.Card == null || h.Card == _detail),
+            "hero details focus on the selected hero");
         Capture("hero-detail");
         Back();
         yield return 0;
@@ -1111,15 +1112,12 @@ public partial class Front
         Capture("detail");
         Back();
         yield return 0;
-        Click(1331, 722);
-        yield return 0;
-        Check(_profile.Hero.Id == "PF1_HERO_FORGE", "navigate to suggested partner");
         Click(563, 160);
         yield return 0;
         Capture("gallery-green");
         Click(972, 316);
         yield return 0;
-        Click(1345, 636);
+        ClickBox(_hits.Single(h => h.Card?.Id == "PF1_BUD").Box);
         yield return 0;
         Check(_detail?.Id == "PF1_BUD", "inspect budling");
         Back();
@@ -1143,6 +1141,8 @@ public partial class Front
                 ClickBox(StripHero(Math.Min(i, VisibleHeroes - 1)));
                 yield return 0;
                 Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 7, "seven exclusive cards visible");
+                Check(_hits.Where(h => h.Box.Position.X > HeroRow.End.X && h.Card is { Hero: true })
+                    .Select(h => h.Card).SequenceEqual([_profile.Hero]), "gallery sidebar shows only the selected hero");
                 viewed.Add(_profile.Hero.Id);
                 foreach (var hit in _hits.Where(h => h.Card is { Hero: false })) viewed.Add(hit.Card!.Id);
                 Capture("hero-" + _profile.Hero.Id);

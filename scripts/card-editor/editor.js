@@ -13,7 +13,6 @@ const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg
 let snapshot, cards, sorted, visible = [], color = '';
 let draft, description, invalidScript = false, saving = false;
 const original = () => cards[draft.id];
-const signature = card => cards[card.data.hero]?.data.signature === card.id;
 const changed = () => draft && (invalidScript || description !== snapshot.descriptions[draft.id] ||
   JSON.stringify(draft) !== JSON.stringify(original()));
 
@@ -78,7 +77,7 @@ function filter() {
   for (const card of sorted) {
     const { id, data } = card;
     if (color && data.colors[0] !== color) continue;
-    if (type && (type === 'signature' ? !signature(card) : type !== kind(data))) continue;
+    if (type && type !== kind(data)) continue;
     if (hero && data.hero !== hero && id !== hero) continue;
     if (query && ![id, data.name.zh, data.name.en, snapshot.descriptions[id], cards[data.hero]?.data.name.zh,
       card.script.active?.name, card.script.active?.text, card.script.passive?.name, card.script.passive?.text,
@@ -130,7 +129,6 @@ function preview() {
   const badges = [];
   if (data.quick) badges.push('快速施法');
   if (data.tags?.direction) badges.push(data.tags.direction < 0 ? '左斜攻' : '右斜攻');
-  if (signature(draft)) badges.push('招牌');
   for (const flag of data.flags || []) badges.push(flagNames[flag] ?? flag);
   const support = Array.isArray(script.play) && script.play.find(action => action?.op === 'act.support');
   if (support) badges.push(({ red: '红', green: '绿', blue: '蓝' }[support.color] || '?') + '援');
@@ -250,20 +248,13 @@ function row(...fields) {
   return group;
 }
 
-function heroFields(panel, data) {
-  const names = test => Object.fromEntries(sorted.filter(test).map(c => [c.id, c.data.name.zh]));
-  panel.append(el('h3', '', '英雄搭配'),
-    row(textField('主题', data, 'theme'), options('招牌卡', data, 'signature', names(c => c.data.hero === draft.id))),
-    options('联动英雄', data, 'partner', names(c => c.data.kind === 'hero' && c.id !== draft.id)),
-    textField('搭配说明', data, 'combo'));
-}
-
 function properties() {
   const { data } = draft;
   const panel = $('#properties');
   panel.replaceChildren(el('h3', '', '基础信息'),
     row(textField('中文名', data.name, 'zh'), textField('英文名', data.name, 'en')),
     row(options('稀有度', data, 'rarity', rarities), options('所属卡集', draft, 'set', sets)));
+  if (data.kind === 'hero') panel.append(textField('主题', data, 'theme'));
   const values = [];
   if (data.collectible) values.push(number('费用', data, 'cost', 0, 'cost'));
   if (data.tags) {
@@ -328,7 +319,6 @@ function properties() {
     panel.append(link);
     skillSummary();
   }
-  if (data.kind === 'hero') heroFields(panel, data);
 }
 
 function skillSummary() {

@@ -76,12 +76,8 @@ public partial class Front
         yield return 0;
         Check(_keyword?.Word == "冷却" && _popover != null, "read cooldown rules on the enlarged hero");
         Capture("skill-detail-keyword");
-        var signature = _hits.Single(hit => hit.Card?.Id == "PF1_B25").Box.GetCenter();
-        Click(signature.X, signature.Y);
-        yield return 0;
-        Check(_detail is { Id: "PF1_B25", Signature: true } && (int)View["seq"]! == before,
-            "hero detail links to the signature without spending an action");
-        Capture("skill-signature");
+        Check(_hits.All(hit => hit.Card == null || hit.Card == _detail) && (int)View["seq"]! == before,
+            "hero inspection shows only the hero and spends no action");
         Back();
         yield return 0;
         var scorch = ButtonFor("焚日祭司");

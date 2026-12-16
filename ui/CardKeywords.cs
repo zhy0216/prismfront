@@ -69,8 +69,7 @@ internal static class CardKeywords
         ["左拉"] = "向左逐格移动，被其他单位或\n战线边界挡住时停下。",
         ["红援"] = Support("红"),
         ["绿援"] = Support("绿"),
-        ["蓝援"] = Support("蓝"),
-        ["招牌卡"] = "每位英雄的代表性专属卡。\n默认带入3张，可以调整数量。"
+        ["蓝援"] = Support("蓝")
     };
 
     private static string Support(string color) =>

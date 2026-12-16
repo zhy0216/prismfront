@@ -75,12 +75,12 @@ function showHero(id) {
   get('.stats').textContent = '攻击 ' + atk + '     护甲 ' + armor + '     生命 ' + health;
   const skills = get('.bio dl');
   skills.replaceChildren();
-  for (const [label, item] of [['被动', hero.passive], ['主动', hero.active], ['招牌卡', hero.signature]]) {
+  for (const [label, item] of [['被动', hero.passive], ['主动', hero.active]]) {
     const title = document.createElement('dt');
     title.textContent = label + ' · ' + item.name;
     if (item.cost !== undefined) {
       const price = document.createElement('small');
-      price.textContent = item.cost + ' 魔力' + (item.cooldown ? ' · 冷却 ' + item.cooldown + ' 轮' : '');
+      price.textContent = item.cost + ' 魔力 · 冷却 ' + item.cooldown + ' 轮';
       title.append(price);
     }
     const text = document.createElement('dd');

@@ -160,7 +160,6 @@ public partial class Front
             DrawCardArt(card.Thumbnail, new(x + 12, cy - 14, 28, 28), unused ? Alpha(Mist, .4f) : Colors.White);
             Diamond(new(x + 65, cy), 12, hero.Tint.Darkened(.7f), Alpha(hero.Tint, unused ? .35f : .9f), 1.12f);
             Text(card.Cost.ToString(), x + 65, cy - 1, 16, unused ? Mist : Ivory);
-            if (card.Signature) Text("招牌", x + 105, cy - 1, 15, Gold);
             if (card.Support is { } support)
                 Text(support.Label, x + 105, cy - 1, 15, HasSupport(support) && !unused ? support.Tint : Mist, false);
             _hits.Add(new(line, () => SelectHero(member), card));

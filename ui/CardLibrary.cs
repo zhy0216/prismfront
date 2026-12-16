@@ -76,7 +76,6 @@ internal record Card(string Id, string Name, string English, string Kind, string
 
     public bool Hero => Kind == "hero";
     public bool Spell => Kind == "spell";
-    public bool Signature => HeroId != null && GameMatch.SignatureCards[HeroId] == Id;
     public string Type => Hero ? "英雄" : Spell ? "法术" : Collectible ? "小兵" : "衍生小兵";
     public Color Tint => FactionTint(Faction);
     public static Color FactionTint(string faction) => new(faction switch { "red" => "ff805d", "green" => "67ebb1", _ => "7cbdff" });
@@ -92,10 +91,9 @@ internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldow
             skill.TryGetProperty("cooldown", out var cooldown) ? cooldown.GetInt32() : 0) : null;
 }
 
-internal sealed record HeroProfile(Card Hero, string Theme, Card Partner, string Combo, Card[] Cards, Card[] Tokens,
+internal sealed record HeroProfile(Card Hero, string Theme, Card[] Cards, Card[] Tokens,
     HeroSkill? Passive, HeroSkill? Active)
 {
-    public Card Signature { get; } = Cards.Single(card => card.Signature);
     public int SkillCount => (Passive == null ? 0 : 1) + (Active == null ? 0 : 1);
 }
 
@@ -208,8 +206,7 @@ internal sealed class CardLibrary
             var tokens = pool.Append(hero).SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
                     .GetProperty("script").Deserialize<JsonObject>()))
                 .Where(n => (string?)n["op"] == "act.summon").Select(n => Get((string)n["card"]!)).Distinct().ToArray();
-            Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!,
-                Get(data.GetProperty("partner").GetString()!), data.GetProperty("combo").GetString()!, pool, tokens,
+            Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!, pool, tokens,
                 HeroSkill.Read(script, "passive"), HeroSkill.Read(script, "active")));
         }
     }

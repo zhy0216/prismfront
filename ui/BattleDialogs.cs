@@ -61,13 +61,9 @@ public partial class Front
                 RulesText(active.Text, 800, y + 80, 18, Bright, 465);
                 y += 79;
             }
-            string status = (int?)unit?["skillCooldown"] is > 0 and int remaining
-                ? CooldownStatus(remaining) : card.Text;
-            var link = Center(new(800, y + 48), new(486, 44));
-            bool hover = link.HasPoint(_pointer);
-            Plate(link, new("2c2820"), hover ? Gold : new("736345"));
-            Hud($"招牌 · {profile.Signature.Name}    {status}    ›", 800, link.GetCenter().Y, 16, hover ? Ivory : Gold, 465);
-            _hits.Add(new(link, () => _detail = profile.Signature, profile.Signature));
+            if ((int?)unit?["skillCooldown"] is > 0 and int remaining)
+                RulesText(CooldownStatus(remaining), 800, y + 48, 17, Gold, 465);
+            else RulesText(card.Text, 800, y + 48, 17, Muted, 465);
         }
         else
         {
@@ -75,8 +71,7 @@ public partial class Front
             RulesText(CardNote(card), 800, y + 93, 16, Muted, 468);
             if (card.Support is { } support) RulesText(support.Rule, 800, y + 122, 16, support.Tint, 468);
             if (card.HeroId is { } owner)
-                RulesText($"{_library.Get(owner).Name}  ·  {(card.Signature ? "招牌卡" : "专属卡")}", 800, y + 151,
-                    16, card.Signature ? Gold : Tone(card), 468);
+                RulesText($"{_library.Get(owner).Name}  ·  专属卡", 800, y + 151, 16, Tone(card), 468);
         }
     }
 

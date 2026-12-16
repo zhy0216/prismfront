@@ -84,8 +84,9 @@ internal static class DeckStoreTests
             "default order is cost then ID");
         draft.Adjust(red, "PF1_R03", 1);
         draft.Exchange(red, "PF1_R03", "PF1_B01");
-        draft.Exchange(red, "PF1_R17", "PF1_R01");
-        Check(draft.Ready && draft.Copies("PF1_R03") == 1 && draft.Copies("PF1_R17") == 3,
+        draft.Exchange(red, "PF1_R07", "PF1_R02");
+        draft.Exchange(red, "PF1_R07", "PF1_R01");
+        Check(draft.Ready && draft.Copies("PF1_R03") == 1 && draft.Copies("PF1_R07") == 3,
             "guard quota, other owners and fourth copies");
         draft.Adjust(red, "PF1_R17", -1);
         Check(!draft.Ready && draft.Total(red) == 9 && !draft.CanAdjust(blue, "PF1_B04", 1),
@@ -104,11 +105,11 @@ internal static class DeckStoreTests
         draft.Adjust(red, "PF1_R07", 1);
         Check(!draft.Changed && draft.Build().SequenceEqual(custom), "undo restores original order and custom counts");
         draft.Reset(red);
-        Check(draft.Changed && draft.Ready && draft.Copies("PF1_R03") == 1 && draft.Copies("PF1_R17") == 3,
-            "reset one hero and restore the signature");
-        foreach (string id in new[] { "PF1_R01", "PF1_R02", "PF1_R07" }) draft.Exchange(red, id, "PF1_R17");
-        draft.Adjust(red, "PF1_R17", -1);
-        Check(draft.Ready && !draft.Build().Contains("PF1_R17"), "custom builds can still omit the signature");
+        Check(draft.Changed && draft.Ready && GameMatch.ExclusiveCards(red).Select(draft.Copies)
+            .SequenceEqual([2, 2, 2, 1, 1, 1, 1]), "reset one hero to the default distribution");
+        draft.Exchange(red, "PF1_R01", "PF1_R17");
+        Check(draft.Ready && !draft.Build().Contains("PF1_R17") && draft.Copies("PF1_R01") == 3,
+            "custom builds can omit a card and take three of another");
     }
 
     private static void Reject<T>(Action action) where T : Exception

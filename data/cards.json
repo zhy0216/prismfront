@@ -1,6 +1,6 @@
 {
   "irVersion": "2.3.0",
-  "bundleId": "pf1@eb4264c10cafaf9b",
+  "bundleId": "pf1@304d366af6cc876f",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1459,10 +1459,7 @@
           "atk": 2,
           "health": 7
         },
-        "theme": "移形回流",
-        "partner": "PF1_HERO_RED",
-        "combo": "把汗王换到强敌正面，靠折光幕护身，再用催锋抢先出手。",
-        "signature": "PF1_B01"
+        "theme": "移形回流"
       },
       "script": {
         "passive": {
@@ -1548,10 +1545,7 @@
           "atk": 3,
           "health": 6
         },
-        "theme": "小兵共生",
-        "partner": "PF1_HERO_BLUE",
-        "combo": "让导师把小兵换到贤者身旁，用连枝强化它们，战斗后再回血。",
-        "signature": "PF1_G18"
+        "theme": "小兵共生"
       },
       "script": {
         "passive": {
@@ -1629,10 +1623,7 @@
           "atk": 5,
           "health": 5
         },
-        "theme": "英雄突击",
-        "partner": "PF1_HERO_FORGE",
-        "combo": "催锋交给汗王可以触发战意，交给督军攻击小兵则能触发围城。",
-        "signature": "PF1_R17"
+        "theme": "英雄突击"
       },
       "script": {
         "passive": {
@@ -2521,10 +2512,7 @@
           "health": 6,
           "armor": 1
         },
-        "theme": "侧翼包抄",
-        "partner": "PF1_HERO_BLUE",
-        "combo": "用换位术把主力送到统领身旁，掠翼让两人一起绕开守军。",
-        "signature": "PF1_R20"
+        "theme": "侧翼包抄"
       },
       "script": {
         "passive": {
@@ -2636,10 +2624,7 @@
           "health": 4,
           "armor": 0
         },
-        "theme": "重锤围城",
-        "partner": "PF1_HERO_RED",
-        "combo": "让督军站在攻城巨兽身旁，催锋命令督军攻击小兵，合计攻城3伤。",
-        "signature": "PF1_R06"
+        "theme": "重锤围城"
       },
       "script": {
         "passive": {
@@ -2721,10 +2706,7 @@
           "health": 5,
           "armor": 1
         },
-        "theme": "集火溢伤",
-        "partner": "PF1_HERO_MIRROR",
-        "combo": "用脆化棱镜弱化敌军及其近邻，再用合围集火残血目标。",
-        "signature": "PF1_R16"
+        "theme": "集火溢伤"
       },
       "script": {
         "passive": {
@@ -2797,10 +2779,7 @@
           "atk": 4,
           "health": 7
         },
-        "theme": "烈日蓄势",
-        "partner": "PF1_HERO_FROST",
-        "combo": "先用寒星晕眩敌军，再用焚心烙印灼伤敌方基地。",
-        "signature": "PF1_R25"
+        "theme": "烈日蓄势"
       },
       "script": {
         "passive": {
@@ -2896,10 +2875,7 @@
           "health": 5,
           "armor": 1
         },
-        "theme": "小兵决斗",
-        "partner": "PF1_HERO_BREACH",
-        "combo": "让小兵与犀王正面的虚弱敌军战斗，把溢伤打进敌方基地。",
-        "signature": "PF1_G11"
+        "theme": "小兵决斗"
       },
       "script": {
         "passive": {
@@ -2992,10 +2968,7 @@
           "health": 6,
           "armor": 1
         },
-        "theme": "嘲讽反伤",
-        "partner": "PF1_HERO_STAR",
-        "combo": "星图指引刷新荆棘甲，让两名反伤小兵同时掩护队伍。",
-        "signature": "PF1_G21"
+        "theme": "嘲讽反伤"
       },
       "script": {
         "passive": {
@@ -3076,10 +3049,7 @@
           "health": 5,
           "armor": 1
         },
-        "theme": "披甲狼群",
-        "partner": "PF1_HERO_SPRING",
-        "combo": "先召唤幼狼，再用春潮漫野强化狼群，留意花母身旁的空格。",
-        "signature": "PF1_G17"
+        "theme": "披甲狼群"
       },
       "script": {
         "passive": {
@@ -3153,10 +3123,7 @@
           "atk": 4,
           "health": 7
         },
-        "theme": "战斗后成长",
-        "partner": "PF1_HERO_FROST",
-        "combo": "用霜环术晕眩敌军，让花母身旁的灵芽活到战斗后。",
-        "signature": "PF1_G25"
+        "theme": "战斗后成长"
       },
       "script": {
         "passive": {
@@ -3238,10 +3205,7 @@
           "atk": 2,
           "health": 6
         },
-        "theme": "回魔续牌",
-        "partner": "PF1_HERO_DUEL",
-        "combo": "先给小兵架势，再用星图指引刷新斗魁，让第二名小兵也摆好架势。",
-        "signature": "PF1_B18"
+        "theme": "回魔续牌"
       },
       "script": {
         "passive": {
@@ -3311,10 +3275,7 @@
           "atk": 3,
           "health": 5
         },
-        "theme": "沉默清场",
-        "partner": "PF1_HERO_FALCON",
-        "combo": "用回旋风将敌军拉到一起，封咒环沉默三格，再施放寂灭。",
-        "signature": "PF1_B21"
+        "theme": "沉默清场"
       },
       "script": {
         "passive": {
@@ -3410,10 +3371,7 @@
           "health": 4,
           "armor": 0
         },
-        "theme": "碎镜扫场",
-        "partner": "PF1_HERO_DUEL",
-        "combo": "脆化棱镜弱化敌军及其近邻，再用林间决斗打出溢伤。",
-        "signature": "PF1_B13"
+        "theme": "碎镜扫场"
       },
       "script": {
         "passive": {
@@ -3499,10 +3457,7 @@
           "health": 6,
           "armor": 1
         },
-        "theme": "冰封清场",
-        "partner": "PF1_HERO_SUN",
-        "combo": "寒星让祭司借余烬成长，再用焚心烙印灼伤敌方基地。",
-        "signature": "PF1_B25"
+        "theme": "冰封清场"
       },
       "script": {
         "passive": {
@@ -4407,7 +4362,7 @@
           "en": "Budling"
         },
         "text": {
-          "zh": "花母和播春树精都能召唤的灵芽。"
+          "zh": "只能通过召唤上场，被弹开时消散。"
         },
         "kind": "minion",
         "colors": [
@@ -6653,7 +6608,7 @@
           "en": "Scarlet Tiger"
         },
         "text": {
-          "zh": "用盟誓留下伤口，再与强敌战斗。"
+          "zh": "受伤时攻击提高，主动与敌军战斗。"
         },
         "kind": "hero",
         "colors": [
@@ -6666,9 +6621,6 @@
           "health": 7
         },
         "theme": "负伤决斗",
-        "partner": "PF1_HERO_HERBALIST",
-        "combo": "用搏命后再用敷药恢复2血，留一点伤就能保住怒痕。",
-        "signature": "PF1_R40",
         "art": "pf1/hero-tiger-scarlet-tiger"
       },
       "script": {
@@ -7091,9 +7043,6 @@
           "armor": 1
         },
         "theme": "换位突袭",
-        "partner": "PF1_HERO_HERON",
-        "combo": "白鹭在场时与小兵换位，少主加攻且小兵永久成长。",
-        "signature": "PF1_R46",
         "art": "pf1/hero-rider-wind-rider"
       },
       "script": {
@@ -7544,9 +7493,6 @@
           "armor": 0
         },
         "theme": "受击震城",
-        "partner": "PF1_HERO_SHELL",
-        "combo": "铜角靠近玄甲长老再开固守，每挡一次攻击都能触发震城。",
-        "signature": "PF1_R53",
         "art": "pf1/hero-bull-bronzehorn-khan"
       },
       "script": {
@@ -8031,9 +7977,6 @@
           "health": 5
         },
         "theme": "斜掠顺势",
-        "partner": "PF1_HERO_TEMPEST",
-        "combo": "鹫王先用弧光斩触发顺势，唤雷师再用落雷收掉残兵。",
-        "signature": "PF1_R60",
         "art": "pf1/hero-kite-crimson-vulture"
       },
       "script": {
@@ -8515,9 +8458,6 @@
           "health": 3
         },
         "theme": "空位追击",
-        "partner": "PF1_HERO_WHALE",
-        "combo": "星鲸弹开正面小兵，狮后的逐日使未受反抗的英雄加攻。",
-        "signature": "PF1_R67",
         "art": "pf1/hero-lioness-dawn-lioness"
       },
       "script": {
@@ -8955,9 +8895,6 @@
           "health": 6
         },
         "theme": "伤后滋养",
-        "partner": "PF1_HERO_TIGER",
-        "combo": "虎侯用过搏命后涂上琥珀膏，保住生命再决定要不要回满。",
-        "signature": "PF1_G40",
         "art": "pf1/hero-herbalist-mossvale-herbalist"
       },
       "script": {
@@ -9373,9 +9310,6 @@
           "health": 6
         },
         "theme": "小兵迁徙",
-        "partner": "PF1_HERO_RIDER",
-        "combo": "少主与友方小兵换骑，小兵成长后再用迁徙换线。",
-        "signature": "PF1_G47",
         "art": "pf1/hero-heron-jade-heron"
       },
       "script": {
@@ -9821,9 +9755,6 @@
           "armor": 1
         },
         "theme": "甲阵护卫",
-        "partner": "PF1_HERO_BULL",
-        "combo": "长老站在铜角旁边加甲，固守引来的集火更难击穿。",
-        "signature": "PF1_G53",
         "art": "pf1/hero-shell-elder-shell"
       },
       "script": {
@@ -10247,9 +10178,6 @@
           "armor": 1
         },
         "theme": "灵芽成林",
-        "partner": "PF1_HERO_KITE",
-        "combo": "灵芽挡住鹫王身旁的敌军，鹫王斜攻为它们解围。",
-        "signature": "PF1_G61",
         "art": "pf1/hero-stag-orchard-king"
       },
       "script": {
@@ -10646,9 +10574,6 @@
           "armor": 1
         },
         "theme": "林隙伏击",
-        "partner": "PF1_HERO_WHALE",
-        "combo": "星鲸弹开守军，豹姬的潜行使未受反抗的小兵加攻。",
-        "signature": "PF1_G64",
         "art": "pf1/hero-panther-mist-panther"
       },
       "script": {
@@ -11096,9 +11021,6 @@
           "armor": 1
         },
         "theme": "伤员追猎",
-        "partner": "PF1_HERO_TIGER",
-        "combo": "虎侯先与敌军战斗，蚀月再追击幸存的敌军。",
-        "signature": "PF1_B38",
         "art": "pf1/hero-eclipse-eclipse-oracle"
       },
       "script": {
@@ -11557,9 +11479,6 @@
           "health": 5
         },
         "theme": "推拉破绽",
-        "partner": "PF1_HERO_RIDER",
-        "combo": "先左拉守军使其虚弱，少主换骑加攻后迎头痛击。",
-        "signature": "PF1_B45",
         "art": "pf1/hero-surf-tide-navigator"
       },
       "script": {
@@ -11990,7 +11909,7 @@
           "en": "Hour Keeper"
         },
         "text": {
-          "zh": "站在搭档之间，帮近邻英雄加速。"
+          "zh": "战斗后让近邻英雄的技能加速。"
         },
         "kind": "hero",
         "colors": [
@@ -12004,9 +11923,6 @@
           "armor": 0
         },
         "theme": "冷却调度",
-        "partner": "PF1_HERO_BULL",
-        "combo": "铜角固守后让守望者站在旁边，战斗后加速便能下轮再用。",
-        "signature": "PF1_B52",
         "art": "pf1/hero-clock-hour-keeper"
       },
       "script": {
@@ -12460,9 +12376,6 @@
           "armor": 1
         },
         "theme": "连锁雷暴",
-        "partner": "PF1_HERO_KITE",
-        "combo": "先用落雷打伤敌军及其近邻，鹫王再攻击中间敌军触发扑翼。",
-        "signature": "PF1_B59",
         "art": "pf1/hero-tempest-storm-caller"
       },
       "script": {
@@ -12903,9 +12816,6 @@
           "health": 7
         },
         "theme": "回潮弹开",
-        "partner": "PF1_HERO_LIONESS",
-        "combo": "弹开正面小兵腾出空位，狮后的逐日立刻为英雄加攻。",
-        "signature": "PF1_B66",
         "art": "pf1/hero-whale-astral-whale"
       },
       "script": {

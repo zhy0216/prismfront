@@ -202,12 +202,6 @@ public partial class Front
             Panel(Center(tag, new Vector2(76, 27) * k), Ink, Gold, 5 * k);
             Text(CardKeywords.Quickcast, tag.X, tag.Y, Math.Max(1, (int)(16 * k)), Gold);
         }
-        if (c.Signature)
-        {
-            var tag = art.End - new Vector2(27, 14) * k;
-            Panel(Center(tag, new Vector2(54, 27) * k), new("503114"), Gold, 4 * k);
-            Text("招牌", tag.X, tag.Y, (int)(17 * k), Ivory);
-        }
         if (c.Support is { } support)
         {
             bool missing = _page == Page.DeckEditor && !HasSupport(support);

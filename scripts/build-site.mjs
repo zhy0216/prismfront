@@ -37,12 +37,10 @@ export const siteFiles = ['index.html', ...siteAssets, ...Object.keys(shared)];
 
 function heroData() {
   const { cards } = JSON.parse(readFileSync('data/cards.json', 'utf8'));
-  const descriptions = JSON.parse(readFileSync('data/descriptions.json', 'utf8'));
   const heroes = {};
   for (const [atlas, ids] of Object.entries(portraits)) {
     ids.forEach((id, cell) => {
       const { data, script } = cards['PF1_HERO_' + id];
-      const signature = cards[data.signature].data;
       const { name, text, cost, cooldown } = script.active;
       heroes[id] = {
         atlas, cell, columns: ids.length > 4 ? 4 : 2,
@@ -50,7 +48,6 @@ function heroData() {
         page: ['red', 'green', 'blue'].indexOf(data.colors[0]) + (atlas === 'rising' ? 4 : 1),
         passive: { name: script.passive.name, text: script.passive.text },
         active: { name, text, cost, cooldown },
-        signature: { name: signature.name.zh, text: descriptions[data.signature], cost: signature.cost },
       };
     });
   }
