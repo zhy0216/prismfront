@@ -65,6 +65,17 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
     private static bool IsInt(JsonNode? node, int? expected = null) =>
         node is JsonValue v && v.TryGetValue<int>(out int n) && (expected == null || n == expected);
 
+    // Validate the shape here. GameMatch matches the complete choice against
+    // the current board before charging mana or committing it to a replay.
+    private static bool SkillChoice(JsonNode choice) => choice switch
+    {
+        JsonObject { Count: 1 } pick => IsInt(pick["slot"]),
+        JsonObject { Count: 2 } pick => IsInt(pick["target"]) &&
+            (IsInt(pick["second"]) || IsInt(pick["direction"], -1) || IsInt(pick["direction"], 1)),
+        JsonValue value => IsInt(value) || value.GetValueKind() == JsonValueKind.String,
+        _ => false
+    };
+
     // Bind identity to the connection. Reject malformed picks as a whole.
     private static JsonObject? Bind(int seat, JsonObject intent)
     {
@@ -94,7 +105,7 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
                 action["hero"] = intent["hero"]!.DeepClone();
                 if (intent["chosen"] is { } option)
                 {
-                    if (!IsInt(option) && option.GetValueKind() != JsonValueKind.String) return null;
+                    if (!SkillChoice(option)) return null;
                     action["chosen"] = option.DeepClone();
                 }
                 break;

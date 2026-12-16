@@ -36,6 +36,16 @@ public sealed partial class EffectExecutor
         var options = Select(context, play.Target!);
         if (play.Actions.Any(action => action is EffectAction.Attack { Attacker: Selector.Target }))
             options = options.Where(id => game.Entities[id].CanStrike).ToArray();
+        if (play.Actions.Any(action => action is EffectAction.Transform or EffectAction.Recruit))
+        {
+            int owner = game.Entities[source].Owner;
+            bool recruit = play.Actions.Any(action => action is EffectAction.Recruit);
+            options = options.Where(id => game.Entities[id] is { IsHero: false, Slot: int slot } unit &&
+                unit.Owner == owner && (!recruit || game.Slots[1 - owner][slot] is int enemy &&
+                    game.Entities[enemy].Definition?.Cost != null)).ToArray();
+        }
+        if (play.Actions is [EffectAction.ChainHit, ..])
+            options = options.Where(id => game.Entities[id].Slot != null).ToArray();
 
         // Do not allow a first choice that would leave the second prompt empty.
         if (play.Actions is [EffectAction.SelectTarget next, ..])
@@ -57,8 +67,36 @@ public sealed partial class EffectExecutor
         var play = skill.Play;
         if (play.Branches.Length > 0) return Branches(play);
         if (SummonBlocked(hero, play.Actions)) return [];
+        // Compound options are complete legal intents. The client can show the
+        // choices in stages without spending mana or exposing an unfinished aim.
+        if (play.Actions.Any(a => a is EffectAction.MoveToSlot))
+        {
+            var slots = new JsonArray();
+            var row = game.Slots[hero.Owner];
+            for (int i = 0; i < row.Length; i++)
+                if (row[i] == null) slots.Add(new JsonObject { ["slot"] = i });
+            return slots;
+        }
         if (play.Target == null) return null;
         var options = Targets(hero.Id, play);
+        if (play.Actions is [EffectAction.SelectTarget second, ..])
+        {
+            var pairs = new JsonArray();
+            foreach (int first in options)
+                foreach (int next in Select(new(hero.Id, first), second.From))
+                    pairs.Add(new JsonObject { ["target"] = first, ["second"] = next });
+            return pairs;
+        }
+        if (hero.Charges > 0 && play.Actions is [EffectAction.ChainHit, ..])
+        {
+            var paths = new JsonArray();
+            foreach (int id in options)
+            {
+                paths.Add(new JsonObject { ["target"] = id, ["direction"] = -1 });
+                paths.Add(new JsonObject { ["target"] = id, ["direction"] = 1 });
+            }
+            return paths;
+        }
         return play.IsGroup && options.Length > 0 ? null : Choices(options);
     }
 
@@ -66,6 +104,13 @@ public sealed partial class EffectExecutor
     {
         var play = skill.Play;
         var actions = play.Branches.Length > 0 ? ChooseBranch(play, choice!) : play.Actions;
+        if (choice is JsonObject pick)
+        {
+            var context = new EffectContext(hero.Id, (int?)pick["target"], (int?)pick["second"],
+                Slot: (int?)pick["slot"], Direction: (int?)pick["direction"] ?? 0);
+            Run(context, actions, actions[0] is EffectAction.SelectTarget ? 1 : 0);
+            return;
+        }
         Run(new(hero.Id, play.Target == null ? null : (int?)choice), actions);
     }
 

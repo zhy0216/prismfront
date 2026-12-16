@@ -95,6 +95,10 @@ public sealed partial class GameMatch
         {
             visible["skillUsed"] = e.SkillUsed;
             visible["skillCooldown"] = e.SkillCooldown;
+            if (e.PassiveCooldown > 0) visible["passiveCooldown"] = e.PassiveCooldown;
+            if (e.PassiveUses > 0) visible["passiveUses"] = e.PassiveUses;
+            if (e.Charges > 0) visible["charges"] = e.Charges;
+            if (e.DeploymentBuff != null) visible["deploymentBuff"] = e.DeploymentBuff;
         }
         if (e.BaseStats.Direction != e.Direction)
             visible["baseDirection"] = e.BaseStats.Direction;

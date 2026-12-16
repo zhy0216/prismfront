@@ -84,13 +84,13 @@ public static class CardTools
             {
                 selected[id] = card.DeepClone();
                 texts[id] = descriptions[id]?.DeepClone();
-                foreach (var action in Objects(card).Where(n => (string?)n["op"] == "act.buff"))
+                foreach (var action in Objects(card).Where(n => (string?)n["op"] is "act.buff" or "act.rapid_deploy"))
                 {
                     var key = (string)action["ench"]!;
                     attachments[key] = bundle["enchantments"]?[key]?.DeepClone()
                         ?? throw new InvalidDataException($"{id} 引用了不存在的魔咒 {key}");
                 }
-                foreach (var action in Objects(card).Where(n => (string?)n["op"] == "act.summon"))
+                foreach (var action in Objects(card).Where(n => (string?)n["op"] is "act.summon" or "act.transform"))
                 {
                     var key = (string)action["card"]!;
                     selected[key] = bundle["cards"]?[key]?.DeepClone()

@@ -70,7 +70,8 @@ public partial class Front
         _session.ArrangeUiTest(TwilightPosition);
         Hover(Vector2.Zero);
         while (Age < .7f) yield return 0;
-        Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 8]) && _forecast.Fallen.Count == 2,
+        Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 8]) && _forecast.Fallen.Count == 3 &&
+            _forecast.Fallen.Contains((int)View["slots"]![0]![4]!),
             "twilight starting board with forecasts hidden");
         Capture("twilight");
         var before = View.DeepClone();
@@ -175,13 +176,13 @@ public partial class Front
         Release();
         while (Busy) yield return 0;
         yield return 0;
-        Check(_quick && Seat == 0 && CanPass && _plannedSpell == null && (int)View["players"]![0]!["crystals"]! == 4 &&
+        Check(_quick && Seat == 0 && CanPass && _plannedSpell == null && (int)View["players"]![0]!["crystals"]! == 6 &&
             (bool)Entity((int)View["slots"]![1]![2]!)["flags"]!["stunned"]!, "commit a dragged quick spell exactly once");
         Tap(LogButton.GetCenter());
         yield return 0;
-        Check(_historyOpen && !Active && _history.Count == 1 && _history[0].Card?.Id == "PF1_B25" &&
+        Check(_historyOpen && !Active && _history.Count == 2 && _history[1].Title.Contains("冰泉") && _history[0].Card?.Id == "PF1_B25" &&
             _history[0].Detail.Contains("荆棘女爵"),
-            "history records one public play, not previews");
+            "history records one public play and one refund");
         Press(Key.Space);
         Press(Key.Escape);
         yield return 0;
@@ -189,12 +190,12 @@ public partial class Front
         Select("G25");
         yield return 0;
         Tap(PassButton.GetCenter());
-        Check(_handover && (int)View["players"]![0]!["crystals"]! == 1, "confirm a whole-row spell");
+        Check(_handover && (int)View["players"]![0]!["crystals"]! == 3, "confirm a whole-row spell");
         yield return 0;
         Tap(new(800, 575));
         while (Busy) yield return 0;
         yield return 0;
-        Check(_history.Count == 2 && _history.All(row => row.Seat != Seat), "history follows the active seat");
+        Check(_history.Count == 3 && _history.All(row => row.Seat != Seat), "history follows the active seat");
         Go(Page.Home);
         yield return 0;
 
@@ -239,9 +240,9 @@ public partial class Front
         Tap(right);
         while (Busy || _pending.Count > 0) yield return 0;
         Check(!_handover && Seat == 0 && CanPass && _plannedSpell == null && (int)View["seq"]! == (int)before["seq"]! + 3 &&
-            (int)View["players"]![0]!["crystals"]! == 9 && (int)View["slots"]![0]![6]! == first &&
-            (int)View["slots"]![0]![1]! == second && _history.Count == 1 && _history[0].Detail.Contains('→'),
-            "one play plus two responses swap both allies, charge once and log once");
+            (int)View["players"]![0]!["crystals"]! == 10 && (int)View["slots"]![0]![6]! == first &&
+            (int)View["slots"]![0]![1]! == second && _history.Count == 2 && _history[1].Title.Contains("冰泉") && _history[0].Detail.Contains('→'),
+            "one play plus two responses swap both allies, charge once and restore only one crystal");
         Go(Page.Home);
         yield return 0;
 
@@ -276,7 +277,7 @@ public partial class Front
         }
         Step(new() { ["t"] = "respond", ["chosen"] = ally });
         Check(Returning(ally) && _cues.Count(c => c.Kind == "card_drawn") == 1 &&
-            _history.Single().Detail.Contains("弹开·回手"), "one public return and one separate draw");
+            _history.Single(item => item.Card?.Id == "PF1_B16").Detail.Contains("弹开·回手"), "one public return and one separate draw");
         Advance(.18f);
         yield return 0;
         Advance(2);

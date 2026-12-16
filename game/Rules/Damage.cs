@@ -36,8 +36,9 @@ public sealed partial class GameMatch
                 var entry = new JsonObject { ["name"] = "unit_died", ["target"] = unit.Id, ["slot"] = unit.Slot };
                 if (unit.IsHero)
                 {
+                    Effects.OnHeroDeath(unit);
                     Move(unit.Id, "fountain");
-                    unit.RespawnAt = Round + 1 + Rules.Heroes.RespawnDelay;
+                    unit.RespawnAt = Round + 1 + (unit.DeploymentBuff != null ? 0 : Rules.Heroes.RespawnDelay);
                     entry["name"] = "hero_died";
                     entry["respawnAt"] = unit.RespawnAt;
                 }

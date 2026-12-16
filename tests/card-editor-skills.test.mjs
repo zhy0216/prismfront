@@ -9,6 +9,39 @@ import {
 const { bundle } = loadCards();
 const copy = id => structuredClone(bundle.cards[id]);
 
+test('英雄的空格、对位、传导与收编不能切换成会丢失绑定的施放方式', () => {
+  for (const [code, modes] of Object.entries({
+    BLUE: ['single', 'double', 'group'], PANTHER: ['single', 'group'], LIONESS: ['auto', 'group'],
+    TEMPEST: ['auto', 'double', 'group'], GREEN: ['auto', 'group'], STAG: ['auto', 'group'],
+  })) {
+    const card = copy('PF1_HERO_' + code);
+    for (const mode of modes) {
+      assert.ok(changeTargetMode(card.script.active, mode), code + ' ' + mode);
+      assert.deepEqual(card, bundle.cards[card.id]);
+    }
+  }
+});
+
+test('蓄雷、复燃、原位留影和传导只在对应的技能位置可用', () => {
+  const hero = { hero: true, first: true };
+  const spell = { ...hero, on: 'spell_resolved' };
+  const active = { ...hero, play: true, target: true };
+  assert.ok(allowedActions(spell).includes('act.charge'));
+  assert.ok(!allowedActions({ ...spell, hero: false }).includes('act.charge'));
+  assert.ok(allowedActions(active).includes('act.chain_hit'));
+  assert.ok(!allowedActions({ ...active, first: false }).includes('act.chain_hit'));
+  assert.ok(!allowedActions({ ...active, chosen: true }).includes('act.chain_hit'));
+  const death = { ...hero, on: 'self_died' };
+  assert.deepEqual(allowedActions(death), ['act.rapid_deploy']);
+  const grant = newAction('act.rapid_deploy', death, bundle);
+  assert.equal(bundle.enchantments[grant.ench].attachesTo, 'hero');
+  const move = { ...hero, on: 'unit_moved' };
+  assert.deepEqual(allowedActions(move), ['act.buff', 'act.summon']);
+  assert.equal(newAction('act.summon', move, bundle).placement, 'vacated');
+  assert.equal(flags.quickstrike, '快攻');
+  assert.equal(selectorName({ op: 'sel.combat_target' }), '自身的战斗目标');
+});
+
 test('卡面预览换行时保持关键词和数值完整', () => {
   const text = '快速施法。绿援出牌时未受反抗的近邻+1/+1。';
   const parts = [...cardWords(text)];

@@ -229,12 +229,14 @@ public partial class Front
         Text($"攻击 {hero.Attack}      护甲 {hero.Armor}      生命 {hero.Health}", 1321, 684, 21, hero.Tint);
         Rule(1321, 719, 360);
         Text(hero.Text, 1321, _profile.Tokens.Length == 0 ? 785 : 751, 19, Mist, false, 380);
-        foreach (var token in _profile.Tokens)
+        for (int i = 0; i < _profile.Tokens.Length; i++)
         {
-            var row = new Rect2(1141, 784, 360, 56);
+            var token = _profile.Tokens[i];
+            bool single = _profile.Tokens.Length == 1;
+            var row = new Rect2(1141 + i * 185, 784, single ? 360 : 175, 56);
             Panel(row, Alpha(token.Tint, .09f), row.HasPoint(_pointer) ? Ivory : token.Tint);
-            DrawCardArt(token.Thumbnail, new(1151, 789, 46, 46));
-            Text($"衍生小兵    ·    {token.Name}    ›", 1346, 812, 20, Ivory);
+            DrawCardArt(token.Thumbnail, new(row.Position.X + 10, 789, 46, 46));
+            Text(single ? $"衍生小兵    ·    {token.Name}    ›" : $"{token.Name}    ›", row.GetCenter().X + 25, 812, 20, Ivory);
             _hits.Add(new(row, () => _detail = token, token));
         }
     }

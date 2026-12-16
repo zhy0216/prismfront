@@ -67,7 +67,8 @@ public partial class Front
     {
         if (Busy && Before(id) is { } old && old["slot"] != null)
         {
-            if (ResolvingCombat || (Entity(id)?["slot"] == null && Animating(id)))
+            if (ResolvingCombat || (Entity(id)?["slot"] == null && Animating(id)) ||
+                _cues.Any(c => c.Id == id && c.Kind == "damaged" && c.Begin > _elapsed))
             {
                 // The server may already have refreshed armor and removed this
                 // round's buffs. Show each actual deduction before the round sweep.
@@ -105,7 +106,7 @@ public partial class Front
         static string Played(Card card) => $"打出  ·  {card.Name}    {card.Text}";
         _action = caster > 0 && Entity(caster)?["cardId"] != null ? Played(Face(caster)) : "";
         _quick = caster > 0 && (int?)Entity(caster)?["owner"] == (int?)View["priority"];
-        bool beforeStrikes = false;
+        bool beforeStrikes = false, quickWave = false;
         int attacker = 0, defender = 0;
         foreach (var e in events.OfType<JsonObject>())
         {
@@ -115,13 +116,14 @@ public partial class Front
             Cue Add(float begin, float span, string? effect = null, int? from = null)
             {
                 string label = kind == "unit_bounced" ? (string)e["destination"]! :
+                    kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
                     e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
                     kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.EnchantmentDefinitions.ContainsKey(ench)
                         ? BuffLabel(ench) : "";
                 var summon = kind == "unit_summoned" && e["attack"] != null
                     ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
-                    (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? 0,
+                    (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? (int?)e["slot"] ?? 0,
                     (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label, summon);
                 _cues.Add(cue);
                 if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
@@ -156,12 +158,17 @@ public partial class Front
                         Add(begin, .58f);
                     break;
                 case "struck":
-                    if (beforeStrikes)
+                    bool fast = (bool?)e["quickstrike"] == true;
+                    if (beforeStrikes || quickWave && !fast)
                     {
                         strike = Math.Max(.12f, _duration);
                         beforeStrikes = false;
                     }
                     else if (strike == 0) strike = reveal;
+                    quickWave = fast;
+                    foreach (var move in _cues)
+                        if (move.Kind == "unit_moved" && (move.Id == source || move.Id == id))
+                            strike = Math.Max(strike, move.End);
                     Add(strike, .39f);
                     impact = strike + .19f;
                     strike += .085f;
@@ -221,6 +228,9 @@ public partial class Front
                     break;
                 case "unit_moved":
                     Add(Math.Max(impact, reveal), .36f, from: caster);
+                    break;
+                case "unit_recruited":
+                    Add(Math.Max(impact, reveal) + .15f, .46f, "unit_moved");
                     break;
                 case "direction_changed":
                     Add(0, .36f);
@@ -404,7 +414,7 @@ public partial class Front
                 case "struck":
                     var from = Site(cue.Source);
                     var to = Site(cue.Id);
-                    Color hue = from.Y > AxisY ? Aqua : Coral;
+                    Color hue = cue.Label == "快攻" ? Gold : from.Y > AxisY ? Aqua : Coral;
                     var a = from.Lerp(to, Ease((t - .35f) / .64f));
                     var b = from.Lerp(to, Clamp(t / .49f));
                     DrawLine(a, b, Alpha(hue, .25f), 22, true);
@@ -485,7 +495,7 @@ public partial class Front
     {
         var unit = Entity(cue.Id);
         bool mine = (int)unit["owner"]! == Seat;
-        var start = Lane(mine, cue.Lane).GetCenter();
+        var start = Lane((int?)Before(cue.Id)?["owner"] is int old ? old == Seat : mine, cue.Lane).GetCenter();
         // A post-spell trigger can kill the displaced unit in this same batch.
         var dest = Lane(mine, cue.Amount).GetCenter();
         float t = cue.Progress(_elapsed);

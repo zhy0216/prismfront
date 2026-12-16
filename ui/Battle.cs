@@ -34,10 +34,11 @@ public partial class Front
         !_historyOpen && _detail == null && _plannedSpell == null;
     private int _selected;
     private string _action = "";
-    private bool Target(int id) => Active && MyPrompt && Prompt!["options"]!.AsArray().Any(v => v?.ToString() == id.ToString());
+    private bool Target(int id) => Active && MyPrompt && !SelectingSlot &&
+        Prompt!["options"]!.AsArray().Any(v => v?.ToString() == id.ToString());
     private void Respond(JsonNode chosen)
     {
-        if (_skillPrompt != null) CastSkill((int)_skillPrompt["source"]!, chosen);
+        if (_skillPrompt != null) ChooseSkillTarget(chosen);
         else if (_cardPrompt != null) ConfirmSpell(chosen);
         else Send(new() { ["t"] = "respond", ["chosen"] = chosen.DeepClone() });
     }
@@ -259,7 +260,7 @@ public partial class Front
 
     private string PhaseLabel()
     {
-        if (Busy && _combat) return ResolvingCombat ? "同时出击" : "回合开始";
+        if (Busy && _combat) return ResolvingCombat ? "战斗结算" : "回合开始";
         if (Busy && _cues.Any(c => c.Kind == "skill_used")) return "技能结算";
         if (Busy && _cues.Any(c => c.Kind == "card_played")) return "法术结算";
         if (Watching) return LessonEnded ? "战例结束" : "战例回放";
@@ -274,7 +275,11 @@ public partial class Front
     private string Hint()
     {
         if (LessonCaption is { } caption) return caption;
-        if (Busy && _combat) return ResolvingCombat ? "双方同时出击" : "补充手牌与魔力";
+        if (Busy && _combat)
+        {
+            if (!ResolvingCombat) return "补充手牌与魔力";
+            return _cues.Any(c => c.Label == "快攻" && _elapsed < c.End) ? "快攻先出手" : "双方出击";
+        }
         if (Watching)
         {
             if (View["winner"] is { } result) return result.ToString() == "draw" ? "平局" : $"玩家 {(int)result + 1} 获胜";
@@ -308,12 +313,14 @@ public partial class Front
         bool hover = box.HasPoint(_pointer) && _detail == null && !_historyOpen;
         if (id == 0)
         {
-            bool accepts = mine && Accepts(lane);
+            bool blink = mine && Active && SelectingSlot && _skillPrompt!["options"]!.AsArray().Any(v => (int)v! == lane);
+            bool accepts = blink || mine && Accepts(lane);
             EmptySlot(box, accepts, hover);
             // Press, motion and release may arrive before the next draw.
             if (mine) _hits.Add(new(box, () =>
             {
-                if (Accepts(lane)) Place(lane);
+                if (blink) Respond(lane);
+                else if (Accepts(lane)) Place(lane);
                 else if (Choosing) Back();
             }, Slot: lane));
             return;
@@ -363,6 +370,12 @@ public partial class Front
         if ((bool?)flags["silenced"] == true) Flag("沉默", Muted, Ink);
         if ((bool?)flags["taunt"] == true) Flag("嘲讽", Steel, Ink);
         if ((bool?)flags["feeble"] == true) Flag(CardKeywords.Feeble, Coral, Ink);
+        if ((bool?)flags["quickstrike"] == true) Flag("快攻", Gold, Ink);
+        if ((string?)entity["cardId"] == "PF1_HERO_TEMPEST") Flag($"雷{(int?)entity["charges"] ?? 0}", Aqua, Ink);
+        if ((string?)entity["cardId"] == "PF1_HERO_SUN" && (int?)entity["passiveUses"] is int casts)
+            Flag($"焰{casts}", Coral, Ink);
+        if ((int?)entity["passiveCooldown"] > 0 && (string?)entity["cardId"] == "PF1_HERO_FROST")
+            Flag("已回魔", Muted, Ink);
         if (direction != 0) Flag(direction == 1 ? "右斜" : "左斜", Aqua, Ink);
     }
 }

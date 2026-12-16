@@ -259,7 +259,7 @@ public static partial class RulesTests
         Apply(game, 0, Deploy((65, 4)));
         Apply(game, 1, Deploy((68, 4)));
         CastTower(game, 0, 2, "initiative");
-        Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 64 });
+        Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 65, ["chosen"] = new JsonObject { ["slot"] = 6 } });
         Check(game.Priority == 0 && !game.Players[0].QuickReady, "a hero skill also consumes quick");
 
         game = new GameMatch(opponentTowerSkill: "initiative");

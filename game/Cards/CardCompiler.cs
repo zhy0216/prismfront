@@ -48,7 +48,8 @@ internal static partial class CardCompiler
             Play: ReadPlay(script),
             Active: script.TryGetProperty("active", out var skill) ? ReadSkill(skill) : null,
             Triggers: ReadList(inPlay, "triggers", rule =>
-                new Trigger(Text(rule, "on"), ReadFilter(rule), ReadActions(rule, "do"))),
+                new Trigger(Text(rule, "on"), ReadFilter(rule), ReadActions(rule, "do"),
+                    OptionalInt(rule, "cooldown") ?? 0, OptionalInt(rule, "limit") ?? 0)),
             Auras: ReadList(inPlay, "auras", rule =>
                 new Aura(ReadSelector(rule.GetProperty("affects")), ReadModifier(rule))),
             Intercepts: ReadList(inPlay, "intercepts", ReadInterceptor));
@@ -96,14 +97,23 @@ internal static partial class CardCompiler
             "act.support" => new EffectAction.Support(Text(node, "color"), ReadActions(node, "do")),
             "act.when" => new EffectAction.When(ReadCondition(node.GetProperty("cond")),
                 ReadActions(node, "then"), ReadActions(node, "else")),
-            "act.summon" => new EffectAction.Summon(Subject("player"), Text(node, "card"), Number("count")),
+            "act.summon" => new EffectAction.Summon(Subject("player"), Text(node, "card"), Number("count"),
+                OptionalText(node, "placement")),
+            "act.rapid_deploy" => new EffectAction.RapidDeploy(Text(node, "ench")),
+            "act.charge" => new EffectAction.Charge(Number("max")),
+            "act.chain_hit" => new EffectAction.ChainHit(Subject(), Number("amount")),
+            "act.recruit" => new EffectAction.Recruit(Subject()),
+            "act.transform" => new EffectAction.Transform(Subject(), Text(node, "card")),
             "act.draw" => new EffectAction.Draw(Subject("player"), OptionalInt(node, "count") ?? 1),
             "act.restore_crystals" => new EffectAction.RestoreCrystals(Number("amount")),
             "act.swap" => new EffectAction.Swap(Subject("a"), Subject("b")),
             "act.strike" => new EffectAction.Attack(Subject("attacker"), Subject(), Duel: false),
             "act.duel" => new EffectAction.Attack(Subject("attacker"), Subject(), Duel: true),
             "act.refresh_skill" => new EffectAction.RefreshSkill(Subject(), OptionalInt(node, "amount")),
-            "act.hit" => new EffectAction.Hit(Subject(), Number("amount"), OptionalBool(node, "piercing") ?? false),
+            "act.hit" => new EffectAction.Hit(Subject(),
+                node.GetProperty("amount") is { ValueKind: JsonValueKind.Object } amount &&
+                    Text(amount, "op") == "num.trigger_count" ? null : Number("amount"),
+                OptionalBool(node, "piercing") ?? false),
             "act.heal" => new EffectAction.Heal(Subject(), Number("amount")),
             "act.destroy" => new EffectAction.Destroy(Subject()),
             "act.bounce" => new EffectAction.Bounce(Subject()),
@@ -115,6 +125,10 @@ internal static partial class CardCompiler
             "act.shift" => new EffectAction.Shift(Subject(), Number("delta")),
             "act.move_to" when Text(node.GetProperty("to"), "op") == "slot.first_empty" =>
                 new EffectAction.MoveToFirstEmpty(Subject()),
+            "act.move_to" when Text(node.GetProperty("to"), "op") == "slot.chosen" =>
+                new EffectAction.MoveToSlot(Subject()),
+            "act.move_to" when Text(node.GetProperty("to"), "op") == "slot.opposite" =>
+                new EffectAction.MoveOpposite(Subject(), ReadSelector(node.GetProperty("to").GetProperty("of"))),
             var op => throw new InvalidDataException($"Unknown PF1 action {op}")
         };
     }

@@ -21,6 +21,12 @@ public partial class Front
 
     private IEnumerable<(Rect2 Box, string Key, string Label)> BranchChoices()
     {
+        if (SelectingDirection)
+        {
+            yield return (new(1302, 682, 248, 52), "left", "向左传导");
+            yield return (new(1302, 746, 248, 52), "right", "向右传导");
+            yield break;
+        }
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         var script = GameMatch.Cards.GetProperty(source.Id).GetProperty("script");
@@ -54,6 +60,13 @@ public partial class Front
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
+        if (SelectingSlot) return "选择折跃的己方空格";
+        if (SelectingDirection) return "选择雷暴传导方向";
+        if (source.Id == "PF1_HERO_PANTHER") return second ? "选择正面无守军的敌军" : "选择正面无敌军的己方小兵";
+        if (source.Id == "PF1_HERO_GREEN") return "牺牲近邻小兵，收编其正面敌兵";
+        if (source.Id == "PF1_HERO_STAG") return "选择一株灵芽变为树卫";
+        if (source.Id == "PF1_HERO_LIONESS") return "选择正面无守军的敌方英雄";
+        if (source.Id == "PF1_R69") return "选择正面有敌方英雄的友方英雄";
         if (source.Id is "PF1_B01" or "PF1_B27" or "PF1_R49") return second ? "选择另一名友军换位" : "选择第一名友军";
         if (source.Id == "PF1_G47") return second ? "选择另一名友方小兵换位" : "选择第一名友方小兵";
         if (source.Id == "PF1_B45") return second ? "选择另一名敌军换位" : "选择第一名敌军";
@@ -73,7 +86,6 @@ public partial class Front
             "PF1_G56" => "强化嘲讽友军",
             "PF1_G62" => "强化己方灵芽",
             "PF1_R56" => "强化己方全体英雄",
-            "PF1_R69" => "强化未受反抗的英雄",
             "PF1_B41" => "攻击受伤敌军",
             "PF1_B48" => "晕眩虚弱敌军",
             "PF1_B69" => "弹开低费敌方小兵",
@@ -101,6 +113,11 @@ public partial class Front
         }
         foreach (var option in Prompt["options"]!.AsArray())
         {
+            if (SelectingSlot)
+            {
+                if (Lane(true, (int)option!).HasPoint(_pointer)) return option;
+                continue;
+            }
             var entity = Entity((int)option!);
             bool mine = (int)entity["owner"]! == Seat;
             var rect = entity["slot"] is { } pos ? Lane(mine, (int)pos) : Nexus(mine);
@@ -131,6 +148,7 @@ public partial class Front
         else if (MyPrompt)
         {
             choice = HoveredChoice();
+            if (skill != 0 && choice != null) choice = SkillChoice(choice);
             _hoverPreview = choice != null || GroupSpell && PassButton.HasPoint(_pointer);
             if (_cardPrompt != null && (_hoverPreview || GroupSpell)) mover = _selected;
             if (GroupSpell) choice = null;
@@ -204,6 +222,20 @@ public partial class Front
             }
         }
         if (!ShowPrediction || _forecast == null) return;
+        if (_skillPrompt != null)
+        {
+            // Clear all origins before drawing destinations, including both
+            // halves of an exchange and a change of control across the lane.
+            foreach (int id in _forecast.PreviewUnits.Keys)
+                if (Entity(id)?["slot"] is { } old)
+                    DrawRect(Lane((int)Entity(id)["owner"]! == Seat, (int)old), Alpha(Shadow, .78f));
+            foreach (var (id, unit) in _forecast.PreviewUnits)
+                if (ForecastSlot(id) is Rect2 box)
+                {
+                    UnitCard(Face(id), box, unit, true);
+                    Plate(box, Alpha(Ally, .09f), Cyan, 2);
+                }
+        }
         if (_towerSkill == "purify")
             foreach (var (id, unit) in _forecast.PreviewUnits)
                 if (ForecastSlot(id) is Rect2 box) UnitCard(Face(id), box, unit, true);
@@ -214,7 +246,7 @@ public partial class Front
             Plate(box, Alpha(Ally, .08f), Cyan, 2);
             var label = box.Position + new Vector2(67, 17);
             Plate(Center(label, new(74, 26)), Ink, Cyan);
-            Hud("将召唤", label.X, label.Y, 16, Cyan);
+            Hud(_library.Get(spawn.Card).Name, label.X, label.Y, 16, Cyan);
         }
         foreach (var effect in _forecast.BeforeCombat)
         {
@@ -252,6 +284,7 @@ public partial class Front
         }
         foreach (int id in _forecast.Fallen)
         {
+            if (_forecast.BeforeCombat.Any(e => (int?)e["sacrifice"] == id)) continue;
             if (ForecastSlot(id) is not Rect2 card) continue;
             var p = card.GetCenter() + Vector2.Up * 9;
             Glow(p, 65, 65, new("330505b5"));
@@ -298,6 +331,14 @@ public partial class Front
     private Rect2? ForecastSlot(int id)
     {
         if (_forecast!.Summons.TryGetValue(id, out var spawn)) return Lane(spawn.Seat == Seat, spawn.Slot);
+        if (_forecast.PreviewUnits.TryGetValue(id, out var preview))
+        {
+            int? destination = (int?)preview["slot"];
+            // A movement skill can initiate a duel that kills the mover.
+            destination ??= (int?)_forecast.BeforeCombat.LastOrDefault(e =>
+                (int?)e["target"] == id && e["toSlot"] != null)?["toSlot"];
+            if (destination != null) return Lane((int)preview["owner"]! == Seat, destination.Value);
+        }
         var unit = Entity(id);
         if (unit == null) return null;
         int? pos = id == _selected && _previewSlot >= 0 ? _forecast.Landing : (int?)unit["slot"];
@@ -327,6 +368,8 @@ public partial class Front
             "buffed" => BuffLabel((string)effect["ench"]!),
             "skill_refreshed" => "刷新技能",
             "skill_cooled" => $"加速{effect["amount"]}轮",
+            "unit_recruited" => "收编",
+            "charges_changed" => $"雷能 {effect["amount"]}",
             "stunned" => CardKeywords.Stun,
             "silenced" => "沉默",
             "purified" => (int)Entity(id)["owner"]! == Seat ? "净化" : "驱散",
@@ -340,7 +383,7 @@ public partial class Front
         var hue = kind switch
         {
             "armor_absorbed" => Steel,
-            "unit_bounced" or "purified" => Cyan,
+            "unit_bounced" or "purified" or "unit_recruited" or "charges_changed" => Cyan,
             "healed" or "buffed" or "skill_refreshed" or "skill_cooled" when value != CardKeywords.Feeble => Aqua,
             _ => Coral
         };
@@ -356,6 +399,7 @@ public partial class Front
         if (flags.Contains(UnitFlag.Feeble)) return CardKeywords.Feeble;
         if (flags.Contains(UnitFlag.Taunt)) return stats.Armor > 0 ? $"嘲讽 +{stats.Armor}甲" : "嘲讽";
         if (flags.Contains(UnitFlag.DivineShield)) return "圣盾";
+        if (flags.Contains(UnitFlag.Quickstrike)) return "快攻";
         if (enchantment.SetsDirection) return stats.Direction < 0 ? "左斜攻" : "右斜攻";
         if (stats.Armor > 0)
             return stats.Attack != 0 ? $"+{stats.Attack}攻 +{stats.Armor}甲" : $"+{stats.Armor} 护甲";

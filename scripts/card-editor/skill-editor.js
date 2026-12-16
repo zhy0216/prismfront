@@ -27,7 +27,7 @@ export function renderSkills(panel, card, bundle, ui) {
   const tokens = Object.fromEntries(Object.values(bundle.cards).filter(c => c.data.kind === 'minion' && !c.data.collectible)
     .map(c => [c.id, c.data.name.zh]));
   const enchantments = Object.fromEntries(Object.entries(bundle.enchantments).map(([id, ench]) => [id, enchantmentName(ench)]));
-  const scope = { spell: data.kind === 'spell', color: data.colors[0] };
+  const scope = { hero: data.kind === 'hero', spell: data.kind === 'spell', color: data.colors[0] };
   const collapsed = new Set(script.active && script.passive ? [script.passive] : []);
   const nodes = new Map();
 
@@ -130,12 +130,47 @@ export function renderSkills(panel, card, bundle, ui) {
         break;
       case 'act.restore_crystals': box.append(amount('魔力数量')); break;
       case 'act.summon':
+        if (action.placement === 'vacated') {
+          box.append(options('原位召唤一名衍生小兵', action, 'card', tokens));
+          break;
+        }
         box.append(row(options('衍生小兵', action, 'card', tokens), number('召唤数量', action, 'count', 1)));
+        if (context.hero && context.on) box.append(dropdown('召唤位置', action.placement ?? '',
+          { '': '最左空格', nearest: '离自己最近的空格' }, key => {
+            if (key) action.placement = key; else delete action.placement;
+          }));
         break;
-      case 'act.hit':
-        box.append(row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
+      case 'act.rapid_deploy':
+        box.append(options('重新部署时获得的魔咒', action, 'ench',
+          Object.fromEntries(Object.entries(enchantments).filter(([id]) => bundle.enchantments[id].attachesTo === 'hero'))));
+        break;
+      case 'act.transform': box.append(options('变为衍生小兵', action, 'card', tokens)); break;
+      case 'act.recruit': box.append(el('p', 'hint', '牺牲所选己方小兵，收编它正面的敌方小兵，费用由可选范围限定。')); break;
+      case 'act.charge': box.append(number('雷能上限', action, 'max', 1)); break;
+      case 'act.chain_hit': box.append(amount('每格伤害'), el('p', 'hint', '雷能决定额外格数。选定方向后耗尽雷能，空格阻断。')); break;
+      case 'act.move_to': {
+        const positions = { 'slot.first_empty': '最左空格' };
+        if (context.hero && context.play && context.target) positions['slot.opposite'] = '目标正面';
+        if (context.pickSlot) positions['slot.chosen'] = '选择己方空格';
+        box.append(dropdown('移动位置', action.to.op, positions, op => {
+          if (op === 'slot.chosen') action.target = { op: 'sel.self' };
+          action.to = op === 'slot.first_empty' ? { op, side: 'friendly' } :
+            op === 'slot.opposite' ? { op, of: { op: context.chosen ? 'sel.chosen' : 'sel.target' } } : { op };
+        }));
+        if (action.to.op !== 'slot.chosen') box.append(target());
+        if (action.to.op === 'slot.opposite') box.append(selector('正面对应单位', action.to, 'of', context));
+        break;
+      }
+      case 'act.hit': {
+        const counted = action.amount?.op === 'num.trigger_count';
+        if (context.counted) box.append(dropdown('伤害方式', counted ? 'count' : 'fixed',
+          { fixed: '固定伤害', count: '本轮第几次触发就造成几点伤害' }, key => {
+            action.amount = key === 'count' ? { op: 'num.trigger_count' } : 1;
+          }));
+        box.append(counted ? target() : row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
           on => { if (on) action.piercing = true; else delete action.piercing; }));
         break;
+      }
       case 'act.heal': box.append(row(target(), amount('治疗量'))); break;
       case 'act.shift': box.append(row(target(), number('移动格数（左负右正）', action, 'delta'))); break;
       case 'act.refresh_skill':
@@ -184,10 +219,11 @@ export function renderSkills(panel, card, bundle, ui) {
       container.append(selector('第二目标范围', list[0], 'from', context));
       context = { ...context, chosen: true };
     }
-    const allowed = allowedActions({ ...context,
+    const allowed = allowedActions({ ...context, first: false,
       support: context.support && !list.some(a => a.op === 'act.support') });
     const heading = el('h4', '', title);
-    heading.append(button('添加效果', 'add', 'add', () =>
+    const single = context.on === 'self_died' || list[0]?.placement === 'vacated';
+    if (!single) heading.append(button('添加效果', 'add', 'add', () =>
       pick('添加效果', Object.fromEntries(allowed.map(op => [op, actions[op]])), op => {
         const action = newAction(op, context, bundle);
         (owner[key] ??= []).push(action);
@@ -199,15 +235,20 @@ export function renderSkills(panel, card, bundle, ui) {
       nodes.set(action, box);
       const bar = el('div', 'effect-bar');
       const type = el('select');
+      const choices = i === 0 ? allowedActions({ ...context, first: true,
+        support: context.support && !list.some(a => a.op === 'act.support') }) : allowed;
       type.setAttribute('aria-label', '效果类型 ' + (i + 1 - first));
       for (const [op, name] of Object.entries(actions))
-        if (op === action.op || allowed.includes(op)) type.add(new Option(name, op));
+        if (op === action.op || choices.includes(op) && !(context.on === 'unit_moved' && op === 'act.summon' && list.length > 1))
+          type.add(new Option(name, op));
       type.value = action.op;
       const grouped = key === 'play' && i === 0 && groupPlay(owner);
       type.onchange = () => {
         const next = newAction(type.value, context, bundle);
         const replace = () => {
-          if (action.target && next.target && !next.attacker) next.target = action.target;
+          if (action.target && next.target && !next.attacker && !['act.chain_hit', 'act.transform', 'act.recruit'].includes(next.op))
+            next.target = action.target;
+          if (next.placement === 'vacated') owner.filter = { target: { op: 'sel.self' } };
           if (grouped && (!next.target || next.attacker)) delete owner.target;
           list[i] = next;
           redraw(next);
@@ -227,11 +268,14 @@ export function renderSkills(panel, card, bundle, ui) {
         })));
       }
       box.append(bar);
-      actionFields(box, action, context);
+      actionFields(box, action, { ...context,
+        pickSlot: scope.hero && key === 'play' && owner === script.active && !owner.target && i === 0 });
       if (grouped) {
         const target = box.querySelector('[aria-label="作用目标"]');
-        target.disabled = true;
-        target.title = '与整组施放范围同步';
+        if (target) {
+          target.disabled = true;
+          target.title = '与整组施放范围同步';
+        }
       }
       container.append(box);
     }
@@ -249,8 +293,8 @@ export function renderSkills(panel, card, bundle, ui) {
     }
     const first = skill.play[0];
     const group = groupPlay(skill);
-    const modes = { auto: '自动结算', single: '选择单个目标' };
-    if (!hero) modes.double = '选择两个目标';
+    const modes = { auto: first.to?.op === 'slot.chosen' ? '选择己方空格' : '自动结算',
+      single: '选择单个目标', double: '选择两个目标' };
     if (first.target && first.op !== 'act.strike' && first.op !== 'act.duel') modes.group = '作用于整组';
     if (first.op === 'act.select_target') delete modes.auto;
     const current = first.op === 'act.select_target' ? 'double' : group ? 'group' : skill.target ? 'single' : 'auto';
@@ -275,9 +319,27 @@ export function renderSkills(panel, card, bundle, ui) {
 
   function triggers(box, rule, intercept) {
     const on = intercept ? 'struck' : rule.on;
-    const context = { ...scope, on, intercept };
+    const context = { ...scope, on, intercept, counted: !!rule.limit };
+    const times = { ...timing };
+    if (!scope.hero) delete times.self_died;
+    const vacated = rule.do?.[0]?.placement === 'vacated';
     if (intercept) box.append(el('p', 'hint', '取消符合条件的伤害，再执行以下状态变化。'));
-    else box.append(dropdown('触发时机', on, timing, value => {
+    else box.append(dropdown('触发时机', on, times, value => {
+      if (on === 'self_died' || value === 'self_died') {
+        confirmRemove('原有效果', '切换阵亡触发会替换原先的效果和条件。', () => {
+          for (const key of ['filter', 'cond', 'limit', 'cooldown']) delete rule[key];
+          rule.on = value;
+          if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
+          const op = value === 'self_died' ? 'act.rapid_deploy' : buffOnly(value) ? 'act.buff' : 'act.hit';
+          rule.do = [newAction(op, { ...scope, on: value }, bundle)];
+          redraw(rule);
+        });
+        return;
+      }
+      if (vacated) return '请先将原位召唤改为附魔。';
+      if (usesSelector(rule.do, 'act.charge')) return '请先移除积蓄雷能。';
+      if (rule.limit || rule.cooldown && !['spell_resolved', 'unit_moved'].includes(value))
+        return '请先取消触发次数或冷却限制。';
       if (buffOnly(value) && rule.do.some(a => a.op !== 'act.buff')) {
         return '移动和晕眩时只能附魔。请先把效果改为「附魔」。';
       }
@@ -290,7 +352,20 @@ export function renderSkills(panel, card, bundle, ui) {
       if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
       else if (!buffOnly(value) || on === 'spell_resolved') delete rule.filter;
     }));
-    if (on === 'struck' || buffOnly(on) || on === 'spell_resolved') {
+    if (scope.hero && ['spell_resolved', 'unit_moved', 'self_died'].includes(on)) {
+      const limits = { '': '每次触发', cooldown: '触发后冷却' };
+      if (on === 'spell_resolved') limits.limit = '每轮限制次数';
+      const key = rule.limit ? 'limit' : rule.cooldown ? 'cooldown' : '';
+      const select = dropdown('触发限制', key, limits, value => {
+        if (usesSelector(rule, 'num.trigger_count')) return '请先将随触发次数增加的伤害改为固定伤害。';
+        delete rule.limit;
+        delete rule.cooldown;
+        if (value) rule[value] = 1;
+      });
+      box.append(key ? row(select, number(key === 'limit' ? '每轮上限' : '冷却轮数', rule, key, 1)) : select);
+    }
+    if (vacated) box.append(el('p', 'hint', '只在自身移至空格时触发，换位不消耗次数。'));
+    else if (on === 'struck' || buffOnly(on) || on === 'spell_resolved') {
       const filter = rule.filter ?? {};
       function filterField(label, key) {
         return selector(label, filter, key, { ...scope, player: on === 'spell_resolved' }, { empty: '不限', change: () => {
@@ -300,7 +375,7 @@ export function renderSkills(panel, card, bundle, ui) {
       if (on === 'struck') box.append(row(filterField('来源', 'source'), filterField('命中目标', 'target')));
       else box.append(filterField(on === 'spell_resolved' ? '施法方' : '事件目标', 'target'));
     }
-    condition(box, rule, context, true);
+    if (on !== 'self_died') condition(box, rule, context, true);
     effects(box, rule, intercept ? 'then' : 'do', context);
   }
 
@@ -319,7 +394,7 @@ export function renderSkills(panel, card, bundle, ui) {
     }
     box.append(values);
     const toggles = el('div', 'toggles');
-    for (const key of ['feeble', 'divine_shield', 'stunned']) {
+    for (const key of ['feeble', 'divine_shield', 'stunned', 'quickstrike', 'hero_crit']) {
       toggles.append(toggle(flags[key], rule.flags?.includes(key), on => {
         const flags = new Set(rule.flags);
         if (on) flags.add(key); else flags.delete(key);

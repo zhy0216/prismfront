@@ -15,6 +15,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
     // events and forecasts stay in sync with the rules without stored snapshots.
     public static Recording Breakthrough(int seat) => Lesson("breakthrough", seat);
     public static Recording Signature(int seat) => Lesson("signature", seat);
+    public static Recording Shadowfire(int seat) => Lesson("shadowfire", seat);
     public static Recording Alliance(int seat) => Lesson("alliance", seat);
 
     private static Recording Lesson(string name, int seat)

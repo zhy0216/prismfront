@@ -12,6 +12,12 @@ public sealed partial class GameMatch
         Effects.ResolveStrikes(strikes);
         if (Winner != null) return;
 
+        // Lifespan is intrinsic. A silenced echo still vanishes before the
+        // post-combat abilities choose where to grow new units.
+        foreach (var row in Slots)
+            foreach (var id in row)
+                if (id is int token && Entities[token].Definition!.Flags.Contains(UnitFlag.Fleeting))
+                    Bounce(token, Entities[token]);
         Effects.Expire("end_of_combat");
         EventLog.Add(new JsonObject { ["name"] = "combat_ended", ["round"] = Round });
         Phase = "round_end";
@@ -44,13 +50,16 @@ public sealed partial class GameMatch
                 if (id == null) continue;
                 var attacker = Entities[id.Value];
                 if (attacker.CanStrike)
-                    strikes.Add(new(attacker.Id, CombatTarget(attacker), attacker.Attack));
+                {
+                    int target = CombatTarget(attacker);
+                    strikes.Add(new(attacker.Id, target, attacker.StrikePower(Entities[target])));
+                }
             }
         }
         return strikes;
     }
 
-    private int CombatTarget(Entity attacker)
+    internal int CombatTarget(Entity attacker)
     {
         int opponent = 1 - attacker.Owner;
         int origin = attacker.Slot!.Value;

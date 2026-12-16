@@ -86,12 +86,13 @@ internal static class BotTests
         Check((string?)recall["skill"] == "recall" && (int?)recall["slot"] >= 2 &&
             game.Submit(0, recall).Ok && game.Players[0].Crystals == 0, "recall a fallen hero into an open lane for lethal");
 
-        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_CLOCK", "PF1_HERO_FROST"),
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_TIGER", "PF1_HERO_CLOCK", "PF1_HERO_FROST"),
             towerSkill: "initiative");
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
         for (int seat = 0; seat < 2; ++seat)
             Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy initiative fixture");
         game.Entities[63].SkillCooldown = 1;
+        game.Move(game.Create(1, "PF1_WOLF", "hand").Id, "board", 3);
         game.Entities[enemyBase].Damage = game.Entities[enemyBase].MaxHealth - 2;
         game.Effects.RefreshStats();
         var initiative = Choose(game);
@@ -99,18 +100,20 @@ internal static class BotTests
             "buy one quick action for a guaranteed follow-up");
         var refresh = Choose(game);
         Check((int?)refresh["hero"] == 64 && game.Submit(0, refresh).Ok && game.Priority == 0 &&
-            game.Submit(0, Choose(game)).Ok && game.Winner is 0, "refresh and use the priest for immediate lethal");
+            game.Submit(0, Choose(game)).Ok && game.Winner is 0, "refresh the tiger for lethal overflow in a duel");
 
         game = Position();
-        var pupil = game.Create(0, "PF1_G03", "hand");
+        var pupil = game.Create(0, "PF1_BUD", "hand");
         game.Move(pupil.Id, "board", 2);
         foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
+        var recruit = game.Create(1, "PF1_G02", "hand");
+        game.Move(recruit.Id, "board", 2);
         var growth = Choose(game);
         Check((string?)growth["t"] == "use_skill" && (int)growth["hero"]! == 64,
-            "strengthen the adjacent minion with the sage's skill");
-        Check(game.Submit(0, growth).Ok && game.Submit(1, new() { ["t"] = "pass" }).Ok,
-            "opponent passes after the sage's skill");
-        Check((string?)Choose(game)["t"] == "pass", "end a winning round after empowering minions");
+            "give up a sapling to recruit its opposing minion");
+        Check(game.Submit(0, growth).Ok && recruit.Owner == 0 && game.Submit(1, new() { ["t"] = "pass" }).Ok,
+            "opponent passes after a recruitment");
+        Check((string?)Choose(game)["t"] == "pass", "end a winning round after gaining the open lane");
 
         game = PositionWithTower("draw");
         foreach (int id in game.Zones["p0:board"].ToArray()) game.Move(id, "graveyard");
@@ -176,29 +179,31 @@ internal static class BotTests
             (string)new MatchBot("random", seed).Choose(game.View(0), game.Legal(0))["chosen"]!).ToHashSet();
         Check(branches.SetEquals(["draw", "wave"]), "random games exercise both spell branches");
 
-        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_STAR", "PF1_HERO_SUN", "PF1_HERO_GREEN"));
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_STAR", "PF1_HERO_TIGER", "PF1_HERO_GREEN"));
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
         game.Create(0, "PF1_B18", "hand");
         for (int seat = 0; seat < 2; seat++)
             Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy refresh lineup");
-        var priest = game.Entities[64];
-        priest.SkillCooldown = 1;
+        var tiger = game.Entities[64];
+        tiger.SkillCooldown = 1;
         var nexus = game.Entities[game.Players[1].BaseId];
+        game.Move(game.Create(1, "PF1_WOLF", "hand").Id, "board", 3);
         nexus.Damage = nexus.MaxHealth - 2;
         game.Players[0].Crystals = 4;
         Check(game.Submit(0, Choose(game)).Ok && game.PendingInput != null &&
-            (int)Choose(game)["chosen"]! == priest.Id && game.Submit(0, Choose(game)).Ok &&
-            priest.SkillCooldown == 0 && game.Priority == 0 && game.Players[0].Crystals == 2,
-            "refresh the priest for a guaranteed follow-up instead of just armoring the front line");
-        Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0 && priest.SkillUsed, "recast for lethal");
+            (int)Choose(game)["chosen"]! == tiger.Id && game.Submit(0, Choose(game)).Ok &&
+            tiger.SkillCooldown == 0 && game.Priority == 0 && game.Players[0].Crystals == 2,
+            "refresh the tiger for a guaranteed follow-up instead of just armoring the front line");
+        Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0 && tiger.SkillUsed, "recast for lethal");
 
-        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_STAR", "PF1_HERO_SUN", "PF1_HERO_GREEN"));
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_STAR", "PF1_HERO_TIGER", "PF1_HERO_GREEN"));
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
         game.Create(0, "PF1_B29", "hand");
         for (int seat = 0; seat < 2; seat++)
             Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy convergence lineup");
         game.Entities[63].SkillCooldown = game.Entities[64].SkillCooldown = 1;
         nexus = game.Entities[game.Players[1].BaseId];
+        game.Move(game.Create(1, "PF1_WOLF", "hand").Id, "board", 3);
         nexus.Damage = nexus.MaxHealth - 2;
         var convergence = Choose(game);
         Check((string?)convergence["t"] == "play_card" && game.Submit(0, convergence).Ok &&

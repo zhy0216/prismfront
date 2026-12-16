@@ -4,14 +4,27 @@ namespace Prismfront;
 
 public sealed partial class EffectExecutor
 {
-    private void Summon(int seat, int source, EffectAction.Summon summon)
+    private void Spawn(int seat, int source, string card, int slot)
     {
+        var token = game.Create(seat, card, "board");
+        game.Move(token.Id, "board", slot, source);
+    }
+
+    private void Summon(int seat, EffectContext context, EffectAction.Summon summon)
+    {
+        var row = game.Slots[seat];
         for (int i = 0; i < summon.Count; i++)
         {
-            int slot = Array.IndexOf(game.Slots[seat], null);
-            if (slot < 0) return;
-            var token = game.Create(seat, summon.Card, "board");
-            game.Move(token.Id, "board", slot, source);
+            int slot = summon.Placement switch
+            {
+                "vacated" => context.FromSlot ?? -1,
+                "nearest" when game.Entities[context.Source].Slot is int at =>
+                    Enumerable.Range(0, row.Length).Where(p => row[p] == null)
+                        .OrderBy(p => Math.Abs(p - at)).FirstOrDefault(-1),
+                _ => Array.IndexOf(row, null)
+            };
+            if (slot < 0 || row[slot] != null) return;
+            Spawn(seat, context.Source, summon.Card, slot);
         }
     }
 

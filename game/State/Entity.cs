@@ -6,7 +6,7 @@ internal readonly record struct AttackOrder(int Direction, string Duration, bool
 public sealed class Entity
 {
     public int Id { get; }
-    public int Owner { get; }
+    public int Owner { get; internal set; }
     public string CardId { get; }
     internal CardDefinition? Definition { get; }
     public bool IsBase => Definition == null;
@@ -19,6 +19,11 @@ public sealed class Entity
     public int SkillCooldown { get; set; }
     // A partial cooldown reduction can leave a skill used this round on 1.
     public bool SkillUsed { get; internal set; }
+    // These clocks belong to the hero, independent of active-skill refreshes.
+    public int PassiveCooldown { get; internal set; }
+    public int PassiveUses { get; internal set; }
+    public int Charges { get; internal set; }
+    internal string? DeploymentBuff { get; set; }
 
     public UnitStats BaseStats { get; internal set; }
     private UnitStats _effective;
@@ -42,6 +47,8 @@ public sealed class Entity
     public bool HasTaunt => Flags.Contains(UnitFlag.Taunt);
     public bool HasDivineShield => Flags.Contains(UnitFlag.DivineShield);
     public bool IsFeeble => Flags.Contains(UnitFlag.Feeble);
+    public bool HasQuickstrike => Flags.Contains(UnitFlag.Quickstrike);
+    internal int StrikePower(Entity target) => target.IsHero && Flags.Contains(UnitFlag.HeroCrit) ? Attack * 2 : Attack;
     internal bool CanStrike => Attack > 0 && !IsStunned;
 
     internal Entity(int id, string cardId, int owner, string zone, int baseHp)
@@ -60,7 +67,7 @@ public sealed class Entity
     {
         // The hero's skill clock continues through both death and bounce.
         RespawnAt = null;
-        Damage = ArmorSpent = 0;
+        Damage = ArmorSpent = Charges = 0;
         Order = null;
         Enchantments.Clear();
         BaseStats = Definition!.Stats;

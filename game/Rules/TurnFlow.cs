@@ -54,6 +54,8 @@ public sealed partial class GameMatch
         {
             // Time in the fountain counts. Returning never resets a long cooldown.
             unit.SkillUsed = false;
+            unit.PassiveUses = 0;
+            if (unit.PassiveCooldown > 0) unit.PassiveCooldown--;
             if (unit.SkillCooldown > 0) unit.SkillCooldown--;
             if (unit.Slot != null) unit.ArmorSpent = 0;
         }

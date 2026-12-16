@@ -1,16 +1,20 @@
 {
-  "irVersion": "2.3.0",
-  "bundleId": "pf1@304d366af6cc876f",
+  "irVersion": "2.4.0",
+  "bundleId": "pf1@cd377f6c6b4caab5",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
     "act.buff",
+    "act.chain_hit",
+    "act.charge",
     "act.destroy",
     "act.draw",
     "act.duel",
     "act.heal",
     "act.hit",
     "act.move_to",
+    "act.rapid_deploy",
+    "act.recruit",
     "act.refresh_skill",
     "act.restore_crystals",
     "act.select_target",
@@ -22,6 +26,7 @@
     "act.summon",
     "act.support",
     "act.swap",
+    "act.transform",
     "act.when",
     "cond.and",
     "cond.exists",
@@ -30,8 +35,10 @@
     "cond.is_kind",
     "cond.or",
     "num.field",
+    "num.trigger_count",
     "sel.adjacent",
     "sel.chosen",
+    "sel.combat_target",
     "sel.controller",
     "sel.event",
     "sel.filter",
@@ -40,7 +47,9 @@
     "sel.self",
     "sel.target",
     "sel.zone",
-    "slot.first_empty"
+    "slot.chosen",
+    "slot.first_empty",
+    "slot.opposite"
   ],
   "cards": {
     "PF1_B01": {
@@ -1445,82 +1454,74 @@
       "set": "pf1",
       "data": {
         "name": {
-          "zh": "折光导师",
-          "en": "Refraction Master"
+          "zh": "镜界行者",
+          "en": "Mirror Walker"
         },
         "kind": "hero",
         "colors": [
           "blue"
         ],
         "rarity": "legendary",
-        "art": "pf1/hero-blue",
+        "art": "pf1/hero-blue-mirror-walker",
         "collectible": false,
         "tags": {
-          "atk": 2,
-          "health": 7
+          "atk": 3,
+          "health": 6
         },
-        "theme": "移形回流"
+        "theme": "折跃留影"
       },
       "script": {
         "passive": {
-          "name": "折光幕",
-          "text": "友军移动后，该友军本轮护甲+1。",
+          "name": "残影",
+          "text": "每轮首次移至空格时，在原位召唤0/1残影，战斗结束时消散。",
           "triggers": [
             {
               "on": "unit_moved",
               "zone": "board",
               "filter": {
                 "target": {
-                  "op": "sel.zone",
-                  "side": "friendly",
-                  "zone": "board"
+                  "op": "sel.self"
                 }
               },
+              "cooldown": 1,
               "do": [
                 {
-                  "op": "act.buff",
-                  "target": {
-                    "op": "sel.event",
-                    "field": "target"
+                  "op": "act.summon",
+                  "player": {
+                    "op": "sel.controller"
                   },
-                  "ench": "PF1_GUARD_ENCH"
+                  "card": "PF1_ECHO",
+                  "count": 1,
+                  "placement": "vacated"
                 }
               ]
             }
           ]
         },
         "active": {
-          "name": "移形",
-          "text": "与另一名友军换位，该友军本轮攻击+2。",
+          "name": "折跃",
+          "text": "移至己方空格，对新正面敌军造成2伤。",
           "cost": 2,
           "cooldown": 2,
-          "target": {
-            "op": "sel.minus",
-            "of": {
-              "op": "sel.zone",
-              "side": "friendly",
-              "zone": "board"
-            },
-            "exclude": {
-              "op": "sel.self"
-            }
-          },
           "play": [
             {
-              "op": "act.swap",
-              "a": {
+              "op": "act.move_to",
+              "target": {
                 "op": "sel.self"
               },
-              "b": {
-                "op": "sel.target"
+              "to": {
+                "op": "slot.chosen"
               }
             },
             {
-              "op": "act.buff",
+              "op": "act.hit",
               "target": {
-                "op": "sel.target"
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
               },
-              "ench": "PF1_R16_ENCH"
+              "amount": 2
             }
           ]
         }
@@ -1531,26 +1532,26 @@
       "set": "pf1",
       "data": {
         "name": {
-          "zh": "翠冠贤者",
-          "en": "Verdant Sage"
+          "zh": "翠冠驭灵者",
+          "en": "Verdant Pact Keeper"
         },
         "kind": "hero",
         "colors": [
           "green"
         ],
         "rarity": "legendary",
-        "art": "pf1/hero-green",
+        "art": "pf1/hero-green-verdant-pact-keeper",
         "collectible": false,
         "tags": {
           "atk": 3,
           "health": 6
         },
-        "theme": "小兵共生"
+        "theme": "收编守军"
       },
       "script": {
         "passive": {
           "name": "同根",
-          "text": "战斗后，为近邻各恢复2点生命。",
+          "text": "战斗后，近邻小兵各恢复2血。",
           "triggers": [
             {
               "on": "combat_ended",
@@ -1559,10 +1560,14 @@
                 {
                   "op": "act.heal",
                   "target": {
-                    "op": "sel.adjacent",
+                    "op": "sel.filter",
                     "of": {
-                      "op": "sel.self"
-                    }
+                      "op": "sel.adjacent",
+                      "of": {
+                        "op": "sel.self"
+                      }
+                    },
+                    "kind": "minion"
                   },
                   "amount": 2
                 }
@@ -1571,34 +1576,37 @@
           ]
         },
         "active": {
-          "name": "连枝",
-          "text": "近邻小兵各永久获得+1/+1。",
-          "cost": 1,
-          "cooldown": 2,
+          "name": "归林",
+          "text": "牺牲一名近邻小兵，收编其正面费用不超过3的敌方小兵至原位。",
+          "cost": 2,
+          "cooldown": 3,
           "target": {
-            "op": "sel.filter",
+            "op": "sel.opposite",
             "of": {
-              "op": "sel.adjacent",
+              "op": "sel.filter",
               "of": {
-                "op": "sel.self"
-              }
-            },
-            "kind": "minion"
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.adjacent",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "kind": "minion"
+                }
+              },
+              "kind": "minion",
+              "maxCost": 3
+            }
           },
           "play": [
             {
-              "op": "act.buff",
+              "op": "act.recruit",
               "target": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.adjacent",
-                  "of": {
-                    "op": "sel.self"
-                  }
-                },
-                "kind": "minion"
-              },
-              "ench": "PF1_G08_ENCH"
+                "op": "sel.target"
+              }
             }
           ]
         }
@@ -2765,26 +2773,26 @@
       "set": "pf1",
       "data": {
         "name": {
-          "zh": "焚日祭司",
-          "en": "Sun Oracle"
+          "zh": "赤焰舞者",
+          "en": "Ember Dancer"
         },
         "kind": "hero",
         "colors": [
           "red"
         ],
         "rarity": "legendary",
-        "art": "pf1/hero-sun",
+        "art": "pf1/hero-sun-ember-dancer",
         "collectible": false,
         "tags": {
           "atk": 4,
-          "health": 7
+          "health": 3
         },
-        "theme": "烈日蓄势"
+        "theme": "连法烈焰"
       },
       "script": {
         "passive": {
-          "name": "余烬",
-          "text": "己方法术结算后，自身永久获得+1攻。",
+          "name": "连焰",
+          "text": "每轮前三次施法后，依次对自身战斗目标造成1、2、3伤。",
           "triggers": [
             {
               "on": "spell_resolved",
@@ -2794,62 +2802,39 @@
                   "op": "sel.controller"
                 }
               },
+              "limit": 3,
               "do": [
                 {
-                  "op": "act.buff",
+                  "op": "act.hit",
                   "target": {
-                    "op": "sel.self"
+                    "op": "sel.combat_target"
                   },
-                  "ench": "PF1_SUN_ENCH"
+                  "amount": {
+                    "op": "num.trigger_count"
+                  }
                 }
               ]
             }
           ]
         },
         "active": {
-          "name": "日灼",
-          "text": "对敌军或敌方基地造成2伤，伤员改受4伤。",
-          "cost": 2,
-          "cooldown": 2,
+          "name": "贯日",
+          "text": "对一名敌军造成5点透甲伤害。",
+          "cost": 5,
+          "cooldown": 3,
           "target": {
             "op": "sel.zone",
             "side": "enemy",
-            "zone": [
-              "board",
-              "base"
-            ]
+            "zone": "board"
           },
           "play": [
             {
-              "op": "act.when",
-              "cond": {
-                "op": "cond.exists",
-                "of": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.target"
-                  },
-                  "damaged": true
-                }
+              "op": "act.hit",
+              "target": {
+                "op": "sel.target"
               },
-              "then": [
-                {
-                  "op": "act.hit",
-                  "target": {
-                    "op": "sel.target"
-                  },
-                  "amount": 4
-                }
-              ],
-              "else": [
-                {
-                  "op": "act.hit",
-                  "target": {
-                    "op": "sel.target"
-                  },
-                  "amount": 2
-                }
-              ]
+              "amount": 5,
+              "piercing": true
             }
           ]
         }
@@ -3442,45 +3427,43 @@
       "set": "pf1",
       "data": {
         "name": {
-          "zh": "霜潮女王",
-          "en": "Frost Regent"
+          "zh": "霜泉灵女",
+          "en": "Winter Wellspring"
         },
         "kind": "hero",
         "colors": [
           "blue"
         ],
         "rarity": "legendary",
-        "art": "pf1/hero-frost",
+        "art": "pf1/hero-frost-winter-wellspring",
         "collectible": false,
         "tags": {
           "atk": 1,
-          "health": 6,
-          "armor": 1
+          "health": 4
         },
-        "theme": "冰封清场"
+        "theme": "寒泉回魔"
       },
       "script": {
         "passive": {
-          "name": "冰甲",
-          "text": "每有一名敌军陷入晕眩，自身本轮护甲+1。",
+          "name": "冰泉",
+          "text": "每轮首次施法后，回复2魔力。",
           "triggers": [
             {
-              "on": "stunned",
+              "on": "spell_resolved",
               "zone": "board",
               "filter": {
                 "target": {
-                  "op": "sel.zone",
-                  "side": "enemy",
-                  "zone": "board"
+                  "op": "sel.controller"
                 }
               },
+              "cooldown": 1,
               "do": [
                 {
-                  "op": "act.buff",
-                  "target": {
-                    "op": "sel.self"
+                  "op": "act.restore_crystals",
+                  "player": {
+                    "op": "sel.controller"
                   },
-                  "ench": "PF1_GUARD_ENCH"
+                  "amount": 2
                 }
               ]
             }
@@ -7025,11 +7008,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "逐风少主",
-          "en": "Wind Rider"
+          "zh": "不灭先锋",
+          "en": "Undying Vanguard"
         },
         "text": {
-          "zh": "英雄换位后加攻，直取空位。"
+          "zh": "阵亡后快速部署，归队当轮加攻。"
         },
         "kind": "hero",
         "colors": [
@@ -7039,60 +7022,42 @@
         "collectible": false,
         "tags": {
           "atk": 4,
-          "health": 5,
-          "armor": 1
+          "health": 4
         },
-        "theme": "换位突袭",
-        "art": "pf1/hero-rider-wind-rider"
+        "theme": "换命归阵",
+        "art": "pf1/hero-rider-undying-vanguard"
       },
       "script": {
         "passive": {
-          "name": "奔袭",
-          "text": "友方英雄移动后，本轮攻击+2。",
+          "name": "复燃",
+          "text": "阵亡时获得快速部署，归队当轮+2攻。冷却2轮。",
           "triggers": [
             {
-              "on": "unit_moved",
+              "on": "self_died",
               "zone": "board",
-              "filter": {
-                "target": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.zone",
-                    "side": "friendly",
-                    "zone": "board"
-                  },
-                  "kind": "hero"
-                }
-              },
+              "cooldown": 2,
               "do": [
                 {
-                  "op": "act.buff",
-                  "target": {
-                    "op": "sel.event",
-                    "field": "target"
-                  },
-                  "ench": "PF1_R16_ENCH"
+                  "op": "act.rapid_deploy",
+                  "ench": "PF1_KINDLE_ENCH"
                 }
               ]
             }
           ]
         },
         "active": {
-          "name": "换骑",
-          "text": "快速施法。与另一名友军换位。",
-          "cost": 1,
+          "name": "死战",
+          "text": "与一名友方小兵换位，再与新正面敌军战斗。",
+          "cost": 2,
           "cooldown": 2,
-          "quick": true,
           "target": {
-            "op": "sel.minus",
+            "op": "sel.filter",
             "of": {
               "op": "sel.zone",
               "side": "friendly",
               "zone": "board"
             },
-            "exclude": {
-              "op": "sel.self"
-            }
+            "kind": "minion"
           },
           "play": [
             {
@@ -7102,6 +7067,18 @@
               },
               "b": {
                 "op": "sel.target"
+              }
+            },
+            {
+              "op": "act.duel",
+              "attacker": {
+                "op": "sel.self"
+              },
+              "target": {
+                "op": "sel.opposite",
+                "of": {
+                  "op": "sel.self"
+                }
               }
             }
           ]
@@ -8441,11 +8418,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "曙光狮后",
-          "en": "Dawn Lioness"
+          "zh": "绯影猎姬",
+          "en": "Vermilion Shadow"
         },
         "text": {
-          "zh": "推开守军，让英雄从空位直攻。"
+          "zh": "闪至敌方英雄正面，快攻猎首。"
         },
         "kind": "hero",
         "colors": [
@@ -8454,64 +8431,62 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 7,
-          "health": 3
+          "atk": 4,
+          "health": 5
         },
-        "theme": "空位追击",
-        "art": "pf1/hero-lioness-dawn-lioness"
+        "theme": "突袭猎首",
+        "art": "pf1/hero-lioness-vermilion-shadow"
       },
       "script": {
         "passive": {
-          "name": "逐日",
-          "text": "灵气。未受反抗的友方英雄攻击+1。",
+          "name": "猎首",
+          "text": "自身对英雄的攻击伤害翻倍，再计算护甲。",
           "auras": [
             {
               "zone": "board",
               "affects": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.zone",
-                    "side": "friendly",
-                    "zone": "board"
-                  },
-                  "kind": "hero"
-                },
-                "blocked": false
+                "op": "sel.self"
               },
-              "mods": {
-                "atk": 1
-              }
+              "flags": [
+                "hero_crit"
+              ]
             }
           ]
         },
         "active": {
-          "name": "开路",
-          "text": "右推一名敌军两格，敌方基地受1伤。",
-          "cost": 2,
+          "name": "踏影",
+          "text": "移至一名未受反抗的敌方英雄正面，本轮获得快攻。",
+          "cost": 1,
           "cooldown": 2,
           "target": {
-            "op": "sel.zone",
-            "side": "enemy",
-            "zone": "board"
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "kind": "hero",
+            "blocked": false
           },
           "play": [
             {
-              "op": "act.shift",
+              "op": "act.move_to",
               "target": {
-                "op": "sel.target"
+                "op": "sel.self"
               },
-              "delta": 2
+              "to": {
+                "op": "slot.opposite",
+                "of": {
+                  "op": "sel.target"
+                }
+              }
             },
             {
-              "op": "act.hit",
+              "op": "act.buff",
               "target": {
-                "op": "sel.zone",
-                "side": "enemy",
-                "zone": "base"
+                "op": "sel.self"
               },
-              "amount": 1
+              "ench": "PF1_QUICKSTRIKE_ENCH"
             }
           ]
         }
@@ -8774,11 +8749,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "迎风展旗",
-          "en": "Flying Colors"
+          "zh": "绯契",
+          "en": "Crimson Vow"
         },
         "text": {
-          "zh": "未受反抗的友方英雄永久+1/+1。"
+          "zh": "令友方英雄与正面敌方英雄战斗。"
         },
         "kind": "spell",
         "cost": 2,
@@ -8788,27 +8763,15 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_LIONESS",
-        "art": "pf1/r69-flying-colors"
+        "art": "pf1/r69-crimson-vow"
       },
       "script": {
         "target": {
-          "op": "sel.filter",
+          "op": "sel.opposite",
           "of": {
             "op": "sel.filter",
             "of": {
-              "op": "sel.zone",
-              "side": "friendly",
-              "zone": "board"
-            },
-            "kind": "hero"
-          },
-          "blocked": false
-        },
-        "play": [
-          {
-            "op": "act.buff",
-            "target": {
-              "op": "sel.filter",
+              "op": "sel.opposite",
               "of": {
                 "op": "sel.filter",
                 "of": {
@@ -8817,10 +8780,23 @@
                   "zone": "board"
                 },
                 "kind": "hero"
-              },
-              "blocked": false
+              }
             },
-            "ench": "PF1_G08_ENCH"
+            "kind": "hero"
+          }
+        },
+        "play": [
+          {
+            "op": "act.duel",
+            "attacker": {
+              "op": "sel.target"
+            },
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.target"
+              }
+            }
           }
         ]
       }
@@ -10160,11 +10136,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "花角鹿王",
-          "en": "Orchard King"
+          "zh": "森林孕育者",
+          "en": "Keeper of Saplings"
         },
         "text": {
-          "zh": "先育出灵芽，再让幼苗长成一片。"
+          "zh": "战斗后召唤灵芽，可育成嘲讽树卫。"
         },
         "kind": "hero",
         "colors": [
@@ -10173,61 +10149,55 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 3,
-          "health": 6,
-          "armor": 1
+          "atk": 2,
+          "health": 6
         },
-        "theme": "灵芽成林",
-        "art": "pf1/hero-stag-orchard-king"
+        "theme": "灵芽扎根",
+        "art": "pf1/hero-stag-keeper-of-saplings"
       },
       "script": {
         "passive": {
-          "name": "萌荫",
-          "text": "灵气。己方灵芽攻击+1。",
-          "auras": [
+          "name": "生生不息",
+          "text": "战斗后，在最近的空格召唤一株1/2灵芽，等距时优先左侧。",
+          "triggers": [
             {
+              "on": "combat_ended",
               "zone": "board",
-              "affects": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.zone",
-                  "side": "friendly",
-                  "zone": "board"
-                },
-                "card": "PF1_BUD"
-              },
-              "mods": {
-                "atk": 1
-              }
+              "do": [
+                {
+                  "op": "act.summon",
+                  "player": {
+                    "op": "sel.controller"
+                  },
+                  "card": "PF1_BUD",
+                  "count": 1,
+                  "placement": "nearest"
+                }
+              ]
             }
           ]
         },
         "active": {
-          "name": "抽枝",
-          "text": "召唤一株灵芽，己方灵芽永久+1血。",
+          "name": "扎根",
+          "text": "将一株己方灵芽变为3/5树卫，嘲讽毗邻敌人。",
           "cost": 2,
           "cooldown": 2,
+          "target": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "card": "PF1_BUD"
+          },
           "play": [
             {
-              "op": "act.summon",
-              "player": {
-                "op": "sel.controller"
-              },
-              "card": "PF1_BUD",
-              "count": 1
-            },
-            {
-              "op": "act.buff",
+              "op": "act.transform",
               "target": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.zone",
-                  "side": "friendly",
-                  "zone": "board"
-                },
-                "card": "PF1_BUD"
+                "op": "sel.target"
               },
-              "ench": "PF1_G34_ENCH"
+              "card": "PF1_TREE"
             }
           ]
         }
@@ -10556,11 +10526,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "青雾豹姬",
-          "en": "Mist Panther"
+          "zh": "雾林猎后",
+          "en": "Mist Huntress"
         },
         "text": {
-          "zh": "右推守军，为小兵留出直攻路线。"
+          "zh": "调动未受反抗的小兵突袭敌军。"
         },
         "kind": "hero",
         "colors": [
@@ -10569,43 +10539,39 @@
         "rarity": "legendary",
         "collectible": false,
         "tags": {
-          "atk": 2,
-          "health": 7,
-          "armor": 1
+          "atk": 3,
+          "health": 6
         },
-        "theme": "林隙伏击",
-        "art": "pf1/hero-panther-mist-panther"
+        "theme": "越阵围猎",
+        "art": "pf1/hero-panther-mist-huntress"
       },
       "script": {
         "passive": {
-          "name": "潜行",
-          "text": "灵气。未受反抗的友方小兵攻击+1。",
+          "name": "潜伏",
+          "text": "灵气。未受反抗的友方小兵获得快攻。",
           "auras": [
             {
               "zone": "board",
               "affects": {
                 "op": "sel.filter",
                 "of": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.zone",
-                    "side": "friendly",
-                    "zone": "board"
-                  },
-                  "kind": "minion"
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
                 },
+                "kind": "minion",
                 "blocked": false
               },
-              "mods": {
-                "atk": 1
-              }
+              "flags": [
+                "quickstrike"
+              ]
             }
           ]
         },
         "active": {
-          "name": "伏击",
-          "text": "友方小兵永久+1攻，右推正面敌军。",
-          "cost": 1,
+          "name": "围猎",
+          "text": "将未受反抗的友方小兵移至未受反抗的敌军正面，向其发动攻击。",
+          "cost": 2,
           "cooldown": 2,
           "target": {
             "op": "sel.filter",
@@ -10614,25 +10580,43 @@
               "side": "friendly",
               "zone": "board"
             },
-            "kind": "minion"
+            "kind": "minion",
+            "blocked": false,
+            "withoutFlag": "stunned"
           },
           "play": [
             {
-              "op": "act.buff",
+              "op": "act.select_target",
+              "from": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                },
+                "blocked": false
+              }
+            },
+            {
+              "op": "act.move_to",
               "target": {
                 "op": "sel.target"
               },
-              "ench": "PF1_SUN_ENCH"
+              "to": {
+                "op": "slot.opposite",
+                "of": {
+                  "op": "sel.chosen"
+                }
+              }
             },
             {
-              "op": "act.shift",
-              "target": {
-                "op": "sel.opposite",
-                "of": {
-                  "op": "sel.target"
-                }
+              "op": "act.strike",
+              "attacker": {
+                "op": "sel.target"
               },
-              "delta": 1
+              "target": {
+                "op": "sel.chosen"
+              }
             }
           ]
         }
@@ -10900,7 +10884,7 @@
           "en": "On the Trail"
         },
         "text": {
-          "zh": "友方小兵+1/+1，左拉正面敌军。"
+          "zh": "左拉友方小兵的正面敌军，小兵左斜攻。"
         },
         "kind": "spell",
         "cost": 2,
@@ -10924,13 +10908,6 @@
         },
         "play": [
           {
-            "op": "act.buff",
-            "target": {
-              "op": "sel.target"
-            },
-            "ench": "PF1_G08_ENCH"
-          },
-          {
             "op": "act.shift",
             "target": {
               "op": "sel.opposite",
@@ -10939,6 +10916,13 @@
               }
             },
             "delta": -1
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_LEFT_ENCH"
           }
         ]
       }
@@ -12358,11 +12342,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "云巅唤雷师",
-          "en": "Storm Caller"
+          "zh": "天穹蓄雷者",
+          "en": "Tempest Keeper"
         },
         "text": {
-          "zh": "法术牵动雷云，打散密集阵线。"
+          "zh": "施法积蓄雷能，让雷暴向一侧传导。"
         },
         "kind": "hero",
         "colors": [
@@ -12372,16 +12356,15 @@
         "collectible": false,
         "tags": {
           "atk": 2,
-          "health": 5,
-          "armor": 1
+          "health": 5
         },
-        "theme": "连锁雷暴",
-        "art": "pf1/hero-tempest-storm-caller"
+        "theme": "蓄雷传导",
+        "art": "pf1/hero-tempest-tempest-keeper"
       },
       "script": {
         "passive": {
-          "name": "雷云",
-          "text": "己方施法后，正面敌军受1伤。",
+          "name": "蓄雷",
+          "text": "每轮首次施法后，正面敌军受1伤，自身积蓄1点雷能，最多3点。",
           "triggers": [
             {
               "on": "spell_resolved",
@@ -12391,6 +12374,7 @@
                   "op": "sel.controller"
                 }
               },
+              "cooldown": 1,
               "do": [
                 {
                   "op": "act.hit",
@@ -12401,14 +12385,18 @@
                     }
                   },
                   "amount": 1
+                },
+                {
+                  "op": "act.charge",
+                  "max": 3
                 }
               ]
             }
           ]
         },
         "active": {
-          "name": "落雷",
-          "text": "敌军受2伤，目标近邻各受1伤。",
+          "name": "雷暴",
+          "text": "敌军受2伤。耗尽雷能，向一侧每点多传一格，各受2伤，空格阻断。",
           "cost": 2,
           "cooldown": 2,
           "target": {
@@ -12418,17 +12406,7 @@
           },
           "play": [
             {
-              "op": "act.hit",
-              "target": {
-                "op": "sel.adjacent",
-                "of": {
-                  "op": "sel.target"
-                }
-              },
-              "amount": 1
-            },
-            {
-              "op": "act.hit",
+              "op": "act.chain_hit",
               "target": {
                 "op": "sel.target"
               },
@@ -13229,6 +13207,62 @@
           }
         ]
       }
+    },
+    "PF1_ECHO": {
+      "id": "PF1_ECHO",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "残影",
+          "en": "Afterimage"
+        },
+        "text": {
+          "zh": "战斗结束时消散。"
+        },
+        "kind": "minion",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "art": "pf1/echo",
+        "collectible": false,
+        "tags": {
+          "atk": 0,
+          "health": 1
+        },
+        "flags": [
+          "fleeting"
+        ]
+      },
+      "script": {}
+    },
+    "PF1_TREE": {
+      "id": "PF1_TREE",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "树卫",
+          "en": "Oak Sentinel"
+        },
+        "text": {
+          "zh": "嘲讽当前的毗邻敌人。"
+        },
+        "kind": "minion",
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/tree",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 5
+        },
+        "flags": [
+          "taunt"
+        ]
+      },
+      "script": {}
     }
   },
   "enchantments": {
@@ -13387,6 +13421,22 @@
         "atk": 2
       },
       "duration": "permanent"
+    },
+    "PF1_KINDLE_ENCH": {
+      "id": "PF1_KINDLE_ENCH",
+      "attachesTo": "hero",
+      "mods": {
+        "atk": 2
+      },
+      "duration": "end_of_round"
+    },
+    "PF1_QUICKSTRIKE_ENCH": {
+      "id": "PF1_QUICKSTRIKE_ENCH",
+      "attachesTo": "hero",
+      "flags": [
+        "quickstrike"
+      ],
+      "duration": "end_of_round"
     }
   }
 }

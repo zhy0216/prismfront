@@ -137,7 +137,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                 double EvaluatePlacement(int? at)
                 {
                     var trial = new GameMatch(view);
-                    void Place(int id, int lane) => trial.DeployHero(trial.Create(seat, Key(id), "fountain"), lane);
+                    void Place(int id, int lane) => trial.DeployHero(trial.CopyVisible(view, id), lane);
                     foreach (var pick in picks) Place((int)pick!["hero"]!, (int)pick["slot"]!);
                     if (at.HasValue) Place(hero, at.Value);
                     trial.ResolveDeaths();

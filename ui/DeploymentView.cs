@@ -56,7 +56,8 @@ public partial class Front
                 var tip = new Vector2(box.End.X + 9 + Mathf.Sin(_clock * 5) * 2, p.Y);
                 DrawColoredPolygon([tip + new Vector2(0, -8), tip + new Vector2(8, 0), tip + new Vector2(0, 8)], Cyan);
             }
-            string state = resting && !recall ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
+            string state = Entity(id)["deploymentBuff"] != null ? "快速部署 +2攻" :
+                resting && !recall ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
             float y = box.End.Y + 15;
             DrawRect(Center(new(p.X, y), new(102, 22)), Alpha(Ink, .85f));
             Hud(state, p.X, y, 15, hue, 101);
@@ -64,7 +65,7 @@ public partial class Front
             {
                 if (recall) _selected = id;
                 else _detail = hero;
-            }, hero, recall ? id : 0));
+            }, hero, recall ? id : 0, Unit: id));
         }
     }
 

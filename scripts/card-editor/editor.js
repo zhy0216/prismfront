@@ -266,7 +266,7 @@ function properties() {
   if (data.collectible)
     toggles.append(toggle('快速施法', !!data.quick, on => { if (on) data.quick = true; else delete data.quick; }));
   if (data.kind === 'minion') {
-    for (const key of ['taunt', 'feeble']) {
+    for (const key of data.collectible ? ['taunt', 'feeble'] : ['taunt', 'feeble', 'fleeting']) {
       toggles.append(toggle(flagNames[key], data.flags?.includes(key), on => {
         const flags = new Set(data.flags);
         if (on) flags.add(key); else flags.delete(key);

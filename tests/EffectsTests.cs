@@ -22,6 +22,13 @@ public static partial class EffectsTests
         HeroSkills();
         Alliance();
         Rising();
+        ShadowfireLesson();
+        HuntAndInitiative();
+        SpellCounters();
+        MirrorAndRecruitment();
+        RapidDeployment();
+        RootsAndAmbush();
+        CompoundSkillChoices();
     }
 
     private static void Check(bool ok, string reason)
@@ -97,7 +104,8 @@ public static partial class EffectsTests
         Check(a.Slot == 4 && b.Slot == 0 && b.PlayOrder == order, "swap preserves play order");
         Check(game.Slots[0][4] == a.Id && game.Slots[0][0] == b.Id, "swap updates both slots");
         Check(game.EventLog.Count(e => (string?)e?["name"] == "unit_moved") == 2 &&
-            a.ArmorLeft == 1 && b.ArmorLeft == 1, "swap moves and protects both allies exactly once");
+            b.PassiveCooldown == 0 && game.Slots[0].Count(s => s != null) == 2,
+            "a swap fills both slots and does not spend the afterimage trigger");
     }
 
     private static void SpellsUseTheirActualTargetDomains()

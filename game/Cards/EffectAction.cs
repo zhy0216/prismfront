@@ -12,7 +12,9 @@ internal abstract record EffectAction
     internal sealed record Support(string Color, EffectAction[] Actions) : EffectAction;
     internal sealed record When(Condition Condition, EffectAction[] Then, EffectAction[] Else) : EffectAction;
 
-    internal sealed record Summon(Selector Player, string Card, int Count) : EffectAction;
+    internal sealed record Summon(Selector Player, string Card, int Count, string? Placement) : EffectAction;
+    internal sealed record RapidDeploy(string Enchantment) : EffectAction;
+    internal sealed record Charge(int Max) : EffectAction;
     internal sealed record Draw(Selector Player, int Count) : EffectAction;
     internal sealed record RestoreCrystals(int Amount) : EffectAction;
     internal sealed record Swap(Selector First, Selector Second) : EffectAction;
@@ -21,7 +23,10 @@ internal abstract record EffectAction
     // Resolve the entire target set before applying the first change.
     internal abstract record Targeted(Selector Target) : EffectAction;
     internal sealed record RefreshSkill(Selector Target, int? Rounds) : Targeted(Target);
-    internal sealed record Hit(Selector Target, int Amount, bool Piercing) : Targeted(Target);
+    internal sealed record Hit(Selector Target, int? Amount, bool Piercing) : Targeted(Target);
+    internal sealed record ChainHit(Selector Target, int Amount) : Targeted(Target);
+    internal sealed record Recruit(Selector Target) : Targeted(Target);
+    internal sealed record Transform(Selector Target, string Card) : Targeted(Target);
     internal sealed record Heal(Selector Target, int Amount) : Targeted(Target);
     internal sealed record Destroy(Selector Target) : Targeted(Target);
     internal sealed record Bounce(Selector Target) : Targeted(Target);
@@ -31,4 +36,6 @@ internal abstract record EffectAction
     internal sealed record SetDirection(Selector Target, int Direction) : Targeted(Target);
     internal sealed record Shift(Selector Target, int Delta) : Targeted(Target);
     internal sealed record MoveToFirstEmpty(Selector Target) : Targeted(Target);
+    internal sealed record MoveToSlot(Selector Target) : Targeted(Target);
+    internal sealed record MoveOpposite(Selector Target, Selector Of) : Targeted(Target);
 }

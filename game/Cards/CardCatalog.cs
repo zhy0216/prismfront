@@ -23,8 +23,9 @@ public sealed partial class GameMatch
         "scars", "gale", "bastion", "thunder", "dawn"
     ];
     internal static readonly string[] ColorPresets = ["red", "green", "blue"];
+    internal static readonly string[] PresetNames = [.. MixedPresets, .. ColorPresets, "shadowfire"];
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
-    public const int RulesVersion = 10;
+    public const int RulesVersion = 11;
     public const int HeroesPerColor = 10, HeroesPerDeck = 3, KindsPerHero = 7, MaxCopies = 3;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
 

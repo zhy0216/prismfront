@@ -3,7 +3,8 @@ using System.Text.Json.Nodes;
 namespace Prismfront;
 
 internal readonly record struct EffectContext(int Source, int? Target = null, int? Chosen = null,
-    Strike? Hit = null, int? HitSlot = null, int? EventTarget = null);
+    Strike? Hit = null, int? HitSlot = null, int? EventTarget = null, int? FromSlot = null,
+    int? Slot = null, int Direction = 0);
 
 /// <summary>Runs compiled card actions against one authoritative match or planning copy.</summary>
 public sealed partial class EffectExecutor(GameMatch game)
@@ -59,7 +60,10 @@ public sealed partial class EffectExecutor(GameMatch game)
         {
             case EffectAction.Summon summon:
                 var player = Select(context, summon.Player).Single();
-                Summon(game.Entities[player].Owner, context.Source, summon);
+                Summon(game.Entities[player].Owner, context, summon);
+                break;
+            case EffectAction.Charge charge:
+                ChangeCharges(game.Entities[context.Source], 1, charge.Max);
                 break;
             case EffectAction.Draw draw:
                 foreach (int id in Select(context, draw.Player))
@@ -79,24 +83,41 @@ public sealed partial class EffectExecutor(GameMatch game)
                 break;
             case EffectAction.Targeted targeted:
                 foreach (int id in Select(context, targeted.Target))
-                    ApplyToUnit(context.Source, game.Entities[id], targeted);
+                    ApplyToUnit(context, game.Entities[id], targeted);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(action));
         }
     }
 
-    private void ApplyToUnit(int source, Entity unit, EffectAction.Targeted action)
+    private void ApplyToUnit(EffectContext context, Entity unit, EffectAction.Targeted action)
     {
         // A bound target may already have died or returned to hand during this script.
         if (unit.Slot == null && !unit.IsBase) return;
+        int source = context.Source;
         switch (action)
         {
             case EffectAction.RefreshSkill refresh:
                 RefreshSkill(source, unit, refresh.Rounds);
                 break;
             case EffectAction.Hit hit:
-                ApplyHit(new Strike(source, unit.Id, hit.Amount), piercing: hit.Piercing);
+                ApplyHit(new Strike(source, unit.Id, hit.Amount ?? game.Entities[source].PassiveUses), piercing: hit.Piercing);
+                break;
+            case EffectAction.ChainHit chain:
+                ChainHit(game.Entities[source], unit, context.Direction, chain.Amount);
+                break;
+            case EffectAction.Recruit:
+                game.Recruit(game.Entities[source], unit);
+                break;
+            case EffectAction.Transform transform:
+                if (unit.Slot is not int at || unit.IsHero || unit.Owner != game.Entities[source].Owner) break;
+                game.Move(unit.Id, "graveyard");
+                game.EventLog.Add(new JsonObject
+                {
+                    ["name"] = "unit_transformed", ["source"] = source, ["target"] = unit.Id,
+                    ["slot"] = at, ["cardId"] = transform.Card
+                });
+                Spawn(unit.Owner, source, transform.Card, at);
                 break;
             case EffectAction.Heal heal:
                 Heal(source, unit, heal.Amount);
@@ -131,9 +152,38 @@ public sealed partial class EffectExecutor(GameMatch game)
                 int index = Array.IndexOf(game.Slots[unit.Owner], null);
                 if (index >= 0) game.Move(unit.Id, "board", index);
                 break;
+            case EffectAction.MoveToSlot:
+                if (context.Slot is int destination) game.Move(unit.Id, "board", destination);
+                break;
+            case EffectAction.MoveOpposite move:
+                if (Select(context, move.Of) is [var target] && game.Entities[target].Slot is int opposite)
+                    game.Move(unit.Id, "board", opposite);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(action));
         }
+    }
+
+    private void ChangeCharges(Entity hero, int delta, int max)
+    {
+        int next = Math.Clamp(hero.Charges + delta, 0, max);
+        if (next == hero.Charges) return;
+        hero.Charges = next;
+        game.EventLog.Add(new JsonObject
+        {
+            ["name"] = "charges_changed", ["target"] = hero.Id, ["amount"] = next
+        });
+    }
+
+    private void ChainHit(Entity hero, Entity target, int direction, int damage)
+    {
+        if (target.Slot is not int slot) return;
+        int charges = hero.Charges;
+        ChangeCharges(hero, -charges, charges);
+        var row = game.Slots[target.Owner];
+        // One wave, even if the first hit is lethal. An empty space ends the chain.
+        for (int i = 0; i <= charges && row.ElementAtOrDefault(slot) is int id; i++, slot += direction)
+            ApplyHit(new Strike(hero.Id, id, damage));
     }
 
     private void RefreshSkill(int source, Entity hero, int? rounds)

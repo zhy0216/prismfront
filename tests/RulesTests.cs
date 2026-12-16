@@ -207,19 +207,23 @@ public static partial class RulesTests
         Open("bastion", 5, "R53", "G53");
         Open("thunder", 5, "G61", "G63", "B57");
         Open("dawn", 14, "R67", "R69", "R64");
+        var trio = Open("shadowfire", 212, "B25", "R25", "R69", "R70");
+        Check(trio.Zones["p0:fountain"].Select(id => trio.Entities[id].CardId)
+            .SequenceEqual(["PF1_HERO_FROST", "PF1_HERO_SUN", "PF1_HERO_LIONESS"]),
+            "shadowfire opens with the spell pair and brings the assassin on round two");
         var game = Open("frostfire", 61, "R25", "B25", "G24");
         Apply(game, 0, Deploy((63, 0), (64, 8)));
         Apply(game, 1, Deploy((66, 0), (67, 8)));
         int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
         Apply(game, 0, Play(Held("B25")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 0 && game.Entities[66].IsStunned && game.Entities[66].Damage == 1 &&
-            game.Entities[63].Attack == game.Entities[63].BaseStats.Attack + 1, "quick frost grows the oracle once");
+        Check(game.Priority == 0 && game.Entities[66].IsStunned && game.Entities[66].Damage == 2 &&
+            game.Entities[63].PassiveUses == 1 && game.Players[0].Crystals == 5, "quick frost refunds and ignites once");
         Apply(game, 0, Play(Held("R25")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 1 && game.Players[0].Crystals == 0 && game.Entities[66].Damage == 4 &&
-            game.Entities[63].Attack == game.Entities[63].BaseStats.Attack + 2 &&
-            game.Entities[game.Players[1].BaseId].Damage == 2, "five-crystal frostfire opening");
+        Check(game.Priority == 1 && game.Players[0].Crystals == 2 && game.Entities[66].Slot == null &&
+            game.Entities[63].PassiveUses == 2 && game.Entities[game.Players[1].BaseId].Damage == 4,
+            "the second flame finds the base after the spell kills its blocker");
 
         game = Open("red", 30, "R17", "R06", "R02");
         Start(game);
@@ -239,27 +243,26 @@ public static partial class RulesTests
         Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 64, ["chosen"] = guard });
         Check(game.Entities[guard].ArmorLeft == 3 && game.Entities[guard].HasTaunt &&
             !game.Entities[64].HasTaunt, "green turns a retaliating minion into the defender");
-        Pass(game);
-        Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 63 });
-        Check(game.Players[0].Crystals == 0 && game.Entities[guard].MaxHealth == 5 &&
-            game.Entities[guard].Attack == 3, "the adjacent sage grows the defender with the last crystal");
+        Check(game.Players[0].Crystals == 1 && game.Entities[guard].MaxHealth == 4 &&
+            game.Submit(0, new() { ["t"] = "use_skill", ["hero"] = 63 }).Reason == "wrong_player",
+            "the new keeper leaves the guard unmodified before combat");
         Pass(game);
         var battle = Pass(game);
         Check(battle.Count(e => (string?)e!["name"] == "struck" && (int?)e["target"] == guard) == 2 &&
             game.Entities[guard].Slot == 1 && game.Entities[guard].Damage == 1 &&
-            game.Entities[guard].Attack == 3 && !game.Entities[guard].HasTaunt,
-            "the guard draws both attacks, heals after combat and keeps its permanent growth");
+            game.Entities[guard].Attack == 2 && !game.Entities[guard].HasTaunt,
+            "the guard draws both attacks and is healed by the adjacent keeper after combat");
 
         game = Open("blue", 34, "B25", "B10", "B09");
         Start(game);
         Apply(game, 0, Play(Held("B25")));
         Apply(game, 0, Respond(66));
-        Reject(game, 0, Play(Held("B09")), "not_enough_crystals");
-        Apply(game, 0, Play(Held("B10")));
+        Check(game.Players[0].Crystals == 5, "first spell already unlocks the sweep");
+        int reserve = Held("B10");
         Apply(game, 0, Play(Held("B09")));
-        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && game.Entities[66].Damage == 3 &&
-            game.Entities[67].Damage == 3 && game.Entities[63].Damage == 0,
-            "blue can chain a quick stun and a refill into a one-sided sweep");
+        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && game.Entities[66].Damage == 4 &&
+            game.Entities[66].Slot == null && game.Entities[67].Damage == 3 && game.Entities[63].Damage == 0 &&
+            game.Entities[reserve].Zone == "p0:hand", "the refund saves the next refill while securing lethal on frost");
     }
 
     private static void EightCrystalCards()

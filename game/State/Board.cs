@@ -100,7 +100,33 @@ public sealed partial class GameMatch
         {
             ["name"] = "unit_moved", ["target"] = unit.Id, ["fromSlot"] = from, ["toSlot"] = unit.Slot
         });
-        Effects.TriggerEvent("unit_moved", unit.Id);
+        Effects.TriggerEvent("unit_moved", unit.Id, from);
+    }
+
+    internal void Recruit(Entity hero, Entity sacrifice)
+    {
+        if (sacrifice.IsHero || sacrifice.Owner != hero.Owner || sacrifice.Slot is not int slot ||
+            Slots[1 - hero.Owner][slot] is not int id) return;
+        var recruit = Entities[id];
+        if (recruit.IsHero || recruit.Definition?.Cost == null) return;
+        // The two departures and the change of control are one operation. Keep
+        // injuries, spent armor and attached effects without replaying entry effects.
+        sacrifice.Damage = sacrifice.MaxHealth;
+        Move(sacrifice.Id, "graveyard");
+        EventLog.Add(new JsonObject { ["name"] = "unit_died", ["target"] = sacrifice.Id, ["slot"] = slot });
+        LeaveSlot(recruit, slot);
+        Slots[recruit.Owner][slot] = null;
+        Zones[recruit.Zone].Remove(id);
+        recruit.Owner = hero.Owner;
+        recruit.Zone = hero.Zone;
+        recruit.PlayOrder = _nextOrder++;
+        Zones[recruit.Zone].Add(id);
+        Slots[recruit.Owner][slot] = id;
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "unit_recruited", ["source"] = hero.Id, ["target"] = id, ["slot"] = slot,
+            ["player"] = Players[hero.Owner].BaseId, ["sacrifice"] = sacrifice.Id
+        });
     }
 
     internal bool Draw(int seat)

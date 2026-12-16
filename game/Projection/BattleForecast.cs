@@ -63,6 +63,10 @@ public sealed partial class GameMatch
             ArmorSpent = (int)visible["tags"]!["armor"]! - (int)visible["armorLeft"]!,
             SkillCooldown = (int?)visible["skillCooldown"] ?? 0,
             SkillUsed = (bool?)visible["skillUsed"] ?? false,
+            PassiveCooldown = (int?)visible["passiveCooldown"] ?? 0,
+            PassiveUses = (int?)visible["passiveUses"] ?? 0,
+            Charges = (int?)visible["charges"] ?? 0,
+            DeploymentBuff = (string?)visible["deploymentBuff"],
             Slot = (int?)visible["slot"],
             PlayOrder = _nextOrder++
         };
@@ -188,7 +192,7 @@ public sealed partial class GameMatch
         // Both halves of a swap can lose auras and attack orders independently.
         var previewUnits = new Dictionary<int, JsonObject>();
         foreach (var effect in copy.EventLog.OfType<JsonObject>())
-            if ((string?)effect["name"] is "unit_moved" or "purified" or "hero_deployed")
+            if ((string?)effect["name"] is "unit_moved" or "unit_recruited" or "purified" or "hero_deployed")
             {
                 int id = (int)effect["target"]!;
                 previewUnits[id] = VisibleEntity(copy.Entities[id]);
@@ -202,15 +206,16 @@ public sealed partial class GameMatch
                 int id = (int)e["target"]!;
                 summons[id] = Reinforcement.FromSpawn(copy.Entities[id].Owner, e);
             }
-        List<AttackLine> lines = [];
+        Dictionary<int, AttackLine> planned = [];
         foreach (var hit in strikes)
         {
             var source = copy.Entities[hit.Attacker];
             int origin = source.Slot!.Value;
             int? dest = copy.Entities[hit.Target].Slot;
-            lines.Add(new(source.Owner, origin, dest - origin ?? 0, hit.Amount, dest == null));
+            planned[hit.Attacker] = new(source.Owner, origin, dest - origin ?? 0, hit.Amount, dest == null);
         }
-        if (copy.Winner == null) copy.Effects.ResolveStrikes(strikes);
+        if (copy.Winner == null) strikes = copy.Effects.ResolveStrikes(strikes);
+        var lines = strikes.Select(s => planned[s.Attacker]).ToList();
         foreach (var hit in copy.EventLog.Skip(beforeCombat.Length).OfType<JsonObject>())
             if (hit["overflowFrom"] != null)
             {

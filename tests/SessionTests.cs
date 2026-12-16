@@ -105,7 +105,7 @@ internal static partial class SessionTests
         using var host = new Peer();
         using var guest = new Peer();
         string address = $"127.0.0.1:{port}";
-        var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_SUN", "PF1_HERO_FROST").Reverse().ToArray();
+        var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_BLUE", "PF1_HERO_FROST").Reverse().ToArray();
         var expected = new GameMatch(seedValue: 123, deck: deck, towerSkill: "draw", opponentTowerSkill: "purify");
         host.Session.Start("host", "spread", 123, address, deck, towerSkill: "draw", opponentTowerSkill: "purify");
         Array.Clear(deck); // Editing the source must not change the game or its recording.
@@ -152,9 +152,17 @@ internal static partial class SessionTests
         Check((int)host.View["zones"]!["p0:hand"]![handSize]! == expected.Zones["p0:deck"][0] &&
             (int)guest.View["zoneCounts"]!["p0:hand"]! == handSize + 1 &&
             (int)guest.View["players"]![0]!["crystals"]! == 1, "only the host sees the drawn card");
-        guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67, ["chosen"] = 1, ["player"] = 0 });
+        guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67,
+            ["chosen"] = new JsonObject { ["slot"] = 4, ["target"] = 63 }, ["player"] = 0 });
+        PumpUntil(() => guest.Status == "无效操作", host, guest);
+        Check(guest.MyTurn && (int)guest.View["players"]![1]!["crystals"]! == 4,
+            "a malformed composite choice cannot spend mana");
+        guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67,
+            ["chosen"] = new JsonObject { ["slot"] = 4 }, ["player"] = 0 });
         PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
-        Check((int)host.View["entities"]!["1"]!["damage"]! == 2, "the guest's skill is bound to the sending seat");
+        Check((int)host.View["slots"]![1]![4]! == 67 &&
+            (string?)host.View["entities"]![host.View["slots"]![1]![1]!.ToString()]!["cardId"] == "PF1_ECHO",
+            "the guest's blink is bound to its own row and leaves an afterimage");
         guest.Session.Submit(new() { ["t"] = "concede", ["player"] = 0 });
         PumpUntil(() => guest.View["winner"] != null, host, guest);
         Check(host.View["winner"]!.GetValue<int>() == 0, "forged seat accepted");
@@ -297,6 +305,9 @@ internal static partial class SessionTests
         Local("hotseat");
         Local("pve", "breakthrough");
         Local("hotseat", "breakthrough");
+        Local("hotseat", "shadowfire");
+        Local("pve", "thunder");
+        Local("pve", "dawn");
         Local("pve", "gale", opponent: GameMatch.BuildDeck("PF1_HERO_BULL", "PF1_HERO_SHELL", "PF1_HERO_CLOCK"));
         Local("pve", "red", opponent: GameMatch.BuildDeck("PF1_HERO_MOON", "PF1_HERO_STAR", "PF1_HERO_BLUE"));
         Local("hotseat", deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_DUEL"),

@@ -139,12 +139,12 @@ public partial class Front
             "弹开不算阵亡。英雄回到泉水，下轮可重新部署。小兵回到手牌，再打出可触发出牌效果。衍生小兵消散。"
         ] :
         [
-            "未晕眩的在场英雄解锁同色牌。首轮部署两位，次轮上第三位。被顶替的英雄下轮归队，阵亡需多等一轮。",
+            "首轮部署两位英雄，次轮上第三位。未晕眩的在场英雄解锁同色牌。被顶替者下轮归队，阵亡通常多等一轮。",
             "点击英雄下方的技能名施放主动。冷却 2 轮的技能首轮用过，第三轮恢复。晕眩禁用主动，沉默禁用两项。",
             "编辑牌组时选一项塔技能，默认「调遣」。点击「让过」上方的技能使用，每次加 1 费，下轮重置。带调遣时可直接拖动友军。",
             "双方轮流出牌、施放技能或让过。快速施法可继续行动。先让过者下轮先手。每轮抽2张并回满魔力，第四轮有8点。",
             "按 P 开关预判，也可悬停让过、落点或目标。青色箭头为我方，红色为敌方，数字为基地伤害，红叉为阵亡。",
-            "双方连续让过后同时出击，默认攻击正面。失去斜攻目标就改攻正面，正面无人才能直攻基地。击破基地即胜。"
+            "连续让过后进入战斗。快攻先于普通攻击，击倒对方可免受还击。正面无人且没有斜攻目标时直攻基地。"
         ];
         for (int i = 0; i < headings.Length; i++)
         {
@@ -213,7 +213,7 @@ public partial class Front
         Button(new(x - 100, 754, 200, 56), "关闭", () => _detail = null, true);
     }
 
-    private static string CardNote(Card card) => card.Hero ? "在场且未晕眩时解锁同色牌。阵亡后休整一轮再归队。" : card.Id switch
+    private static string CardNote(Card card) => card.Hero ? "未晕眩的在场英雄解锁同色牌。阵亡后通常休整一轮再归队。" : card.Id switch
     {
         "PF1_B03" or "PF1_B21" => "沉默会移除能力、状态和魔咒，斜攻改为正面出击。",
         "PF1_B04" or "PF1_B22" or "PF1_B24" or "PF1_B25" => "晕眩的英雄无法解锁同色牌。战斗阶段结束时解除晕眩。",
@@ -221,7 +221,7 @@ public partial class Front
         "PF1_B09" => "先打全体敌军，再打存活的敌方小兵。圣盾只抵挡第一击。",
         "PF1_G04" => "强化会保留，离开近邻位置也不会消失。",
         "PF1_G09" => "长老的灵气只强化近邻小兵。",
-        "PF1_G11" or "PF1_R11" or "PF1_R54" => "双方同时出击。晕眩或零攻者无法出手，存活者仍可在战斗阶段出击。",
+        "PF1_G11" or "PF1_R11" or "PF1_R54" => "快攻可先出手。晕眩或零攻者无法出手，存活者仍可在战斗阶段出击。",
         "PF1_R06" => "攻城效果可以叠加。攻击英雄时不触发。",
         "PF1_R09" => "目标不会还击，反伤和攻城仍会触发。英雄在战斗阶段照常出击。",
         "PF1_B18" => "指定友军。英雄再次施放仍要付费，晕眩和沉默不会解除。",
@@ -279,7 +279,11 @@ public partial class Front
         "PF1_R53" => "嘲讽只在获得时触发一次。攻击和护甲加成永久保留。",
         "PF1_R60" => "目标小兵不会还击。英雄在战斗阶段照常出击。",
         "PF1_R63" => "强化一名友方英雄。蓝援会晕眩该英雄正面的敌军。",
-        "PF1_R67" or "PF1_G69" => "守军左侧没有空位时拉不动，友军仍会获得强化。",
+        "PF1_R69" => "先用踏影取得快攻。抢先击倒没有快攻的英雄，可免受还击。",
+        "PF1_G69" => "左侧有敌军时拉不动，小兵仍会向左斜攻。",
+        "PF1_ECHO" => "残影可以挡住一次出击。即使沉默，战斗结束仍会消散。",
+        "PF1_TREE" => "由灵芽扎根而来，入场时吸引当时的毗邻敌人。",
+        "PF1_R67" => "守军左侧没有空位时拉不动，友军仍会获得强化。",
         "PF1_G40" => "增加生命上限会保留已有伤害。快速施法让你可以继续行动。",
         "PF1_G47" => "两名小兵都算移动。这次换位不会提高调遣费用。",
         "PF1_G53" => "只强化出牌时的近邻小兵。移动后仍保留护甲加成。",
@@ -305,7 +309,7 @@ public partial class Front
         _replays = [[], []];
         // A card edit can invalidate a lesson's scripted moves. Only offer a
         // lesson when both perspectives can be replayed with the current cards.
-        Func<int, Recording>[] lessons = [Recording.Signature, Recording.Breakthrough, Recording.Alliance];
+        Func<int, Recording>[] lessons = [Recording.Signature, Recording.Breakthrough, Recording.Alliance, Recording.Shadowfire];
         foreach (var lesson in lessons)
         {
             try

@@ -244,12 +244,12 @@ public partial class Front
             LineupTitle(_deckDialog == DeckDialog.PickOpponent);
         Panel(new(348, 52, 904, 768), Ink, Gold, 24, 2);
         Text(title, 800, 103, 36, Ivory);
-        for (int i = 0; i < Factions.Length; i++)
+        for (int i = 0; i < Presets.Length - GameMatch.MixedPresets.Length; i++)
         {
             int index = GameMatch.MixedPresets.Length + i;
-            var box = new Rect2(380 + i * 284, 150, 272, 57);
-            Button(box, $"{DeckNames[index]} · {DeckNotes[index]}", () => ChooseDeck(index), index == selected, size: 21);
-            Diamond(new(box.Position.X + 28, box.GetCenter().Y), 7, Card.FactionTint(Factions[i]), Ivory, 1);
+            var box = new Rect2(380 + i * 213, 150, 201, 57);
+            Button(box, $"{DeckNames[index]} · {DeckNotes[index]}", () => ChooseDeck(index), index == selected, size: 19);
+            Diamond(new(box.Position.X + 16, box.GetCenter().Y), 6, i < Factions.Length ? Card.FactionTint(Factions[i]) : Gold, Ivory, 1);
         }
         for (int i = 0; i < GameMatch.MixedPresets.Length; i++)
         {

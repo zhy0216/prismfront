@@ -10,6 +10,19 @@ public partial class Front
 
     private string CooldownStatus(int rounds) => $"冷却中  ·  第 {(int)View["round"]! + rounds} 轮恢复";
 
+    private static string PassiveStatus(string name, JsonNode? unit)
+    {
+        string? status = (string?)unit?["cardId"] switch
+        {
+            "PF1_HERO_TEMPEST" => $"雷能 {(int?)unit["charges"] ?? 0}/3",
+            "PF1_HERO_SUN" => $"本轮 {(int?)unit["passiveUses"] ?? 0}/3",
+            _ when unit?["deploymentBuff"] != null => "归队时 +2 攻",
+            _ when (int?)unit?["passiveCooldown"] > 0 => $"冷却 {unit["passiveCooldown"]} 轮",
+            _ => null
+        };
+        return $"被动 · {name}" + (status == null ? "" : $"    {status}");
+    }
+
     private string SkillReason(JsonNode? option) => (string?)option?["reason"] switch
     {
         "skill_used" or "skill_cooldown" => CooldownStatus((int)option["cooldown"]!),
@@ -67,15 +80,61 @@ public partial class Front
                 CastSkill(id);
                 return;
             }
-            _skillPrompt = new JsonObject
-            {
-                ["source"] = id, ["player"] = Seat, ["options"] = choices.DeepClone(),
-                ["kind"] = GameMatch.Definitions[hero.Id].Active!.Play.Branches.Length > 0
-                    ? "choose_one" : "select_target"
-            };
+            _skillPrompt = SkillPrompt(id, choices);
             _hits.Clear();
             _audio.Play(Sound.Pick);
         }, hero, Source: Active && !MyPrompt && CanShift(id) ? id : 0, Unit: id, Skill: true));
+    }
+
+    // Keep aiming local. Only an entire option from the public list can leave
+    // the client, so cancelling after the first click never costs an action.
+    private JsonObject SkillPrompt(int id, JsonArray choices, int? first = null)
+    {
+        var prompt = new JsonObject { ["source"] = id, ["player"] = Seat, ["firstTarget"] = first };
+        if (choices[0] is JsonObject pick)
+        {
+            bool direction = first != null && pick["direction"] != null;
+            string key = pick["slot"] != null ? "slot" : first == null ? "target" : "second";
+            prompt["kind"] = direction ? "choose_one" : key == "slot" ? "select_slot" : "select_target";
+            prompt["options"] = direction ? new JsonArray("left", "right") :
+                new JsonArray(choices.Where(c => first == null || (int?)c!["target"] == first)
+                    .Select(c => (int)c![key]!).Distinct().Select(n => (JsonNode?)n).ToArray());
+        }
+        else
+        {
+            prompt["kind"] = choices[0]!.GetValueKind() == System.Text.Json.JsonValueKind.String
+                ? "choose_one" : "select_target";
+            prompt["options"] = choices.DeepClone();
+        }
+        return prompt;
+    }
+
+    private bool SelectingSlot => (string?)_skillPrompt?["kind"] == "select_slot";
+    private bool SelectingDirection => (string?)_skillPrompt?["kind"] == "choose_one" &&
+        _skillPrompt["firstTarget"] != null;
+
+    private JsonNode? SkillChoice(JsonNode choice)
+    {
+        int hero = (int)_skillPrompt!["source"]!;
+        var options = SkillOption(hero)!["options"]!.AsArray();
+        if (options[0] is not JsonObject) return choice;
+        if (SelectingSlot) return options.First(c => (int)c!["slot"]! == (int)choice);
+        if ((int?)_skillPrompt["firstTarget"] is not int first) return null;
+        return options.First(c => (int)c!["target"]! == first && (SelectingDirection
+            ? (int)c["direction"]! == (choice.GetValue<string>() == "left" ? -1 : 1)
+            : (int)c["second"]! == (int)choice));
+    }
+
+    private void ChooseSkillTarget(JsonNode choice)
+    {
+        int hero = (int)_skillPrompt!["source"]!;
+        if (SkillChoice(choice) is { } final) CastSkill(hero, final);
+        else
+        {
+            _skillPrompt = SkillPrompt(hero, SkillOption(hero)!["options"]!.AsArray(), (int)choice);
+            _hits.Clear();
+            _audio.Play(Sound.Pick);
+        }
     }
 
     private void CastSkill(int hero, JsonNode? chosen = null)

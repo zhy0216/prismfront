@@ -105,7 +105,8 @@ public partial class Front
     {
         try
         {
-            if (_clock > 90) throw new TimeoutException($"UI test on {_page}");
+            // The ranked path includes the full local suite, all lessons and archived replays.
+            if (_clock > 120) throw new TimeoutException($"UI test on {_page} · {_recording?.Name} frame {_index}");
             if (_steps!.MoveNext()) return;
             GD.Print("UI_TESTS_OK");
             _testing = false;
@@ -492,7 +493,7 @@ public partial class Front
         Check(_lineup.Opponent == null && _deckDialog == DeckDialog.None, "random option in the AI list");
         Click(1106, 647);
         yield return 0;
-        Click(1084, 178);
+        Click(906, 178);
         yield return 0;
         Capture("match-setup-fixed");
         Click(800, 788);
@@ -852,9 +853,9 @@ public partial class Front
             yield return 0;
             if (key == "PF1_R25")
             {
-                Check(_forecast!.BaseDamage[1] == 2 && _forecast.BeforeCombat.Any(e =>
+                Check(_forecast!.BaseDamage[1] == 8 && _forecast.BeforeCombat.Any(e =>
                     (string?)e["name"] == "skill_triggered" && (int?)e["source"] == 63),
-                    "preview burn against a stunned and wounded target plus the priest's spell trigger");
+                    "preview includes burn, an unblocked flame and the open lane");
                 Capture("frostfire");
             }
             Click(enemy.X, enemy.Y);
@@ -867,7 +868,7 @@ public partial class Front
             yield return 0;
             Check(_quick && !_handover && Seat == 0 && CanPass, "quick stun allows the follow-up");
         }
-        Check(_handover && Seat == 1 && (int)Entity((int)View["players"]![1]!["baseId"]!)["damage"]! == 2,
+        Check(_handover && Seat == 1 && (int)Entity((int)View["players"]![1]!["baseId"]!)["damage"]! == 4,
             "hand over only after both spells");
         Go(Page.Home);
     }
@@ -886,7 +887,7 @@ public partial class Front
         {
             foreach (int step in OpenEditorDecks()) yield return step;
             if (i == 0) Capture("color-decks");
-            Click(516 + i * 284, 178);
+            Click(480 + i * 213, 178);
             yield return 0;
             Check(IsPreset && Presets[_deckIndex] == Factions[i] && SelectedHeroes().All(h => h.Faction == Factions[i]),
                 "each color button loads its own three heroes");
@@ -905,14 +906,14 @@ public partial class Front
         var tide = Held("PF1_B10");
         _GuiInput(new InputEventMouseMotion { Position = tide });
         yield return 0;
-        Check(ShowPrediction && _forecast!.Resources[Seat] == new ResourcePreview(0, 3, 5) &&
-            (int)View["players"]![Seat]!["crystals"]! == 3, "preview the capped refill and resulting balance");
+        Check(ShowPrediction && _forecast!.Resources[Seat] == new ResourcePreview(0, 1, 5) &&
+            (int)View["players"]![Seat]!["crystals"]! == 5 && _history[^1].Title.Contains("冰泉"), "preview the capped refill and resulting balance");
         Capture("crystal-preview");
         Click(tide.X, tide.Y);
         while (Busy) yield return 0;
         yield return 0;
         Check(Seat == 0 && CanPass && (int)View["players"]![0]!["crystals"]! == 5 &&
-            _history[^1].Title.Contains("回3魔力"), "quick refill restores mana and appears in public history");
+            _history[^1].Title.Contains("回1魔力"), "quick refill restores mana and appears in public history");
         var starlight = _hits.Single(hit => hit.Skill && hit.Card?.Id == "PF1_HERO_STAR").Box.GetCenter();
         _GuiInput(new InputEventMouseMotion { Position = starlight });
         yield return 0;
@@ -986,7 +987,7 @@ public partial class Front
         Advance(3);
         Go(Page.Home);
 
-        // Embers grows the priest once after the full hit and pull resolve.
+        // Flame hits the new combat target after the pull.
         game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_FALCON", "PF1_HERO_GREEN"),
             opponentDeck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"));
         _mode = "pve";
@@ -1003,15 +1004,15 @@ public partial class Front
         Advance(3);
         Step(0, new() { ["t"] = "respond", ["chosen"] = target.Id });
         var pull = _cues.Single(c => c.Kind == "unit_moved");
-        var embers = _cues.Single(c => c.Kind == "buffed" && c.Source == 63);
+        var embers = _cues.Single(c => c.Kind == "damaged" && c.Source == 63);
         Check(target.Slot == 4 && Movement(pull).End == Lane(false, 4).GetCenter() && embers.Begin >= pull.End,
-            "growth waits for the target to reach its destination");
+            "flame waits for the target to reach its destination");
         Advance(pull.Begin + .14f);
         yield return 0;
         Check((int)DisplayUnit(target.Id)["damage"]! == 1, "first hit is visible during the pull");
         Advance(embers.Begin - _elapsed + .08f);
         yield return 0;
-        Check((int)DisplayUnit(63)["tags"]!["atk"]! == 5 && target.Damage == 1, "embers grows the priest after the move");
+        Check((int)DisplayUnit(target.Id)["damage"]! == 2 && target.Damage == 2, "flame hits after the move");
         Advance(3);
         Go(Page.Home);
 
@@ -1270,6 +1271,7 @@ public partial class Front
         foreach (int step in ExerciseHeroSkills()) yield return step;
         foreach (int step in ExerciseColorDecks()) yield return step;
         foreach (int step in ExerciseAlliance()) yield return step;
+        foreach (int step in ExerciseNewSkills()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
         LoadReplays();
         foreach (var replay in _replays[0])
@@ -1293,6 +1295,13 @@ public partial class Front
                         "the hero lesson shows the castellan's skill in read-only mode");
                     Capture($"signature-{_index}");
                 }
+                if (replay.Name == "shadowfire" && _index is 3 or 7 or 13 or 16)
+                {
+                    yield return 0;
+                    Check(Hint() == LessonCaption && (_index != 13 || (bool)Entity(65)["flags"]!["quickstrike"]!),
+                        "shadowfire shows the spell sequence and the assassin's quickstrike");
+                    Capture($"shadowfire-{_index + 1}");
+                }
                 if (replay.Name == "breakthrough" && (_index == 6 || _index == 12 || _index == replay.Frames.Count - 2))
                 {
                     yield return 0;
@@ -1312,18 +1321,20 @@ public partial class Front
                 Check(LessonEnded && _forecast == null, "lesson finishes without predicting an unplayed third round");
                 Capture("lesson-end");
             }
-            if (replay.Name == "alliance")
+            if (replay.Name is "alliance" or "shadowfire")
             {
                 Advance(4);
                 yield return 0;
-                Capture("alliance-end");
+                Capture(replay.Name + "-end");
                 int original = _deckIndex;
                 var play = TowerButton.GetCenter();
                 Click(play.X, play.Y);
                 yield return 0;
-                Check(_mode == "pve" && !Watching && Deploying && _practice == ("mixed", 849) &&
-                    Zone(Seat, "hand").Select(id => Face(id).Id).SequenceEqual(
-                        ["PF1_G29", "PF1_B28", "PF1_G11", "PF1_G28", "PF1_G11"]),
+                string[] hand = replay.Name == "shadowfire"
+                    ? ["PF1_R34", "PF1_R69", "PF1_R25", "PF1_B25", "PF1_R70"]
+                    : ["PF1_G29", "PF1_B28", "PF1_G11", "PF1_G28", "PF1_G11"];
+                Check(_mode == "pve" && !Watching && Deploying && _practice == replay.Opening &&
+                    Zone(Seat, "hand").Select(id => Face(id).Id).SequenceEqual(hand),
                     "play the lesson's exact opening against a live bot");
                 Go(Page.Home);
                 yield return 0;

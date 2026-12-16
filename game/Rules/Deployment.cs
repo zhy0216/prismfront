@@ -78,5 +78,6 @@ public sealed partial class GameMatch
         if (Slots[hero.Owner][slot] is int previous) Bounce(hero.Id, Entities[previous]);
         hero.ResetToPrintedStats();
         Move(hero.Id, "board", slot);
+        Effects.OnDeployment(hero);
     }
 }

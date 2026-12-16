@@ -55,6 +55,12 @@ public partial class Front
             _deckIndex = _lineup!.Player;
             Start("pve");
         });
+        if (Presets.ElementAtOrDefault(_lineup!.Player) == "shadowfire")
+            Button(new(254, 758, 277, 60), "观看影焰战例", () =>
+            {
+                try { Watch(Recording.Shadowfire(0), 0); }
+                catch (InvalidDataException) { Notify("当前卡表无法播放这段战例"); }
+            }, size: 21);
         if (_clock < _noticeUntil) Text(_notice, 800, 860, 19, Coral, false);
     }
 

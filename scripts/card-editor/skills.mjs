@@ -4,23 +4,29 @@ export const timing = {
   combat_began: '战前', combat_ended: '战斗后', struck: '攻击命中后',
   hero_deployed: '英雄部署后', round_began: '回合开始', round_ended: '回合结束',
   unit_moved: '单位移动后', stunned: '单位晕眩后', spell_resolved: '法术结算后',
+  self_died: '自身阵亡时',
 };
 export const ruleNames = { triggers: '触发技能', auras: '灵气', intercepts: '伤害拦截' };
-export const flags = { stunned: '晕眩', divine_shield: '圣盾', taunt: '嘲讽', feeble: '虚弱', silenced: '沉默' };
+export const flags = {
+  stunned: '晕眩', divine_shield: '圣盾', taunt: '嘲讽', feeble: '虚弱', silenced: '沉默',
+  quickstrike: '快攻', hero_crit: '攻击英雄伤害翻倍', fleeting: '战斗结束时消散',
+};
 export const stats = { atk: '攻击', health: '生命', armor: '护甲' };
 export const sides = { red: '红', green: '绿', blue: '蓝' };
 export const actions = {
   'act.hit': '造成伤害', 'act.heal': '治疗', 'act.draw': '抽牌', 'act.buff': '附魔',
   'act.summon': '召唤小兵', 'act.restore_crystals': '回复魔力', 'act.refresh_skill': '加速或刷新',
   'act.set_flag': '改变状态', 'act.silence': '沉默', 'act.destroy': '杀戮', 'act.bounce': '弹开',
-  'act.shift': '移动', 'act.move_to': '移至首个空格', 'act.set_tag': '调整攻击方向',
+  'act.shift': '移动', 'act.move_to': '移至指定位置', 'act.set_tag': '调整攻击方向',
+  'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署',
+  'act.recruit': '收编正面敌兵', 'act.transform': '变为衍生小兵',
   'act.swap': '换位', 'act.strike': '发动攻击', 'act.duel': '战斗',
   'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
 };
 
 // Keep game terms together when the browser's Chinese word breaker would split them.
 const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-const cardTerms = /(快速施法|出牌效果|出牌时|未受反抗|毗邻敌人|全体敌军|发动攻击|战斗后|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
+const cardTerms = /(快速施法|快速部署|快攻|收编|雷能|树卫|残影|战斗目标|出牌效果|出牌时|未受反抗|毗邻敌人|全体敌军|发动攻击|战斗后|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
 
 export function* cardWords(text) {
   for (const [i, part] of text.split(cardTerms).entries()) {
@@ -115,11 +121,17 @@ export function removeSkill(script, { key, index }) {
 
 export const buffOnly = on => on === 'unit_moved' || on === 'stunned';
 
-export function allowedActions({ on, intercept, play, support, spell, target, chosen }) {
+export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first }) {
   if (intercept) return ['act.set_flag'];
+  if (on === 'self_died') return ['act.rapid_deploy'];
+  if (hero && on === 'unit_moved' && first) return ['act.buff', 'act.summon'];
   if (buffOnly(on)) return ['act.buff'];
   return Object.keys(actions).filter(op => {
     if (op === 'act.support') return support;
+    if (op === 'act.rapid_deploy') return false;
+    if (op === 'act.charge') return hero && on === 'spell_resolved';
+    if (op === 'act.chain_hit') return hero && play && target && first && !chosen;
+    if (op === 'act.recruit' || op === 'act.transform') return hero && play && target;
     if (op === 'act.swap') return chosen || (!spell && target);
     if (op === 'act.strike' || op === 'act.duel') return play && (!spell || target);
     // This binding is handled separately, before any effects.
@@ -127,16 +139,21 @@ export function allowedActions({ on, intercept, play, support, spell, target, ch
   });
 }
 
-export function newAction(op, { target, chosen, spell, color }, bundle) {
+export function newAction(op, { target, chosen, spell, color, on }, bundle) {
   const friend = target ? selected() : spell ? zone('friendly') : self();
   const enemy = target ? selected() : spell ? zone('enemy') : opposite(self());
   switch (op) {
     case 'act.draw': return draw();
     case 'act.restore_crystals': return { op, player: controller(), amount: 1 };
-    case 'act.summon': {
+    case 'act.transform': case 'act.summon': {
       const token = Object.values(bundle.cards).find(c => c.data.kind === 'minion' && !c.data.collectible);
-      return { op, player: controller(), card: token.id, count: 1 };
+      if (op === 'act.transform') return { op, target: selected(), card: token.id };
+      return { op, player: controller(), card: token.id, count: 1, ...(on === 'unit_moved' && { placement: 'vacated' }) };
     }
+    case 'act.charge': return { op, max: 3 };
+    case 'act.chain_hit': return { op, target: selected(), amount: 2 };
+    case 'act.rapid_deploy': return { op, ench: 'PF1_KINDLE_ENCH' };
+    case 'act.recruit': return { op, target: selected() };
     case 'act.buff': return { op, target: friend, ench: Object.keys(bundle.enchantments)[0] };
     case 'act.heal': case 'act.refresh_skill': return { op, target: friend, amount: 1 };
     case 'act.set_flag': return { op, target: enemy, flag: 'stunned', value: true };
@@ -163,7 +180,7 @@ export function usesSelector(value, op, field) {
     Object.values(value).some(child => usesSelector(child, op, field));
 }
 
-export function selectorChoices({ target, chosen, on, spell, player }, tokens) {
+export function selectorChoices({ target, chosen, on, spell, player, hero }, tokens) {
   if (player) return [controller(), zone('enemy', 'base')];
   const choices = [];
   if (target) choices.push(selected(), adjacent(selected()), opposite(selected()));
@@ -172,6 +189,13 @@ export function selectorChoices({ target, chosen, on, spell, player }, tokens) {
     { op: 'sel.event', field: 'target' }, adjacent({ op: 'sel.event', field: 'target' }));
   if (buffOnly(on) || on === 'spell_resolved') choices.push({ op: 'sel.event', field: 'target' });
   if (!spell) choices.push(self(), adjacent(self()), opposite(self()));
+  if (hero && on) choices.push({ op: 'sel.combat_target' });
+  if (hero) {
+    choices.push({ op: 'sel.filter', of: zone('enemy'), blocked: false },
+      { op: 'sel.filter', of: zone('enemy'), kind: 'hero', blocked: false },
+      { op: 'sel.filter', of: zone('friendly'), kind: 'minion', blocked: false },
+      { op: 'sel.filter', of: zone('friendly'), kind: 'minion', blocked: false, withoutFlag: 'stunned' });
+  }
   for (const side of ['enemy', 'friendly']) {
     choices.push(zone(side));
     for (const kind of ['hero', 'minion']) choices.push({ op: 'sel.filter', of: zone(side), kind });
@@ -193,6 +217,7 @@ export function selectorName(sel, tokens) {
     case 'sel.target': return '所选目标';
     case 'sel.chosen': return '第二目标';
     case 'sel.controller': return '己方玩家';
+    case 'sel.combat_target': return '自身的战斗目标';
     case 'sel.event': return sel.field === 'source' ? '事件来源' : '事件目标';
     case 'sel.adjacent': return of() + '的近邻';
     case 'sel.opposite': return of() + '正面';
@@ -221,6 +246,11 @@ export function changeTargetMode(rule, mode) {
   // PF1 infers a group from equality with the first action's selector.
   // Keep nested references bound when switching from a single target to a group.
   const first = rule.play[0];
+  if (mode !== 'auto' && usesSelector(rule.play, 'slot.chosen')) return '请先更改选空格的移动效果。';
+  if (mode !== 'single' && first.op === 'act.chain_hit') return '传导伤害需要先选择一个目标。';
+  if ((mode === 'auto' || mode === 'group') &&
+      ['act.recruit', 'act.transform', 'slot.opposite'].some(op => usesSelector(rule.play, op)))
+    return '请先更改依赖所选目标的效果。';
   const group = rule.target ?? (first.target?.op === 'sel.zone' ? first.target : zone('enemy'));
   const bindFirst = !rule.target || groupPlay(rule);
   if (first.op === 'act.select_target') {

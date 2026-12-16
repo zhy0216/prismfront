@@ -597,3 +597,77 @@ The prince has just released the glowing ring. Redraw his whole outstretched bar
 ```text
 Correct the blue merman's outstretched blue hand as he reaches forward toward the triangular glass shard. The side facing us is the back of the hand. One extended index finger just about to touch the glass, the other three fingers gently curled underneath, thumb on the far side. Clear, graceful gesture. Keep the same blue skin color.
 ```
+
+## 九位英雄换将
+
+本次卡面和场景使用内置 imagegen 生成。每组按左上、右上、左下、右下排列。头像参考提交 `b60a34c` 中的 `assets/cards/khanate.png`，再以新头像图集为参考生成同组的场景。以下为各组的完整提示词。
+
+- 头像在 [游戏图集](../assets/cards) 中保留原卡所在的格子，原图集中的其他格子保持不变。新衍生小兵在 [echoes.png](../assets/cards/echoes.png) 中从左到右为残影、树卫。绯契使用 [pact.png](../assets/cards/pact.png) 第四行第三格。
+- 九幅[英雄场景](../assets/heroes)按卡牌 ID 保存为 WebP，每边内缩 4 像素取景。衍生小兵和法术只使用头像图集中的画面。
+- 官网图鉴按相同位置取景。霜泉灵女和翠冠驭灵者的横幅见[官网美术](官网美术.md#九位英雄换将)。
+
+### 绯影猎姬、霜泉灵女、赤焰舞者、不灭先锋
+
+卡面
+
+```text
+Use case: stylized-concept. Create one production-ready FOUR-ICON card art atlas for the original game Prismfront. Image 1 is a style and grid reference only. Replace every subject. SQUARE canvas, full bleed, exactly 2 by 2 seamless grid of four separate square oil paintings, meeting exactly at 50 percent horizontally and vertically. No gutters, margins, grid lines, frames, letters, words, watermarks or panels overlapping each other. Four cohesive bust portraits filling the frame of each square, face or point of focus at 50% across and 42% down each square. Each must read as a recognizable icon at very small sizes. Different action and silhouette in each. Museum-quality classical fantasy paintings in oils on linen, luminous real naturalism, distinctly painted by hand with confident brushwork, deep colored tenebrist backgrounds, raking light from above left, sparse flecks of impasto at the point of focus. Mythic and noble, historical fabrics and weathered jewelry, sculptural faces and expressive eyes. Absolutely no anime, no 3D render, no modern clothing, no photograph. Wholly original designs for a new world, unrelated to any franchise. No copied faces or subjects. The four tiles in reading order:
+UPPER LEFT. Vermilion Shadow. An agile adult woman of the desert lion clan, near profile turning towards us, sharply alert hazel eyes, deep brown skin. Her distinctive half-mask of carved dark red lacquer across the eyes looks like a stalking lioness with gracefully raised feline ears, gold filigree whiskers on cheekbones; black rope braids blown across a scarlet silk high collar against oxblood night.
+UPPER RIGHT. The Well of Winter. A tranquil mature south Asian woman conjurer, soft expression and bright silvery eyes. Rich dark teal hair in an intricate high plaited bun, delicate circlet of silver kingfisher feathers, large suspended teardrop ice jewel beside her ear, high neck ultramarine silk embroidered with silver rain, soft turquoise light of a glacial spring rising from below, deep navy shadows.
+LOWER LEFT. Ember dancer. A jubilant adult fire dancer with glowing warm brown skin, short tight black curls and asymmetric wide fan headdress of molten gold phoenix feathers hotter at the tips, bold gold ear cuffs, ceremonial layered ruby fabric fully clothed. A ribbon of flame curls around her shoulder, her face raised to the rising light. Carmine background.
+LOWER RIGHT. Undying Vanguard. A mighty adult ram-headed humanoid with great weathered curling horns, resolute black face of a ram with fine glowing cracks like an extinguished coal coming back to life, tattered red and bronze cloak over scorched black lamellar, orange firelight behind, against deep red.
+```
+
+场景
+
+```text
+Use case: stylized-concept. Produce a square card game atlas of FOUR NEW narrative action SCENE paintings in the exact same order as the four hero portraits in reference image 1. Their faces, clothing, jewelry, species and colors must clearly be the same original characters as in the portraits. Repaint with entirely new poses and environments. Do not merely reproduce the portrait poses. EXACT 2 by 2 grid. Edges meet at the exact 50% centerlines. Each is a separate square full-bleed card illustration with rich visible traditional fantasy oil brushwork, powerful visual clarity, classical natural human and animal anatomy, dramatic chiaroscuro and epic cinematic lighting from a physical light source. Vibrant, magical, in motion, emotionally charged. Finely painted, no photobashing or CGI. Each hero dominates their tile, dynamic waist or chest up, clear face near upper center, color-coded environment with atmospheric depth. Close enough to read at playing card size. Absolute prohibition on letters, text, symbols resembling writing, costumes from existing IP, watermarks, signatures, frames, card UI, borders, overlap, gaps or gutters. Original mythic world.
+UPPER LEFT: The woman with the lacquered crimson lioness half-mask vaults low across rooftop tiles towards the viewer, focused, her long black braids and scarlet cloak whipping out, sun rays projected through a line of vermilion arches, wavering shadows and a trail of red silk in her wake.
+UPPER RIGHT: The serene woman with the kingfisher circlet and dark teal bun stands at a frozen spring where her extended hand coaxes an ascending spiral of melting frost and shining blue crystal drops into the sky. Flowing ultramarine sleeves with silver rain embroidery, icy cliffs, luminous wintry backlight.
+LOWER LEFT: The joyful phoenix-feather-crowned adult woman dances in a sunlit carmine palace court, both hands gracefully conducting three clearly distinct flowing ribbons of fire, red fabric and gold, powerful warm rim light.
+LOWER RIGHT: The strong black ram humanoid rises from a field of glowing coals, his eyes smolder like fire and an immense phoenix-shape in the ash billows up behind his broad shoulders and scorched bronze armor. A torn red banner in background.
+```
+
+### 翠冠驭灵者、雾林猎后、森林孕育者、树卫
+
+卡面
+
+```text
+Use case: stylized-concept. Create one production-ready FOUR-ICON card art atlas for the original game Prismfront. Image 1 is a style and grid reference only. Replace every subject. SQUARE canvas, full bleed, exactly 2 by 2 seamless grid of four separate square oil paintings, meeting exactly at 50 percent horizontally and vertically. No gutters, margins, grid lines, frames, letters, words, watermarks or panels overlapping each other. Four cohesive bust portraits filling the frame of each square, face or point of focus at 50% across and 42% down each square. Each must read as a recognizable icon at very small sizes. Different action and silhouette in each. Museum-quality classical fantasy paintings in oils on linen, luminous real naturalism, distinctly painted by hand with confident brushwork, deep colored tenebrist backgrounds, raking light from above left, sparse flecks of impasto at the point of focus. Mythic and noble, historical fabrics and weathered jewelry, sculptural faces and expressive eyes. Absolutely no anime, no 3D render, no modern clothing, no photograph. Wholly original designs for a new world, unrelated to any franchise. No copied faces or subjects. The four tiles in reading order:
+UPPER LEFT. The Pact keeper. A serene old tree spirit in human form with olive brown bark skin, long white beard entwined with moss and a crown of tightly folded fiddlehead ferns; a tiny yellow moth of light alights on his raised forefinger near his knowing smile, shadowy emerald forest ground.
+UPPER RIGHT. Mist huntress. Powerful adult female black panther humanoid with expressive feline face, watchful pale green eyes, heavy gold moon-shaped ear ring, green velvet hood lined with white mist and patterned leather mantle. Low prowling three-quarter view, fog in green mountains behind.
+LOWER LEFT. Keeper of the saplings. A wise ancient white elk stag in profile with a sculptural branching green-oak crown grown from immense antlers, small luminous golden acorns nestled among the leaves, ivory white mane and ornate green collar, warm morning light against forest green.
+LOWER RIGHT. Oak Sentinel. A stout small living tree golem standing guard, its dark knotted figure formed of curved interlocking oak roots and layers of bark like a shell, a face with two small golden eyes glowing from the oak, leafy shoots, sprouting moss on its high shoulders. Silhouette like a standing tree trunk, tender but determined. Leaf green background.
+```
+
+场景
+
+```text
+Use case: stylized-concept. A high resolution SQUARE game atlas of FOUR separate original narrative fantasy oil paintings for the four respective portraits in reference image 1 in the very same square order. Repaint their poses dynamically in a magical world. Keep each identity, facial structure and jewelry true to its reference. EXACT 2 by 2 grid, four independent full-bleed SQUARE paintings meeting at exactly 50% centerlines. No margins, gutters, gridlines, shared elements, text, numbers, watermarks, UI or frames. Painterly realism, classical atmospheric master oils on canvas, luminous impasto accents, sculptural chiaroscuro. Magical, epic yet readable and personal, high contrast. Each distinct heroic face is near the top center of their square, filling each square in a dynamic waist-up composition. No anime or CGI. The original characters:
+UPPER LEFT: The kind old moss-bearded pact keeper sheltering a newborn luminous moth of vivid yellow light as a timid russet fox presses in and nuzzles him in a dark emerald forest. Golden threads entwine them both.
+UPPER RIGHT: The black panther huntress in dark green embroidered mantle and a crescent-shaped earring, leaping out of the pale emerald fog in the treetops, commanding a smaller spotted leopard down at the left corner to charge. Huge wet leaves brush past.
+LOWER LEFT: The powerful ancient stag with white mane and oaken branch antlers lowers his mighty head to breathe warm golden light onto a luminous green sprout pushing through the old roots of the forest; dappled sun rays slant from above.
+LOWER RIGHT: A compact, bulky living oak tree sentinel with overlapping bark scales, leafy shoots, and golden eyes, springing up out of lush moss on massive intertwined oak roots in a defensive stance sheltering a flower underneath.
+```
+
+### 镜界行者、天穹蓄雷者、残影、绯契
+
+卡面
+
+```text
+Use case: stylized-concept. Create one production-ready FOUR-ICON card art atlas for the original game Prismfront. Image 1 is a style and grid reference only. Replace every subject. SQUARE canvas, full bleed, exactly 2 by 2 seamless grid of four separate square oil paintings, meeting exactly at 50 percent horizontally and vertically. No gutters, margins, grid lines, frames, letters, words, watermarks or panels overlapping each other. Four cohesive bust portraits filling the frame of each square, face or point of focus at 50% across and 42% down each square. Each must read as a recognizable icon at very small sizes. Different action and silhouette in each. Museum-quality classical fantasy paintings in oils on linen, luminous real naturalism, distinctly painted by hand with confident brushwork, deep colored tenebrist backgrounds, raking light from above left, sparse flecks of impasto at the point of focus. Mythic and noble, historical fabrics and weathered jewelry, sculptural faces and expressive eyes. Absolutely no anime, no 3D render, no modern clothing, no photograph. Wholly original designs for a new world, unrelated to any franchise. No copied faces or subjects. The four tiles in reading order:
+UPPER LEFT. Walker of mirrors. A lean male sorcerer in his prime with weathered olive skin, long flowing silver hair tied up high with an indigo ribbon, one eye covered by a faceted triangular mirror monocle. Stern gaze, silver and lapis scholar's robes, hints of mirror shards glinting behind him in cobalt darkness.
+UPPER RIGHT. The Tempest keeper. A majestic storm petrel bird-headed humanoid sorcerer with dark blue feathers, white swept-back crest, tiny silver star chain, deep purple clouds, brass orrery high collar, a narrow arc of white lightning runs between two floating pieces of azurite close to its face. Indigo ground.
+LOWER LEFT. Afterimage. A vanishing ethereal silhouette: a translucent, faceted, pale-blue glass doppelganger of the silver-haired mirror sorcerer above, in profile facing the other way, almost a human-shaped sheet of crystal with no visible facial details. Edge glowing light blue against deep navy, dissolving into fragments on one side.
+LOWER RIGHT. Crimson vow, a spell. In the center a highly iconic blood ruby lioness-shaped masquerade half-mask with gold inlay, wrapped in one gracefully looping scarlet silk ribbon, catching a sharp sunbeam against black cherry darkness. No person. Magical and radiant.
+```
+
+场景
+
+```text
+Use case: stylized-concept. A new SQUARE atlas, four separate full bleed fantasy scene illustrations in a precise 2 by 2 square grid, edges meet at the exact 50% vertical and horizontal centerlines. Identical characters as image 1, in the same order and matching colors, but repaint as dynamic narrative action scenes. Keep each face, species and unique jewelry faithful to the reference. EACH hero fills the square, in a dynamic waist-up or chest-up composition, with the face in upper center and main effect in lower half of individual square. Traditional fantasy oils on canvas, visible painterly strokes, glowing light, sculptural clarity. Classically painted with a sense of drama and a powerful focal point, epic, premium game illustration. No text, brands, letters, signatures, borders, UI, margins or gutters anywhere. No anime or CGI.
+UPPER LEFT: The intense silver-haired man with triangular mirror monocle steps through a tilted rippling portal in a vaulted midnight blue observatory, long indigo silks streaming across the foreground, a luminous blue translucent afterimage of himself echoing behind him. Turquoise light.
+UPPER RIGHT: The stormy bird-headed scholar with a blue feathered face and white crest and brass orrery gorget conducting a giant fork of lightning across exactly three glowing blue orbs suspended in the gale. A furious blue-violet thunderstorm against a dark sea.
+LOWER LEFT: Ghostly icy blue translucent faceless specter with rippling ghost hair, dissolving into glass mirror shards in a midnight blue chamber of mirrors.
+LOWER RIGHT: A red ribbon and a red golden lioness mask, floating in a beam of brilliant crimson light above the dark tiled roofs of an ancient fortress.
+```

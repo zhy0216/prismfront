@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 242 && bundle["enchantments"]!.AsObject().Count == 19,
+        Check(bundle["cards"]!.AsObject().Count == 244 && bundle["enchantments"]!.AsObject().Count == 21,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -71,7 +71,7 @@ public static class CardToolsTests
         Reject("active", (b, _, _) => Skills(b, "SUN")["active"] = new JsonArray());
         Reject("passive", (b, _, _) => Skills(b, "SUN")["passive"] = new JsonArray());
         Reject("不支持字段", (b, _, _) => Skills(b, "SUN")["third"] = new JsonObject());
-        Reject("不能同名", (b, _, _) => Skills(b, "SUN")["active"]!["name"] = "余烬");
+        Reject("不能同名", (b, _, _) => Skills(b, "SUN")["active"]!["name"] = "连焰");
         Reject("技能费用", (b, _, _) => Skills(b, "FROST")["active"]!["cost"] = 0);
         Reject("冷却", (b, _, _) => Skills(b, "FROST")["active"]!["cooldown"] = 0);
         Reject("cooldown", (b, _, _) => Skills(b, "SUN")["active"]!.AsObject().Remove("cooldown"));
@@ -86,9 +86,25 @@ public static class CardToolsTests
         Reject("递归触发", (b, _, _) =>
             Skills(b, "BLUE")["passive"]!["triggers"]![0]!["do"]![0]!["op"] = "act.shift");
         Reject("事件引用", (b, _, _) =>
-            Skills(b, "BLUE")["passive"]!["triggers"]![0]!["do"]![0]!["target"]!["field"] = "source");
+            Skills(b, "FROST")["passive"]!["triggers"]![0]!["filter"]!["target"] =
+                new JsonObject { ["op"] = "sel.event", ["field"] = "source" });
         Reject("二次选目标", (b, _, _) =>
             Skills(b, "BLUE")["active"]!["play"]![0] = b["cards"]!["PF1_B01"]!["script"]!["play"]![0]!.DeepClone());
+        Reject("选择空格", (b, _, _) =>
+            Skills(b, "BLUE")["active"]!["target"] = Skills(b, "SUN")["active"]!["target"]!.DeepClone());
+        Reject("英雄魔咒", (b, _, _) =>
+            Skills(b, "RIDER")["passive"]!["triggers"]![0]!["do"]![0]!["ench"] = "PF1_R16_ENCH");
+        Reject("触发次数", (b, _, _) =>
+            Skills(b, "SUN")["passive"]!["triggers"]![0]!.AsObject().Remove("limit"));
+        Reject("每轮上限", (b, _, _) =>
+            Skills(b, "FROST")["passive"]!["triggers"]![0]!["limit"] = 2);
+        Reject("蓄能", (b, _, _) =>
+            Skills(b, "STAG")["passive"]!["triggers"]![0]!["do"]![0] =
+                Skills(b, "TEMPEST")["passive"]!["triggers"]![0]!["do"]![1]!.DeepClone());
+        Reject("传导", (b, _, _) =>
+            Skills(b, "TEMPEST")["active"]!["play"]!.AsArray().Insert(0,
+                Skills(b, "SUN")["active"]!["play"]![0]!.DeepClone()));
+        Reject("衍生小兵", (b, _, _) => Skills(b, "STAG")["active"]!["play"]![0]!["card"] = "PF1_R01");
         Reject("10 位英雄", (b, _, d) =>
         {
             var cards = b["cards"]!.AsObject();
@@ -147,6 +163,9 @@ public static class CardToolsTests
             garden["descriptions"]!["PF1_BUD"] != null && garden["enchantments"]!["PF1_G08_ENCH"] != null,
             "a hero expands into its seven exclusive cards and their dependencies");
 
+        var renewed = CardTools.Select(bundle, descriptions, ["PF1_HERO_BLUE", "PF1_HERO_STAG", "PF1_HERO_RIDER"]);
+        Check(renewed["descriptions"]!["PF1_ECHO"] != null && renewed["cards"]!["PF1_TREE"] != null &&
+            renewed["enchantments"]!["PF1_KINDLE_ENCH"] != null, "include afterimages, transformations and redeployment grants");
         var next = bundle.DeepClone().AsObject();
         next["createdAt"] = "changed metadata";
         Check(CardTools.Diff(bundle, next) == "卡牌与魔咒无变更", "ignore metadata");

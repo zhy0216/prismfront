@@ -87,8 +87,8 @@ public static partial class EffectsTests
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
         Pass(game);
         Use(game, 66);
-        Check(game.Entities[66].Slot == 5 && game.Entities[66].Damage == 4 && game.Entities[63].ArmorLeft == 2,
-            "the mentor's stun gives the queen armor and sets up her damaging cast");
+        Check(game.Entities[66].Slot == 5 && game.Entities[66].Damage == 4 && game.Players[0].Crystals == 3 &&
+            game.Entities[63].PassiveCooldown == 1, "the shove sets up a damaging cast and triggers one mana refund");
     }
 
     private static void PartialCooldown()

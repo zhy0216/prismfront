@@ -53,8 +53,8 @@ public static partial class EffectsTests
         var rider = game.Entities[63];
         var egret = Place(game, "G44", 0, 2);
         Use(game, egret.Id);
-        Check(game.Priority == 0 && rider.Slot == 2 && rider.Attack == 6 && egret.Slot == 4 &&
-            egret.Attack == 3 && egret.Armor == 1, "one swap triggers growth on each participant's actual type");
+        Check(game.Priority == 1 && rider.Slot == 2 && rider.Attack == 4 && egret.Slot == 4 &&
+            egret.Attack == 3 && egret.Armor == 1, "a swap into an empty lane still triggers both minion movement bonuses");
         game.Effects.Expire("end_of_round");
         Check(rider.Attack == 4 && egret.Attack == 3 && egret.MaxHealth == 5, "only the minion growth lasts");
         Place(game, "G01", 0, 3);
@@ -93,12 +93,13 @@ public static partial class EffectsTests
         var game = SkillField("STAG", "TEMPEST");
         Play(game, "G61");
         var buds = game.Slots[0].Take(2).Select(id => game.Entities[id!.Value]).ToArray();
-        Check(buds.All(b => b.CardId == "PF1_BUD" && b.Attack == 2) && game.Entities[67].Damage == 1,
-            "the two saplings get the stag aura and one resolved spell calls one bolt");
+        Check(buds.All(b => b.CardId == "PF1_BUD" && b.Attack == 1) && game.Entities[67].Damage == 1 &&
+            game.Entities[64].Charges == 1, "one spell summons two saplings and stores one charge");
         Pass(game);
-        Use(game);
-        Check(game.Slots[0].Take(3).All(id => game.Entities[id!.Value].MaxHealth == 3),
-            "branching strengthens the new seed and the earlier pair");
+        Use(game, buds[0].Id);
+        var tree = game.Entities[game.Slots[0][0]!.Value];
+        Check(tree.CardId == "PF1_TREE" && tree.HasTaunt && tree.Attack == 3 && tree.MaxHealth == 5 &&
+            buds[0].Slot == null && buds[1].Slot == 1, "rooting replaces only the chosen sapling");
 
         game = SkillField("KITE");
         var middle = Place(game, "G02", 1, 5);
@@ -122,12 +123,12 @@ public static partial class EffectsTests
         Check(scout.Attack == 3, "the leopard keeps its entry growth when blocked");
         int before = game.Zones["p0:hand"].Count;
         Cast(game, "B66", blocker.Id);
-        Check(blocker.Zone == "p1:hand" && scout.Attack == 4 && game.Zones["p0:hand"].Count == before + 1,
+        Check(blocker.Zone == "p1:hand" && scout.Attack == 3 && scout.HasQuickstrike && game.Zones["p0:hand"].Count == before + 1,
             "returning the wounded blocker draws and immediately restores the open-lane aura");
         Cast(game, "B68", 67);
         game.Effects.TriggerEvent("combat_began");
-        Check(game.Entities[67].RespawnAt == 2 && game.Entities[64].Attack == 3 &&
-            game.Zones["p0:hand"].Count == before + 2, "freeing the whale triggers both sunlight and whale song");
+        Check(game.Entities[67].RespawnAt == 2 && game.Entities[64].Attack == 2 && !game.Entities[64].HasQuickstrike &&
+            game.Zones["p0:hand"].Count == before + 2, "freeing the whale triggers whale song but heroes do not gain quickstrike");
     }
 
     private static void LateGameSpells()

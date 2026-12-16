@@ -4,9 +4,13 @@ namespace Prismfront;
 
 public sealed partial class EffectExecutor
 {
-    private sealed record Reaction(EffectContext Context, EffectAction[] Actions);
+    private sealed record Reaction(EffectContext Context, Trigger Trigger);
 
-    private IEnumerable<Reaction> Triggers(string name, Strike? hit = null, int? target = null)
+    private static bool Ready(Entity source, Trigger trigger) =>
+        !source.IsSilenced && source.PassiveCooldown == 0 &&
+        (trigger.Limit == 0 || source.PassiveUses < trigger.Limit);
+
+    private IEnumerable<Reaction> Triggers(string name, Strike? hit = null, int? target = null, int? fromSlot = null)
     {
         int active = game.Phase == "actions" ? game.Priority : game.Initiative;
         foreach (int side in new[] { active, 1 - active })
@@ -18,19 +22,21 @@ public sealed partial class EffectExecutor
                 if (unit.IsSilenced || unit.Definition == null) continue;
                 foreach (var trigger in unit.Definition.Triggers)
                 {
-                    if (trigger.On != name) continue;
-                    var context = new EffectContext(id, Hit: hit, EventTarget: target,
+                    if (trigger.On != name || !Ready(unit, trigger)) continue;
+                    if (fromSlot is int old && trigger.Actions is [EffectAction.Summon { Placement: "vacated" }]
+                        && game.Slots[unit.Owner][old] != null) continue;
+                    var context = new EffectContext(id, Hit: hit, EventTarget: target, FromSlot: fromSlot,
                         HitSlot: hit == null ? null : game.Entities[hit.Target].Slot);
                     if (ConditionEvaluator.Matches(game, context, trigger.Filter))
-                        yield return new Reaction(context, trigger.Actions);
+                        yield return new Reaction(context, trigger);
                 }
             }
         }
     }
 
-    public void TriggerEvent(string name, int? target = null)
+    public void TriggerEvent(string name, int? target = null, int? fromSlot = null)
     {
-        foreach (var reaction in Triggers(name, target: target).ToArray())
+        foreach (var reaction in Triggers(name, target: target, fromSlot: fromSlot).ToArray())
         {
             // A faster combat-start effect can remove a later trigger's source.
             if (game.Entities[reaction.Context.Source].Slot == null) continue;
@@ -43,12 +49,40 @@ public sealed partial class EffectExecutor
     {
         var source = game.Entities[reaction.Context.Source];
         int start = game.EventLog.Count;
-        Run(reaction.Context, reaction.Actions);
+        var trigger = reaction.Trigger;
+        if (trigger.Cooldown > 0) source.PassiveCooldown = trigger.Cooldown;
+        if (trigger.Limit > 0) source.PassiveUses++;
+        Run(reaction.Context, trigger.Actions);
         // Do not announce a passive when there was nothing to heal, buff or draw.
         if (source.IsHero && game.EventLog.Count > start)
             game.EventLog.Insert(start, new JsonObject
             {
                 ["name"] = "skill_triggered", ["source"] = source.Id, ["cardId"] = source.CardId
             });
+    }
+
+    // Death waves already own the removal loop. Queue the grant here without
+    // starting another death resolution, then apply it once after the reset.
+    internal void OnHeroDeath(Entity hero)
+    {
+        hero.Charges = 0;
+        foreach (var trigger in hero.Definition!.Triggers)
+        {
+            if (trigger.On != "self_died" || !Ready(hero, trigger) ||
+                trigger.Actions is not [EffectAction.RapidDeploy rapid]) continue;
+            hero.PassiveCooldown = trigger.Cooldown;
+            hero.DeploymentBuff = rapid.Enchantment;
+            game.EventLog.Add(new JsonObject
+            {
+                ["name"] = "skill_triggered", ["source"] = hero.Id, ["cardId"] = hero.CardId
+            });
+        }
+    }
+
+    internal void OnDeployment(Entity hero)
+    {
+        if (hero.DeploymentBuff is not string buff) return;
+        hero.DeploymentBuff = null;
+        Attach(hero.Id, hero, GameMatch.EnchantmentDefinitions[buff]);
     }
 }

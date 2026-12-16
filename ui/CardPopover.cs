@@ -153,7 +153,7 @@ public partial class Front
             var profile = _library.Heroes[card.Id];
             if (profile.Passive is { } passive)
             {
-                Line($"被动 · {passive.Name}", Cyan, 16);
+                Line(PassiveStatus(passive.Name, unit), Cyan, 16);
                 Line(passive.Text, Bright);
             }
             if (profile.Active is { } active)
@@ -187,6 +187,7 @@ public partial class Front
         if ((bool?)flags?["divine_shield"] == true) Line("圣盾可抵挡一次伤害。", Steel, 16);
         if ((bool?)flags?["taunt"] == true) Line("嘲讽只触发一次，后来换入的敌军不受影响。", Steel, 16);
         if ((bool?)flags?["feeble"] == true) Line("虚弱使基地承受攻击溢伤。", Coral, 16);
+        if ((bool?)flags?["quickstrike"] == true) Line("快攻可抢在普通攻击前出手。", Gold, 16);
 
         var box = PopoverBox(hit, 68 + 29 * lines.Count);
         float x = box.Position.X, y = box.Position.Y + 25, width = box.Size.X;

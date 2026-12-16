@@ -13,6 +13,8 @@ internal static class TargetSelector
             Selector.Controller => [game.Players[game.Entities[context.Source].Owner].BaseId],
             Selector.Target => Single(context.Target),
             Selector.Chosen => Single(context.Chosen),
+            Selector.CombatTarget => game.Entities[context.Source] is { Slot: not null } source
+                ? [game.CombatTarget(source)] : [],
             Selector.Event e => Single(EventId(context, e.Field)),
             Selector.Zones zones => InZones(game, game.Entities[context.Source].Owner, zones),
             Selector.Minus minus => Resolve(minus.From).Except(Resolve(minus.Exclude)).ToArray(),

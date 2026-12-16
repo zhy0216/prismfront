@@ -111,6 +111,12 @@ public partial class Front
                     break;
                 case "crystal_gained" when e["source"] != null:
                     var source = Face((int)e["source"]!);
+                    if (source.Hero && _library.Heroes[source.Id].Passive is { } passive &&
+                        batch.Any(v => (string?)v?["name"] == "skill_triggered" && (int?)v["source"] == (int?)e["source"]))
+                    {
+                        Add(source, $"{source.Name} · {passive.Name}", $"回复{e["amount"]}魔力");
+                        break;
+                    }
                     int refill = _history.FindLastIndex(item => item.Card == source);
                     if (refill >= 0)
                         _history[refill] = _history[refill] with { Title = $"{_history[refill].Title} · 回{e["amount"]}魔力" };
@@ -126,7 +132,21 @@ public partial class Front
                     var profile = _library.Heroes[(string)e["cardId"]!];
                     string effect = e["chosen"] is JsonValue chosen && chosen.TryGetValue<int>(out int target)
                         ? HistoryTarget(target) : profile.Active?.Text ?? "";
+                    if (e["chosen"] is JsonObject pick)
+                    {
+                        if (pick["slot"] is { } lane) effect = $"移至第 {(int)lane + 1} 格";
+                        else if (pick["target"] is { } first)
+                        {
+                            string next = pick["second"] is { } otherTarget ? HistoryTarget((int)otherTarget) :
+                                (int)pick["direction"]! < 0 ? "向左传导" : "向右传导";
+                            effect = $"{HistoryTarget((int)first)}  →  {next}";
+                        }
+                    }
                     Add(profile.Hero, $"{profile.Hero.Name} · {profile.Active?.Name ?? "主动技能"}", effect);
+                    break;
+                case "unit_recruited":
+                    var recruit = Face((int)e["target"]!);
+                    Add(recruit, $"收编{recruit.Name}", $"牺牲{HistoryTarget((int)e["sacrifice"]!)}");
                     break;
                 case "player_passed":
                     bool combat = batch.Any(v => (string?)v?["name"] == "combat_began");

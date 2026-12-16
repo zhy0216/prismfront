@@ -9,7 +9,7 @@ public readonly record struct UnitStats(int Attack, int Health, int Armor, int D
         stats.Armor + bonus.Armor, stats.Direction);
 }
 
-public enum UnitFlag { Stunned, Silenced, DivineShield, Taunt, Feeble }
+public enum UnitFlag { Stunned, Silenced, DivineShield, Taunt, Feeble, Quickstrike, HeroCrit, Fleeting }
 
 // These names belong to both the PF1 card format and the public match protocol.
 internal static class UnitFlags
@@ -21,6 +21,9 @@ internal static class UnitFlags
         "divine_shield" => UnitFlag.DivineShield,
         "taunt" => UnitFlag.Taunt,
         "feeble" => UnitFlag.Feeble,
+        "quickstrike" => UnitFlag.Quickstrike,
+        "hero_crit" => UnitFlag.HeroCrit,
+        "fleeting" => UnitFlag.Fleeting,
         _ => throw new InvalidDataException($"Unknown PF1 flag {name}")
     };
 
@@ -31,6 +34,9 @@ internal static class UnitFlags
         UnitFlag.DivineShield => "divine_shield",
         UnitFlag.Taunt => "taunt",
         UnitFlag.Feeble => "feeble",
+        UnitFlag.Quickstrike => "quickstrike",
+        UnitFlag.HeroCrit => "hero_crit",
+        UnitFlag.Fleeting => "fleeting",
         _ => throw new ArgumentOutOfRangeException(nameof(flag))
     };
 }

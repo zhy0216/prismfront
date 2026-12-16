@@ -133,6 +133,7 @@ internal sealed class CardLibrary
         ["orrery"] = ["B26", "B27", "B28", "B29"],
         ["undertow"] = ["B30", "B31", "B32", "B33"],
         ["glacier"] = ["B34", "B35"],
+        ["echoes"] = ["ECHO", "TREE"],
         ["rising"] = [
             "HERO_TIGER", "HERO_RIDER", "HERO_BULL", "HERO_KITE", "HERO_LIONESS",
             "HERO_HERBALIST", "HERO_HERON", "HERO_SHELL", "HERO_STAG", "HERO_PANTHER",
@@ -205,7 +206,8 @@ internal sealed class CardLibrary
             var pool = GameMatch.ExclusiveCards(hero.Id).Select(Get).ToArray();
             var tokens = pool.Append(hero).SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
                     .GetProperty("script").Deserialize<JsonObject>()))
-                .Where(n => (string?)n["op"] == "act.summon").Select(n => Get((string)n["card"]!)).Distinct().ToArray();
+                .Where(n => (string?)n["op"] is "act.summon" or "act.transform")
+                .Select(n => Get((string)n["card"]!)).Distinct().ToArray();
             Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!, pool, tokens,
                 HeroSkill.Read(script, "passive"), HeroSkill.Read(script, "active")));
         }

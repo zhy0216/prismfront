@@ -50,7 +50,7 @@ public partial class Front
         {
             if (profile.Passive is { } passive)
             {
-                Hud($"被动 · {passive.Name}", 800, y + 49, 18, Cyan);
+                Hud(PassiveStatus(passive.Name, unit), 800, y + 49, 18, Cyan);
                 RulesText(passive.Text, 800, y + 80, 18, Bright, 465);
                 y += 79;
             }

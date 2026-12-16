@@ -11,6 +11,7 @@ internal abstract record Selector
     internal sealed record Controller : Selector;
     internal sealed record Target : Selector;
     internal sealed record Chosen : Selector;
+    internal sealed record CombatTarget : Selector;
     internal sealed record Event(EventField Field) : Selector;
     internal sealed record Zones(TargetSide Side, string[] Names) : Selector;
     internal sealed record Minus(Selector From, Selector Exclude) : Selector;
@@ -45,6 +46,7 @@ internal static partial class CardCompiler
             "sel.controller" => new Selector.Controller(),
             "sel.target" => new Selector.Target(),
             "sel.chosen" => new Selector.Chosen(),
+            "sel.combat_target" => new Selector.CombatTarget(),
             "sel.event" => new Selector.Event(ReadEventField(Text(node, "field"))),
             "sel.zone" => ReadZones(node),
             "sel.minus" => new Selector.Minus(From(), ReadSelector(node.GetProperty("exclude"))),

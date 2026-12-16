@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
@@ -57,12 +58,117 @@ public partial class Front
         Go(Page.Home);
     }
 
+    private IEnumerable<int> ExerciseNewSkills()
+    {
+        yield return 0;
+        foreach (int step in OpenAiLineup()) yield return step;
+        Click(410, 647);
+        yield return 0;
+        Click(1119, 178);
+        while (Age < .6f) yield return 0;
+        yield return 0;
+        Check(Presets[_lineup!.Player] == "shadowfire" &&
+            DeckPortraits(_decks[_lineup.Player]).Select(c => c.Id).SequenceEqual(
+                ["PF1_HERO_FROST", "PF1_HERO_SUN", "PF1_HERO_LIONESS"]), "select shadowfire from the preset list");
+        Capture("shadowfire-lineup");
+        Click(389, 788);
+        yield return 0;
+        Check(Watching && _recording?.Opening == ("shadowfire", 212), "play the selected deck's lesson");
+        Go(Page.Home);
+        yield return 0;
+
+        void Hover(Vector2 point) => _GuiInput(new InputEventMouseMotion { Position = point });
+        foreach (string code in new[] { "BLUE", "PANTHER", "TEMPEST", "GREEN", "LIONESS" })
+        {
+            Start("hotseat");
+            int caster = 0, minion = 0, enemy = 0;
+            _session.ArrangeUiTest(game =>
+            {
+                for (int seat = 0; seat < 2; seat++)
+                    Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "skill fixture");
+                int Place(int side, string card, int at)
+                {
+                    var unit = game.Create(side, "PF1_" + card, "hand");
+                    Check(game.Move(unit.Id, "board", at), "place skill fixture");
+                    return unit.Id;
+                }
+                caster = Place(0, "HERO_" + code, 4);
+                minion = Place(0, "G02", 3);
+                enemy = Place(1, code == "LIONESS" ? "HERO_STAR" : code == "GREEN" ? "G02" : "G03", code == "GREEN" ? 3 : 6);
+                if (code == "TEMPEST")
+                {
+                    game.Entities[caster].Charges = 2;
+                    Place(1, "G02", 7);
+                }
+                game.Effects.RefreshStats();
+            });
+            Hover(Vector2.Zero);
+            while (Age < .5f) yield return 0;
+            var before = View.DeepClone();
+            void Open() => ClickBox(_hits.Single(h => h.Skill && h.Unit == caster).Box);
+            Open();
+            yield return 0;
+            Check(MyPrompt && !CanPass && !Target(1) && !Target(2), "aim skills locally without targeting bases");
+            if (code is "PANTHER" or "TEMPEST")
+            {
+                var first = code == "PANTHER" ? Lane(true, 3) : Lane(false, 6);
+                ClickBox(first);
+                yield return 0;
+                Check(_skillPrompt?["firstTarget"] != null && JsonNode.DeepEquals(before, View) &&
+                    (code == "PANTHER" ? Target(enemy) : SelectingDirection), "first click only refines the legal choices");
+                Back();
+                yield return 0;
+                Check(!MyPrompt && CanPass && JsonNode.DeepEquals(before, View), "cancel a compound skill for free");
+                Open();
+                yield return 0;
+                ClickBox(first);
+                yield return 0;
+            }
+            var finish = code switch
+            {
+                "BLUE" => Lane(true, 6),
+                "GREEN" => Lane(true, 3),
+                "TEMPEST" => BranchChoices().Single(b => b.Key == "right").Box,
+                _ => Lane(false, 6)
+            };
+            Hover(finish.GetCenter());
+            yield return 0;
+            Check(ShowPrediction && _completePrediction && JsonNode.DeepEquals(View, before), $"{code} complete hover preview");
+            if (code == "TEMPEST") Check(_forecast!.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2,
+                "rightward branch previews exactly two targets");
+            else
+            {
+                int moved = code switch { "GREEN" => enemy, "PANTHER" => minion, _ => caster };
+                Check(ForecastSlot(moved) == Lane(true, code == "GREEN" ? 3 : 6), $"{code} final lane in forecast");
+            }
+            Capture("skill-" + code.ToLowerInvariant());
+            ClickBox(finish);
+            yield return 0;
+            Check(_handover && (int)View["seq"]! == (int)before["seq"]! + 1 && View["pendingInput"] == null &&
+                (bool)Entity(caster)["skillUsed"]!, $"{code} sends one complete skill");
+            Check(code switch
+            {
+                "GREEN" => (int)Entity(enemy)["owner"]! == 0 && Entity(minion)["slot"] == null,
+                "PANTHER" => (int)Entity(minion)["slot"]! == 6 && (int)Entity(enemy)["damage"]! == 3,
+                "TEMPEST" => Entity(caster)["charges"] == null && (int)Entity(enemy)["damage"]! == 2,
+                "BLUE" => Face((int)View["slots"]![0]![4]!).Id == "PF1_ECHO" && (int)Entity(enemy)["damage"]! == 2,
+                _ => (bool)Entity(caster)["flags"]!["quickstrike"]!
+            }, $"{code} effect on both clients");
+            Click(800, 575);
+            Advance(.32f);
+            yield return 0;
+            Capture("skill-" + code.ToLowerInvariant() + "-cast");
+            Go(Page.Home);
+            yield return 0;
+        }
+    }
+
     private IEnumerable<int> ExerciseHeroSkills()
     {
         Vector2 ButtonFor(string name) => _hits.Single(h => h.Skill && h.Card!.Name == name).Box.GetCenter();
         yield return 0;
         foreach (int step in DeployHotseatCorners()) yield return step;
-        var frost = ButtonFor("霜潮女王");
+        var frost = ButtonFor("霜泉灵女");
         var enemy = Lane(false, 0).GetCenter();
         int before = (int)View["seq"]!;
         _GuiInput(new InputEventMouseButton { Position = frost, ButtonIndex = MouseButton.Right, Pressed = true });
@@ -80,15 +186,15 @@ public partial class Front
             "hero inspection shows only the hero and spends no action");
         Back();
         yield return 0;
-        var scorch = ButtonFor("焚日祭司");
+        var scorch = ButtonFor("赤焰舞者");
         Click(scorch.X, scorch.Y);
         yield return 0;
-        _GuiInput(new InputEventMouseMotion { Position = Nexus(false).GetCenter() });
+        _GuiInput(new InputEventMouseMotion { Position = enemy });
         yield return 0;
-        Check(Target(2) && !Target(1) && _forecast!.BaseDamage[1] == 2, "preview scorch on the enemy base");
+        Check(!Target(2) && !Target(1) && Target(66) && _forecast!.Fallen.Contains(66), "preview the piercing ray on a unit");
         _Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
         yield return 0;
-        Check(!MyPrompt && CanPass && (int)View["seq"]! == before, "escape cancels base targeting");
+        Check(!MyPrompt && CanPass && (int)View["seq"]! == before, "escape cancels unit targeting");
         BeginDrag(frost, Lane(true, 7).GetCenter());
         yield return 0;
         Check(Moving && _previewSlot == 7 && !MyPrompt, "dragging from the skill button still previews a shift");
@@ -117,20 +223,20 @@ public partial class Front
         Click(enemy.X, enemy.Y);
         yield return 0;
         Check(_handover && Seat == 1 && (int)View["seq"]! == before + 1 && (bool)Entity(64)["skillUsed"]! &&
-            (int)Entity(64)["armorLeft"]! == 2 && (int)View["players"]![0]!["crystals"]! == 3,
-            "one skill action spends once, applies ice armor and hands over");
+            Entity(64)["passiveCooldown"] == null && (int)View["players"]![0]!["crystals"]! == 3,
+            "the active skill spends once and hands over without triggering a refund");
         Click(800, 575);
         Advance(.27f);
         yield return 0;
-        Check(_cues.Any(c => c.Kind == "skill_used") && _cues.Any(c => c.Kind == "skill_triggered"),
-            "active and triggered skills have cues");
+        Check(_cues.Any(c => c.Kind == "skill_used") && _cues.Any(c => c.Kind == "stunned") &&
+            !_cues.Any(c => c.Kind == "skill_triggered"), "only the spell trigger can restore crystals");
         Capture("skill-cast");
         Advance(.19f);
         yield return 0;
         Capture("skill-trigger");
         Advance(2);
         yield return 0;
-        var sun = ButtonFor("焚日祭司");
+        var sun = ButtonFor("赤焰舞者");
         Click(sun.X, sun.Y);
         yield return 0;
         Check(!MyPrompt && (int)View["seq"]! == before + 1 && _notice.Contains("晕眩"), "stunned skill disabled");

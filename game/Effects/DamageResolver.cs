@@ -8,22 +8,47 @@ public sealed partial class EffectExecutor
 {
     private void Attack(Entity attacker, Entity defender, bool duel)
     {
-        // Take both values before any damage. A lethal opening hit cannot cancel the reply.
-        List<Strike> attacks = [new(attacker.Id, defender.Id, attacker.Attack)];
-        if (duel && defender.CanStrike) attacks.Add(new(defender.Id, attacker.Id, defender.Attack));
+        if (attacker.Slot == null || !attacker.CanStrike || defender.Slot == null && !defender.IsBase) return;
+        List<Strike> attacks = [new(attacker.Id, defender.Id, attacker.StrikePower(defender))];
+        if (duel && defender.CanStrike) attacks.Add(new(defender.Id, attacker.Id, defender.StrikePower(attacker)));
         ResolveStrikes(attacks);
     }
 
-    public void ResolveStrikes(List<Strike> plan)
+    public List<Strike> ResolveStrikes(List<Strike> plan)
     {
+        // Freeze speed at lock-in, just like arrows and damage. Two quickstrikers
+        // still trade. A survivor never redirects an attack to a newly empty lane.
+        bool Fast(Strike hit) => game.Entities[hit.Attacker].HasQuickstrike &&
+            !game.Entities[hit.Target].HasQuickstrike && !game.Entities[hit.Target].IsBase;
+        if (!plan.Exists(Fast))
+        {
+            ResolveWave(plan);
+            return plan;
+        }
+        var first = plan.FindAll(Fast);
+        var normal = plan.FindAll(hit => !Fast(hit));
+        ResolveWave(first, quick: true);
+        if (game.Winner != null) return first;
+        normal.RemoveAll(hit => game.Entities[hit.Attacker].Slot == null ||
+            game.Entities[hit.Target] is { IsBase: false, Slot: null });
+        ResolveWave(normal);
+        first.AddRange(normal);
+        return first;
+    }
+
+    private void ResolveWave(List<Strike> plan, bool quick = false)
+    {
+        if (plan.Count == 0) return;
         var reactions = new List<Reaction>();
         foreach (var strike in plan)
         {
-            game.EventLog.Add(new JsonObject
+            var entry = new JsonObject
             {
                 ["name"] = "struck", ["source"] = strike.Attacker,
                 ["target"] = strike.Target, ["amount"] = strike.Amount
-            });
+            };
+            if (quick) entry["quickstrike"] = true;
+            game.EventLog.Add(entry);
             // Each strike sees earlier shield breaks, but no unit leaves mid-wave.
             reactions.AddRange(Triggers("struck", strike));
             ApplyHit(strike, isStrike: true);
