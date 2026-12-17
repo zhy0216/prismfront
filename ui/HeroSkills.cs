@@ -5,6 +5,38 @@ namespace Prismfront;
 
 public partial class Front
 {
+    private bool PreviewingSkill => _recording?.IsSkillPreview == true;
+
+    private void PreviewSkill(HeroProfile profile, int seat = 0)
+    {
+        if (profile.Active is not { } skill) return;
+        var title = $"{profile.Hero.Name}   ·   {skill.Name}    {skill.Text}";
+        var clip = Recording.PreviewSkill(profile.Hero.Id, title, seat);
+        SelectHero(profile);
+        Watch(clip, seat);
+        _nextFrame = _clock + .7f;
+    }
+
+    // Follow the same faction and portrait order as the gallery.
+    private HeroProfile[] PreviewHeroes() => _library.Heroes.Values.Where(h => h.Active != null)
+        .OrderBy(h => Array.IndexOf(Factions, h.Hero.Faction)).ToArray();
+
+    private void CyclePreview(int step)
+    {
+        var heroes = PreviewHeroes();
+        int index = (Array.IndexOf(heroes, _profile) + heroes.Length + step) % heroes.Length;
+        PreviewSkill(heroes[index], Seat);
+    }
+
+    private void SkillPreviewControls()
+    {
+        CommandButton(TowerButton, "返回图鉴", Back);
+        CommandButton(PassButton, LastReplayFrame ? "重新播放" : "播放技能", PrimaryAction, true, !Busy, 24);
+        DeckArrow(1328, 841, -1, () => CyclePreview(-1));
+        DeckArrow(1524, 841, 1, () => CyclePreview(1));
+        Hud(_profile.Hero.Name, 1426, 841, 19, _profile.Hero.Tint, 136);
+    }
+
     private JsonNode? SkillOption(int hero) =>
         Legal["useSkill"]?.AsArray().FirstOrDefault(row => (int)row!["hero"]! == hero);
 
@@ -46,9 +78,18 @@ public partial class Front
         var center = box.GetCenter();
         bool hover = box.HasPoint(_pointer) && !_drag && !BattleModal;
         bool lit = selected || !Watching && hover && ready;
-        if (lit) Glow(center, 194, 69, Alpha(Ally, .3f));
+        var hue = MagicColor(ThemeOf(hero));
+        if (lit) Glow(center, 202, 77, Alpha(hue, .57f));
         Plate(box, !ready ? new("132128") : lit ? new("1c474b") : new("143639"),
             !ready ? new("38505a") : lit ? new("9affe9") : new("318f84"));
+        if (lit)
+        {
+            // Keep the cost and skill name clear as the highlight travels.
+            float phase = _clock * .85f % 1;
+            var edge = new Vector2(box.End.X, box.Position.Y);
+            Ribbon(box.Position, edge, Vector2.Zero, Math.Max(phase - .57f, 0), phase, hue, 7, Envelope(phase));
+            Flare(box.Position.Lerp(edge, phase), hue, 19, Envelope(phase));
+        }
         Color text = ready ? lit ? Bright : new("92fff1") : new("7897a6");
         Hud(skill.Name, center.X - 20, center.Y, 17, text, 71);
         if (remaining > 0) Hud($"冷却{remaining}", center.X + 31, center.Y, 15, Gold);

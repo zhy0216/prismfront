@@ -97,7 +97,7 @@ public partial class Front
         _seed = 7001;
         _session.SaveResults = false;
         _session.BotDelayMs = 200;
-        _steps = ExerciseUi().GetEnumerator();
+        _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
     }
 
@@ -1155,6 +1155,7 @@ public partial class Front
             }
         }
         Check(viewed.SetEquals(_library.All.Keys), "every hero, card and token reachable");
+        foreach (int step in ExerciseSkillPreview()) yield return step;
         Back();
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;
@@ -1299,6 +1300,7 @@ public partial class Front
         foreach (int step in ExerciseColorDecks()) yield return step;
         foreach (int step in ExerciseAlliance()) yield return step;
         foreach (int step in ExerciseNewSkills()) yield return step;
+        foreach (int step in ExerciseCasts()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
         LoadReplays();
         foreach (var replay in _replays[0])

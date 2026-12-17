@@ -7,9 +7,11 @@ public partial class Front
     private static readonly Rect2 PreviewButton = new(1258, 36, 176, 46), LogButton = new(1446, 36, 46, 46),
         MenuButton = new(1504, 36, 46, 46), TowerButton = new(1302, 668, 248, 52), PassButton = new(1302, 735, 248, 70);
 
+    private float MiddleLine => DeploymentStage ? Lane(true, 0).Position.Y - 23 : AxisY;
+
     private void Axis()
     {
-        float y = DeploymentStage ? Lane(true, 0).Position.Y - 23 : AxisY;
+        float y = MiddleLine;
         foreach (int sign in new[] { -1, 1 })
         {
             float start = sign < 0 ? 81 : 800;
@@ -38,6 +40,7 @@ public partial class Front
 
     private void BattleHeader()
     {
+        if (Busy) Glow(new(800, 99), 1130, 131, Alpha(Ink, .8f));
         int round = (int)(ResolvingCombat ? _previous?.View["round"] ?? View["round"]! : View["round"]!);
         foreach (int sign in new[] { -1, 1 })
         {
@@ -128,7 +131,8 @@ public partial class Front
         if (enabled) _hits.Add(new(box, click));
         if (hover && !_drag)
         {
-            string hint = glyph == Glyph.Eye ? "战斗预判  P" : glyph == Glyph.Log ? "行动记录" : Watching ? "退出回放" : "对局菜单  Esc";
+            string hint = glyph == Glyph.Eye ? "战斗预判  P" : glyph == Glyph.Log ? "行动记录" :
+                PreviewingSkill ? "返回图鉴" : Watching ? "退出回放" : "对局菜单  Esc";
             Hud(hint, Math.Min(1520, p.X), 100, 15, Muted);
         }
     }
@@ -162,10 +166,10 @@ public partial class Front
             Hud($"−{loss}", 296, y - 7, 17, new("ff9480"), 33, true);
         }
         else Hud($"/ {maxHp}", 295, y - 7, 16, new("afc5d3"));
-        HealthBar(y + 12, hue, hp, maxHp, loss);
+        HealthBar(id, y + 12, hue, hp, maxHp, loss);
         if (selectable) Highlight(nexus, nexus.HasPoint(_pointer));
         if (selectable || AimingSpell) _hits.Add(new(nexus, () => Respond(id)));
-        CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!, mine ? 765 : y);
+        CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!);
         if ((bool?)player["quickReady"] == true)
         {
             var badge = new Vector2(mine ? 186 : 469, mine ? 739 : 94);
@@ -207,7 +211,7 @@ public partial class Front
         else Count(Glyph.Deck, "牌库", "deck", mine ? 231 : 1159);
     }
 
-    private void HealthBar(float y, Color color, int hp, int cap, int loss)
+    private void HealthBar(int id, float y, Color color, int hp, int cap, int loss)
     {
         const float x = 135, w = 175;
         float full = w * Clamp((float)hp / cap);
@@ -217,6 +221,21 @@ public partial class Front
         {
             Glow(new(x + full / 2, y + 4), full * 1.6f, 35, Alpha(color, .28f));
             GradientBar(new(x, y, full, 9), color, color, skew: 1);
+        }
+        // A hot edge trails the actual total even when several attacks land
+        // close together. Forecast stripes remain a separate, idle-only cue.
+        if (Busy)
+        {
+            float trail = 0;
+            foreach (var cue in _cues)
+                if (cue.Id == id && cue.Kind == "damaged" && _elapsed >= cue.Begin)
+                    trail += cue.Amount * (1 - Ease((cue.Progress(_elapsed) - .18f) / .82f));
+            if (trail > .05f)
+            {
+                float extent = Math.Min(w - full, w * trail / cap);
+                GradientBar(new(x + full, y, extent, 9), Ivory, Coral, skew: 1);
+                Flare(new(x + full + extent, y + 4), Gold, 18, Clamp(trail));
+            }
         }
         for (int i = 1; i < 6; i++)
             GradientBar(new(x + w * i / 6, y, 1, 9), new("0d0c1499"), new("0d0c1499"), skew: 1);

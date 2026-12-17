@@ -10,6 +10,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
 {
     private const string Archive = "res://replays/golden";
     internal (string Preset, int Seed)? Opening { get; init; }
+    internal bool IsSkillPreview { get; init; }
 
     // Lessons play two rounds of a real preset. The perspective, combat
     // events and forecasts stay in sync with the rules without stored snapshots.
@@ -17,6 +18,83 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
     public static Recording Signature(int seat) => Lesson("signature", seat);
     public static Recording Shadowfire(int seat) => Lesson("shadowfire", seat);
     public static Recording Alliance(int seat) => Lesson("alliance", seat);
+
+    // The gallery needs a wounded ally, an opposing line, a bud and open
+    // lanes so every hero has a legal cast. This board never enters a session.
+    internal static GameMatch SkillBoard(string hero)
+    {
+        var deck = GameMatch.BuildDeck(hero, hero == "PF1_HERO_STAR" ? "PF1_HERO_GREEN" : "PF1_HERO_STAR",
+            hero == "PF1_HERO_RED" ? "PF1_HERO_GREEN" : "PF1_HERO_RED");
+        var game = new GameMatch(deck: deck, opponentDeck: GameMatch.BuildDeck(
+            "PF1_HERO_GREEN", "PF1_HERO_STAR", "PF1_HERO_FALCON"));
+        for (int side = 0; side < 2; side++)
+        {
+            var order = game.Zones[$"p{side}:fountain"];
+            var result = game.Submit(side, new()
+            {
+                ["t"] = "deploy", ["picks"] = new JsonArray(
+                    new JsonObject { ["hero"] = order[0], ["slot"] = 4 },
+                    new JsonObject { ["hero"] = order[1], ["slot"] = side == 0 ? 8 : 7 })
+            });
+            if (!result.Ok) throw new InvalidDataException($"{hero} · {result.Reason}");
+        }
+        Entity Place(string card, int side, int lane)
+        {
+            var unit = game.Create(side, card, "hand");
+            if (!game.Move(unit.Id, "board", lane)) throw new InvalidDataException($"{hero} · {card}");
+            game.Effects.RefreshStats();
+            game.Effects.Play(unit.Id);
+            return unit;
+        }
+        Place("PF1_G02", 0, 3).Damage = 1;
+        Place("PF1_G51", 1, 2);
+        Place("PF1_G02", 1, 3);
+        // Have a wolf to rally, or a mobile attacker able to hurt its target.
+        Place(hero switch
+        {
+            "PF1_HERO_MOON" => "PF1_WOLF",
+            "PF1_HERO_PANTHER" => "PF1_G02",
+            _ => "PF1_BUD"
+        }, 0, 0);
+        game.EventLog.Clear();
+        return game;
+    }
+
+    internal static Recording PreviewSkill(string hero, string title, int seat)
+    {
+        var game = SkillBoard(hero);
+        int caster = game.Slots[0][4]!.Value;
+        var partner = game.Entities[game.Slots[0][8]!.Value];
+        switch (hero)
+        {
+            case "PF1_HERO_TEMPEST": game.Entities[caster].Charges = 3; break;
+            case "PF1_HERO_CLOCK": partner.SkillCooldown = 2; break;
+            case "PF1_HERO_STAR": game.Players[0].Crystals = 3; break;
+            case "PF1_HERO_SPRING": partner.Damage = 3; break;
+            case "PF1_HERO_HERBALIST": game.Entities[game.Slots[0][3]!.Value].Damage = 2; break;
+        }
+        var before = new ReplayFrame(game.View(seat), game.Legal(seat), []);
+        var legal = seat == 0 ? before.Legal : game.Legal(0);
+        var choices = legal["actions"]!.AsArray().Where(a => (string?)a!["t"] == "use_skill")
+            .Select(a => a!["intent"]!.AsObject()).Where(a => (int?)a["hero"] == caster);
+        // Pick the target that shows the whole effect, such as a swap
+        // followed by a duel or a lightning chain ending at the first gap.
+        var action = hero switch
+        {
+            "PF1_HERO_RIDER" or "PF1_HERO_HERBALIST" or "PF1_HERO_HERON" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL"
+                => choices.First(a => (int?)a["chosen"] == game.Slots[0][3]),
+            "PF1_HERO_SPRING" => choices.First(a => (int?)a["chosen"] == partner.Id),
+            "PF1_HERO_PANTHER" => choices.First(a => (int?)a["chosen"]?["second"] == game.Slots[1][7]),
+            "PF1_HERO_BLUE" => choices.First(a => (int?)a["chosen"]?["slot"] == 7),
+            "PF1_HERO_TEMPEST" => choices.First(a => (int?)a["chosen"]?["target"] == game.Slots[1][4] &&
+                (int?)a["chosen"]?["direction"] == -1),
+            _ => choices.First()
+        };
+        var cast = game.Submit(0, action);
+        if (!cast.Ok) throw new InvalidDataException($"{hero} · {cast.Reason}");
+        var after = new ReplayFrame(game.View(seat), game.Legal(seat), game.ProjectEvents(seat, cast.Events));
+        return new(hero, title, [before, after]) { IsSkillPreview = true };
+    }
 
     private static Recording Lesson(string name, int seat)
     {

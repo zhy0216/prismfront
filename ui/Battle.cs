@@ -184,7 +184,10 @@ public partial class Front
         if (Busy) return;
         if (Watching)
         {
+            // Reset a finished replay. A skill preview has exactly one
+            // transition, so replay it immediately on the same button press.
             if (LastReplayFrame) NextStep();
+            if (PreviewingSkill) { NextStep(); return; }
             _paused = !_paused;
             return;
         }
@@ -202,12 +205,13 @@ public partial class Front
     // Full-screen layout of the 1600 x 900 "暮光战术" stage. All hit tests and
     // flight paths use the same two rows, including the half-gaps for deployment.
     private const float AxisY = 345, LaneHeight = 181, LaneStep = (1356f + 19) / 9, LaneWidth = LaneStep - 19;
-    private Rect2 Lane(bool mine, int slot)
+    private Rect2 Lane(bool mine, int slot) => LaneBox(mine, slot, DeploymentStage);
+    private static Rect2 LaneBox(bool mine, int slot, bool deployment)
     {
         float x = Mathf.Round(122 + LaneStep * slot);
         // Separate the two rows during deployment so the floating heroes and
         // the confirm button never cover a destination, including lane five.
-        if (DeploymentStage) return new(x + 11, mine ? 520 : 131, 112, 148);
+        if (deployment) return new(x + 11, mine ? 520 : 131, 112, 148);
         return new(x, mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
     }
     private static Rect2 Nexus(bool mine) => new(50, mine ? 669 : 30, 260, 58);
@@ -245,9 +249,11 @@ public partial class Front
         ForecastLayer();
         StatusRow(false);
         StatusRow(true);
-        BattleHeader();
         Controls();
         EffectsLayer();
+        // Moving units and the outer edge of a spell can overlap the top
+        // row. Keep the action description and online timer readable.
+        BattleHeader();
 
         if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null &&
             HoveredChoice() == null && HoveredSpellTarget() == null && !(InstantSpellSelected && OverBattlefield))
@@ -274,6 +280,7 @@ public partial class Front
 
     private string PhaseLabel()
     {
+        if (PreviewingSkill) return "技能预览";
         if (Busy && _combat) return ResolvingCombat ? "战斗结算" : "回合开始";
         if (Busy && _cues.Any(c => c.Kind == "skill_used")) return "技能结算";
         if (Busy && _cues.Any(c => c.Kind == "card_played")) return "法术结算";

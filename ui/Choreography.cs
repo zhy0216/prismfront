@@ -5,10 +5,14 @@ namespace Prismfront;
 
 public partial class Front
 {
+    private const float StrikeContact = .19f, StrikeSpan = .39f, ManaFlight = .32f, ManaStagger = .05f;
+    private static float ManaTravel(int crystals) => ManaFlight + ManaStagger * (crystals - 1);
+
     private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane, string Label,
-        Reinforcement? Summon = null)
+        Reinforcement? Summon = null, int Via = 0, Enchantment? Grant = null)
     {
         public float End => Begin + Span;
+        public float ManaArrival => Begin + ManaTravel(Amount);
         public float Progress(float time) => Clamp((time - Begin) / Span);
         public bool Impact => Kind is "damaged" or "healed" or "buffed" or "skill_refreshed" or "skill_cooled" or "silenced"
             or "purified" or "stunned" or "destroyed" or "shield_broken" or "armor_absorbed";
@@ -107,24 +111,26 @@ public partial class Front
         _action = caster > 0 && Entity(caster)?["cardId"] != null ? Played(Face(caster)) : "";
         _quick = caster > 0 && (int?)Entity(caster)?["owner"] == (int?)View["priority"];
         bool beforeStrikes = false, quickWave = false;
-        int attacker = 0, defender = 0;
+        int attacker = 0, defender = 0, chainCaster = 0;
+        Cue? previousLink = null;
         foreach (var e in events.OfType<JsonObject>())
         {
             string kind = (string)e["name"]!;
-            int id = (int?)e["target"] ?? 0;
+            int id = (int?)(kind == "crystal_gained" ? e["player"] : e["target"]) ?? 0;
             int source = (int?)e["source"] ?? 0;
-            Cue Add(float begin, float span, string? effect = null, int? from = null)
+            Cue Add(float begin, float span, string? effect = null, int? from = null, int via = 0)
             {
+                var grant = kind == "buffed" && (string?)e["ench"] is string ench
+                    ? GameMatch.EnchantmentDefinitions.GetValueOrDefault(ench) : null;
                 string label = kind == "unit_bounced" ? (string)e["destination"]! :
                     kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
                     e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
-                    kind == "buffed" && (string?)e["ench"] is string ench && GameMatch.EnchantmentDefinitions.ContainsKey(ench)
-                        ? BuffLabel(ench) : "";
+                    grant != null ? BuffLabel(grant.Id) : "";
                 var summon = kind == "unit_summoned" && e["attack"] != null
                     ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
                     (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? (int?)e["slot"] ?? 0,
-                    (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label, summon);
+                    (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label, summon, via, grant);
                 _cues.Add(cue);
                 if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
                 _duration = Math.Max(_duration, cue.End);
@@ -145,8 +151,10 @@ public partial class Front
                     _quick = (bool?)e["quick"] == true;
                     _action = $"{owner.Hero.Name}   ·   {owner.Active?.Name ?? "主动技能"}    {owner.Active?.Text}";
                     caster = source;
-                    Add(0, .68f);
-                    reveal = impact = .14f;
+                    if (GameMatch.Definitions[owner.Hero.Id].Active?.Play.Actions.Any(a => a is EffectAction.ChainHit) == true)
+                        chainCaster = caster;
+                    Add(0, .78f);
+                    reveal = impact = .16f;
                     break;
                 case "skill_triggered":
                     // A spell can move a unit before a passive such as Embers fires.
@@ -169,8 +177,8 @@ public partial class Front
                     foreach (var move in _cues)
                         if (move.Kind == "unit_moved" && (move.Id == source || move.Id == id))
                             strike = Math.Max(strike, move.End);
-                    Add(strike, .39f);
-                    impact = strike + .19f;
+                    Add(strike, StrikeSpan);
+                    impact = strike + StrikeContact;
                     strike += .085f;
                     (attacker, defender) = (source, id);
                     break;
@@ -187,24 +195,38 @@ public partial class Front
                 case "silenced":
                 case "stunned":
                 case "destroyed":
-                    float hit = impact;
+                    float hit = Math.Max(impact, afterCombat);
+                    if (source == id && kind == "buffed" && _cues.FindLast(c => c.Kind == "unit_moved" && c.Id == id) is { } dash)
+                        hit = Math.Max(hit, dash.End);
                     if (e["overflowFrom"] is { } via)
                         hit = Add(impact, .24f, "overflow", (int)via).End;
                     else if (source > 0 && source != id && (source != attacker || id != defender))
                     {
                         // All reactions fly together after the last strike. A heal
                         // and a buff from the same source share one projectile.
-                        float start = strike > 0 ? impact + .04f : reveal;
+                        float start = Math.Max(afterCombat, strike > 0 ? impact + .04f : reveal);
+                        if (_cues.FindLast(c => c.Kind == "skill_triggered" && c.Source == source) is { } trigger)
+                            start = Math.Max(start, trigger.Begin + .06f);
                         // Post-spell damage uses the new position of both the
                         // caster and its target, after a swap or displacement.
-                        if (kind == "damaged" && strike == 0)
+                        if (strike == 0 && kind is "damaged" or "armor_absorbed" or "shield_broken")
                             foreach (var move in _cues)
                                 if (move.Kind == "unit_moved" && (move.Id == source || move.Id == id))
                                     start = Math.Max(start, move.End);
-                        var bolt = _cues.Find(c => c.Kind == "bolt" && c.Id == id && c.Source == source)
-                            ?? Add(start, .21f, "bolt");
+                        // A later reaction from the same hero can target the same
+                        // unit again. Only reuse a bolt from the current wave.
+                        var bolt = _cues.FindLast(c => c.Kind == "bolt" && c.Id == id && c.Source == source && c.Begin >= start);
+                        if (bolt == null)
+                        {
+                            // Follow the actual chain, including blocked hits. Keep the hero
+                            // as Source so armor and damage share one link and one sound.
+                            bolt = source == chainCaster && previousLink != null
+                                ? Add(previousLink.End, .105f, "bolt", via: previousLink.Id)
+                                : Add(start, .25f, "bolt");
+                            if (source == chainCaster) previousLink = bolt;
+                        }
                         hit = bolt.End;
-                        if (strike == 0) impact = hit;
+                        if (strike == 0) impact = Math.Max(impact, hit);
                     }
                     Add(hit, .58f);
                     // The rest of a partially blocked strike lands at the same instant.
@@ -217,6 +239,9 @@ public partial class Front
                     break;
                 case "unit_bounced":
                     Add(Math.Max(impact, reveal), .56f);
+                    break;
+                case "unit_transformed":
+                    reveal = Add(Math.Max(impact, reveal), .31f).Begin + .16f;
                     break;
                 case "hero_deployed":
                 case "unit_summoned":
@@ -233,7 +258,10 @@ public partial class Front
                     Add(Math.Max(impact, reveal) + .15f, .46f, "unit_moved");
                     break;
                 case "direction_changed":
-                    Add(0, .36f);
+                    Add(reveal, .36f);
+                    break;
+                case "crystal_gained" when source > 0 && (int?)e["amount"] is > 0 and int gained:
+                    Add(Math.Max(impact, reveal), ManaTravel(gained) + .20f);
                     break;
                 case "card_drawn":
                     Add(Math.Max(impact + .26f, reveal) + draw, .42f);
@@ -262,6 +290,7 @@ public partial class Front
                     _action = (string?)e["cardId"] == card.Id ? Played(card) : $"打出  ·  {card.Name}";
                     if (card.Spell)
                     {
+                        caster = id;
                         Add(0, .51f);
                         reveal = .28f;
                     }
@@ -287,19 +316,23 @@ public partial class Front
             float t = cue.Progress(_elapsed);
             if (cue.Kind == "struck" && cue.Source == id)
             {
-                // Pull back briefly, then commit into the direction of the locked target.
-                float thrust = t < .2f ? -6 * Mathf.Sin(t * 5 * Mathf.Pi) : 19 * Mathf.Sin((t - .2f) * Mathf.Pi / .8f);
+                // Peak of the lunge and the tip of the blade meet on the hit frame.
+                float contact = StrikeContact / StrikeSpan;
+                float reach = cue.Label == "快攻" ? 39 : 23 + Math.Min(10, cue.Amount);
+                float thrust = t < .19f ? -9 * Mathf.Sin(t / .19f * Mathf.Pi) :
+                    t < contact ? reach * Mathf.Pow((t - .19f) / (contact - .19f), 2) :
+                    reach * (1 - Ease((t - contact) / (1 - contact)));
                 offset += (Site(cue.Id) - box.GetCenter()).Normalized() * thrust;
             }
             if (cue.Kind == "damaged" && cue.Id == id)
                 offset.X += 8 * Mathf.Sin(t * 32) * (1 - Ease(t));
         }
-        return Offset(box, offset.X, offset.Y);
+        return Offset(box, Math.Clamp(offset.X, -42, 42), offset.Y);
     }
 
-    private float DrawProgress(int id)
+    private float DrawProgress(int id, int index)
     {
-        if (_previous == null) return Clamp((Age + .01f) / .62f);
+        if (_previous == null) return Clamp((Age + .01f - Math.Min(index, 4) * .055f) / .40f);
         foreach (var cue in _cues)
             if (cue.Kind == "card_drawn" && cue.Id == id) return cue.Progress(_elapsed);
         return 1;
@@ -321,7 +354,9 @@ public partial class Front
         return dest;
     }
 
-    private void CrystalRow(int side, int mana, int cap, float y)
+    private static Vector2 ManaIcon(bool mine) => mine ? new(58, 765) : new(350, Nexus(false).GetCenter().Y);
+
+    private void CrystalRow(int side, int mana, int cap)
     {
         var old = _previous?.View["players"]?[side];
         int before = (int?)old?["crystals"] ?? mana;
@@ -331,9 +366,25 @@ public partial class Front
             mana = before;
             cap = (int?)old?["crystalCap"] ?? cap;
         }
-        float x = side == Seat ? 50 : 342;
-        Glow(new(x + 8, y), 32, 34, Alpha(Steel, .2f));
-        Icon(Glyph.Crystal, new(x + 8, y), 22);
+        else if (Busy)
+        {
+            int gained = 0;
+            foreach (var cue in _cues)
+            {
+                if (cue.Kind != "crystal_gained" || (int)Entity(cue.Id)["owner"]! != side) continue;
+                if (_elapsed < cue.ManaArrival) mana -= cue.Amount;
+                else
+                {
+                    gained += cue.Amount;
+                    since = Math.Min(since, _elapsed - cue.ManaArrival);
+                }
+            }
+            if (gained > 0) before = mana - gained;
+        }
+        var icon = ManaIcon(side == Seat);
+        float x = icon.X - 8, y = icon.Y;
+        Glow(icon, 32, 34, Alpha(Steel, .2f));
+        Icon(Glyph.Crystal, icon, 22);
         Figure(mana, x + (mana >= 10 ? 36 : 30), y - 1, 25, new("73f0ed"));
         Hud($"/ {cap}", x + (cap >= 10 ? 68 : 53), y, 17, Muted);
         float step = Math.Min(20, 169f / Math.Max(1, cap));
@@ -373,6 +424,8 @@ public partial class Front
     private void EffectsLayer()
     {
         if (!Busy) return;
+        if (_cues.Find(c => c.Kind is "skill_used" or "card_played") is { } cast)
+            DrawRect(ScreenRect, Alpha(Shadow, .26f * Envelope(cast.Progress(_elapsed))));
 
         // A unit can enter and move again in the same batch. Keep one copy
         // visible, even when a spell has a wind-up before moving it.
@@ -389,6 +442,14 @@ public partial class Front
                 case "unit_bounced":
                     Bounce(cue, t);
                     break;
+                case "unit_transformed":
+                    if (Before(cue.Id) is { } old)
+                    {
+                        var sprout = Lane((int)old["owner"]! == Seat, cue.Lane);
+                        if (t < .65f) UnitCard(Face(cue.Id), ScaleAt(sprout, 1 - t), old);
+                        Bloom(sprout.GetCenter(), MagicColor(Motif.Bloom), t);
+                    }
+                    break;
                 case "hero_deployed":
                 case "unit_summoned":
                     if (t > 0 && !_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_moved" && c.Begin <= _elapsed))
@@ -403,7 +464,7 @@ public partial class Front
 
         foreach (var cue in _cues)
         {
-            if (_elapsed < cue.Begin || _elapsed >= cue.End) continue;
+            if (_elapsed < cue.Begin || _elapsed >= cue.End + (cue.Kind == "bolt" ? BoltFade : 0)) continue;
             float t = cue.Progress(_elapsed);
             switch (cue.Kind)
             {
@@ -412,15 +473,10 @@ public partial class Front
                     SkillFlash(cue, t);
                     break;
                 case "struck":
-                    var from = Site(cue.Source);
-                    var to = Site(cue.Id);
-                    Color hue = cue.Label == "快攻" ? Gold : from.Y > AxisY ? Aqua : Coral;
-                    var a = from.Lerp(to, Ease((t - .35f) / .64f));
-                    var b = from.Lerp(to, Clamp(t / .49f));
-                    DrawLine(a, b, Alpha(hue, .25f), 22, true);
-                    DrawLine(a, b, hue, 7, true);
-                    DrawLine(a, b, Ivory, 2, true);
-                    Spark(b, 15 * (1 - t), Ivory);
+                    StrikeEffect(cue, t);
+                    break;
+                case "crystal_gained":
+                    ManaStream(cue);
                     break;
                 case "direction_changed":
                     var step = new Vector2(cue.Amount * LaneStep, Site(cue.Id).Y > AxisY ? -246 : 246);
@@ -443,14 +499,7 @@ public partial class Front
                     SpellBolt(cue, t);
                     break;
                 case "card_played":
-                    if (Entity(cue.Id)?["cardId"] == null) break;
-                    var card = Face(cue.Id);
-                    float scale = .28f + .72f * Math.Min(Ease(3 * t), Ease(3 * (1 - t)));
-                    var point = new Vector2(800, AxisY);
-                    Glow(point, 700, 450, Alpha(card.Tint, .66f));
-                    DrawArc(point, 170 * scale, t * 4, t * 4 + 5, 60, Alpha(Gold, 1 - t), 2, true);
-                    Palm(card, point, 0, scale, lit: true);
-                    Shards(point, card.Tint, t);
+                    if (Entity(cue.Id)?["cardId"] != null) SpellReveal(Face(cue.Id), t);
                     break;
                 case "card_drawn" when cue.Id <= 0:
                     // Enemy draws are anonymous, including in a hotseat handover.
@@ -461,27 +510,13 @@ public partial class Front
                     break;
             }
         }
-        // Keep numbers above every beam, including later hits on the same defender.
+        // Keep names and numbers above every beam, including later hits on the same defender.
         foreach (var cue in _cues)
-            if (cue.Impact && _elapsed >= cue.Begin && _elapsed < cue.End)
-                ImpactLabel(cue, cue.Progress(_elapsed));
-    }
-
-    private void SkillFlash(Cue cue, float t)
-    {
-        var profile = _library.Heroes[Face(cue.Source).Id];
-        bool active = cue.Kind == "skill_used";
-        var name = active ? profile.Active?.Name ?? "主动技能" : profile.Passive?.Name ?? "被动技能";
-        var p = Site(cue.Source);
-        var hue = active ? Aqua : Gold;
-        float a = Math.Min(Clamp(t * 9), Clamp((1 - t) * 4));
-        Glow(p, 211, 238, Alpha(profile.Hero.Tint, .4f * a));
-        Plate(Center(p, new(LaneWidth, LaneHeight)).Grow(12 * Ease(t)), default, Alpha(hue, a), 2);
-        bool sameCaster = !active && _cues.Any(c => c.Kind == "skill_used" && c.Source == cue.Source && c.End > cue.Begin);
-        var label = p + Vector2.Down * ((sameCaster ? 15 : 51) - 12 * Ease(t));
-        Plate(Center(label, new(105, 33)), Alpha(Ink, .96f * a), Alpha(hue, a));
-        Hud(name, label.X, label.Y - 1, 20, Alpha(hue, a));
-        Spark(label + Vector2.Left * 51, 7 * a, Ivory);
+        {
+            if (_elapsed < cue.Begin || _elapsed >= cue.End) continue;
+            if (cue.Kind == "skill_triggered") PassiveLabel(cue, cue.Progress(_elapsed));
+            if (cue.Impact) ImpactLabel(cue, cue.Progress(_elapsed));
+        }
     }
 
     private readonly record struct Flight(Vector2 Start, Vector2 End, float Arch, float Progress)
@@ -499,7 +534,11 @@ public partial class Front
         // A post-spell trigger can kill the displaced unit in this same batch.
         var dest = Lane(mine, cue.Amount).GetCenter();
         float t = cue.Progress(_elapsed);
-        return new(start, dest, Math.Sign(start.X - dest.X) * 42, t * t * (3 - 2 * t));
+        // Bend into the centre gap. A swap needs two distinct paths.
+        bool swap = _cues.Exists(c => c.Kind == "unit_moved" && c.Id != cue.Id &&
+            c.Lane == cue.Amount && c.Amount == cue.Lane && c.Begin == cue.Begin);
+        float arch = swap ? Math.Sign(start.X - dest.X) * 42 : mine ? -42 : 42;
+        return new(start, dest, arch, t * t * (3 - 2 * t));
     }
 
     private void Arrival(Cue cue, float t)
@@ -514,18 +553,30 @@ public partial class Front
         var slot = Lane(mine, move ? cue.Amount : cue.Lane);
         var dest = slot.GetCenter();
         Vector2 at;
+        float scale = 1;
         if (move)
         {
             var path = Movement(cue);
             at = path.At;
-            if (t > 0) Trail(path.Start, path.End, path.Arch, cue.Source > 0 ? Aqua : hue, path.Progress);
+            MovementWake(cue, path);
         }
         else
         {
             // Never infer an opponent's old hand position from hidden identifiers.
             var start = dest + new Vector2(0, mine ? 171 : -171);
-            if (mine && face.Hero && !Watching)
-                start = dest + Vector2.Down * 34;
+            scale = .48f;
+            if (cue.Kind == "unit_summoned" && cue.Source != 0)
+            {
+                // Tokens materialize inside their own circle, even on the far side.
+                start = dest + Vector2.Down * 66;
+                scale = .14f;
+            }
+            else if (mine && face.Hero && !Watching && (string?)_previous?.View["phase"] == "deploy")
+            {
+                var staged = LaneBox(true, cue.Lane, deployment: true);
+                start = staged.GetCenter();
+                scale = staged.Size.X / slot.Size.X;
+            }
             else if (mine && _previous?.Seat == Seat)
             {
                 string zone = face.Hero ? "fountain" : "hand";
@@ -536,7 +587,8 @@ public partial class Front
             }
             at = ArcPoint(start, dest, -26, Ease(t));
         }
-        float zoom = (move || face.Hero && mine && !Watching ? 1 : .48f + .52f * Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
+        float zoom = Mathf.Lerp(scale, 1, Ease(t)) + .09f * Mathf.Sin(t * Mathf.Pi);
+        if (!move) Landing(dest, face.Tint, t, face.Hero);
         UnitCard(face, Center(at, slot.Size * zoom), unit["slot"] == null && !move ? null : DisplayUnit(id), true,
             summon: cue.Summon);
         if (t > .46f)
@@ -566,6 +618,7 @@ public partial class Front
         float progress = Ease(t);
         float arch = mine ? -78 : 52;
         var at = ArcPoint(origin, dest, arch, progress);
+        if (t > 0 && SourceTheme(cue.Source) == Motif.Tide) Undertow(origin, t);
         if (t > 0) Trail(origin, dest, arch, Cyan, progress);
         float scale = 1 - progress * (cue.Label == "hand" && mine ? .08f : .80f);
         if (cue.Label != "graveyard" || t < .65f)
@@ -581,7 +634,7 @@ public partial class Front
         if (_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_moved" && _elapsed < c.End)) return;
         // A summoned wolf can arrive, attack and die in a single snapshot.
         var dead = Before(cue.Id);
-        bool spawned = dead?["cardId"] == null;
+        bool spawned = dead?["slot"] == null;
         Reinforcement? summon = null;
         if (spawned)
         {
@@ -595,85 +648,51 @@ public partial class Front
         bool mine = (int)dead["owner"]! == Seat;
         var rect = Motion(cue.Id, Lane(mine, cue.Lane));
         float fade = card.Hero ? Clamp(t * 1.5f) : t;
-        if (fade < .84f)
-        {
-            var collapse = Offset(ScaleAt(rect, 1 - fade * fade), 0, -47 * fade);
-            UnitCard(card, collapse, spawned ? null : DisplayUnit(cue.Id), summon: summon);
-            DrawColoredPolygon(Clipped(collapse, collapse.Size.X * .11f), Alpha(card.Tint, fade));
-        }
-        if (t <= 0) return;
-        Shards(rect.GetCenter(), card.Tint, fade);
+        if (t <= 0) UnitCard(card, rect, spawned ? null : DisplayUnit(cue.Id), summon: summon);
+        else if (fade < 1) Shatter(card, rect, fade);
         if (card.Hero && t > .36f)
         {
             var heroes = Zone(mine ? Seat : 1 - Seat, "fountain");
             int index = Array.IndexOf(heroes, cue.Id);
             var dest = index < 0 ? new Vector2(800, 0) : PortraitBox(mine, index, heroes.Length).GetCenter();
-            Trail(rect.GetCenter(), dest, mine ? -110 : 80, card.Tint, (t - .36f) / .64f);
+            float u = (t - .36f) / .64f;
+            float arch = mine ? -110 : 80;
+            Trail(rect.GetCenter(), dest, arch, card.Tint, u);
+            var spirit = ArcPoint(rect.GetCenter(), dest, arch, u);
+            var portrait = Center(spirit, Vector2.One * (22 + 26 * Ease(u)));
+            DrawCardArt(card.Thumbnail, portrait, Alpha(Ivory, .86f * Envelope(u, .17f, .1f)));
+            Plate(portrait, default, Alpha(card.Tint, Envelope(u)), 2);
         }
     }
 
     private void RoundSweep(float t)
     {
-        float light = Mathf.Sin(Mathf.Pi * t);
-        var center = new Vector2(800, AxisY);
+        float light = Envelope(t, .22f, .35f);
+        bool first = (int?)View["initiative"] == Seat;
+        Color hue = first ? Cyan : Coral;
+        float y = MiddleLine;
+        var center = new Vector2(800, y);
         for (int side = -1; side <= 1; side += 2)
         {
             var edge = new Vector2(side * 690, 0);
-            var point = center + edge * Ease(t);
-            DrawLine(center + edge * t * t, point, Alpha(Ivory, light), 3, true);
-            Spark(point, 18 * light, Cyan);
+            Ribbon(center, center + edge, Vector2.Zero, t * t, Ease(t), hue, 19, light);
+            Flare(center + edge * Ease(t), hue, 29, light);
+            var gem = center + Vector2.Right * side * (89 + 32 * Ease(t));
+            Facet(gem, Vector2.Up * 13, 7, hue, light);
         }
-        string text = (int?)View["initiative"] == Seat ? "我方先手" : "对手先手";
         Glow(center, 440, 120, Alpha(Shadow, light));
-        Plate(Center(center, new(192, 40)), Alpha(Ink, light), Alpha(Ally, light));
-        Hud(text, 800, AxisY - 1, 27, Alpha(Bright, Clamp(light * 2)));
+        Plate(Center(center, new(192, 38)), Alpha(Ink, light), Alpha(hue, light));
+        Hud(first ? "我方先手" : "对手先手", 800, y - 1, 25, Alpha(Bright, Clamp(light * 2)));
     }
 
     private static Vector2 ArcPoint(Vector2 a, Vector2 b, float arch, float t) =>
-        a.Lerp(b, t) + Vector2.Down * (4 * t * (1 - t) * arch);
+        Curve(a, b, Vector2.Down * arch, t);
 
     private void Trail(Vector2 a, Vector2 b, float arch, Color hue, float t)
     {
-        var head = ArcPoint(a, b, arch, t);
-        var tail = head;
-        for (int i = 1; i <= 10; i++)
-        {
-            float u = Math.Max(0, t - .045f * i);
-            var p = ArcPoint(a, b, arch, u);
-            float power = (1 - i * .08f) * Clamp((1 - t) * 5);
-            DrawLine(tail, p, Alpha(hue, .25f * power), 22 * power, true);
-            DrawLine(tail, p, Alpha(hue, power), 7 * power, true);
-            DrawLine(tail, p, Alpha(Ivory, power), 2, true);
-            tail = p;
-            if (u == 0) break;
-        }
-        Spark(head, 15 * Clamp((1 - t) * 5), Ivory);
-    }
-
-    private void SpellBolt(Cue cue, float t)
-    {
-        Vector2 from = Site(cue.Source), to = Site(cue.Id);
-        var face = Face(cue.Source);
-        float bend = to.Y > AxisY ? -48 : 48;
-        var core = ArcPoint(from, to, bend, t);
-        Trail(from, to, bend, face.Tint, t);
-        Glow(core, 137, 137, face.Tint);
-        if (face.Faction == "red")
-        {
-            for (int i = 1; i <= 7; i++)
-            {
-                var p = ArcPoint(from, to, bend, Clamp(t - i * .044f));
-                DrawCircle(p + Vector2.Up * i * Mathf.Sin(17 * t + i), 14 - i, Alpha(Coral, .6f - .07f * i));
-            }
-            DrawCircle(core, 13, Gold);
-            DrawCircle(core, 9, Ivory);
-        }
-        else if (face.Faction == "green")
-        {
-            for (int sign = -1; sign <= 1; sign += 2)
-                Spark(core + Vector2.FromAngle(t * 9) * (sign * 19), 11, Ivory);
-        }
-        else Diamond(core, 14, face.Tint, Ivory, 1.6f);
+        float power = Envelope(t, .13f, .21f);
+        Ribbon(a, b, Vector2.Down * arch, Math.Max(0, t - .58f), t, hue, 28, power);
+        Flare(ArcPoint(a, b, arch, t), hue, 33, power);
     }
 
     private static Color ImpactColor(Cue cue) => cue switch
@@ -691,19 +710,16 @@ public partial class Front
         bool damage = cue.Kind == "damaged";
         bool shield = cue.Kind == "shield_broken";
         bool armor = cue.Kind == "armor_absorbed";
-        bool aid = cue.Kind is "buffed" or "skill_refreshed" or "skill_cooled" or "healed" && cue.Label != CardKeywords.Feeble;
-        bool withHeal = cue.Kind == "buffed" && _cues.Exists(c => c.Id == cue.Id && c.Kind == "healed");
         Color hue = ImpactColor(cue);
         float radius = 60 * Ease(t);
         if (armor)
-        {
-            Glow(p, 184, 184, Alpha(Steel, 1 - t));
-            float r = 29 + radius;
-            Vector2[] rim = [new(0, -1), new(.9f, -.65f), new(.8f, .41f), new(0, 1), new(-.8f, .41f), new(-.9f, -.65f), new(0, -1)];
-            DrawPolyline(rim.Select(v => p + v * r).ToArray(), Alpha(Steel, 1 - t), 4, true);
-        }
+            Guard(p, Steel, t);
         else if (damage || shield)
         {
+            // A spell already has its own impact. Still show a shield
+            // breaking, but never layer a generic red blast over the ice.
+            if (damage && _cues.Exists(c => c.Kind == "bolt" && c.Id == cue.Id && c.Source == cue.Source && c.End == cue.Begin))
+                return;
             Shards(p, hue, t);
             DrawCircle(p, radius + 9, Alpha(Ivory, .72f * (1 - t)), false, 5 - 4 * t, true);
             if (shield)
@@ -715,16 +731,14 @@ public partial class Front
                         Alpha(Gold, 1 - t));
                 }
         }
-        else if (aid && !withHeal)
+        else if (cue.Kind == "healed") Bloom(p, hue, t, healing: true);
+        else if (cue.Kind == "buffed" && cue.Label != CardKeywords.Feeble) Empower(cue, p, t);
+        else if (cue.Kind is "skill_refreshed" or "skill_cooled")
         {
-            Glow(p, 222, 264, Alpha(hue, .7f * (1 - t)));
-            for (int i = 0; i < 10; i++)
-            {
-                var leaf = p + new Vector2(i * 47 % 108 - 54, i * 47 % 67 + 22 - 161 * t);
-                Spark(leaf, (7 + i % 6) * Mathf.Sin(Mathf.Pi * t), i % 2 == 0 ? hue : Ivory);
-            }
+            if (SourceTheme(cue.Source) != Motif.Clock) ClockHands(p, 76, t, 1 - t);
         }
-        else if (!aid)
+        else if (cue.Kind == "purified") Bloom(p, Cyan, t);
+        else
         {
             Glow(p, 238, 238, Alpha(cue.Kind == "stunned" ? hue : Shadow, 1 - t));
             for (int i = 0; i < 3; i++)
@@ -754,14 +768,15 @@ public partial class Front
             "healed" => $"+{cue.Amount}",
             _ => $"{cue.Label}−{cue.Amount}"
         };
-        // Give armor loss and status changes their own row above health damage.
-        static bool Upper(Cue c) => c.Kind is "armor_absorbed" or "stunned" or "buffed";
+        // Keep the entire label in its own lane. Staggered hits rise in
+        // chronological order, leaving the newest number below earlier ones.
         bool nexus = (string?)Entity(cue.Id)?["cardId"] == "__base";
-        int stack = 0;
+        int stack = 0, count = 0;
         foreach (var other in _cues)
         {
-            if (ReferenceEquals(other, cue)) break;
-            if (other.Id == cue.Id && other.End > cue.Begin && other.Impact && Upper(cue) == Upper(other)) stack++;
+            if (other.Id != cue.Id || !other.Impact || other.End <= cue.Begin || other.Begin >= cue.End) continue;
+            if (ReferenceEquals(other, cue)) stack = count;
+            count++;
         }
         if (nexus)
         {
@@ -770,23 +785,21 @@ public partial class Front
         }
         else
         {
-            p.X += ((stack + 1) / 2) * (stack % 2 == 1 ? 58 : -58);
-            p.Y += (Upper(cue) ? -33 : 16) - 48 * Ease(t);
+            float gap = Math.Min(42, 133f / Math.Max(1, count - 1));
+            p.Y += (stack - (count - 1) * .5f) * gap + 15 - 38 * Ease(t);
         }
         float alpha = Clamp((1 - t) * 3);
-        int size = (int)((cue.Kind == "damaged" ? 43 : 34) - 9 * t);
-        Glow(p, 153, 90, Alpha(Shadow, alpha));
+        float pop = 1 + .22f * Mathf.Sin(Clamp(t * 3) * Mathf.Pi);
+        int size = (int)(((cue.Kind == "damaged" ? 41 : 30) - 7 * t) * pop);
+        if (!nexus && count > 1) size = Math.Min(size, Math.Min(36, 143 / (count - 1)));
+        Glow(p, 176, 85, Alpha(Shadow, alpha));
+        Hud(value, p.X + 1, p.Y + 2, size, Alpha(Shadow, alpha), nexus ? 108 : 124, true);
         Hud(value, p.X, p.Y, size, Alpha(ImpactColor(cue), alpha), nexus ? 108 : 124, true);
     }
 
     private void Shards(Vector2 p, Color color, float t)
     {
-        Glow(p, 236, 208, Alpha(color, .8f * (1 - t)));
-        for (int i = 0; i < 16; i++)
-        {
-            Vector2 v = Vector2.FromAngle(i * 2.4f);
-            Vector2 point = p + v * (46 + i * 4) * Ease(t) + Vector2.Down * 40 * t * t;
-            DrawLine(point, point - v * 19 * (1 - t), Alpha(i % 3 == 0 ? Ivory : color, 1 - t), 2.2f, true);
-        }
+        Flare(p, color, 74, (1 - t) * (1 - t));
+        Sparks(p, color, t, 118, 16);
     }
 }

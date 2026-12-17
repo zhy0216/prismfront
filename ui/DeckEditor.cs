@@ -90,6 +90,13 @@ public partial class Front
             int count = _library.Heroes.Count;
             int skills = _library.Heroes.Values.Sum(profile => profile.SkillCount);
             Text($"{count} 位英雄   ·   {skills} 项技能   ·   {count * GameMatch.KindsPerHero} 种专属卡", 438, 73, 20, Mist, false);
+            if (_profile.Active != null)
+            {
+                var hue = MagicColor(ThemeOf(_profile.Hero));
+                Button(new(1165, 48, 200, 51), "", () => PreviewSkill(_profile), true, accent: hue);
+                DrawColoredPolygon([new(1200, 64), new(1215, 74), new(1200, 84)], Ivory);
+                Text("技能预览", 1282, 73, 22, Ivory);
+            }
             Button(new(1385, 48, 155, 51), "编辑牌组", () => Go(Page.DeckEditor));
         }
 

@@ -158,7 +158,11 @@ public partial class Front : Control
         _notice = "";
         _address.Visible = page == Page.Online;
         _rankedAddress.Visible = _nickname.Visible = page == Page.Ranked && _session.Ranked?.Connected != true;
-        if (page == Page.Gallery) BrowseHeroes(CurrentDeck);
+        if (page == Page.Gallery)
+        {
+            if (PreviewingSkill) ClearBoard(); // Keep the hero and scroll position from the preview.
+            else BrowseHeroes(CurrentDeck);
+        }
         if (page is Page.Home or Page.Modes)
         {
             _lineup = null;
@@ -313,6 +317,8 @@ public partial class Front : Control
         {
             if (k.Keycode == Key.Space && !Choosing) PrimaryAction();
             if (k.Keycode == Key.P) TogglePreview();
+            if (PreviewingSkill && k.Keycode is Key.Left or Key.Right)
+                CyclePreview(k.Keycode == Key.Left ? -1 : 1);
         }
         if (k.Keycode == Key.F11) ToggleFullscreen();
     }
@@ -352,6 +358,7 @@ public partial class Front : Control
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
+        else if (PreviewingSkill) Go(Page.Gallery);
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = true;
         else if (_page == Page.Match && _mode == "ranked") ReturnToLobby();
         else Go(Page.Home);

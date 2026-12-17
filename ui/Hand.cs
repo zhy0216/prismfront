@@ -81,7 +81,7 @@ public partial class Front
             bool supported = card.Support is { } support && colors.Contains(support.Faction);
             bool dim = DeploymentStage ? locked : !enabled && !Watching;
             var dest = RackMotion(id, box);
-            float draw = DrawProgress(id);
+            float draw = DrawProgress(id, i);
             Rect2? extension = null;
             if (draw > 0)
             {
@@ -89,8 +89,11 @@ public partial class Front
                 float scale = dest.Size.X / PalmSize.X;
                 if (draw < 1)
                 {
-                    center = new Vector2(255, 832).Lerp(center, Ease(draw)) - Vector2.Down * (80 * Mathf.Sin(draw * Mathf.Pi));
-                    Palm(card, center, angle * Ease(draw), Mathf.Lerp(.2f, scale, Ease(draw)), dim: dim, lockReason: lockReason, supported: supported);
+                    var deck = new Vector2(255, 832);
+                    center = deck.Lerp(center, Ease(draw)) - Vector2.Down * (80 * Mathf.Sin(draw * Mathf.Pi));
+                    Glow(center, 285, 332, Alpha(card.Tint, Envelope(draw) * .51f));
+                    Palm(card, center, Mathf.Lerp(-.46f, angle, Ease(draw)), Mathf.Lerp(.2f, scale, Ease(draw)),
+                        dim: dim, lockReason: lockReason, supported: supported);
                 }
                 else if (i == hovered)
                 {
@@ -165,6 +168,11 @@ public partial class Front
     private void Controls()
     {
         const int x = 1426;
+        if (PreviewingSkill)
+        {
+            SkillPreviewControls();
+            return;
+        }
         if (Watching)
         {
             bool end = LastReplayFrame;

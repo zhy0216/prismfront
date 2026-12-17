@@ -22,6 +22,7 @@ public partial class Front
     private void SetupBattleArt()
     {
         _icons = GD.Load<Texture2D>("res://assets/tactics.svg");
+        _ribbon = RibbonTexture();
         _figures = new FontVariation { BaseFont = _sans, VariationEmbolden = .85f };
         _arena = new TextureRect
         {
@@ -125,7 +126,20 @@ public partial class Front
         if (target && !available) Highlight(box, hover);
     }
 
-    private void Highlight(Rect2 box, bool hover) => DrawStyleBox(hover ? _aimFrame : _targetFrame, box.Grow(6));
+    private void Highlight(Rect2 box, bool hover)
+    {
+        var frame = box.Grow(6);
+        DrawStyleBox(hover ? _aimFrame : _targetFrame, frame);
+        if (!hover) return;
+        float sweep = .5f + .45f * Mathf.Sin(_clock * 4);
+        for (int sign = -1; sign <= 1; sign += 2)
+        {
+            var corner = sign < 0 ? frame.Position : frame.End;
+            var p = corner - Vector2.Right * (sweep * frame.Size.X * sign);
+            Flare(p, Gold, 18, .94f);
+            DrawLine(p, p + Vector2.Right * (sign * 12), Ivory, 2, true);
+        }
+    }
 
     private static Vector2[] Clipped(Rect2 b, float cut) =>
         [b.Position, new(b.End.X - cut, b.Position.Y), new(b.End.X, b.Position.Y + cut), b.End, new(b.Position.X, b.End.Y)];

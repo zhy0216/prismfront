@@ -139,11 +139,7 @@ public partial class Front
         var winner = View["winner"]!.ToString();
         string result = winner == "draw" ? "平局" : _mode == "hotseat" ? $"玩家 {int.Parse(winner) + 1} 获胜" :
             winner == Seat.ToString() ? "胜 利" : "落 败";
-        Glow(new(800, 360), 535, 274, Alpha(Cyan, .24f + .06f * Mathf.Sin(_clock * 2)));
-        float t = Ease((_elapsed - _duration) / 1.2f);
-        foreach (var sign in new[] { -1, 1 })
-            Spark(new(800 + sign * (125 + 127 * t), 353), 12 + 9 * (1 - t), Cyan);
-        Hud(result, 800, 360, 56, Bright);
+        ResultCrest(result, winner == "draw" ? Cyan : _mode == "hotseat" || winner == Seat.ToString() ? Gold : Coral);
         DrawLine(new(602, 425), new(998, 425), SlateEdge);
         if (_rankedInfo is { } ranked)
         {

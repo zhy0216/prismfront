@@ -5,6 +5,90 @@ namespace Prismfront;
 
 public partial class Front
 {
+    private IEnumerable<int> ExerciseSkillPreview()
+    {
+        var hero = _profile;
+        var scroll = _heroScroll;
+        Click(1265, 74);
+        Check(_page == Page.Match && Watching && PreviewingSkill && !Active && !LastReplayFrame,
+            "gallery starts a read-only preview");
+        while (!LastReplayFrame) yield return 0;
+        Check(Busy && _recording!.Name == hero.Hero.Id, "selected hero casts automatically");
+        Advance(.32f);
+        yield return 0;
+        Capture("gallery-skill");
+        Advance(3);
+        yield return 0;
+        ClickBox(PassButton);
+        Check(Busy && LastReplayFrame && _elapsed == 0, "replay without leaving the preview");
+        yield return 0;
+        Click(1524, 841);
+        Check(_profile != hero && !Busy && _sounds.Count == 0 && !LastReplayFrame,
+            "next hero cancels the old animation and its sounds");
+        yield return 0;
+        _Input(new InputEventKey { Keycode = Key.Left, Pressed = true });
+        Check(_profile == hero && PreviewingSkill, "previous hero wraps across factions");
+        yield return 0;
+        ClickBox(TowerButton);
+        yield return 0;
+        Check(_page == Page.Gallery && _profile == hero && _heroScroll == scroll && _recording == null && _current == null,
+            "return to the same gallery position with no match in progress");
+    }
+
+    private IEnumerable<int> ExerciseCasts(bool fullSpeed = false)
+    {
+        int seat = Arg("seat") == "1" ? 1 : 0;
+        foreach (var profile in PreviewHeroes())
+        {
+            string key = profile.Hero.Id;
+            PreviewSkill(profile, seat);
+            var expected = _recording!.Frames[^1].View.DeepClone();
+            if (fullSpeed) while (!LastReplayFrame) yield return 0;
+            else NextStep();
+            Check(_cues.Single(c => c.Kind == "skill_used").Source == 63, $"public caster of {key}");
+            if (key == "PF1_HERO_TEMPEST")
+            {
+                var links = _cues.Where(c => c.Kind == "bolt").ToArray();
+                Check(links.Length == 3 && links[0].Via == 0 && links[0].Id == 66 &&
+                    links[1].Id == (int)View["slots"]![1]![3]! && links[2].Id == (int)View["slots"]![1]![2]! &&
+                    links[1].Via == links[0].Id && links[2].Via == links[1].Id &&
+                    links[1].Begin == links[0].End && links[2].Begin == links[1].End,
+                    "chain travels from the chosen hero to adjacent enemies and stops at the gap");
+                var last = links[^1];
+                var armor = _cues.Single(c => c.Id == last.Id && c.Kind == "armor_absorbed");
+                var damage = _cues.Single(c => c.Id == last.Id && c.Kind == "damaged");
+                Check(armor.Begin == last.End && damage.Begin == last.End && links.All(c => c.Source == 63) &&
+                    (int)DisplayUnit(last.Id)["armorLeft"]! == 1, "a partial block shares one link and waits for contact");
+            }
+            if (key == "PF1_HERO_STAR")
+            {
+                var refund = _cues.Single(c => c.Kind == "crystal_gained");
+                Check(refund.Source == 63 && refund.Amount == 3 && (int)Entity(refund.Id)["owner"]! == 0 &&
+                    refund.ManaArrival < refund.End, "the whole stream flies back to the owner's mana display");
+            }
+            if (key == "PF1_HERO_RIDER")
+                Check(_cues.Count(c => c.Kind == "unit_moved") == 2 &&
+                    _cues.First(c => c.Kind == "struck").Begin >= _cues.Last(c => c.Kind == "unit_moved").End,
+                    "the duel waits for both units to swap");
+            if (key == "PF1_HERO_HERBALIST")
+                Check(_cues.Single(c => c.Kind == "healed").Amount == 2 && _cues.Count(c => c.Kind == "bolt") == 1,
+                    "the healing and permanent buff use one projectile");
+            // A dash, swap or lightning chain can land later than a direct hit.
+            float hit = Math.Max(.53f, (_cues.FindLast(c => c.Impact)?.Begin ?? 0) + .08f);
+            foreach (float sample in new[] { .32f, hit })
+            {
+                if (fullSpeed) while (_elapsed < sample) yield return 0;
+                else Advance(Math.Max(0, sample - _elapsed));
+                yield return 0;
+                Capture($"{key}-{(sample < .4f ? "cast" : "hit")}");
+            }
+            if (fullSpeed) while (_elapsed < _duration + .34f) yield return 0;
+            else Advance(3);
+            Check(!Busy && _sounds.Count == 0 && JsonNode.DeepEquals(View, expected), $"animation completes without mutating {key}");
+        }
+        Go(Page.Home);
+    }
+
     private IEnumerable<int> ExerciseAlliance()
     {
         _deckIndex = Array.IndexOf(Presets, "concentrated");

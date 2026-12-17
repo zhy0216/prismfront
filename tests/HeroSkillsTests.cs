@@ -60,13 +60,7 @@ public static partial class EffectsTests
                     $"{key} distinct named {type} with rules text");
             }
 
-            var game = SkillField(key["PF1_HERO_".Length..], key == "PF1_HERO_STAR" ? "GREEN" : "STAR");
-            Place(game, "G02", 0, 3).Damage = 1;
-            Place(game, "G51", 1, 2);
-            Place(game, "G02", 1, 3);
-            Place(game, "BUD", 0, 0);
-            game.Move(67, "board", 7);
-            game.EventLog.Clear();
+            var game = Recording.SkillBoard(key);
             var legal = game.Legal(0);
             var actions = legal["actions"]!.AsArray().Where(row => (string?)row!["t"] == "use_skill" &&
                 (int)row["intent"]!["hero"]! == 63).Select(row => row!["intent"]!.AsObject()).ToArray();
