@@ -39,7 +39,10 @@ public partial class Front
         var previous = At(_pointer);
         _cursor = mouse.Position;
         if (_popover?.Contains(_cursor) == true) return true;
-        if (mouse is InputEventMouseMotion && _popover?.OnPath(_cursor) == true)
+        // Track movement between badges on this unit. Pin the origin only
+        // once the cursor leaves the card on its way to the popover.
+        if (mouse is InputEventMouseMotion && _popover?.OnPath(_cursor) == true &&
+            !(previous is { Unit: > 0, Skill: false } && previous.Contains(_cursor)))
         {
             _approachUntil = _clock + .18f;
             return true;
@@ -134,6 +137,13 @@ public partial class Front
         }
         float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
         float y = anchor.Position.Y >= height + gap + 14 ? anchor.Position.Y - height - gap : anchor.End.Y + gap;
+        // A long list of conditions can be taller than the space above or
+        // below a unit. Keep its whole card available for clicking and dragging.
+        if (hit.Unit != 0 && y + height > ScreenRect.End.Y - 14)
+        {
+            x = anchor.GetCenter().X < 800 ? anchor.End.X + gap : anchor.Position.X - width - gap;
+            y = anchor.GetCenter().Y - height / 2;
+        }
         // Keep the highlighted recipients of a friendly group spell in view.
         if (hit.Hand && ShowPrediction && _forecast!.GroupTargets.Any(id =>
             ForecastSlot(id) is Rect2 slot && slot.Intersects(new(x, y, width, height))))
@@ -149,11 +159,10 @@ public partial class Front
     {
         var card = hit.Card!;
         var unit = hit.Unit == 0 ? null : Entity(hit.Unit);
-        var flags = unit?["flags"];
-        var lines = new List<(string Text, Color Tint, int Size)>();
-        void Line(string text, Color tint, int size = 18)
+        var lines = new List<(string Text, Color Tint, int Size, StatusMark? Mark)>();
+        void Line(string text, Color tint, int size = 18, StatusMark? mark = null)
         {
-            if (text.Length > 0) lines.Add((text, tint, size));
+            if (text.Length > 0) lines.Add((text, tint, size, mark));
         }
 
         if (!card.Spell)
@@ -169,7 +178,7 @@ public partial class Front
             var profile = _library.Heroes[card.Id];
             if (profile.Passive is { } passive)
             {
-                Line(PassiveStatus(passive.Name, unit), Cyan, 16);
+                Line(PassiveStatus(passive.Name, unit), Cyan, 16, PassiveMark(unit));
                 Line(passive.Text, Bright);
             }
             if (profile.Active is { } active)
@@ -196,16 +205,13 @@ public partial class Front
             if (hit is { Hand: true, Source: 0, ColorLocked: false } && _hoveredCard != 0 && Active && CanPass)
                 Line(CardBlockReason(_hoveredCard), Coral, 16);
         }
-        if ((bool?)flags?["silenced"] == true) Line("已沉默，原有能力失效。", Coral, 16);
-        if ((bool?)flags?["stunned"] == true)
-        {
-            Line("已晕眩，无法出击或调遣。", Coral, 16);
-            if (card.Hero) Line("无法施放主动技能或解锁同色手牌。", Coral, 16);
-        }
-        if ((bool?)flags?["divine_shield"] == true) Line("圣盾可抵挡一次伤害。", Steel, 16);
-        if ((bool?)flags?["taunt"] == true) Line("嘲讽只触发一次，后来换入的敌军不受影响。", Steel, 16);
-        if ((bool?)flags?["feeble"] == true) Line("虚弱使基地承受攻击溢伤。", Coral, 16);
-        if ((bool?)flags?["quickstrike"] == true) Line("快攻可抢在普通攻击前出手。", Gold, 16);
+        if (unit?["slot"] != null)
+            foreach (var mark in UnitMarks(card, unit))
+            {
+                Line(mark.Hint, mark.Tint, 16, mark);
+                if (mark.Symbol == Glyph.Stun && card.Hero)
+                    Line("无法施放主动技能或解锁同色手牌。", mark.Tint, 16);
+            }
 
         var box = PopoverBox(hit, 68 + 29 * lines.Count);
         float x = box.Position.X, y = box.Position.Y + 25, width = box.Size.X;
@@ -222,7 +228,17 @@ public partial class Front
         foreach (var line in lines)
         {
             y += 29;
-            RulesText(line.Text, x + 20, y, line.Size, line.Tint, width - 40, false);
+            float inset = line.Mark != null ? 27 : 0;
+            if (line.Mark is { } mark)
+            {
+                if (mark.Symbol == _hoveredStatus)
+                {
+                    DrawRect(new(x + 8, y - 14, width - 16, 28), Alpha(mark.Tint, .15f));
+                    DrawRect(new(x + 8, y - 14, 3, 28), mark.Tint);
+                }
+                StatusIcon(mark, new(x + 30, y), 21);
+            }
+            RulesText(line.Text, x + 20 + inset, y, line.Size, line.Tint, width - 40 - inset, false);
         }
         return new(_pointer, box);
     }

@@ -111,6 +111,102 @@ public partial class Front
         game.Effects.Play(guard.Id);
     }
 
+    private IEnumerable<int> ExerciseUnitStatuses(bool fullSpeed = false)
+    {
+        var game = new GameMatch(opponentTowerSkill: "purify");
+        TwilightPosition(game);
+        int AtSlot(int side, int lane) => game.Slots[side][lane]!.Value;
+        Entity Place(int seat, string key, int lane)
+        {
+            if (game.Slots[seat][lane] is int occupant) game.Move(occupant, "graveyard");
+            var unit = game.Create(seat, "PF1_" + key, "hand");
+            Check(game.Move(unit.Id, "board", lane), key);
+            game.Effects.Play(unit.Id);
+            return unit;
+        }
+        int target = AtSlot(1, 2), shield = AtSlot(1, 7), frost = AtSlot(0, 4);
+        Place(1, "HERO_TEMPEST", 4).Charges = 2;
+        var hunter = Place(0, "HERO_LIONESS", 3);
+        Place(0, "B19", 6);
+        Place(0, "WOLF", 7);
+        Place(0, "G51", 0);
+        var guard = Place(1, "R13", 5);
+        guard.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_FEEBLE_ENCH"], guard.Id));
+        game.Effects.RefreshStats();
+        game.EventLog.Clear();
+        int seat = Arg("seat") == "1" ? 1 : 0;
+        var frames = new List<ReplayFrame>();
+        void Frame(string caption, params JsonObject[] actions)
+        {
+            var events = new JsonArray();
+            foreach (var action in actions)
+            {
+                var result = game.Submit((int?)game.PendingInput?["player"] ?? game.Priority, action);
+                Check(result.Ok, result.Reason);
+                foreach (var e in result.Events) events.Add(e!.DeepClone());
+            }
+            frames.Add(new(game.View(seat), game.Legal(seat), game.ProjectEvents(seat, events), caption));
+        }
+        int cold = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_B25");
+        Check(game.Submit(0, new() { ["t"] = "use_skill", ["hero"] = hunter.Id, ["chosen"] = target }).Ok &&
+            game.Submit(1, new() { ["t"] = "pass" }).Ok, "gain quickstrike and put the hunter's skill on cooldown");
+        Frame("金盾抵挡一次伤害，紫色锁链表示沉默。第 6 格的铁鬃战魁同时嘲讽和虚弱。");
+        Frame("寒星命中荆棘女爵。星环表示晕眩，冰泉和连焰也随之触发。",
+            new() { ["t"] = "play_card", ["card"] = cold }, new() { ["t"] = "respond", ["chosen"] = target });
+        Frame("净化解除了晕眩。出击时，绯影猎姬的快攻会先结算。",
+            new() { ["t"] = "pass" }, new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = target });
+        Frame("幼狼打破圣盾。新一轮开始，临时效果消失，沉默和雷能保留。",
+            new() { ["t"] = "pass" }, new() { ["t"] = "pass" });
+        Watch(new Recording("statuses", "战场状态", frames), seat);
+        _paused = true;
+        _previewOn = false;
+        void Hover(Vector2 p) => _GuiInput(new InputEventMouseMotion { Position = p });
+        Hover(Vector2.Zero);
+        StatusMark[] Marks(int id) => UnitMarks(Face(id), DisplayUnit(id)).ToArray();
+        bool Has(int id, Glyph icon) => Marks(id).Any(m => m.Symbol == icon);
+        Check(Marks(guard.Id).Select(m => m.Symbol).SequenceEqual([Glyph.Taunt, Glyph.Feeble]) &&
+            Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt), "separate marks for stacked conditions");
+        Check(Marks(frost).Single().Aim == new Vector2(1, seat == 0 ? -1 : 1), "diagonal points toward the opposing row");
+        while (Age < (fullSpeed ? 2.8f : .2f)) yield return 0;
+        Capture("statuses");
+        NextStep();
+        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null, "status and refund wait for spell contact");
+        if (!fullSpeed) Advance(3);
+        while (Busy) yield return 0;
+        Check(Has(target, Glyph.Stun) && PassiveMark(Entity(frost))?.Symbol == Glyph.Wellspring, "stun and refund are visible");
+        if (fullSpeed) while (_elapsed < 2.6f) yield return 0;
+        yield return 0;
+        Capture("statuses-stun");
+        var lane = Lane(seat == 1, 5);
+        Hover(lane.Position + MarkCenters[0]);
+        float until = _clock + (fullSpeed ? 1.05f : .3f);
+        while (_clock < until) yield return 0;
+        Check(_popover is { } panel && !panel.Box.Intersects(lane) && _keywords.Any(k => k.Word == "嘲讽") &&
+            _keywords.Any(k => k.Word == "虚弱") && At(_pointer)?.Unit == guard.Id && _hoveredStatus == Glyph.Taunt,
+            "marks share the card hit and explain both effects");
+        Hover(lane.Position + MarkCenters[1]);
+        yield return 0;
+        Check(_hoveredStatus == Glyph.Feeble && _popover != null, "each badge highlights its own rule without closing the panel");
+        Capture("statuses-help");
+        if (fullSpeed) while (_clock < until + .8f) yield return 0;
+        Hover(Vector2.Zero);
+        NextStep();
+        if (!fullSpeed) Advance(2);
+        while (Busy || fullSpeed && _elapsed < 2.5f) yield return 0;
+        Check(!Has(target, Glyph.Stun) && Has(shield, Glyph.DivineShield), "purify removes only the affected status");
+        NextStep();
+        float contact = _cues.Single(c => c.Id == shield && c.Kind == "shield_broken").Begin;
+        Check(Has(shield, Glyph.DivineShield), "ward survives until contact");
+        if (!fullSpeed) Advance(contact);
+        while (_elapsed < contact) yield return 0;
+        Check(!Has(shield, Glyph.DivineShield), "ward disappears on the blocked hit");
+        if (!fullSpeed) Advance(5);
+        while (Busy || fullSpeed && _elapsed < _duration + 1.5f) yield return 0;
+        Check(!Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt) && PassiveMark(Entity(frost)) == null &&
+            JsonNode.DeepEquals(View, game.View(seat)), "new round drops temporary effects without changing the snapshot");
+        Go(Page.Home);
+    }
+
     private IEnumerable<int> ExerciseTwilight()
     {
         void Hover(Vector2 p) => _GuiInput(new InputEventMouseMotion { Position = p });

@@ -84,11 +84,22 @@ public partial class Front
                     if (cue.Kind == "damaged") live["damage"] = (int)live["damage"]! + cue.Amount;
                     if (cue.Kind == "healed") live["damage"] = (int)live["damage"]! - cue.Amount;
                     if (cue.Kind == "shield_broken") live["flags"]!.AsObject().Remove("divine_shield");
+                    // A later hit (for example, Embers) must not hold back a
+                    // condition already applied by the spell's first hit.
+                    if (cue.Kind == "stunned") live["flags"]!["stunned"] = true;
+                    if (cue.Kind == "silenced")
+                    {
+                        live["flags"] = new JsonObject { ["silenced"] = true };
+                        live["tags"]!["direction"] = 0;
+                    }
+                    if (cue.Kind == "buffed" && cue.Grant is { } grant)
+                        foreach (var flag in grant.Bonus.Flags) live["flags"]![flag.Name()] = true;
                 }
                 return live;
             }
             foreach (var cue in _cues)
-                if (cue.Id == id && _elapsed < cue.Begin && cue.Impact) return old;
+                if (_elapsed < cue.Begin && (cue.Id == id && cue.Impact ||
+                    cue.Source == id && cue.Kind == "skill_triggered" && PassiveMark(Entity(id)) != null)) return old;
         }
         return Entity(id);
     }
@@ -793,8 +804,8 @@ public partial class Front
         int size = (int)(((cue.Kind == "damaged" ? 41 : 30) - 7 * t) * pop);
         if (!nexus && count > 1) size = Math.Min(size, Math.Min(36, 143 / (count - 1)));
         Glow(p, 176, 85, Alpha(Shadow, alpha));
-        Hud(value, p.X + 1, p.Y + 2, size, Alpha(Shadow, alpha), nexus ? 108 : 124, true);
-        Hud(value, p.X, p.Y, size, Alpha(ImpactColor(cue), alpha), nexus ? 108 : 124, true);
+        EffectCaption(value, p, size, nexus ? 108 : 124, ImpactColor(cue), EffectMark(cue.Kind, cue.Grant),
+            impact: true, alpha: alpha);
     }
 
     private void Shards(Vector2 p, Color color, float t)

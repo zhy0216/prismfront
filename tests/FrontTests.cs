@@ -17,6 +17,11 @@ public partial class Front
 
     private static void VerifyAssets()
     {
+        var icons = GD.Load<Texture2D>("res://assets/tactics.svg");
+        Check(icons.GetWidth() == ((int)Enum.GetValues<Glyph>().Max() + 1) * 96 && icons.GetHeight() == 96,
+            "battle glyphs fit their atlas, including the double-width crown");
+        Check(Conditions.Select(c => c.Flag).ToHashSet().SetEquals(Enum.GetValues<UnitFlag>()) &&
+            MarkCenters.Length >= Conditions.Length + 1, "each unit flag and the diagonal order have room for an icon");
         foreach (string name in new[] { "citadel", "arena" })
         {
             var music = GD.Load<AudioStreamOggVorbis>($"res://assets/audio/{name}.ogg");
@@ -97,7 +102,8 @@ public partial class Front
         _seed = 7001;
         _session.SaveResults = false;
         _session.BotDelayMs = 200;
-        _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) : ExerciseUi()).GetEnumerator();
+        _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
+            _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
     }
 
@@ -1301,6 +1307,7 @@ public partial class Front
         foreach (int step in ExerciseAlliance()) yield return step;
         foreach (int step in ExerciseNewSkills()) yield return step;
         foreach (int step in ExerciseCasts()) yield return step;
+        foreach (int step in ExerciseUnitStatuses()) yield return step;
         foreach (int step in ExerciseCombatCues()) yield return step;
         LoadReplays();
         foreach (var replay in _replays[0])
@@ -1354,6 +1361,13 @@ public partial class Front
                     Capture(_index switch { 6 => "lesson-taunt", 12 => "lesson-skills", _ => "lesson-piercing" });
                 }
                 NextStep();
+                if (replay.Name == "shadowfire" && _cues.Find(c => c.Kind == "stunned") is { } stun)
+                {
+                    Advance(stun.Begin);
+                    Check(_cues.Any(c => c.Id == stun.Id && c.Kind == "damaged" && c.Begin > _elapsed) &&
+                        UnitMarks(Face(stun.Id), DisplayUnit(stun.Id)).Any(mark => mark.Symbol == Glyph.Stun),
+                        "the stun appears on contact before the subsequent passive hit");
+                }
                 yield return 0;
                 Advance(_combat ? .33f : .16f);
                 yield return 0;

@@ -48,6 +48,7 @@ public partial class Front
         {
             "PF1_HERO_TEMPEST" => $"雷能 {(int?)unit["charges"] ?? 0}/3",
             "PF1_HERO_SUN" => $"本轮 {(int?)unit["passiveUses"] ?? 0}/3",
+            "PF1_HERO_FROST" when (int?)unit["passiveCooldown"] > 0 => "本轮已触发",
             _ when unit?["deploymentBuff"] != null => "归队时 +2 攻",
             _ when (int?)unit?["passiveCooldown"] > 0 => $"冷却 {unit["passiveCooldown"]} 轮",
             _ => null
@@ -91,10 +92,19 @@ public partial class Front
             Flare(box.Position.Lerp(edge, phase), hue, 19, Envelope(phase));
         }
         Color text = ready ? lit ? Bright : new("92fff1") : new("7897a6");
-        Hud(skill.Name, center.X - 20, center.Y, 17, text, 71);
-        if (remaining > 0) Hud($"冷却{remaining}", center.X + 31, center.Y, 15, Gold);
+        if (remaining > 0)
+        {
+            Hud(skill.Name, center.X - 31, center.Y, 17, text, 56);
+            Hud("冷却", center.X + 14, center.Y, 14, Gold);
+            var dial = center + Vector2.Right * 46;
+            DrawCircle(dial, 12, SlateEdge, false, 2.5f, true);
+            float start = -Mathf.Pi / 2;
+            DrawArc(dial, 12, start, start + Mathf.Tau * Clamp((float)remaining / skill.Cooldown), 32, Gold, 2.5f, true);
+            Figure(remaining, dial.X, dial.Y, 16, Ivory);
+        }
         else
         {
+            Hud(skill.Name, center.X - 20, center.Y, 17, text, 71);
             Icon(Glyph.Crystal, center + new Vector2(18, 0), 19, ready ? Colors.White : Slate);
             Figure(skill.Cost, center.X + 33, center.Y, 16, ready ? new("b6f9ff") : text);
         }

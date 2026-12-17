@@ -12,7 +12,8 @@ public partial class Front
     {
         Eye, Log, Shift, Hand, Deck, Bolt, Close, Plus, Duel, Menu, Crystal, Sword, Heart, Shield, Flare, Arrow,
         Crown, // spans two cells
-        TowerShift = 18, Purify, Bounce, Recall, Initiative, Tower, TowerDraw
+        TowerShift = 18, Purify, Bounce, Recall, Initiative, Tower, TowerDraw,
+        DivineShield, Stun, Silence, Taunt, Feeble, Quickstrike, Hunt, Fleeting, Flame, Lightning, Wellspring
     }
     private Texture2D _icons = null!;
     private TextureRect _arena = null!;
@@ -173,7 +174,7 @@ public partial class Front
         DrawPolyline([.. corners, corners[0]], edge, Math.Max(1, k), true);
         DrawRect(new(p.X, box.End.Y - 3 * k, box.Size.X, 3 * k), hue);
         if (card.Hero) Crown(p, k, hue);
-        if (unit?["flags"] != null) StatusFlags(box, unit);
+        if (unit != null || summon != null) DrawUnitStatuses(card, box, unit);
         Hud(card.Name, box.GetCenter().X, p.Y + box.Size.Y * .696f, Math.Max(1, Mathf.RoundToInt(19 * k)),
             Colors.White, box.Size.X - 6 * k);
         Stats(card, box, unit, summon);

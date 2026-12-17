@@ -219,6 +219,7 @@ public partial class Front
 
     private void Battle()
     {
+        _hoveredStatus = null;
         if (_handover)
         {
             Hud("请将设备交给", 800, 310, 25, Muted);
@@ -371,34 +372,5 @@ public partial class Front
         }, card, movable ? id : 0, Slot: mine ? lane : -1, Unit: id));
         if (mine && card.Hero && !Moving && !Recalling && !Animating(id) && !ResolvingCombat &&
             (string?)View["phase"] == "actions") SkillButton(id, box);
-    }
-
-    private void StatusFlags(Rect2 b, JsonNode entity)
-    {
-        var flags = entity["flags"]!;
-        int direction = (int?)entity["tags"]?["direction"] ?? 0;
-        float k = b.Size.X / LaneWidth;
-        int index = 0;
-        void Flag(string state, Color color, Color fill)
-        {
-            float x = b.End.X - (44 + 45 * (index / 4)) * k;
-            float y = b.Position.Y + (6 + 24 * (index % 4)) * k;
-            var box = new Rect2(x, y, 44 * k, 23 * k);
-            Plate(box, fill, color);
-            Hud(state, box.GetCenter().X, box.GetCenter().Y, Math.Max(1, Mathf.RoundToInt(14 * k)), color);
-            index++;
-        }
-        if ((bool?)flags["divine_shield"] == true) Flag("圣盾", new("ffdf94"), new("402c13ee"));
-        if ((bool?)flags["stunned"] == true) Flag(CardKeywords.Stun, new("aeeaff"), new("142e47"));
-        if ((bool?)flags["silenced"] == true) Flag("沉默", Muted, Ink);
-        if ((bool?)flags["taunt"] == true) Flag("嘲讽", Steel, Ink);
-        if ((bool?)flags["feeble"] == true) Flag(CardKeywords.Feeble, Coral, Ink);
-        if ((bool?)flags["quickstrike"] == true) Flag("快攻", Gold, Ink);
-        if ((string?)entity["cardId"] == "PF1_HERO_TEMPEST") Flag($"雷{(int?)entity["charges"] ?? 0}", Aqua, Ink);
-        if ((string?)entity["cardId"] == "PF1_HERO_SUN" && (int?)entity["passiveUses"] is int casts)
-            Flag($"焰{casts}", Coral, Ink);
-        if ((int?)entity["passiveCooldown"] > 0 && (string?)entity["cardId"] == "PF1_HERO_FROST")
-            Flag("已回魔", Muted, Ink);
-        if (direction != 0) Flag(direction == 1 ? "右斜" : "左斜", Aqua, Ink);
     }
 }

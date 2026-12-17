@@ -7,7 +7,7 @@ public partial class Front
 {
     private bool Moving => _selected > 0 && Entity(_selected)?["slot"] != null;
     private Forecast? _forecast;
-    private readonly Dictionary<int, List<(string Text, Color Hue)>> _previewLabels = [];
+    private readonly Dictionary<int, List<(string Text, Color Hue, StatusMark? Mark)>> _previewLabels = [];
     private int _previewSlot = -1;
     private (int Mover, int Slot, string? Choice, int Skill, int? First, JsonObject? Tower)? _prediction;
     private bool _previewOn, _hoverPreview, _completePrediction;
@@ -253,10 +253,10 @@ public partial class Front
             float bottom = _forecast.Fallen.Contains(id) ? 58 : 96;
             float spacing = Math.Min(31, (bottom - 2) / labels.Count);
             var p = slot.Position + new Vector2(slot.Size.X / 2, bottom - spacing / 2);
-            foreach (var (value, hue) in labels)
+            foreach (var (value, hue, mark) in labels)
             {
-                Plate(Center(p, new(88, spacing - 2)), Alpha(Ink, .93f), hue);
-                Hud(value, p.X, p.Y, Math.Clamp((int)spacing - 5, 11, 17), hue, 82);
+                Plate(Center(p, new(88, spacing - 2)), Alpha(Ink, .93f), mark?.Tint ?? hue);
+                EffectCaption(value, p, Math.Clamp((int)spacing - 5, 11, 17), 82, hue, mark);
                 p.Y -= spacing;
             }
         }
@@ -377,7 +377,8 @@ public partial class Front
             _ => Coral
         };
         if (!_previewLabels.TryGetValue(id, out var labels)) _previewLabels[id] = labels = [];
-        labels.Add((value, hue));
+        var grant = kind == "buffed" ? GameMatch.EnchantmentDefinitions[(string)effect["ench"]!] : null;
+        labels.Add((value, hue, EffectMark(kind, grant)));
     }
 
     private static string BuffLabel(string key)
