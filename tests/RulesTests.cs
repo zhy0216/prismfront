@@ -14,6 +14,7 @@ public static partial class RulesTests
         StarterHands();
         EightCrystalCards();
         HiddenInformation();
+        DeckTracker();
         DeploymentAndGates();
         DeploymentBounce();
         OptionalDeployments();
@@ -382,6 +383,52 @@ public static partial class RulesTests
             "event redaction does not mutate authority");
     }
 
+    private static void DeckTracker()
+    {
+        var custom = GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_RED", "PF1_HERO_BLUE");
+        custom[9] = custom[0]; // Remove one kind and take three copies of another.
+        var preset = GameMatch.Presets.GetProperty("shadowfire").EnumerateArray().Select(v => v.GetString()!).ToArray();
+        var game = new GameMatch("shadowfire", opponentDeck: custom);
+        var decks = new[] { preset, custom };
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var expected = decks[seat].GroupBy(key => key).OrderBy(g => GameMatch.Definitions[g.Key].Cost)
+                .ThenBy(g => g.Key, StringComparer.Ordinal).ToArray();
+            var own = game.View(seat)["deckLists"]![seat]!["cards"]!.AsObject();
+            var publicList = game.View(1 - seat)["deckLists"]![seat]!;
+            var other = publicList["cards"]!.AsObject();
+            Check(publicList["heroes"]!.AsArray().Select(id => (string)id!).SequenceEqual(GameMatch.DeckHeroes(decks[seat])),
+                "the public roster keeps the original deployment order");
+            Check(own.Select(p => p.Key).SequenceEqual(expected.Select(g => g.Key)) &&
+                other.Select(p => p.Key).SequenceEqual(expected.Select(g => g.Key)), "stable deck list independent of draw order");
+            foreach (var group in expected)
+            {
+                int held = game.Zones[$"p{seat}:hand"].Count(id => game.Entities[id].CardId == group.Key);
+                Check((int)own[group.Key]!["inHand"]! == held &&
+                    (int)own[group.Key]!["remaining"]! - held == game.Zones[$"p{seat}:deck"].Count(id => game.Entities[id].CardId == group.Key),
+                    "owner can distinguish opening hand and draw pile");
+                Check(JsonNode.DeepEquals(other[group.Key], new JsonObject { ["total"] = group.Count(), ["remaining"] = group.Count() }),
+                    "opponent sees original quantities only");
+            }
+            while (game.Draw(seat)) { }
+            Check(JsonNode.DeepEquals(other, game.View(1 - seat)["deckLists"]![seat]!["cards"]) &&
+                game.View(seat)["deckLists"]![seat]!["cards"]!.AsObject().All(p => (int)p.Value!["inHand"]! == (int)p.Value["total"]!),
+                "emptying the draw pile changes only the owner's per-card breakdown");
+        }
+
+        game = new GameMatch();
+        Start(game);
+        Apply(game, 0, Play(4, 2));
+        int Scouts(int seat) => (int)game.View(1 - seat)["deckLists"]![seat]!["cards"]!["PF1_R01"]!["remaining"]!;
+        Check(Scouts(0) == 1 && Scouts(1) == 2, "a public play changes only the original deck");
+        var sacrifice = game.Create(1, "PF1_R01", "hand");
+        game.Move(sacrifice.Id, "board", 2);
+        game.Recruit(game.Entities[67], sacrifice);
+        game.Bounce(67, game.Entities[4]);
+        Check(game.Entities[4].Zone == "p1:hand" && Scouts(0) == 1 && Scouts(1) == 2,
+            "generated and stolen cards never change the recipient's deck list");
+    }
+
     private static void DeploymentAndGates()
     {
         var game = new GameMatch();
@@ -394,7 +441,7 @@ public static partial class RulesTests
             Check(JsonNode.DeepEquals(view["zones"]!["p0:fountain"], new JsonArray(63, 64)) &&
                 JsonNode.DeepEquals(view["zones"]!["p1:fountain"], new JsonArray(66, 67)) &&
                 view["entities"]!["65"] == null && view["entities"]!["68"] == null,
-                "neither lineup shows a future debut");
+                "a known future hero has no interactive entity before debut");
         }
         Reject(game, 0, Deploy((63, 0), (65, 1)), "wrong_zone");
         Reject(game, 0, Deploy((63, 0)), "invalid_choice");
@@ -476,6 +523,10 @@ public static partial class RulesTests
             ["winner"] = 1, ["seq"] = game.Seq, ["round"] = game.Round
         };
         var replay = Recording.FromMatch(record, 1);
+        int Remaining(int frame, string id) => (int)replay.Frames[frame].View["deckLists"]![0]!["cards"]![id]!["remaining"]!;
+        Check(Remaining(recallFrame - 1, "PF1_R01") == 1 && Remaining(recallFrame, "PF1_R01") == 2 &&
+            Remaining(recallFrame + 1, "PF1_R01") == 1 && Remaining(recallFrame, "PF1_B16") == 0,
+            "replay tracks spell, bounce and replay of the same copy without double counting");
         Check(JsonNode.DeepEquals(replay.Frames[revealFrame].Events, reveal) &&
             replay.Frames[recallFrame].View["entities"]!["4"] == null &&
             (string?)replay.Frames[recallFrame].Events[0]!["destination"] == "hand" &&

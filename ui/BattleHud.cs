@@ -57,14 +57,17 @@ public partial class Front
         Hud(phase.Length <= 6 ? string.Join(" ", phase.ToCharArray()) : phase, 800, 75, 33, Cyan, 324);
         if (Watching || DeploymentStage)
             Hud(Hint(), 800, 111, 18, Bright, 890);
-        if (View["actionSecondsLeft"] is { } seconds && View["winner"] == null)
-        {
-            int left = Math.Max(0, (int)seconds - (int)(_clock - _current!.Received));
-            Hud(_session.CanSubmit ? $"{left} 秒" : "暂停", 1145, 99, 17, left <= 8 ? Coral : Muted);
-        }
+        ActionClock(1145, 99);
         Utility(PreviewButton, Glyph.Eye, TogglePreview, _previewOn, CanPreview);
         Utility(LogButton, Glyph.Log, OpenHistory);
         Utility(MenuButton, Glyph.Menu, OpenMatchMenu);
+    }
+
+    private void ActionClock(float x, float y)
+    {
+        if (View["actionSecondsLeft"] is not { } seconds || View["winner"] != null) return;
+        int left = Math.Max(0, (int)seconds - (int)(_clock - _current!.Received));
+        Hud(_session.CanSubmit ? $"{left} 秒" : "暂停", x, y, 17, left <= 8 ? Coral : Muted);
     }
 
     private void OpenMatchMenu()
@@ -79,7 +82,7 @@ public partial class Front
 
     private void Utility(Rect2 box, Glyph glyph, Action click, bool on = false, bool enabled = true)
     {
-        bool hover = enabled && box.HasPoint(_pointer) && _detail == null && !_historyOpen && !_confirm;
+        bool hover = enabled && box.HasPoint(_pointer) && !BattleModal;
         bool lit = on || hover;
         Color text = !enabled ? new("738899") : lit ? new("95fff1") : new("d9e8f5");
         Plate(box, lit ? new("103f42") : new("142838b8"), lit ? new("5ad4c1") : new("61819691"));
@@ -175,7 +178,8 @@ public partial class Front
             Figure(n, x + 69, cy - 1, 19, Bright);
         }
         Count(Glyph.Hand, "手牌", "hand", mine ? 65 : 1060);
-        Count(Glyph.Deck, "牌库", "deck", mine ? 231 : 1159);
+        if (HasDeckLists) DeckButton(mine, side);
+        else Count(Glyph.Deck, "牌库", "deck", mine ? 231 : 1159);
     }
 
     private void HealthBar(float y, Color color, int hp, int cap, int loss)

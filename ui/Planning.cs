@@ -131,7 +131,7 @@ public partial class Front
     {
         _previewSlot = -1;
         _hoverPreview = false;
-        if (Busy || !CanPreview || _confirm || _detail != null || _historyOpen)
+        if (Busy || !CanPreview || BattleModal)
         {
             _forecast = null;
             _prediction = null;

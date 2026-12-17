@@ -30,8 +30,8 @@ public partial class Front
     private bool MyPrompt => (int?)Prompt?["player"] == Seat;
     private bool Deploying => (string?)View["phase"] == "deploy" && Legal["deploy"]!["heroes"]!.AsArray().Count > 0;
     private bool CanPass => _towerSkill == null && _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
-    private bool Active => !Busy && _pending.Count == 0 && !Watching && _session.CanSubmit && View["winner"] == null && !_confirm && !_handover &&
-        !_historyOpen && _detail == null && _plannedSpell == null;
+    private bool Active => !Busy && _pending.Count == 0 && !Watching && _session.CanSubmit && View["winner"] == null &&
+        !BattleModal && _plannedSpell == null;
     private int _selected;
     private string _action = "";
     private bool Target(int id) => Active && MyPrompt && !SelectingSlot &&
@@ -49,7 +49,8 @@ public partial class Front
         _current = _previous = null;
         _rankedInfo = null;
         _plannedSpell = null;
-        _previewOn = _historyOpen = false;
+        _previewOn = false;
+        _battlePanel = BattlePanel.None;
         _history.Clear();
         _hoveredCard = 0;
         ResetPlanning();
@@ -81,7 +82,7 @@ public partial class Front
         if (Busy) return;
         if (!_pending.TryDequeue(out var next))
         {
-            if (!_paused && _recording != null && _detail == null && !_historyOpen && _clock >= _nextFrame) NextStep();
+            if (!_paused && _recording != null && !BattleModal && _clock >= _nextFrame) NextStep();
             return;
         }
         _previous = _current;
@@ -92,7 +93,7 @@ public partial class Front
         _handover = _mode == "hotseat" && _previous != null && _previous.Seat != Seat && View["winner"] == null;
         if (_handover || View["winner"] != null)
         {
-            _historyOpen = false;
+            _battlePanel = BattlePanel.None;
             _detail = null;
             _confirm = false;
         }
@@ -254,7 +255,8 @@ public partial class Front
                 Plate(ghost, default, Cyan, 2);
             }
         }
-        if (_historyOpen) HistoryDialog();
+        if (_battlePanel == BattlePanel.Decks) DeckTracker();
+        else if (_battlePanel == BattlePanel.History) HistoryDialog();
         else if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
     }
 
@@ -310,7 +312,7 @@ public partial class Front
             DeploymentSlot(lane, box, id);
             return;
         }
-        bool hover = box.HasPoint(_pointer) && _detail == null && !_historyOpen;
+        bool hover = box.HasPoint(_pointer) && !BattleModal;
         if (id == 0)
         {
             bool blink = mine && Active && SelectingSlot && _skillPrompt!["options"]!.AsArray().Any(v => (int)v! == lane);

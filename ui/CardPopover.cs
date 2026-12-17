@@ -12,6 +12,11 @@ public partial class Front
         // A diagonal path to the far end of the text can cross another card or a skill.
         public bool OnPath(Vector2 point)
         {
+            if (Origin.Y >= Box.Position.Y && Origin.Y <= Box.End.Y)
+            {
+                float x = Origin.X < Box.Position.X ? Box.Position.X : Box.End.X;
+                return Geometry2D.PointIsInsideTriangle(point, Origin, new(x, Box.Position.Y), new(x, Box.End.Y));
+            }
             float edge = Origin.Y > Box.End.Y ? Box.End.Y : Box.Position.Y;
             return Geometry2D.PointIsInsideTriangle(point, Origin, new(Box.Position.X, edge), new(Box.End.X, edge));
         }
@@ -84,7 +89,8 @@ public partial class Front
     private bool CanReadCard => !_drag && _pressed == null && _deckDialog == DeckDialog.None &&
         _pendingCopy == null && _heroGrab == null && _deckScrollGrab == null && _page switch
         {
-            Page.Match => !_handover && !_confirm && !_historyOpen && !Choosing && !MyPrompt && !Busy && !SuppressDeploymentHover &&
+            Page.Match when _battlePanel == BattlePanel.Decks => true,
+            Page.Match => !_handover && !_confirm && _battlePanel == BattlePanel.None && !Choosing && !MyPrompt && !Busy && !SuppressDeploymentHover &&
                 (Watching || View["winner"] == null),
             Page.Gallery => true,
             Page.DeckEditor => _detail != null || !DeckPanel.HasPoint(_pointer),
@@ -119,6 +125,12 @@ public partial class Front
             float top = _popover?.Box.Position.Y ?? (_pointer.Y < anchor.GetCenter().Y
                 ? anchor.End.Y - height - 14 : anchor.Position.Y + 14);
             return new(anchor.Position.X + 14, top, width, height);
+        }
+        if (_battlePanel == BattlePanel.Decks)
+        {
+            // Keep the entire source list and the live action clock in sight.
+            float left = anchor.GetCenter().X < 800 ? 800 : 800 - width;
+            return new(left, Math.Clamp(anchor.GetCenter().Y - height / 2, 85, 886 - height), width, height);
         }
         float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
         float y = anchor.Position.Y >= height + gap + 14 ? anchor.Position.Y - height - gap : anchor.End.Y + gap;

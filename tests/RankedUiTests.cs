@@ -96,10 +96,17 @@ public partial class Front
                 _nickname.Text = "另一个昵称";
                 Click(352, 400);
                 client = _session.Ranked!;
-                while (_page != Page.Match || !other.CanSubmit || Busy) yield return 0;
+                while (_page != Page.Match || !other.CanSubmit || Busy || Age < .5f) yield return 0;
                 yield return 0;
                 Check(_rankedInfo?.Me.Name == "星河" && _rankedInfo.Opponent.Name == "云帆" && Deploying,
                     "resume the same game directly from home");
+                Click(1196, 59);
+                yield return 0;
+                Check(_battlePanel == BattlePanel.Decks && View["actionSecondsLeft"] != null &&
+                    _hits.Count(hit => hit.Card?.Collectible == true) == 42, "ranked tracker is complete on reconnect");
+                Capture("ranked-tracker");
+                Back();
+                yield return 0;
                 ClickBox(MenuButton);
                 yield return 0;
                 Click(1025, 546);

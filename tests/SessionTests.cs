@@ -31,6 +31,8 @@ internal static partial class SessionTests
                 string hand = $"p{1 - seat}:hand";
                 foreach (var card in view["zones"]![hand]!.AsArray())
                     Check(view["entities"]![card!.ToString()]!["cardId"] == null, "opponent hand exposed");
+                Check(view["deckLists"]![1 - seat]!["cards"]!.AsObject().All(pair => pair.Value!.AsObject().Count == 2 &&
+                    pair.Value["total"] != null && pair.Value["remaining"] != null), "opponent deck breakdown exposed");
                 Check(!view.ContainsKey("seed"), "seed exposed");
                 foreach (var entry in events.OfType<JsonObject>())
                     if (entry["name"]!.ToString() == "card_drawn"
@@ -114,8 +116,12 @@ internal static partial class SessionTests
         PumpUntil(() => guest.Count > 0, host, guest);
         Check(host.Seat == 0 && guest.Seat == 1, "seat ownership");
         foreach (var peer in new[] { host, guest })
-            Check(JsonNode.DeepEquals(peer.View["entities"], expected.View(peer.Seat)["entities"])
-                && !peer.View.ContainsKey("deck"), "host deck used for both seats without exposing deck list");
+        {
+            var view = expected.View(peer.Seat);
+            Check(JsonNode.DeepEquals(peer.View["entities"], view["entities"]) &&
+                JsonNode.DeepEquals(peer.View["deckLists"], view["deckLists"]) &&
+                !peer.View.ContainsKey("deck"), "both seats get the host's deck counts without its order");
+        }
         guest.Session.Submit(MatchBot.Fallback(guest.View, guest.Legal));
         PumpUntil(() => guest.Count == 2, host, guest);
         Check(host.Count == 1, "secret deploy changed opponent draft");
@@ -147,10 +153,12 @@ internal static partial class SessionTests
             host.View["entities"]!["66"]!["flags"]!["stunned"] == null,
             "authority binds the guest's tower skill, recomputes its cost and removes the stun");
         int handSize = (int)host.View["zoneCounts"]!["p0:hand"]!;
+        var publicList = guest.View["deckLists"]![0];
         host.Session.Submit(new() { ["t"] = "tower_skill", ["skill"] = "draw" });
         PumpUntil(() => guest.MyTurn, host, guest);
         Check((int)host.View["zones"]!["p0:hand"]![handSize]! == expected.Zones["p0:deck"][0] &&
             (int)guest.View["zoneCounts"]!["p0:hand"]! == handSize + 1 &&
+            JsonNode.DeepEquals(guest.View["deckLists"]![0], publicList) &&
             (int)guest.View["players"]![0]!["crystals"]! == 1, "only the host sees the drawn card");
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67,
             ["chosen"] = new JsonObject { ["slot"] = 4, ["target"] = 63 }, ["player"] = 0 });

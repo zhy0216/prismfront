@@ -242,7 +242,7 @@ public partial class Front : Control
         var hit = At(_pointer);
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
-            if (_historyOpen || _drag || _pendingCopy != null || Choosing || _detail != null) Back();
+            if (_drag || _pendingCopy != null || _detail != null || Choosing && _battlePanel == BattlePanel.None) Back();
             else if (hit?.Card is { } card)
             {
                 _detailUnit = hit.Unit;
@@ -250,9 +250,10 @@ public partial class Front : Control
                 _hits.Clear();
                 _audio.Play(Sound.Pick);
             }
+            else if (_battlePanel != BattlePanel.None) Back();
             return;
         }
-        if (_historyOpen && b is { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown })
+        if (_battlePanel == BattlePanel.History && b is { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown })
         {
             ScrollHistory(b.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
             return;
@@ -295,7 +296,7 @@ public partial class Front : Control
             }
             else if (pressed.Click != Back && pressed.Slot < 0) _audio.Play(Sound.Click);
         }
-        else if (pressed == null && hit == null && _page == Page.Match && Choosing && !DeploymentStage && !_historyOpen) Back();
+        else if (pressed == null && hit == null && _page == Page.Match && Choosing && !DeploymentStage && !BattleModal) Back();
     }
 
     public override void _Input(InputEvent ev)
@@ -308,7 +309,12 @@ public partial class Front : Control
             _audio.Play(Sound.Click);
         }
         if (k.Keycode == Key.Escape) Back();
-        if (_page == Page.Match && !_confirm && !_handover && !_drag && _detail == null && !_historyOpen)
+        if (_page == Page.Match && !_drag && k.Keycode == Key.D && HasDeckLists)
+        {
+            if (_battlePanel == BattlePanel.Decks && _detail == null) Back();
+            else if (!BattleModal) OpenDeckTracker();
+        }
+        if (_page == Page.Match && !_drag && !BattleModal)
         {
             if (k.Keycode == Key.Space && !Choosing) PrimaryAction();
             if (k.Keycode == Key.P) TogglePreview();
@@ -332,8 +338,8 @@ public partial class Front : Control
             _pressed = null;
         }
         if (_heroGrab != null) { _heroGrab = null; _pressed = null; }
-        else if (_historyOpen) CloseHistory();
         else if (_detail != null) _detail = null;
+        else if (_battlePanel != BattlePanel.None) _battlePanel = BattlePanel.None;
         else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
         else if (_pendingCopy != null) { _pendingCopy = null; _pressed = null; _hits.Clear(); }
@@ -372,7 +378,7 @@ public partial class Front : Control
             case Page.Gallery: case Page.DeckEditor: HeroBrowser(); break;
             case Page.Match: Battle(); break;
         }
-        if (_clock < _noticeUntil && _notice != "" && _page == Page.Match && !_handover && !_confirm && !_historyOpen)
+        if (_clock < _noticeUntil && _notice != "" && _page == Page.Match && !BattleModal)
             BattleToast(_notice);
         if (_detail != null)
         {

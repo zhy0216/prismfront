@@ -502,6 +502,7 @@ public partial class Front
         Check(_page == Page.Match && JsonNode.DeepEquals(View, expected.View(0)), "custom deck against a chosen AI preset");
         Check(DeploymentOrder.Select(id => Face(id).Id).SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON"]),
             "saved deployment order survives loading and shuffling");
+        foreach (int step in ExerciseDeckTracker()) yield return step;
         Send(new() { ["t"] = "concede" });
         while (Busy || View["winner"] == null) yield return 0;
         yield return 0;
@@ -1181,7 +1182,13 @@ public partial class Front
         var from = firstPlay!.Box.GetCenter();
         Click(from.X, from.Y, Lane(true, 6).GetCenter());
         Check(View["slots"]![Seat]![6] != null, "play from hand");
+        int playedAt = (int)View["seq"]!;
+        _Input(new InputEventKey { Keycode = Key.D, Pressed = true });
         while (Busy || !CanPass) yield return 0;
+        yield return 0;
+        Check(_battlePanel == BattlePanel.Decks && (int)View["seq"]! > playedAt,
+            "the bot can act and update the tracker while it is open");
+        Back();
         yield return 0;
         var move = Legal["shift"]!.AsArray().First(m => View["slots"]![Seat]![(int)m!["slot"]!] == null)!;
         int mover = (int)move["unit"]!, dest = (int)move["slot"]!;
@@ -1212,6 +1219,13 @@ public partial class Front
         yield return 0;
         Capture("round2");
         Check(Required == 1, "third hero joins on the next round");
+        Click(1196, 59);
+        yield return 0;
+        Check(_battlePanel == BattlePanel.Decks && View["deckLists"]![Seat]!["cards"]!.AsObject().Any(pair =>
+            (int)pair.Value!["total"]! > (int)pair.Value["remaining"]!), "tracker reflects cards played in round one");
+        Capture("tracker-round2");
+        Back();
+        yield return 0;
         var readyHero = (int)Legal["deploy"]!["heroes"]![0]!;
         var bench = Zone(Seat, "fountain");
         foreach (int id in Zone(Seat, "board"))
@@ -1244,6 +1258,12 @@ public partial class Front
         Check(View["winner"] != null, "full match");
         yield return 0;
         Capture("end");
+        Click(523, 294);
+        yield return 0;
+        Check(_battlePanel == BattlePanel.Decks, "review deck lists after the match");
+        Capture("tracker-end");
+        Back();
+        yield return 0;
         foreach (int step in ExerciseHistory()) yield return step;
         Click(655, 560);
         yield return 0;
@@ -1259,6 +1279,8 @@ public partial class Front
         PrimaryAction();
         yield return 0;
         Check(_handover && _hits.Count == 1 && Seat == 1 && _draft.Count == 0 && _projected.Count == 0, "hotseat privacy");
+        _Input(new InputEventKey { Keycode = Key.D, Pressed = true });
+        Check(_battlePanel == BattlePanel.None, "the handover screen keeps the new seat's deck counts private");
         Click(800, 575);
         yield return 0;
         Check(!_handover && _hits.Count > 1, "next seat");
@@ -1279,6 +1301,22 @@ public partial class Front
             Watch(replay.Name, 0);
             _paused = true;
             yield return 0;
+            if (replay.Name == "shadowfire")
+            {
+                _paused = false;
+                _nextFrame = _clock;
+                _Input(new InputEventKey { Keycode = Key.D, Pressed = true });
+                yield return 0;
+                Check(_battlePanel == BattlePanel.Decks && _index == 0, "reading the tracker holds replay playback");
+                _paused = true;
+                Back();
+                yield return 0;
+            }
+            if (replay.Name == "deploy-r1-r2")
+            {
+                _Input(new InputEventKey { Keycode = Key.D, Pressed = true });
+                Check(!HasDeckLists && !BattleModal, "archived games without deck lists keep the count-only HUD");
+            }
             while (_index < replay.Frames.Count - 1)
             {
                 Advance(3);

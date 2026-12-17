@@ -5,6 +5,18 @@ namespace Prismfront;
 public partial class Front
 {
     private int _detailUnit;
+    private enum BattlePanel { None, History, Decks }
+    private BattlePanel _battlePanel;
+    private bool BattleModal => _battlePanel != BattlePanel.None || _detail != null || _confirm || _handover;
+
+    private void OpenBattlePanel(BattlePanel panel)
+    {
+        _battlePanel = panel;
+        _pressed = null;
+        _popover = null;
+        _hoverTime = 0;
+        _hits.Clear();
+    }
 
     private void BattleToast(string message)
     {
@@ -104,6 +116,7 @@ public partial class Front
             else CommandButton(new(822, 516, 258, 64), "返回主菜单", () => Go(Page.Home));
             return;
         }
+        if (HasDeckLists) CommandButton(new(450, 273, 146, 42), "记牌器", OpenDeckTracker, size: 17);
         CommandButton(new(1004, 273, 146, 42), "行动记录", OpenHistory, size: 17);
         var winner = View["winner"]!.ToString();
         string result = winner == "draw" ? "平局" : _mode == "hotseat" ? $"玩家 {int.Parse(winner) + 1} 获胜" :

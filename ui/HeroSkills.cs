@@ -44,7 +44,7 @@ public partial class Front
         bool selected = (int?)_skillPrompt?["source"] == id;
         var box = SkillBox(card);
         var center = box.GetCenter();
-        bool hover = box.HasPoint(_pointer) && _detail == null && !_drag && !_historyOpen;
+        bool hover = box.HasPoint(_pointer) && !_drag && !BattleModal;
         bool lit = selected || !Watching && hover && ready;
         if (lit) Glow(center, 194, 69, Alpha(Ally, .3f));
         Plate(box, !ready ? new("132128") : lit ? new("1c474b") : new("143639"),

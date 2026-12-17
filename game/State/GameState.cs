@@ -29,6 +29,8 @@ public sealed partial class GameMatch
     public JsonObject? PendingInput { get; set; }
     public object? Winner { get; private set; }
     private readonly List<(int Hero, int Slot)>[] _picks = [[], []];
+    private sealed record StartingDeck(string[] Heroes, IGrouping<string, Entity>[] Cards);
+    private readonly StartingDeck[] _startingDecks = [];
 
     public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
         string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null, string[]? opponentDeck = null,
@@ -49,6 +51,7 @@ public sealed partial class GameMatch
         var rivals = opponent == deck ? roster : DeckHeroes(opponent);
 
         // Seed consumption and ID allocation order are part of the replay format.
+        _startingDecks = new StartingDeck[2];
         for (int seat = 0; seat < 2; seat++)
         {
             Slots[seat] = new int?[Rules.Board.Slots];
@@ -61,7 +64,13 @@ public sealed partial class GameMatch
         {
             foreach (var card in seat == 0 ? deck : opponent)
                 Create(seat, card, "deck");
-            _rng.Shuffle(Zones[$"p{seat}:deck"]);
+            var pile = Zones[$"p{seat}:deck"];
+            // Keep the original copies together even after recruitment. The public
+            // list order depends on neither the submitted order nor the shuffle.
+            var groups = pile.Select(id => Entities[id]).GroupBy(card => card.CardId)
+                .OrderBy(group => group.First().Cost).ThenBy(group => group.Key, StringComparer.Ordinal).ToArray();
+            _startingDecks[seat] = new(seat == 0 ? roster : rivals, groups);
+            _rng.Shuffle(pile);
         }
         // First appearances and revivals both wait in the fountain until their
         // scheduled round. Allocate all IDs up front to keep seeded draws stable.
@@ -69,7 +78,7 @@ public sealed partial class GameMatch
             .SelectMany((count, index) => Enumerable.Repeat(index + 1, count)).ToArray();
         for (int seat = 0; seat < 2; seat++)
         {
-            var lineup = seat == 0 ? roster : rivals;
+            var lineup = _startingDecks[seat].Heroes;
             for (int i = 0; i < lineup.Length; i++)
                 Create(seat, lineup[i], "fountain").RespawnAt = arrivals[i];
             for (int i = 0; i < Rules.Deck.StartingHand; i++) Draw(seat);

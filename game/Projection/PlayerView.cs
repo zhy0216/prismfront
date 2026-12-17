@@ -7,7 +7,7 @@ public sealed partial class GameMatch
 {
     private static JsonNode? Json<T>(T value) => JsonSerializer.SerializeToNode(value, JsonSerializerOptions.Web);
 
-    /// <summary>Produces a detached snapshot for one seat, never exposing decks, RNG or private picks.</summary>
+    /// <summary>Produces a detached snapshot for one seat, hiding draw order, RNG and private picks.</summary>
     public JsonObject View(int seat)
     {
         var entities = new JsonObject();
@@ -33,8 +33,8 @@ public sealed partial class GameMatch
                     continue;
                 }
                 var e = Entities[id];
-                // Keep future debuts out of both lineups. Counts still include
-                // their allocated IDs for deterministic summon previews.
+                // The public roster names future heroes, but their entities are
+                // unavailable until debut. Summon previews still need the count.
                 if (FutureDebut(e)) continue;
                 visible.Add(id);
                 entities[id.ToString()] = VisibleEntity(e);
@@ -62,11 +62,33 @@ public sealed partial class GameMatch
             ["entities"] = entities,
             ["zones"] = zones,
             ["zoneCounts"] = counts,
+            ["deckLists"] = new JsonArray(_startingDecks.Select((list, side) => DeckList(list, side, seat)).ToArray()),
             ["slots"] = Json(Slots),
             ["deployed"] = Json(Deployed),
             ["pendingInput"] = input,
             ["winner"] = Json(Winner)
         };
+    }
+
+    private static JsonObject DeckList(StartingDeck original, int side, int viewer)
+    {
+        var list = new JsonObject();
+        string deck = $"p{side}:deck", hand = $"p{side}:hand";
+        foreach (var copies in original.Cards)
+        {
+            // Drawing never changes the opponent's counters. Playing a copy removes
+            // it once, and bouncing it back to its original hand restores it.
+            int inDeck = 0, inHand = 0;
+            foreach (var card in copies)
+            {
+                if (card.Zone == deck) inDeck++;
+                else if (card.Zone == hand) inHand++;
+            }
+            var entry = new JsonObject { ["total"] = copies.Count(), ["remaining"] = inDeck + inHand };
+            if (side == viewer) entry["inHand"] = inHand;
+            list[copies.Key] = entry;
+        }
+        return new() { ["heroes"] = Json(original.Heroes), ["cards"] = list };
     }
 
     private static JsonObject VisibleEntity(Entity e)

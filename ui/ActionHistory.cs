@@ -7,7 +7,6 @@ public partial class Front
 {
     private sealed record HistoryItem(int Round, int? Seat, Card? Card, string Title, string Detail, Glyph? Icon = null);
     private readonly List<HistoryItem> _history = [];
-    private bool _historyOpen;
     private int _historyTop;
     private const int HistoryRows = 8;
     private int LastHistoryPage => Math.Max(0, _history.Count - HistoryRows);
@@ -165,15 +164,8 @@ public partial class Front
 
     private void OpenHistory()
     {
-        _historyOpen = true;
+        OpenBattlePanel(BattlePanel.History);
         _historyTop = LastHistoryPage;
-        _hits.Clear();
-    }
-
-    private void CloseHistory()
-    {
-        _historyOpen = false;
-        _hits.Clear();
     }
 
     private void ScrollHistory(int amount) => _historyTop = Math.Clamp(_historyTop + amount, 0, LastHistoryPage);
@@ -186,7 +178,7 @@ public partial class Front
         int round = _history.Count == 0 ? (int)View["round"]! : _history[_historyTop].Round;
         int end = _history.Count == 0 ? round : _history[_historyTop + rows - 1].Round;
         string rounds = round == end ? round.ToString() : $"{round} – {end}";
-        BattleDialog(box, $"行动记录  ·  第 {rounds} 回合", CloseHistory);
+        BattleDialog(box, $"行动记录  ·  第 {rounds} 回合", Back);
         if (_history.Count == 0) Hud("暂无行动记录", 800, box.Position.Y + 105, 17, Muted);
         for (int i = 0; i < rows && i < _history.Count; i++)
         {

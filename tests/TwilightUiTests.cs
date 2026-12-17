@@ -18,6 +18,57 @@ public partial class MatchSession
 
 public partial class Front
 {
+    private IEnumerable<int> ExerciseDeckTracker()
+    {
+        void Press(Key key) => _Input(new InputEventKey { Keycode = key, Pressed = true });
+        while (Age < .5f) yield return 0;
+        var before = View.DeepClone();
+        ClickBox(DeploymentFill);
+        yield return 0;
+        var draft = _draft.ToArray();
+        Click(230, 832);
+        yield return 0;
+        Check(_battlePanel == BattlePanel.Decks && !Active && !CanConfirmDeployment && _hits.All(h => h.Source == 0),
+            "my deck button opens a read-only tracker");
+        Capture("deck-tracker");
+        foreach (bool mine in new[] { true, false })
+        {
+            var deck = View["deckLists"]![mine ? Seat : 1 - Seat]!;
+            var hits = _hits.Where(h => h.Card != null && (h.Box.GetCenter().X < 800) == mine).ToArray();
+            Check(hits.Where(h => h.Card!.Hero).Select(h => h.Card!.Id).SequenceEqual(deck["heroes"]!.AsArray().Select(id => (string)id!)) &&
+                hits.Where(h => h.Card!.Collectible).Select(h => h.Card!.Id).SequenceEqual(deck["cards"]!.AsObject().Select(pair => pair.Key)) &&
+                hits.All(h => At(h.Box.GetCenter()) == h && ScreenRect.Encloses(h.Box)), "each hero and card is reachable");
+        }
+        Press(Key.Space);
+        var hero = _hits.First(h => h.Card?.Hero == true);
+        _GuiInput(new InputEventMouseMotion { Position = hero.Box.GetCenter() });
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover?.Box.Position.X >= 800, "hero tooltip leaves the linked cards visible");
+        Capture("tracker-hero");
+        var last = _hits.Last(h => h.Card?.Collectible == true);
+        _GuiInput(new InputEventMouseMotion { Position = last.Box.GetCenter() });
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && ScreenRect.Encloses(_popover.Box) && !_popover.Box.Intersects(last.Box),
+            "the last tracker row has a readable tooltip");
+        Capture("tracker-hover");
+        ClickBox(last.Box);
+        yield return 0;
+        Check(_detail == last.Card && _detailUnit == 0, "inspect the printed card in the opposing deck");
+        Press(Key.Escape);
+        yield return 0;
+        Check(_detail == null && _battlePanel == BattlePanel.Decks, "return from card detail to the tracker");
+        Click(80, 450);
+        yield return 0;
+        Check(!BattleModal && CanConfirmDeployment && _draft.SequenceEqual(draft) && JsonNode.DeepEquals(before, View),
+            "closing the tracker preserves the draft and never commits the deployment");
+        Click(1196, 59);
+        yield return 0;
+        Check(_battlePanel == BattlePanel.Decks, "the other deck opens the same tracker");
+        Press(Key.D);
+        yield return 0;
+        Check(!BattleModal, "D closes the tracker");
+    }
+
     // The same fourth-round position as plan-docs/battle-demo.js, using live PF1 rules.
     private static void TwilightPosition(GameMatch game)
     {
@@ -141,6 +192,13 @@ public partial class Front
         Press(Key.Space);
         yield return 0;
         Check(MyPrompt && JsonNode.DeepEquals(View, before), "space never passes during aiming");
+        Press(Key.D);
+        yield return 0;
+        Check(_battlePanel == BattlePanel.Decks && !ShowPrediction, "D opens the tracker over a local target choice");
+        Press(Key.P);
+        Press(Key.Escape);
+        yield return 0;
+        Check(MyPrompt && !_previewOn && JsonNode.DeepEquals(View, before), "tracker preserves aiming and blocks preview shortcuts");
         Tap(MenuButton.GetCenter());
         yield return 0;
         Check(_confirm && !Active, "menu takes priority over local targeting");
@@ -180,13 +238,13 @@ public partial class Front
             (bool)Entity((int)View["slots"]![1]![2]!)["flags"]!["stunned"]!, "commit a dragged quick spell exactly once");
         Tap(LogButton.GetCenter());
         yield return 0;
-        Check(_historyOpen && !Active && _history.Count == 2 && _history[1].Title.Contains("冰泉") && _history[0].Card?.Id == "PF1_B25" &&
+        Check(_battlePanel == BattlePanel.History && !Active && _history.Count == 2 && _history[1].Title.Contains("冰泉") && _history[0].Card?.Id == "PF1_B25" &&
             _history[0].Detail.Contains("荆棘女爵"),
             "history records one public play and one refund");
         Press(Key.Space);
         Press(Key.Escape);
         yield return 0;
-        Check(!_historyOpen && CanPass, "modal blocks keyboard actions");
+        Check(!BattleModal && CanPass, "modal blocks keyboard actions");
         Select("G25");
         yield return 0;
         Tap(PassButton.GetCenter());
@@ -295,7 +353,7 @@ public partial class Front
     {
         Click(1077, 294);
         yield return 0;
-        Check(_historyOpen && _historyTop == LastHistoryPage && _historyTop > 0 &&
+        Check(_battlePanel == BattlePanel.History && _historyTop == LastHistoryPage && _historyTop > 0 &&
             _history.Any(h => h.Title == "战斗结算"), "open the completed match at its last action");
         Capture("twilight-log");
         _GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Position = new(800, 450) });
@@ -306,6 +364,6 @@ public partial class Front
         Check(_historyTop == Math.Max(0, LastHistoryPage - 1 - HistoryRows), "previous history page");
         Back();
         yield return 0;
-        Check(!_historyOpen && View["winner"] != null && _page == Page.Match, "close history to return to result");
+        Check(!BattleModal && View["winner"] != null && _page == Page.Match, "close history to return to result");
     }
 }

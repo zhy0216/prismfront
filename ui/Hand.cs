@@ -35,7 +35,7 @@ public partial class Front
             Zone(Seat, "board").Select(Face).Where(c => c.Hero).Select(c => c.Faction).ToHashSet();
         if (hand.Length == 0) Hud("暂无手牌", 800, 745, 20, Muted);
         int hovered = -1;
-        if (!_drag && _detail == null && !_historyOpen && !_confirm &&
+        if (!_drag && !BattleModal &&
             !SuppressDeploymentHover && At(_pointer) is not { Unit: > 0 })
         {
             for (int i = hand.Length - 1; i >= 0; i--)
