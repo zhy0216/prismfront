@@ -49,7 +49,8 @@ internal static class ForecastTests
                         firstTarget: prompt["firstTarget"]);
                     if ((planned == null) != (preview == null) || planned != null &&
                         (!planned.Attacks.SequenceEqual(preview!.Attacks) || !planned.Fallen.SetEquals(preview.Fallen) ||
-                        !planned.BaseDamage.SequenceEqual(preview.BaseDamage) || !planned.Resources.SequenceEqual(preview.Resources)))
+                        !planned.BaseDamage.SequenceEqual(preview.BaseDamage) || !planned.Resources.SequenceEqual(preview.Resources) ||
+                        !planned.GroupTargets.SequenceEqual(preview.GroupTargets)))
                         throw new InvalidDataException($"Local choice mismatch {step}");
                 }
                 if (!JsonNode.DeepEquals(view, game.View(seat))) throw new InvalidDataException($"Forecast mutated {step}");

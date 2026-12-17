@@ -89,21 +89,14 @@ public sealed partial class GameMatch
     }
 
     // Printed traits and continuously applied auras are not attached effects.
-    private static bool Harmful(Attached effect)
-    {
-        var bonus = effect.Definition.Bonus;
-        return bonus.Flags.Any(f => f is UnitFlag.Feeble or UnitFlag.Stunned or UnitFlag.Silenced)
-            || bonus.Stats is { Attack: < 0 } or { Health: < 0 } or { Armor: < 0 };
-    }
-
     private static bool CanPurify(Entity unit, bool friendly) =>
         friendly && (unit.BaseFlags.Contains(UnitFlag.Stunned) || unit.BaseFlags.Contains(UnitFlag.Silenced))
         || unit.Order is { } order && order.Forced == friendly && order.Direction != unit.BaseStats.Direction
-        || unit.Enchantments.Any(effect => Harmful(effect) == friendly);
+        || unit.Enchantments.Any(effect => effect.Definition.Harmful == friendly);
 
     private static void Purify(Entity unit, bool friendly)
     {
-        unit.Enchantments.RemoveAll(effect => Harmful(effect) == friendly);
+        unit.Enchantments.RemoveAll(effect => effect.Definition.Harmful == friendly);
         if (unit.Order?.Forced == friendly) unit.Order = null;
         if (!friendly) return;
         unit.BaseFlags.Remove(UnitFlag.Stunned);

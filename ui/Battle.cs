@@ -26,7 +26,9 @@ public partial class Front
     private JsonObject? _skillPrompt, _cardPrompt;
     private JsonNode? Prompt => _skillPrompt ?? _cardPrompt ?? View["pendingInput"];
     private bool Choosing => _selected != 0 || _towerSkill != null || _skillPrompt != null;
-    private bool GroupSpell => (string?)_cardPrompt?["kind"] == "group";
+    private bool InstantSpellSelected => _selected > 0 && _cardPrompt == null && Face(_selected).Spell;
+    private bool OverBattlefield => ScreenRect.HasPoint(_pointer) &&
+        (_pointer.Y is >= 120 and < 600 || Nexus(false).HasPoint(_pointer));
     private bool MyPrompt => (int?)Prompt?["player"] == Seat;
     private bool Deploying => (string?)View["phase"] == "deploy" && Legal["deploy"]!["heroes"]!.AsArray().Count > 0;
     private bool CanPass => _towerSkill == null && _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
@@ -127,29 +129,37 @@ public partial class Front
         Send(new() { ["t"] = "play_card", ["card"] = id, ["slot"] = slot }, planned);
     }
 
+    private string CardBlockReason(int id, string? lockReason = null) => (string?)Option(id)?["reason"] switch
+    {
+        "color_locked" => $"{lockReason}，暂时无法打出此牌",
+        "not_enough_crystals" => $"魔力不足，还差 {Face(id).Cost - (int)View["players"]![Seat]!["crystals"]!} 点",
+        "no_target" when GameMatch.Definitions[Face(id).Id].Play.Target == null => "战线已满，无法召唤",
+        "no_target" => "当前没有符合条件的目标",
+        "slot_occupied" => "战线已满",
+        _ => Deploying ? "请先完成英雄部署" : "当前无法打出这张牌"
+    };
+
     private void SelectCard(int id, bool enabled, string? lockReason)
     {
         if (!Active || View["pendingInput"] != null) return;
         if (!enabled)
         {
             _audio.Play(Sound.Invalid);
-            string? reason = (string?)Option(id)?["reason"];
-            Notify(reason switch
-            {
-                "color_locked" => $"{lockReason}，暂时无法打出此牌",
-                "not_enough_crystals" => "本轮魔力不足",
-                "no_target" => Face(id).Id == "PF1_G17" ? "战线已满，无法召唤" : "当前没有合法目标",
-                "slot_occupied" => "战线已满",
-                _ => Deploying ? "请先完成英雄部署" : "当前无法打出这张牌"
-            });
+            Notify(CardBlockReason(id, lockReason));
             return;
         }
+        PrepareCard(_selected == id ? 0 : id);
+        if (InstantSpellSelected) Play(id, 0);
+        _hits.Clear();
+    }
+
+    private void PrepareCard(int id)
+    {
+        _notice = "";
         _towerSkill = null;
         _skillPrompt = null;
-        _selected = _selected == id ? 0 : id;
-        _cardPrompt = _selected == 0 ? null : SpellPrompt(id);
-        if (_selected > 0 && Face(id).Spell && _cardPrompt == null) Play(id, 0);
-        _hits.Clear();
+        _selected = id;
+        _cardPrompt = id == 0 ? null : SpellPrompt(id);
     }
 
     private bool Accepts(int slot)
@@ -239,7 +249,8 @@ public partial class Front
         Controls();
         EffectsLayer();
 
-        if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null && HoveredChoice() == null)
+        if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null &&
+            HoveredChoice() == null && HoveredSpellTarget() == null && !(InstantSpellSelected && OverBattlefield))
         {
             var center = _pointer + new Vector2(0, -44);
             if (DeploymentStage)
@@ -255,7 +266,8 @@ public partial class Front
                 Plate(ghost, default, Cyan, 2);
             }
         }
-        if (_battlePanel == BattlePanel.Decks) DeckTracker();
+        if (_spellWarning != null) SpellWarningDialog(_spellWarning);
+        else if (_battlePanel == BattlePanel.Decks) DeckTracker();
         else if (_battlePanel == BattlePanel.History) HistoryDialog();
         else if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
     }
@@ -268,6 +280,8 @@ public partial class Front
         if (Watching) return LessonEnded ? "战例结束" : "战例回放";
         if (View["winner"] != null) return "战局结束";
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
+        if (InstantSpellSelected) return OverBattlefield ? "松开施放" : "拖到战场";
+        if (MyPrompt && (string?)Prompt!["kind"] == "choose_one") return SelectingDirection ? "选择方向" : "选择效果";
         if (MyPrompt || Choosing) return "选择目标";
         if (CanPass && QuickReady) return "抢先 · 继续行动";
         if (CanPass && _quick) return "快速施法 · 继续行动";
@@ -342,7 +356,7 @@ public partial class Front
         _hits.Add(new(box, () =>
         {
             if (tower != null) Send(tower.DeepClone().AsObject());
-            else if (target) Respond(id);
+            else if (target || AimingSpell) Respond(id);
             else if (destination) Place(lane);
             else if (movable && PickingMover) _selected = id;
             else if (Choosing) Back();

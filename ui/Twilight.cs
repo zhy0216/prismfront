@@ -17,7 +17,7 @@ public partial class Front
     private Texture2D _icons = null!;
     private TextureRect _arena = null!;
     private Font _figures = null!;
-    private StyleBoxFlat _targetFrame = null!, _aimFrame = null!, _cardGlow = null!, _cardShadow = null!;
+    private StyleBoxFlat _targetFrame = null!, _aimFrame = null!, _warningFrame = null!, _cardGlow = null!, _cardShadow = null!;
 
     private void SetupBattleArt()
     {
@@ -33,6 +33,7 @@ public partial class Front
         AddChild(_arena);
         _targetFrame = FrameStyle(new("84fff4"), 3, 9, 15);
         _aimFrame = FrameStyle(new("fff39c"), 3, 9, 17);
+        _warningFrame = FrameStyle(Foe, 3, 9, 17);
         _cardGlow = FrameStyle(new("5bf6e6"), 0, 4, 16);
         _cardShadow = FrameStyle(Shadow, 0, 4, 10);
     }

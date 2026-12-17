@@ -7,7 +7,7 @@ public partial class Front
     private int _detailUnit;
     private enum BattlePanel { None, History, Decks }
     private BattlePanel _battlePanel;
-    private bool BattleModal => _battlePanel != BattlePanel.None || _detail != null || _confirm || _handover;
+    private bool BattleModal => _battlePanel != BattlePanel.None || _detail != null || _spellWarning != null || _confirm || _handover;
 
     private void OpenBattlePanel(BattlePanel panel)
     {
@@ -42,6 +42,24 @@ public partial class Front
         Icon(Glyph.Close, button.GetCenter(), 21, button.HasPoint(_pointer) ? Cyan : Bright);
         _hits.Add(new(button, close));
         Hud(title, 800, box.Position.Y + 46, 24, Cyan, box.Size.X - 120);
+    }
+
+    private void SpellWarningDialog(SpellWarning warning)
+    {
+        var plan = warning.Plan;
+        var card = Face(plan.Source);
+        // Keep both actions below the unit row so a double click cannot cast.
+        BattleDialog(new(496, 366, 608, 296), $"确认施放「{card.Name}」", Back);
+        ActionClock(552, 412);
+        Hud(warning.Message, 800, 469, 24, Coral, 560);
+        Hud(card.Text, 800, 515, 19, Bright, 554);
+        CommandButton(new(548, 566, 238, 60), "重选目标", Back, true, size: 22);
+        CommandButton(new(814, 566, 238, 60), $"仍要施放  ·  {card.Cost} 魔力", () =>
+        {
+            _spellWarning = null;
+            _hits.Clear();
+            Play(plan.Source, 0, plan);
+        }, enabled: _session.CanSubmit);
     }
 
     private void InspectCard(Card card)

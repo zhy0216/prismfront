@@ -24,9 +24,14 @@ public partial class Front
         return Center(pivot + (Vector2.Up * 58.5f).Rotated(Tilt(index, count)), PalmSize);
     }
 
-    private Rect2 LiftedHand(int i, int count) => DeploymentStage
-        ? Center(new(800 + 126 * HandOffset(i, count), 787), PalmSize * .86f)
-        : Center(new(800 + 150 * HandOffset(i, count), 668), PalmSize * 1.22f);
+    private Rect2 LiftedHand(int i, int count, int id)
+    {
+        float offset = HandOffset(i, count);
+        if (DeploymentStage) return Center(new(800 + 126 * offset, 787), PalmSize * .86f);
+        // Don't cover the recipient's stats while previewing a whole row.
+        bool instant = GameMatch.Definitions.TryGetValue(Face(id).Id, out var card) && card is { Kind: "spell", Play.RequiresChoice: false };
+        return Center(new(800 + 150 * offset, instant ? 718 : 668), PalmSize * 1.22f);
+    }
 
     private void Rack()
     {
@@ -43,7 +48,7 @@ public partial class Front
                 var box = HandBox(i, hand.Length);
                 if (RotatedHit(box, Tilt(i, hand.Length), _pointer) ||
                     (_hoveredCard == hand[i] && _pointer.Y < (DeploymentStage ? box.Position.Y : 612) && !Choosing &&
-                    LiftedHand(i, hand.Length).HasPoint(_pointer)))
+                    LiftedHand(i, hand.Length, hand[i]).HasPoint(_pointer)))
                 {
                     hovered = i;
                     break;
@@ -89,7 +94,7 @@ public partial class Front
                 }
                 else if (i == hovered)
                 {
-                    var top = LiftedHand(i, hand.Length);
+                    var top = LiftedHand(i, hand.Length, id);
                     if (!Choosing) extension = top;
                     float t = Ease((_clock - _liftStarted) / .16f);
                     raised = () => Palm(card, center.Lerp(top.GetCenter(), t), angle * (1 - t),
@@ -200,9 +205,13 @@ public partial class Front
             }
             if (Moving || _towerSkill != null) TowerSelection(Cyan);
             else Hud(name, x, 694, 22, Cyan);
-            if (GroupSpell)
-                CommandButton(PassButton, "确认施放", () => Play(_selected, 0), true, Active, 24);
-            else if (Choosing) CommandButton(PassButton, "取消选择", Back, true, true, 24);
+            if (InstantSpellSelected)
+            {
+                Hud(OverBattlefield ? "松开施放" : "松开取消", x, 769, 24, OverBattlefield ? Cyan : Muted);
+                Hud("拖回手牌取消", x, 832, 16, Muted);
+                return;
+            }
+            if (Choosing) CommandButton(PassButton, "取消选择", Back, true, true, 24);
             else Hud("选择目标", x, 769, 24, Muted);
             Hud(Hint(), x, 832, 16, Muted, 255);
             return;

@@ -95,6 +95,10 @@ public sealed partial class EffectExecutor(GameMatch game)
         // A bound target may already have died or returned to hand during this script.
         if (unit.Slot == null && !unit.IsBase) return;
         int source = context.Source;
+        // In previews, count each recipient once, at the instant its effect
+        // runs. An earlier step can summon, kill or bounce members of a group.
+        if (game.ProjectedGroup is { } group && group.Source == source && !unit.IsBase)
+            group.Units.Add(unit.Id);
         switch (action)
         {
             case EffectAction.RefreshSkill refresh:

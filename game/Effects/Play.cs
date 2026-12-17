@@ -58,10 +58,6 @@ public sealed partial class EffectExecutor
     private static EffectAction[] ChooseBranch(PlayScript play, JsonNode choice) =>
         play.Branches.Single(branch => branch.Id == choice.GetValue<string>()).Actions;
 
-    // The UI highlights the same group the action will affect.
-    internal JsonArray? GroupChoices(int id) => game.Entities[id].Definition?.Play is { IsGroup: true } play
-        ? Choices(Targets(id, play)) : null;
-
     internal JsonArray? SkillOptions(Entity hero, ActiveSkill skill)
     {
         var play = skill.Play;

@@ -11,11 +11,17 @@ internal record Reinforcement(int Seat, int Slot, string Card, int Attack, int A
 internal readonly record struct ResourcePreview(int Drawn, int Restored, int Crystals);
 internal record Forecast(List<AttackLine> Attacks, int[] BaseDamage, HashSet<int> Fallen, int? Landing,
     JsonObject[] BeforeCombat, Dictionary<int, Reinforcement> Summons, ResourcePreview[] Resources,
-    Dictionary<int, JsonObject> PreviewUnits);
+    Dictionary<int, JsonObject> PreviewUnits, int[] GroupTargets);
 
 public sealed partial class GameMatch
 {
     internal int[]? ProjectedDeckCounts { get; }
+    internal (int Source, HashSet<int> Units)? ProjectedGroup { get; private set; }
+
+    private void TrackGroup(Entity card)
+    {
+        if (card.Definition is { Kind: "spell", Play.SelectsTarget: false }) ProjectedGroup = (card.Id, []);
+    }
 
     // Rebuild just the public board in play order. No deck, opponent hand,
     // seed from the match or hidden picks. Tokens get the same IDs as in play:
@@ -89,18 +95,6 @@ public sealed partial class GameMatch
         return unit;
     }
 
-    // Groups resolve immediately in the rules. Capture their members before
-    // damage or destruction so the client can confirm the exact affected set.
-    internal static JsonObject? SpellPrompt(JsonObject view, int id)
-    {
-        var copy = new GameMatch(view);
-        var card = copy.CopyVisible(view, id);
-        if (copy.Effects.GroupChoices(id) is { } choices)
-            return new() { ["player"] = card.Owner, ["source"] = id, ["kind"] = "group", ["options"] = choices };
-        copy.Play(card, 0);
-        return copy.PendingInput;
-    }
-
     // A quick refill can put a spell or skill within reach. Test the known
     // hand against the new board, without inventing any cards just drawn.
     internal bool UnlocksAction(JsonObject view, int seat)
@@ -152,12 +146,14 @@ public sealed partial class GameMatch
         {
             var card = copy.CopyVisible(view, mover);
             if (copy.CardError(card, slot, out _) != null) return null;
+            copy.TrackGroup(card);
             copy.Play(card, slot);
         }
         else if (view["pendingInput"] is { } prompt)
         {
             int id = (int)prompt["source"]!;
             if (!copy.Entities.ContainsKey(id)) copy.CopyVisible(view, id);
+            copy.TrackGroup(copy.Entities[id]);
             copy.Effects.Play(id);
             if (prompt["firstTarget"] is { } first) copy.Effects.Respond(first);
         }
@@ -226,6 +222,7 @@ public sealed partial class GameMatch
             (int)view["entities"]![p.BaseId.ToString()]!["damage"]!).ToArray();
         var dead = copy.EventLog.OfType<JsonObject>().Where(e => (string?)e["name"] is "unit_died" or "hero_died")
             .Select(e => (int)e["target"]!).ToHashSet();
-        return new(lines, loss, dead, landing, beforeCombat, summons, resources, previewUnits);
+        return new(lines, loss, dead, landing, beforeCombat, summons, resources, previewUnits,
+            copy.ProjectedGroup?.Units.ToArray() ?? []);
     }
 }

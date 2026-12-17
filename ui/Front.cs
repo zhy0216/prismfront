@@ -230,13 +230,8 @@ public partial class Front : Control
             _audio.Play(Sound.Pick);
             _drag = true;
             _pendingCopy = null;
-            _selected = _pressed.Source;
-            if (_pressed.Hand)
-            {
-                _towerSkill = null;
-                _skillPrompt = null;
-                _cardPrompt = SpellPrompt(_selected);
-            }
+            if (_pressed.Hand) PrepareCard(_pressed.Source);
+            else _selected = _pressed.Source;
         }
         if (ev is not InputEventMouseButton b) return;
         var hit = At(_pointer);
@@ -279,10 +274,10 @@ public partial class Front : Control
             _drag = false;
             if (pressed is { DeckDrag: true, Card: { } card }) DropDeckCard(card);
             else if (_page == Page.Match && Deploying) DropHero();
-            else if (GroupSpell && PassButton.HasPoint(_pointer)) Play(_selected, 0);
             else if (_cardPrompt != null && HoveredChoice() is { } target) Respond(target);
+            else if (HoveredSpellTarget() is int other) Respond(other);
             else if (hit?.Slot >= 0 && Accepts(hit.Slot)) Place(hit.Slot);
-            else if (_selected > 0 && Face(_selected).Spell && _cardPrompt == null && _pointer.Y < 600) Play(_selected, 0);
+            else if (InstantSpellSelected && OverBattlefield) Play(_selected, 0);
             else if (_selected != 0) Back();
         }
         else if (pressed?.Click != null && pressed.Contains(_pointer))
@@ -339,6 +334,7 @@ public partial class Front : Control
         }
         if (_heroGrab != null) { _heroGrab = null; _pressed = null; }
         else if (_detail != null) _detail = null;
+        else if (_spellWarning != null) _spellWarning = null;
         else if (_battlePanel != BattlePanel.None) _battlePanel = BattlePanel.None;
         else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();

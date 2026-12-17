@@ -44,6 +44,7 @@ public partial class Front
 
     private void ResetPlanning()
     {
+        _spellWarning = null;
         _cardPrompt = _skillPrompt = null;
         _towerSkill = null;
         _forecast = null;
@@ -78,19 +79,6 @@ public partial class Front
         var targets = prompt["options"]!.AsArray().Select(o => Entity((int)o!)).ToArray();
         bool allies = targets.Any(e => (int)e["owner"]! == Seat);
         bool enemies = targets.Any(e => (int)e["owner"]! != Seat);
-        if (GroupSpell) return source.Id switch
-        {
-            "PF1_G25" or "PF1_G33" => "强化己方全体小兵",
-            "PF1_B20" => "杀戮已沉默的敌军",
-            "PF1_G35" => "治疗全体友军",
-            "PF1_G56" => "强化嘲讽友军",
-            "PF1_G62" => "强化己方灵芽",
-            "PF1_R56" => "强化己方全体英雄",
-            "PF1_B41" => "攻击受伤敌军",
-            "PF1_B48" => "晕眩虚弱敌军",
-            "PF1_B69" => "弹开低费敌方小兵",
-            _ => allies ? "强化全体友军" : "攻击全体敌军"
-        };
         if (targets.Any(e => e["slot"] == null)) return "选择单位或基地";
         if (allies && enemies) return "选择一名单位";
         if (source.Id == "PF1_HERO_SPRING") return "选择受伤友军";
@@ -149,9 +137,8 @@ public partial class Front
         {
             choice = HoveredChoice();
             if (skill != 0 && choice != null) choice = SkillChoice(choice);
-            _hoverPreview = choice != null || GroupSpell && PassButton.HasPoint(_pointer);
-            if (_cardPrompt != null && (_hoverPreview || GroupSpell)) mover = _selected;
-            if (GroupSpell) choice = null;
+            _hoverPreview = choice != null;
+            if (_cardPrompt != null && _hoverPreview) mover = _selected;
         }
         else if (_selected != 0)
         {
@@ -162,7 +149,7 @@ public partial class Front
                     if (Recalling) tower = TowerIntent("recall", _selected, i);
                     else mover = _selected;
                 }
-            if (Face(_selected).Spell && _pointer.Y < 600) mover = _selected;
+            if (InstantSpellSelected && OverBattlefield) mover = _selected;
             _hoverPreview = mover != 0 || tower != null;
         }
         else if (CanPass && !Watching)
@@ -222,6 +209,8 @@ public partial class Front
             }
         }
         if (!ShowPrediction || _forecast == null) return;
+        foreach (int id in _forecast.GroupTargets)
+            if (ForecastSlot(id) is Rect2 affected) Highlight(affected, false);
         if (_skillPrompt != null)
         {
             // Clear all origins before drawing destinations, including both

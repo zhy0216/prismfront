@@ -136,6 +136,12 @@ public partial class Front
         Hover(PassButton.GetCenter());
         yield return 0;
         Check(ShowPrediction && !_previewOn, "pass hover forces preview");
+        var expensive = _hits.Single(h => h.Hand && h.Card?.Id == "PF1_B23");
+        Hover(expensive.Box.GetCenter());
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(expensive.Source == 0 && _popover != null && !ShowPrediction && CardBlockReason(_hoveredCard).Contains("还差 2 点"),
+            "an unaffordable card explains how much more mana is needed");
+        Capture("hand-low-mana");
         var skill = SkillBox(Lane(true, 3)).GetCenter();
         Hover(Held("PF1_R25"));
         for (int i = 0; i < 7; i++) yield return 0;
@@ -208,22 +214,35 @@ public partial class Front
         Tap(PassButton.GetCenter());
         yield return 0;
         Check(!MyPrompt && !Choosing && JsonNode.DeepEquals(View, before), "cancel from the action button");
-        Select("G25");
-        yield return 0;
-        Check(GroupSpell && Zone(Seat, "board").Count(Target) == 2 &&
-            Zone(Seat, "board").All(id => Target(id) == !Face(id).Hero), "highlight only the two friendly minions");
-        Hover(PassButton.GetCenter());
-        yield return 0;
+        var growth = Held("PF1_G25");
+        Hover(growth);
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(ShowPrediction && !Choosing && _forecast!.GroupTargets.Length == 2 &&
+            _forecast.GroupTargets.All(id => !Face(id).Hero && (int)Entity(id)["owner"]! == Seat &&
+                !_popover!.Box.Intersects(ForecastSlot(id)!.Value)), "preview both friendly minions without covering them");
         Capture("twilight-group");
-        Press(Key.Escape);
+        BeginDrag(growth, Lane(false, 5).GetCenter());
         yield return 0;
+        Check(InstantSpellSelected && !MyPrompt && ShowPrediction && _forecast!.GroupTargets.Length == 2,
+            "a group drag does not select a target");
+        Hover(growth);
+        Release();
+        yield return 0;
+        Check(!Choosing && JsonNode.DeepEquals(before, View), "returning a group spell to the hand cancels the drag");
+        Click(growth.X, growth.Y, MenuButton.GetCenter());
+        yield return 0;
+        Check(!Choosing && !BattleModal && JsonNode.DeepEquals(before, View), "releasing over the toolbar cannot cast a spell");
         Select("R09");
         yield return 0;
         Check(Zone(Seat, "board").All(id => Target(id) == Face(id).Hero), "only friendly heroes can lead the assault");
         Tap(Lane(true, 8).GetCenter());
+        yield return 0;
+        Tap(Lane(true, 3).GetCenter());
+        Check((int?)Prompt?["firstTarget"] == (int)View["slots"]![0]![8]! && HoveredSpellWarning()?.Message.Contains("敌军") == true &&
+            JsonNode.DeepEquals(before, View), "a wrong second target keeps the first hero and spends nothing");
         Hover(enemy);
         yield return 0;
-        Check(!Target(1) && !Target(2) && Zone(1, "board").All(Target) && ShowPrediction &&
+        Check(!Target(1) && !Target(2) && Zone(1, "board").All(Target) && ShowPrediction && HoveredSpellWarning() == null &&
             _forecast!.BeforeCombat.Any(e => (string?)e["name"] == "struck"), "the hero can strike enemies across lanes");
         Capture("twilight-assault");
         Press(Key.Escape);
@@ -245,10 +264,10 @@ public partial class Front
         Press(Key.Escape);
         yield return 0;
         Check(!BattleModal && CanPass, "modal blocks keyboard actions");
+        int seq = (int)View["seq"]!;
         Select("G25");
-        yield return 0;
-        Tap(PassButton.GetCenter());
-        Check(_handover && (int)View["players"]![0]!["crystals"]! == 3, "confirm a whole-row spell");
+        Check(_handover && !Choosing && View["pendingInput"] == null && (int)View["seq"]! == seq + 1 &&
+            (int)View["players"]![0]!["crystals"]! == 3, "one click plays a whole-row spell exactly once");
         yield return 0;
         Tap(new(800, 575));
         while (Busy) yield return 0;
@@ -345,6 +364,151 @@ public partial class Front
         yield return 0;
         Check(Returning(rival) && Entity(rival) == null && _history[^1].Detail.Contains("弹开·回手"),
             "animate a public opponent leaving for a hidden hand");
+        Go(Page.Home);
+        yield return 0;
+    }
+
+    private IEnumerable<int> ExerciseSpellWarnings()
+    {
+        void Tap(Vector2 point) => Click(point.X, point.Y);
+        void Press(Key key) => _Input(new InputEventKey { Keycode = key, Pressed = true });
+        void Hover(Vector2 point) => _GuiInput(new InputEventMouseMotion { Position = point });
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            TwilightPosition(game);
+            foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "deck");
+            foreach (string key in new[] { "R17", "B25", "B13", "B49", "R40", "G18", "B54", "B20" })
+                game.Create(0, "PF1_" + key, "hand");
+            game.Create(1, "PF1_R17", "hand");
+            game.Move(game.Slots[1][6]!.Value, "fountain");
+            game.Effects.RefreshStats();
+        });
+        Hover(Vector2.Zero);
+        while (Age < .7f) yield return 0;
+        var before = View.DeepClone();
+        var enemy = Lane(false, 2).GetCenter();
+        var ally = Lane(true, 8).GetCenter();
+        int hero = (int)View["slots"]![0]![8]!;
+        Hover(Held("PF1_G18"));
+        yield return 0;
+        Check(ShowPrediction && _forecast!.GroupTargets.Length == 3 && _forecast.GroupTargets.Contains(_forecast.Summons.Single().Key),
+            "a group buff includes the sprout summoned by the same spell");
+        Hover(Held("PF1_B54"));
+        yield return 0;
+        Check(ShowPrediction && _forecast!.Resources[Seat].Drawn == 2 && _forecast.GroupTargets.ToHashSet().SetEquals(Zone(1, "board")),
+            "a draw followed by a wave highlights all enemies");
+        var wipe = _hits.Single(h => h.Hand && h.Card?.Id == "PF1_B20");
+        Hover(wipe.Box.GetCenter());
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && wipe.Source == 0 && !ShowPrediction && CardBlockReason(_hoveredCard).Contains("目标"),
+            "a selective group spell stays disabled with no silenced enemies");
+        Capture("spell-no-target");
+        Tap(wipe.Box.GetCenter());
+        yield return 0;
+        Check(!Choosing && _notice.Contains("目标") && JsonNode.DeepEquals(before, View), "an empty group cannot spend mana");
+        var buff = Held("PF1_R17");
+        Click(buff.X, buff.Y, enemy);
+        yield return 0;
+        Check(AimingSpell && !_drag && _notice == "" && Target(hero) && HoveredSpellWarning() is { } invalid &&
+            invalid.Message.Contains("敌方") && invalid.Message.Contains("友方英雄") &&
+            JsonNode.DeepEquals(before, View), "dropping a buff on an enemy explains the legal side and keeps aiming");
+        Capture("spell-wrong-side");
+        Tap(Lane(true, 1).GetCenter());
+        yield return 0;
+        Check(AimingSpell && HoveredSpellWarning()?.Message.Contains("友方英雄") == true, "a friendly minion is not a hero");
+        Tap(Held("PF1_B25"));
+        yield return 0;
+        Hover(PortraitBox(false, 0, 1).GetCenter());
+        yield return 0;
+        Check(AimingSpell && At(_pointer)?.Unit == Zone(1, "fountain").Single() && HoveredSpellWarning() == null,
+            "the portrait of a resting hero is not mistaken for a base");
+        Tap(ally);
+        yield return 0;
+        Check(AimingSpell && HoveredSpellWarning() is { } warning && warning.Message.Contains("己方") &&
+            warning.Message.Contains("敌军") && !Target(hero),
+            "targeted damage warns on a friendly click");
+        Tap(Nexus(true).GetCenter());
+        yield return 0;
+        Check(AimingSpell && HoveredSpellWarning()?.Message.Contains("己方基地") == true && JsonNode.DeepEquals(before, View),
+            "clicking my own base also preserves the choice");
+        var cold = Held("PF1_B25");
+        Click(cold.X, cold.Y, Nexus(true).GetCenter());
+        yield return 0;
+        Check(AimingSpell && JsonNode.DeepEquals(before, View) && _history.Count == 0, "no action on an illegal base drop");
+
+        // An enemy gets a taunt only if red support is actually present.
+        Tap(Held("PF1_B49"));
+        yield return 0;
+        Tap(enemy);
+        yield return 0;
+        Check(_spellWarning?.Message.Contains("敌方") == true && _spellWarning.Message.Contains("嘲讽") &&
+            !Active && _plannedSpell == null && JsonNode.DeepEquals(before, View), "enemy benefit stays local");
+        Capture("spell-enemy-buff");
+        Press(Key.Space);
+        Press(Key.D);
+        Press(Key.P);
+        Check(_spellWarning != null && !_previewOn && _battlePanel == BattlePanel.None, "warning blocks board shortcuts");
+        Press(Key.Escape);
+        yield return 0;
+        Check(AimingSpell && JsonNode.DeepEquals(before, View), "escape returns to the same spell for free");
+        Tap(enemy);
+        yield return 0;
+        _session.ArrangeUiTest(_ => { });
+        yield return 0;
+        Check(_spellWarning == null && !Choosing && JsonNode.DeepEquals(before, View), "a snapshot discards unconfirmed choices");
+
+        // Feeble is implemented as an enchantment, but is harmful to the enemy.
+        var feeble = Held("PF1_B13");
+        Click(feeble.X, feeble.Y, enemy);
+        while (Busy || _pending.Count > 0) yield return 0;
+        yield return 0;
+        Check(_spellWarning == null && !Choosing && CanPass && (int)View["seq"]! == (int)before["seq"]! + 2,
+            "a debuff and damage on an enemy commit without a warning");
+        before = View.DeepClone();
+        var pact = Held("PF1_R40");
+        BeginDrag(pact, ally);
+        yield return 0;
+        Check(ShowPrediction && !BattleModal && HoveredSpellWarning()?.Target == hero, "preview friendly damage before dropping");
+        Capture("spell-friendly-preview");
+        Release();
+        yield return 0;
+        Check(_spellWarning?.Message.Contains("赤焰舞者") == true && _spellWarning.Message.Contains("1 点透甲伤害") &&
+            JsonNode.DeepEquals(before, View), "mixed buff and self-damage requires confirmation before payment");
+        Capture("spell-friendly-damage");
+        Click(667, 596);
+        yield return 0;
+        Check(AimingSpell && Target(hero) && JsonNode.DeepEquals(before, View), "reselect preserves the hand and mana");
+        var corner = Lane(true, 4).End - new Vector2(18, 22);
+        Tap(corner);
+        yield return 0;
+        Tap(corner);
+        yield return 0;
+        Check(_spellWarning != null && JsonNode.DeepEquals(before, View), "a double click on a unit cannot confirm the warning");
+        Press(Key.Escape);
+        yield return 0;
+        Tap(ally);
+        yield return 0;
+        Click(933, 596);
+        while (Busy && !_handover) yield return 0;
+        Check(_handover && _spellWarning == null && _plannedSpell == null && (int)View["seq"]! == (int)before["seq"]! + 2 &&
+            (int)Entity(hero)["damage"]! == 1 && (int)View["players"]![0]!["crystals"]! == (int)before["players"]![0]!["crystals"]! - 2 &&
+            _history.Count(h => h.Card?.Id == "PF1_R40") == 1, "confirm submits exactly one play and one response");
+        // Switch perspectives and correct an invalid buff without picking the card again.
+        yield return 0;
+        Click(800, 575);
+        while (Busy) yield return 0;
+        yield return 0;
+        Tap(Held("PF1_R17"));
+        yield return 0;
+        Tap(Lane(false, 8).GetCenter());
+        yield return 0;
+        Check(Seat == 1 && AimingSpell && HoveredSpellWarning()?.Message.Contains("敌方") == true,
+            "the second seat sees the same warning for the first player's hero");
+        Tap(Lane(true, 4).GetCenter());
+        while (Busy && !_handover) yield return 0;
+        Check(_handover && _spellWarning == null && (int)View["players"]![1]!["crystals"]! == 0 &&
+            _history.Count(h => h.Card?.Id == "PF1_R17") == 1, "correcting the target casts a friendly buff immediately");
         Go(Page.Home);
         yield return 0;
     }

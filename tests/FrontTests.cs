@@ -922,10 +922,14 @@ public partial class Front
             "at full crystals the archivist still draws, but the refund only covers his cost");
         Capture("starlight-preview");
         var storm = Held("PF1_B09");
-        Click(storm.X, storm.Y);
+        BeginDrag(storm, Lane(true, 4).GetCenter());
         yield return 0;
-        Check(GroupSpell && Zone(1, "board").All(Target) && !Zone(0, "board").Any(Target),
-            "the newly affordable storm selects only enemy units");
+        Check(!MyPrompt && ShowPrediction && _forecast!.GroupTargets.ToHashSet().SetEquals(Zone(1, "board")),
+            "the newly affordable storm previews enemies even over an empty friendly lane");
+        int seq = (int)View["seq"]!;
+        Release();
+        Check(_handover && !Choosing && View["pendingInput"] == null && (int)View["seq"]! == seq + 1 &&
+            (int)View["players"]![0]!["crystals"]! == 0, "release over the battlefield casts the storm once");
         Go(Page.Home);
     }
 
@@ -1155,6 +1159,7 @@ public partial class Front
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;
         foreach (int step in ExerciseTwilight()) yield return step;
+        foreach (int step in ExerciseSpellWarnings()) yield return step;
         foreach (int step in ExerciseTowerSkills()) yield return step;
         foreach (int step in OpenAiLineup()) yield return step;
         Click(1106, 647);

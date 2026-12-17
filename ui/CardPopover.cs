@@ -134,6 +134,10 @@ public partial class Front
         }
         float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
         float y = anchor.Position.Y >= height + gap + 14 ? anchor.Position.Y - height - gap : anchor.End.Y + gap;
+        // Keep the highlighted recipients of a friendly group spell in view.
+        if (hit.Hand && ShowPrediction && _forecast!.GroupTargets.Any(id =>
+            ForecastSlot(id) is Rect2 slot && slot.Intersects(new(x, y, width, height))))
+            y = Lane(false, 0).End.Y - height;
         // A tooltip over either battle line must leave the floating heroes
         // and the confirmation button reachable from the hovered card.
         if (_page == Page.Match && DeploymentStage && y < DeploymentConfirm.End.Y && y + height > 280)
@@ -189,6 +193,8 @@ public partial class Front
             }
             else Line(note, Muted, 16);
             if (card.Support is { } support) Line(support.Rule, support.Tint, 16);
+            if (hit is { Hand: true, Source: 0, ColorLocked: false } && _hoveredCard != 0 && Active && CanPass)
+                Line(CardBlockReason(_hoveredCard), Coral, 16);
         }
         if ((bool?)flags?["silenced"] == true) Line("已沉默，原有能力失效。", Coral, 16);
         if ((bool?)flags?["stunned"] == true)

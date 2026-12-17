@@ -100,10 +100,12 @@ public partial class Front
         int hero = (int)View["slots"]![0]![0]!;
         _GuiInput(new InputEventMouseMotion { Position = draw });
         yield return 0;
-        Check(!_forecast!.Fallen.Contains(hero) && _forecast.BeforeCombat.All(e => (string?)e["name"] != "damaged"), "draw branch leaves the enemy line untouched");
+        Check(!_forecast!.Fallen.Contains(hero) && _forecast.GroupTargets.Length == 0 &&
+            _forecast.BeforeCombat.All(e => (string?)e["name"] != "damaged"), "draw branch leaves the enemy line untouched");
         _GuiInput(new InputEventMouseMotion { Position = wave });
         yield return 0;
-        Check(!_forecast!.Fallen.Contains(hero) && _forecast.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2,
+        Check(!_forecast!.Fallen.Contains(hero) && _forecast.GroupTargets.ToHashSet().SetEquals(Zone(1, "board")) &&
+            _forecast.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2,
             "wave hits both enemy heroes before combat");
         Capture("branch");
         Click(wave.X, wave.Y);

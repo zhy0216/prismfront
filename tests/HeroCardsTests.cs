@@ -229,11 +229,9 @@ public static partial class EffectsTests
         Check(guards.Skip(1).Take(3).All(g => g.IsSilenced) && guards[4].HasTaunt,
             "silence covers only the target and its two neighbors");
         var wipe = game.Create(0, "PF1_B20", "hand");
-        var options = GameMatch.SpellPrompt(game.View(0), wipe.Id)!;
-        Check((string)options["kind"]! == "group" && options["options"]!.AsArray()
-            .Select(id => (int)id!).SequenceEqual(guards.Take(4).Select(g => g.Id)),
-            "the group prompt highlights precisely the silenced enemies");
         var preview = GameMatch.Predict(game.View(0), wipe.Id)!;
+        Check(preview.GroupTargets.SequenceEqual(guards.Take(4).Select(g => g.Id)),
+            "preview highlights precisely the silenced enemies before they die");
         Cast(game, "B20");
         Check(guards.Take(4).All(g => g.Slot == null && preview.Fallen.Contains(g.Id)) &&
             guards[4].Slot != null && friendly.Slot != null && !game.Effects.HasTargets(wipe.Id),

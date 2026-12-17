@@ -57,10 +57,36 @@ public partial class Front
         Hud(phase.Length <= 6 ? string.Join(" ", phase.ToCharArray()) : phase, 800, 75, 33, Cyan, 324);
         if (Watching || DeploymentStage)
             Hud(Hint(), 800, 111, 18, Bright, 890);
+        else if (!BattleModal) SpellHint();
         ActionClock(1145, 99);
         Utility(PreviewButton, Glyph.Eye, TogglePreview, _previewOn, CanPreview);
         Utility(LogButton, Glyph.Log, OpenHistory);
         Utility(MenuButton, Glyph.Menu, OpenMatchMenu);
+    }
+
+    private void SpellHint()
+    {
+        if (HoveredSpellWarning() is { } warning)
+        {
+            var entity = Entity(warning.Target);
+            bool mine = (int)entity["owner"]! == Seat;
+            var box = entity["slot"] is { } slot ? Lane(mine, (int)slot) : Nexus(mine);
+            DrawStyleBox(_warningFrame, box.Grow(6));
+            Hud(warning.Message, 800, 109, 18, Coral, 620);
+            return;
+        }
+        if (!_hoverPreview || !_completePrediction || MyPrompt || _prediction is not { Mover: > 0 } move ||
+            !Face(move.Mover).Spell) return;
+        string hint = InstantSpellSelected ? Face(move.Mover).Name : "点击立即施放";
+        var group = _forecast!.GroupTargets;
+        if (group.Length > 0)
+        {
+            int allies = group.Count(id => (_forecast.Summons.TryGetValue(id, out var spawn)
+                ? spawn.Seat : (int)Entity(id)["owner"]!) == Seat);
+            string side = allies == group.Length ? "友军" : allies == 0 ? "敌军" : "单位";
+            hint += $"  ·  影响 {group.Length} 名{side}";
+        }
+        Hud(hint, 800, 109, 18, Cyan, 620);
     }
 
     private void ActionClock(float x, float y)
@@ -137,11 +163,8 @@ public partial class Front
         }
         else Hud($"/ {maxHp}", 295, y - 7, 16, new("afc5d3"));
         HealthBar(y + 12, hue, hp, maxHp, loss);
-        if (selectable)
-        {
-            Highlight(nexus, nexus.HasPoint(_pointer));
-            _hits.Add(new(nexus, () => Respond(id)));
-        }
+        if (selectable) Highlight(nexus, nexus.HasPoint(_pointer));
+        if (selectable || AimingSpell) _hits.Add(new(nexus, () => Respond(id)));
         CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!, mine ? 765 : y);
         if ((bool?)player["quickReady"] == true)
         {
@@ -154,10 +177,12 @@ public partial class Front
             if (ShowPrediction && _forecast != null)
             {
                 var (drawn, restored, remaining) = _forecast.Resources[side];
-                string draw = drawn > 0 ? $"抽{drawn}张" : "";
-                string refill = restored > 0 ? $"回{restored}魔力 · 余{remaining}点" : "";
-                string separator = drawn > 0 && restored > 0 ? " · " : "";
-                if (drawn > 0 || restored > 0) Hud($"预计{draw}{separator}{refill}", 182, 790, 16, Cyan);
+                if (drawn > 0 || restored > 0 || remaining != (int)player["crystals"]!)
+                {
+                    string draw = drawn > 0 ? $"抽{drawn}张 · " : "";
+                    string refill = restored > 0 ? $"回{restored}魔力 · " : "";
+                    Hud($"预计{draw}{refill}剩余{remaining}魔力", 182, 790, 16, Cyan, 265);
+                }
             }
             DrawLine(new(50, 804), new(315, 804), new("bcd9ff40"));
         }
