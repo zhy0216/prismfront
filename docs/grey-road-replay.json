@@ -1,0 +1,52 @@
+{
+  "bundleId": "pf1@cd377f6c6b4caab5",
+  "rulesVersion": 11,
+  "seed": 4824,
+  "towerSkill": "shift",
+  "opponentTowerSkill": "shift",
+  "deck": [
+    "PF1_R05", "PF1_R11", "PF1_R06", "PF1_R06", "PF1_R11",
+    "PF1_R30", "PF1_R06", "PF1_R21", "PF1_R22", "PF1_R31",
+    "PF1_G03", "PF1_G28", "PF1_G11", "PF1_G05", "PF1_G10",
+    "PF1_G03", "PF1_G11", "PF1_G11", "PF1_G19", "PF1_G29",
+    "PF1_B10", "PF1_B02", "PF1_B07", "PF1_B28", "PF1_B18",
+    "PF1_B10", "PF1_B17", "PF1_B29", "PF1_B18", "PF1_B18"
+  ],
+  "opponentDeck": [
+    "PF1_R04", "PF1_R04", "PF1_R10", "PF1_R28", "PF1_R18",
+    "PF1_R29", "PF1_R20", "PF1_R19", "PF1_R20", "PF1_R20",
+    "PF1_G06", "PF1_G06", "PF1_G21", "PF1_G07", "PF1_G20",
+    "PF1_G30", "PF1_G21", "PF1_G21", "PF1_G22", "PF1_G31",
+    "PF1_B20", "PF1_B03", "PF1_B05", "PF1_B30", "PF1_B19",
+    "PF1_B31", "PF1_B21", "PF1_B20", "PF1_B21", "PF1_B21"
+  ],
+  "intents": [
+    {"player": 0, "t": "deploy", "picks": [{"hero": 63, "slot": 4}, {"hero": 64, "slot": 2}]},
+    {"player": 1, "t": "deploy", "picks": [{"hero": 66, "slot": 6}, {"hero": 67, "slot": 0}]},
+    {"player": 0, "t": "pass"},
+    {"player": 1, "t": "play_card", "card": 45, "slot": 8},
+    {"player": 0, "t": "play_card", "card": 18, "slot": 8},
+    {"player": 1, "t": "pass"},
+    {"player": 0, "t": "use_skill", "hero": 63},
+    {"player": 0, "t": "pass"},
+    {"player": 1, "t": "pass"},
+    {"player": 0, "t": "deploy", "picks": [{"hero": 65, "slot": 1}]},
+    {"player": 1, "t": "deploy", "picks": [{"hero": 68, "slot": 4}]},
+    {"player": 0, "t": "play_card", "card": 29, "slot": 6},
+    {"player": 1, "t": "shift", "unit": 66, "slot": 7},
+    {"player": 0, "t": "shift", "unit": 29, "slot": 7},
+    {"player": 1, "t": "pass"},
+    {"player": 0, "t": "pass"},
+    {"player": 1, "t": "shift", "unit": 66, "slot": 4},
+    {"player": 0, "t": "shift", "unit": 63, "slot": 6},
+    {"player": 1, "t": "pass"},
+    {"player": 0, "t": "play_card", "card": 11},
+    {"player": 0, "t": "respond", "chosen": 63},
+    {"player": 1, "t": "pass"},
+    {"player": 0, "t": "pass"}
+  ],
+  "winner": 0,
+  "reason": null,
+  "seq": 23,
+  "round": 3
+}
