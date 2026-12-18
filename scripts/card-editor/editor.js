@@ -6,7 +6,6 @@ const colors = { red: '燎火汗庭', green: '翠冠议会', blue: '折光学府
 const kinds = { hero: '英雄', minion: '小兵', spell: '法术', token: '衍生小兵' };
 const rarities = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
 const sets = { pf1: '基础', breakthrough: '破阵', alliance: '三色联动' };
-const descriptionLimit = 18;
 const kind = data => data.kind === 'minion' && !data.collectible ? 'token' : data.kind;
 const pretty = value => JSON.stringify(value, null, 2);
 const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
@@ -291,20 +290,22 @@ function properties() {
   }
   if (toggles.childElementCount) panel.append(toggles);
 
-  const countText = () => description.length + ' / ' + descriptionLimit;
-  const heading = el('h3', '', '卡面文案'), count = el('span', '', countText());
+  const heading = el('h3', '', '卡面文案'), count = el('span', '', description.length + ' / 18');
   const input = el('textarea');
-  input.id = 'description';
   input.setAttribute('aria-label', '卡面文案');
   input.rows = 2;
   input.required = true;
   input.value = description;
-  input.oninvalid = () => count.classList.add('warn');
+  function checkDescription() {
+    count.textContent = description.length + ' / 18';
+    const invalid = description.length > 18 || /[\r\n]/.test(description);
+    count.classList.toggle('warn', invalid);
+    input.setCustomValidity(invalid ? '文案限单行 18 字。' : '');
+  }
+  checkDescription();
   input.oninput = () => {
     description = input.value;
-    count.textContent = countText();
-    count.classList.remove('warn');
-    input.setCustomValidity('');
+    checkDescription();
     update();
   };
   heading.append(count);
@@ -423,16 +424,8 @@ async function request(path, options) {
   return body;
 }
 
-function descriptionError() {
-  if (!description.trim()) return '请填写卡面文案。';
-  if (/[\r\n]/.test(description)) return '卡面文案不能换行。';
-  const excess = description.length - descriptionLimit;
-  return excess > 0 ? `卡面文案最多 ${descriptionLimit} 字，请删减 ${excess} 字。` : '';
-}
-
 async function save() {
   if (!changed() || saving || invalidScript) return false;
-  $('#description').setCustomValidity(descriptionError());
   const invalid = $('#properties :invalid, #skills:not([hidden]) :invalid');
   if (invalid) {
     if (invalid.closest('#properties')) showPanel('properties');
