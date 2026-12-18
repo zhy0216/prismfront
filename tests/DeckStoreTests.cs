@@ -44,12 +44,12 @@ internal static class DeckStoreTests
 
             // A 3/1 split is legal even in files from an older release. Four is not.
             var legacy = (string[])cards.Clone();
-            legacy[2] = "PF1_R11";
+            legacy[2] = "PF1_R54";
             File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy }));
             var legacyDeck = store.Load(out skipped).Single(d => d.Name == first.Name);
             Check(legacyDeck.Cards.SequenceEqual(legacy) && skipped == 0 && legacyDeck.TowerSkill == "shift",
                 "missing skill defaults to shift without redistributing the existing split");
-            legacy[3] = "PF1_R11";
+            legacy[3] = "PF1_R54";
             string legacyFile = System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy });
             File.WriteAllText(path, legacyFile);
             Check(store.Load(out skipped).Single().Name == second.Name && skipped == 1, "skip incompatible deck");
@@ -71,12 +71,12 @@ internal static class DeckStoreTests
 
     private static void EditCopies()
     {
-        const string red = "PF1_HERO_RED", blue = "PF1_HERO_BLUE", green = "PF1_HERO_GREEN", falcon = "PF1_HERO_FALCON";
+        const string red = "PF1_HERO_RED", blue = "PF1_HERO_BLUE", green = "PF1_HERO_GREEN", rhino = "PF1_HERO_BREACH";
         var draft = new DeckDraft();
         Check(!draft.Changed && !draft.Ready && draft.ChangeHero(0, red) && !draft.ChangeHero(1, red),
             "start empty and prevent duplicates");
         Check(draft.ChangeHero(1, green) && draft.ChangeHero(2, blue) && draft.Ready &&
-            !draft.ChangeHero(3, falcon) && draft.Build().SequenceEqual(GameMatch.BuildDeck(red, green, blue)),
+            !draft.ChangeHero(3, rhino) && draft.Build().SequenceEqual(GameMatch.BuildDeck(red, green, blue)),
             "adding heroes fills all thirty cards");
         Check(draft.ChangeHero(1, blue) && GameMatch.DeckHeroes(draft.Build()).SequenceEqual([red, blue, green])
             && draft.ChangeHero(2, blue) && !draft.ChangeHero(1, green), "move a hero between opening and second round");
@@ -109,8 +109,8 @@ internal static class DeckStoreTests
         var custom = draft.Build().Reverse().ToArray();
         draft = new DeckDraft(custom);
         draft.Adjust(red, "PF1_R07", -1);
-        draft.ChangeHero(0, falcon);
-        Check(draft.Changed && !draft.Ready && draft.Total(red) == 9 && draft.Total(falcon) == 10,
+        draft.ChangeHero(0, rhino);
+        Check(draft.Changed && !draft.Ready && draft.Total(red) == 9 && draft.Total(rhino) == 10,
             "replace only the chosen member");
         draft.ChangeHero(0, blue);
         draft.Adjust(red, "PF1_R07", 1);

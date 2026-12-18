@@ -60,13 +60,6 @@ public static partial class EffectsTests
         Place(game, "G01", 0, 3);
         Cast(game, "R46", rider.Id);
         Check(rider.Slot == 2 && rider.Attack == 4, "a blocked shift gives no movement bonus");
-
-        game = SkillField("SURF");
-        var wave = game.Create(0, "PF1_B45", "hand");
-        var forecast = GameMatch.Predict(game.View(0), wave.Id, firstTarget: 66, choice: 67)!;
-        Cast(game, "B45", 66, 67);
-        Check(forecast.Resources[0].Drawn == 1 && game.Entities[66].Slot == 8 && game.Entities[67].Slot == 4 &&
-            game.Entities[66].IsFeeble && game.Entities[67].IsFeeble, "turning tide moves and weakens both enemies");
     }
 
     private static void HoldingTheLine()
@@ -100,47 +93,26 @@ public static partial class EffectsTests
         var tree = game.Entities[game.Slots[0][0]!.Value];
         Check(tree.CardId == "PF1_TREE" && tree.HasTaunt && tree.Attack == 3 && tree.MaxHealth == 5 &&
             buds[0].Slot == null && buds[1].Slot == 1, "rooting replaces only the chosen sapling");
-
-        game = SkillField("KITE");
-        var middle = Place(game, "G02", 1, 5);
-        var right = Place(game, "G03", 1, 6);
-        Use(game, "right");
-        var line = GameMatch.Predict(game.View(0))!.Attacks.Single(a => a.Seat == 0 && a.Slot == 4);
-        Check(line.Direction == 1 && line.Amount == game.Entities[63].BaseStats.Attack + 1,
-            "the vulture's chosen diagonal is visible in the forecast");
-        Cast(game, "R60", 63, middle.Id);
-        Check(middle.Slot == null && game.Entities[66].Damage == 2 && right.Damage == 2,
-            "a lethal crescent slash still cleaves both neighbors");
     }
 
     private static void ClearingALane()
     {
-        var game = SkillField("LIONESS", "WHALE", third: "PANTHER");
-        game.Move(65, "board", 2);
-        var scout = Place(game, "G64", 0, 1);
+        var game = SkillField("LIONESS");
+        var scout = Place(game, "R64", 0, 1);
+        Check(scout.Attack == 3, "the lion gains attack in an open lane");
         var blocker = Place(game, "G03", 1, 1);
-        blocker.Damage = 1;
-        Check(scout.Attack == 3, "the leopard keeps its entry growth when blocked");
-        int before = game.Zones["p0:hand"].Count;
-        Cast(game, "B66", blocker.Id);
-        Check(blocker.Zone == "p1:hand" && scout.Attack == 3 && scout.HasQuickstrike && game.Zones["p0:hand"].Count == before + 1,
-            "returning the wounded blocker draws and immediately restores the open-lane aura");
-        Cast(game, "B68", 67);
-        game.Effects.TriggerEvent("combat_began");
-        Check(game.Entities[67].RespawnAt == 2 && game.Entities[64].Attack == 2 && !game.Entities[64].HasQuickstrike &&
-            game.Zones["p0:hand"].Count == before + 2, "freeing the whale triggers whale song but heroes do not gain quickstrike");
+        Check(scout.Attack == 2, "a blocker interrupts the open-lane aura");
+        Cast(game, "R68", blocker.Id);
+        Check(blocker.Zone == "p1:hand" && scout.Attack == 3 && game.Entities[2].Damage == 3,
+            "bouncing the blocker restores the aura and damages the enemy base");
     }
 
     private static void LateGameSpells()
     {
         var game = new GameMatch();
         var ally = Place(game, "G02", 0, 0);
-        var guard = Place(game, "R13", 1, 0);
         var tortoise = Place(game, "G13", 1, 1);
         var token = Place(game, "WOLF", 1, 2);
-        Cast(game, "B69");
-        Check(guard.Zone == "p1:hand" && tortoise.Slot == 1 && token.Slot == 2 && ally.Slot == 0,
-            "sea fog returns four-cost enemies and spares five-cost minions, tokens and allies");
         Cast(game, "B62");
         Check(tortoise.Damage == 5 && tortoise.ArmorLeft == 3 && token.Slot == null && ally.Damage == 0,
             "the eight-crystal storm pierces enemy armor without damaging allies");

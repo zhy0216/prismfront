@@ -547,7 +547,7 @@ if (!navigator.platform.includes('Mac')) $('#save kbd').textContent = 'Ctrl S';
 try {
   catalog(await request('/api/cards'));
   const hash = location.hash.slice(1);
-  select(Object.hasOwn(cards, hash) ? hash : cards.PF1_R05 ? 'PF1_R05' : sorted[0].id);
+  select(Object.hasOwn(cards, hash) ? hash : sorted[0].id);
 } catch (error) {
   $('#status').textContent = '载入失败';
   message('请用 scripts/dev-card.sh 启动编辑器。' + error.message);

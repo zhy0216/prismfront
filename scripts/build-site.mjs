@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url';
 // 与 ui/CardLibrary.cs 中的图集相同，逐行从左向右读取。
 const portraits = {
   academy: ['STAR', 'VOID', 'MIRROR', 'FROST'], tide: ['BLUE'],
-  khanate: ['FALCON', 'FORGE', 'BREACH', 'SUN'], ember: ['RED'],
+  khanate: [null, null, 'BREACH', null], ember: ['RED'],
   council: ['DUEL', 'BRIAR', 'MOON', 'SPRING'], grove: ['GREEN'],
   rising: [
-    'TIGER', 'RIDER', 'BULL', 'KITE', 'LIONESS',
-    'HERBALIST', 'HERON', 'SHELL', 'STAG', 'PANTHER',
-    'ECLIPSE', 'SURF', 'CLOCK', 'TEMPEST', 'WHALE',
+    'TIGER', 'RIDER', 'BULL', null, 'LIONESS',
+    'HERBALIST', 'HERON', 'SHELL', 'STAG', null,
+    'ECLIPSE', null, 'CLOCK', 'TEMPEST', null,
   ],
 };
 
@@ -20,7 +20,7 @@ const siteAssets = [
     'twilight-forecast', ...Object.keys(portraits)].map(name => 'images/' + name + '.webp'),
 ];
 
-export const heroIds = Object.values(portraits).flat();
+export const heroIds = Object.values(portraits).flat().filter(Boolean);
 
 const shared = {
   'prism.svg': 'assets/prism.svg',
@@ -40,6 +40,7 @@ function heroData() {
   const heroes = {};
   for (const [atlas, ids] of Object.entries(portraits)) {
     ids.forEach((id, cell) => {
+      if (id == null) return;
       const { data, script } = cards['PF1_HERO_' + id];
       const { name, text, cost, cooldown } = script.active;
       heroes[id] = {

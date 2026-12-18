@@ -89,7 +89,7 @@ public partial class Front
             var deck = game.Zones[$"p{side}:deck"];
             while (deck.Count > 19) game.Move(deck[0], "graveyard");
         }
-        foreach (string card in new[] { "B25", "R25", "G23", "B23", "G25", "R09" }) game.Create(0, "PF1_" + card, "hand");
+        foreach (string card in new[] { "B25", "R39", "G23", "B23", "G25", "R54" }) game.Create(0, "PF1_" + card, "hand");
         for (int i = 0; i < 4; i++) game.Create(1, "PF1_R01", "hand");
         Entity Place(int seat, string key, int lane)
         {
@@ -105,8 +105,8 @@ public partial class Front
         Place(0, "G23", 1);
         Place(0, "HERO_SPRING", 3).Damage = 2;
         Place(0, "HERO_FROST", 4);
-        Place(0, "R23", 6);
-        Place(0, "HERO_SUN", 8);
+        Place(0, "R03", 6);
+        Place(0, "HERO_LIONESS", 8);
         game.Effects.RefreshStats();
         game.Effects.Play(guard.Id);
     }
@@ -124,9 +124,9 @@ public partial class Front
             game.Effects.Play(unit.Id);
             return unit;
         }
-        int target = AtSlot(1, 2), shield = AtSlot(1, 7), frost = AtSlot(0, 4), sun = AtSlot(0, 8);
-        game.Entities[sun].PassiveUses = 9;
-        Place(1, "HERO_TEMPEST", 4).Charges = 2;
+        int target = AtSlot(1, 2), shield = AtSlot(1, 7), frost = AtSlot(0, 4);
+        var storm = Place(1, "HERO_TEMPEST", 4).Id;
+        game.Entities[storm].Charges = 2;
         var hunter = Place(0, "HERO_LIONESS", 3);
         Place(0, "B19", 6);
         Place(0, "WOLF", 7);
@@ -152,7 +152,7 @@ public partial class Front
         Check(game.Submit(0, new() { ["t"] = "use_skill", ["hero"] = hunter.Id, ["chosen"] = target }).Ok &&
             game.Submit(1, new() { ["t"] = "pass" }).Ok, "gain quickstrike and put the hunter's skill on cooldown");
         Frame("金盾抵挡一次伤害，紫色锁链表示沉默。第 6 格的铁鬃战魁同时嘲讽和虚弱。");
-        Frame("寒星命中荆棘女爵。星环表示晕眩，冰泉和连焰也随之触发。",
+        Frame("寒星命中荆棘女爵。星环表示晕眩，冰泉也随之触发。",
             new() { ["t"] = "play_card", ["card"] = cold }, new() { ["t"] = "respond", ["chosen"] = target });
         Frame("净化解除了晕眩。出击时，绯影猎姬的快攻会先结算。",
             new() { ["t"] = "pass" }, new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = target });
@@ -171,13 +171,13 @@ public partial class Front
         while (Age < (fullSpeed ? 2.8f : .2f)) yield return 0;
         Capture("statuses");
         NextStep();
-        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null && (int)DisplayUnit(sun)!["passiveUses"]! == 9,
-            "status, refund and flame count wait for spell contact");
+        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null && (int)DisplayUnit(storm)!["charges"]! == 2,
+            "status and refund wait for spell contact");
         if (!fullSpeed) Advance(3);
         while (Busy) yield return 0;
         Check(Has(target, Glyph.Stun) && PassiveMark(Entity(frost))?.Symbol == Glyph.Wellspring &&
-            PassiveMark(DisplayUnit(sun))?.Symbol == Glyph.Flame && (int)DisplayUnit(sun)!["passiveUses"]! == 10,
-            "stun, refund and two-digit flame counter are visible");
+            PassiveMark(DisplayUnit(storm))?.Symbol == Glyph.Lightning && (int)DisplayUnit(storm)!["charges"]! == 2,
+            "stun, refund and lightning charges are visible");
         if (fullSpeed) while (_elapsed < 2.6f) yield return 0;
         yield return 0;
         Capture("statuses-stun");
@@ -207,8 +207,8 @@ public partial class Front
         if (!fullSpeed) Advance(5);
         while (Busy || fullSpeed && _elapsed < _duration + 1.5f) yield return 0;
         Check(!Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt) && PassiveMark(Entity(frost)) == null &&
-            (int)DisplayUnit(sun)!["passiveUses"]! == 10 && JsonNode.DeepEquals(View, game.View(seat)),
-            "new round drops temporary effects but retains the flame count");
+            (int)DisplayUnit(storm)!["charges"]! == 2 && JsonNode.DeepEquals(View, game.View(seat)),
+            "new round drops temporary effects but retains the lightning charges");
         Go(Page.Home);
     }
 
@@ -244,7 +244,7 @@ public partial class Front
             "an unaffordable card explains how much more mana is needed");
         Capture("hand-low-mana");
         var skill = SkillBox(Lane(true, 3)).GetCenter();
-        Hover(Held("PF1_R25"));
+        Hover(Held("PF1_R39"));
         for (int i = 0; i < 7; i++) yield return 0;
         Check(_hoveredCard != 0 && At(skill) is { Skill: true }, "raised art never steals a hero skill click");
         Hover(skill);
@@ -293,7 +293,7 @@ public partial class Front
         Tap(cold);
         Hover(enemy);
         yield return 0;
-        Check(MyPrompt && ShowPrediction && _forecast!.BaseDamage.SequenceEqual([3, 9]) &&
+        Check(MyPrompt && ShowPrediction && _forecast!.BaseDamage.SequenceEqual([3, 8]) &&
             View["pendingInput"] == null && JsonNode.DeepEquals(View, before), "aiming a spell is local");
         Capture("twilight-target");
         Press(Key.Space);
@@ -333,7 +333,7 @@ public partial class Front
         Click(growth.X, growth.Y, MenuButton.GetCenter());
         yield return 0;
         Check(!Choosing && !BattleModal && JsonNode.DeepEquals(before, View), "releasing over the toolbar cannot cast a spell");
-        Select("R09");
+        Select("R54");
         yield return 0;
         Check(Zone(Seat, "board").All(id => Target(id) == Face(id).Hero), "only friendly heroes can lead the assault");
         Tap(Lane(true, 8).GetCenter());
@@ -479,9 +479,9 @@ public partial class Front
         {
             TwilightPosition(game);
             game.Move(game.Slots[0][4]!.Value, "graveyard");
-            game.Move(game.Create(0, "PF1_HERO_RED", "hand").Id, "board", 4);
+            game.Move(game.Create(0, "PF1_HERO_BLUE", "hand").Id, "board", 4);
             foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "deck");
-            foreach (string key in new[] { "R17", "B25", "B13", "B49", "R40", "G18", "B54", "B20" })
+            foreach (string key in new[] { "R17", "B25", "B13", "B08", "R40", "G18", "B54", "B20" })
                 game.Create(0, "PF1_" + key, "hand");
             game.Create(1, "PF1_R17", "hand");
             game.Move(game.Slots[1][6]!.Value, "fountain");
@@ -540,14 +540,14 @@ public partial class Front
         yield return 0;
         Check(AimingSpell && JsonNode.DeepEquals(before, View) && _history.Count == 0, "no action on an illegal base drop");
 
-        // An enemy gets a taunt only if red support is actually present.
-        Tap(Held("PF1_B49"));
+        // A friendly target taking damage requires a confirmation.
+        Tap(Held("PF1_R40"));
         yield return 0;
-        Tap(enemy);
+        Tap(ally);
         yield return 0;
-        Check(_spellWarning?.Message.Contains("敌方") == true && _spellWarning.Message.Contains("嘲讽") &&
-            !Active && _plannedSpell == null && JsonNode.DeepEquals(before, View), "enemy benefit stays local");
-        Capture("spell-enemy-buff");
+        Check(_spellWarning?.Message.Contains("透甲伤害") == true &&
+            !Active && _plannedSpell == null && JsonNode.DeepEquals(before, View), "warning stays local");
+        Capture("spell-damage-warning");
         Press(Key.Space);
         Press(Key.D);
         Press(Key.P);
@@ -555,7 +555,7 @@ public partial class Front
         Press(Key.Escape);
         yield return 0;
         Check(AimingSpell && JsonNode.DeepEquals(before, View), "escape returns to the same spell for free");
-        Tap(enemy);
+        Tap(ally);
         yield return 0;
         _session.ArrangeUiTest(_ => { });
         yield return 0;
@@ -576,7 +576,7 @@ public partial class Front
         Capture("spell-friendly-preview");
         Release();
         yield return 0;
-        Check(_spellWarning?.Message.Contains("赤焰舞者") == true && _spellWarning.Message.Contains("1 点透甲伤害") &&
+        Check(_spellWarning?.Message.Contains("绯影猎姬") == true && _spellWarning.Message.Contains("1 点透甲伤害") &&
             JsonNode.DeepEquals(before, View), "mixed buff and self-damage requires confirmation before payment");
         Capture("spell-friendly-damage");
         Click(667, 596);

@@ -41,9 +41,9 @@ internal static class BotTests
         Check(Enumerable.Range(1, 6).Any(seed => !JsonNode.DeepEquals(plan, Choose(game, seed))),
             "different seeds vary deployment");
 
-        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_STAR"));
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_BREACH", "PF1_HERO_STAR"));
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
-        foreach (string code in new[] { "R01", "R03", "R04", "R18", "B17" })
+        foreach (string code in new[] { "R01", "R03", "R12", "R13", "B17" })
             game.Create(0, "PF1_" + code, "hand");
         Check(Choose(game)["picks"]!.AsArray().Select(p => (int)p!["hero"]!).SequenceEqual([63, 64]),
             "both red heroes deploy before the star hero");
@@ -51,13 +51,12 @@ internal static class BotTests
         Check(partial.Count == 2 && partial.Any(p => (int)p!["hero"]! == 64 && (int)p["slot"]! == 5) &&
             partial.Any(p => (int)p!["hero"]! == 63 && (int)p["slot"]! != 5), "fill around a retained second hero");
 
-        game = Position("R22", "G04");
+        game = Position("R70", "G04");
         int enemyBase = game.Players[1].BaseId;
         game.Entities[enemyBase].Damage = game.Entities[enemyBase].MaxHealth - 1;
         var cast = Choose(game);
-        Check((string?)cast["t"] == "play_card" && game.Submit(0, cast).Ok && game.PendingInput != null,
+        Check((string?)cast["t"] == "play_card" && game.Submit(0, cast).Ok && game.Winner is 0,
             "prefer immediate lethal");
-        Check(game.Submit(0, Choose(game)).Ok && game.Winner is 0, "target a friendly hero for lethal siege");
 
         game = Position();
         int guard = game.Slots[0][1]!.Value;
@@ -121,7 +120,7 @@ internal static class BotTests
         Check((string?)draw["skill"] == "draw" && game.Submit(0, draw).Ok && game.Zones["p0:hand"].Count == 1,
             "draw for options when nothing in hand or on board can help");
 
-        game = Position("R11");
+        game = Position("R54");
         int attacker = game.Slots[0][0]!.Value;
         int enemy = game.Slots[1][0]!.Value;
         game.Move(67, "fountain");
@@ -149,7 +148,7 @@ internal static class BotTests
         Check(game.Submit(0, Choose(game)).Ok && game.Zones["p0:board"].Count(id =>
             game.Entities[id].CardId == "PF1_WOLF") == 2, "summon into open lanes");
 
-        game = Position("B10", "B20", "R11");
+        game = Position("B10", "B20", "R54");
         game.Move(63, "fountain");
         game.Move(64, "fountain");
         var archivist = game.Create(0, "PF1_HERO_STAR", "fountain");

@@ -22,12 +22,10 @@ public static partial class EffectsTests
         HeroSkills();
         Alliance();
         Rising();
-        ShadowfireLesson();
         HuntAndInitiative();
-        SpellCounters();
         MirrorAndRecruitment();
         RapidDeployment();
-        RootsAndAmbush();
+        Roots();
         CompoundSkillChoices();
     }
 
@@ -68,13 +66,13 @@ public static partial class EffectsTests
         var second = new GameMatch();
         Place(first, "G03", 1, 0);
         Place(second, "G03", 1, 2);
-        var left = Place(first, "R04", 0, 1);
-        var right = Place(second, "R04", 0, 1);
-        first.Effects.Respond("left");
-        Check(second.PendingInput != null && right.Direction == 0, "choice belongs to its own match");
-        second.Effects.Respond("right");
-        first.Effects.RefreshStats();
-        Check(left.Direction == -1 && right.Direction == 1, "direction changes never modify the shared card");
+        first.Effects.Play(first.Create(0, "PF1_B15", "graveyard").Id);
+        second.Effects.Play(second.Create(0, "PF1_B15", "graveyard").Id);
+        first.Effects.Respond("draw");
+        Check(second.PendingInput != null && second.Zones["p0:hand"].Count == 5, "choice belongs to its own match");
+        second.Effects.Respond("wave");
+        Check(first.Zones["p0:hand"].Count == 7 && first.Entities[first.Slots[1][0]!.Value].Damage == 0 &&
+            second.Entities[second.Slots[1][2]!.Value].Damage == 2, "branches resolve independently");
 
         // An innate flag removed by silence must stay gone in public planning copies.
         var guard = Place(first, "G01", 1, 2);
@@ -122,17 +120,17 @@ public static partial class EffectsTests
         Check(hero.Attack == hero.BaseStats.Attack + 2 && hero.ArmorLeft == 2, "temporary hero stance");
         game.Effects.Expire("end_of_round");
         Check(hero.Attack == hero.BaseStats.Attack && hero.ArmorLeft == 0, "stance expires");
-        Cast(game, "R08", hero.Id);
-        Cast(game, "R09", hero.Id, enemy.Id);
-        Check(enemy.Slot == null && hero.Damage == 0 && hero.Attack == hero.BaseStats.Attack + 3,
-            "an empowered hero strikes without return damage and earns growth");
+        Cast(game, "R17", hero.Id);
+        Cast(game, "R54", hero.Id, enemy.Id);
+        Check(enemy.Slot == null && hero.Damage == 1 && hero.Attack == hero.BaseStats.Attack + 3,
+            "an empowered hero absorbs two damage in a duel and earns growth");
         var fragile = Place(game, "R01", 1, 2);
         var rival = Place(game, "HERO_BLUE", 1, 3);
         var stag = Place(game, "G04", 1, 6);
         Cast(game, "B09");
         Check(fragile.Slot == null && rival.Damage == 3 && stag.Damage == 3,
             "Frostglass Storm deals three damage to enemy heroes and minions alike");
-        Check(ally.Damage == 0 && hero.Damage == 0 && game.Entities[1].Damage == 0 && game.Entities[2].Damage == 0,
+        Check(ally.Damage == 0 && hero.Damage == 1 && game.Entities[1].Damage == 0 && game.Entities[2].Damage == 0,
             "Frostglass Storm skips friendly units and bases");
     }
 
@@ -186,11 +184,12 @@ public static partial class EffectsTests
     private static void DamageAndDisplacementRespectPosition()
     {
         var game = new GameMatch();
-        var enemy = Place(game, "G03", 1, 6);
-        var hero = Place(game, "HERO_FORGE", 0, 6);
-        Cast(game, "R10", hero.Id);
+        var enemy = Place(game, "G03", 1, 8);
+        var hero = Place(game, "HERO_LIONESS", 0, 8);
+        Cast(game, "R67", hero.Id);
         Check(hero.Attack == hero.BaseStats.Attack + 1 && enemy.Damage == 0 && enemy.Slot == 7,
-            "a hero grows and pushes its own blocker");
+            "a hero grows and pulls its own blocker");
+        game.Move(hero.Id, "board", 6);
         Place(game, "G02", 1, 8);
         Cast(game, "B04", enemy.Id);
         Check(enemy.Slot == 7 && enemy.IsStunned, "occupied destination blocks only movement");
@@ -252,21 +251,16 @@ public static partial class EffectsTests
         Check(thorns.Slot == null && attacker.Slot == null, "lethal immediate strike still triggers retaliation");
         Check(game.EventLog.TakeLast(3).Select(e => (string?)e!["name"])
             .SequenceEqual(["unit_died", "damaged", "unit_died"]), "legacy thorns event timing");
-        var axe = Place(game, "R05", 0, 1);
         var left = Place(game, "G02", 1, 0);
-        var center = Place(game, "G01", 1, 1);
         var right = Place(game, "G03", 1, 2);
-        game.Effects.ResolveStrikes([new(axe.Id, center.Id, 3), new(center.Id, axe.Id, axe.MaxHealth)]);
-        Check(axe.Slot == null && center.Slot == null && left.Damage == 1 && right.Damage == 1,
-            "cleave uses the original neighboring slots even on lethal trades");
-        var siege = Place(game, "R06", 0, 0);
+        var siege = Place(game, "R50", 0, 0);
         var enemyBase = game.Entities[game.Players[1].BaseId];
         var hero = Place(game, "HERO_RED", 1, 1);
         game.Effects.ResolveStrikes([new(siege.Id, right.Id, 1), new(siege.Id, hero.Id, 1), new(siege.Id, enemyBase.Id, 1)]);
-        Check(enemyBase.Damage == 2, "siege bonus applies only against minions");
+        Check(enemyBase.Damage == 3, "siege bonus applies only against minions");
         var guard = Place(game, "G06", 1, 3);
         game.Effects.ResolveStrikes([new(siege.Id, guard.Id, 1), new(left.Id, game.Players[0].BaseId, game.Rules.BaseHp)]);
-        Check(game.Winner is 1 && siege.Damage == 0 && enemyBase.Damage == 2, "no reactions after game over");
+        Check(game.Winner is 1 && siege.Damage == 0 && enemyBase.Damage == 3, "no reactions after game over");
     }
 
     private static void DrawAndGrowthUseTheirDeclaredTiming()
@@ -288,17 +282,13 @@ public static partial class EffectsTests
     private static void DiagonalAttackCanBeSilenced()
     {
         var game = new GameMatch();
-        Place(game, "G03", 0, 0);
+        Place(game, "G03", 0, 2);
         Place(game, "G03", 1, 2);
-        var unit = Place(game, "R04", 1, 1);
-        Check((int)game.PendingInput!["player"]! == 1 && (string?)game.PendingInput["kind"] == "choose_one",
-            "direction chosen by controller");
-        game.Effects.Respond("left");
-        Check(unit.Direction == -1, "left direction");
+        var unit = Place(game, "R44", 1, 1);
+        Check(unit.Direction == 1, "printed diagonal direction");
         Cast(game, "B03", unit.Id);
         Check(unit.IsSilenced && unit.Direction == 0, "silence resets direction");
-        var other = Place(game, "R04", 0, 1);
-        game.Effects.Respond("right");
+        var other = Place(game, "R44", 0, 1);
         Check(other.Direction == 1, "right direction");
     }
 }

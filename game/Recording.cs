@@ -15,8 +15,6 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
     // Lessons play two rounds of a real preset. The perspective, combat
     // events and forecasts stay in sync with the rules without stored snapshots.
     public static Recording Breakthrough(int seat) => Lesson("breakthrough", seat);
-    public static Recording Signature(int seat) => Lesson("signature", seat);
-    public static Recording Shadowfire(int seat) => Lesson("shadowfire", seat);
     public static Recording Alliance(int seat) => Lesson("alliance", seat);
 
     // The gallery needs a wounded ally, an opposing line, a bud and open
@@ -26,7 +24,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         var deck = GameMatch.BuildDeck(hero, hero == "PF1_HERO_STAR" ? "PF1_HERO_GREEN" : "PF1_HERO_STAR",
             hero == "PF1_HERO_RED" ? "PF1_HERO_GREEN" : "PF1_HERO_RED");
         var game = new GameMatch(deck: deck, opponentDeck: GameMatch.BuildDeck(
-            "PF1_HERO_GREEN", "PF1_HERO_STAR", "PF1_HERO_FALCON"));
+            "PF1_HERO_GREEN", "PF1_HERO_STAR", "PF1_HERO_BREACH"));
         for (int side = 0; side < 2; side++)
         {
             var order = game.Zones[$"p{side}:fountain"];
@@ -49,13 +47,8 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         Place("PF1_G02", 0, 3).Damage = 1;
         Place("PF1_G51", 1, 2);
         Place("PF1_G02", 1, 3);
-        // Have a wolf to rally, or a mobile attacker able to hurt its target.
-        Place(hero switch
-        {
-            "PF1_HERO_MOON" => "PF1_WOLF",
-            "PF1_HERO_PANTHER" => "PF1_G02",
-            _ => "PF1_BUD"
-        }, 0, 0);
+        // Provide a wolf to rally or a bud to transform.
+        Place(hero == "PF1_HERO_MOON" ? "PF1_WOLF" : "PF1_BUD", 0, 0);
         game.EventLog.Clear();
         return game;
     }
@@ -84,7 +77,6 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
             "PF1_HERO_RIDER" or "PF1_HERO_HERBALIST" or "PF1_HERO_HERON" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL"
                 => choices.First(a => (int?)a["chosen"] == game.Slots[0][3]),
             "PF1_HERO_SPRING" => choices.First(a => (int?)a["chosen"] == partner.Id),
-            "PF1_HERO_PANTHER" => choices.First(a => (int?)a["chosen"]?["second"] == game.Slots[1][7]),
             "PF1_HERO_BLUE" => choices.First(a => (int?)a["chosen"]?["slot"] == 7),
             "PF1_HERO_TEMPEST" => choices.First(a => (int?)a["chosen"]?["target"] == game.Slots[1][4] &&
                 (int?)a["chosen"]?["direction"] == -1),

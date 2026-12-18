@@ -313,13 +313,13 @@ internal static partial class SessionTests
         Local("hotseat");
         Local("pve", "breakthrough");
         Local("hotseat", "breakthrough");
-        Local("hotseat", "shadowfire");
+        Local("hotseat", "dawn");
         Local("pve", "thunder");
         Local("pve", "dawn");
         Local("pve", "gale", opponent: GameMatch.BuildDeck("PF1_HERO_BULL", "PF1_HERO_SHELL", "PF1_HERO_CLOCK"));
         Local("pve", "red", opponent: GameMatch.BuildDeck("PF1_HERO_MOON", "PF1_HERO_STAR", "PF1_HERO_BLUE"));
-        Local("hotseat", deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_DUEL"),
-            opponent: GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_FORGE", "PF1_HERO_BREACH"));
+        Local("hotseat", deck: GameMatch.BuildDeck("PF1_HERO_MIRROR", "PF1_HERO_FROST", "PF1_HERO_DUEL"),
+            opponent: GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_BULL", "PF1_HERO_BREACH"));
         foreach (string preset in GameMatch.ColorPresets) Local("pve", preset);
         int port = Random.Shared.Next(22000, 48000);
         Hosted(port);

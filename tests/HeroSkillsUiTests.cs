@@ -148,21 +148,21 @@ public partial class Front
         foreach (int step in OpenAiLineup()) yield return step;
         Click(410, 647);
         yield return 0;
-        Click(1119, 178);
+        Click(800, 243);
         while (Age < .6f) yield return 0;
         yield return 0;
-        Check(Presets[_lineup!.Player] == "shadowfire" &&
+        Check(Presets[_lineup!.Player] == "mixed" &&
             DeckPortraits(_decks[_lineup.Player]).Select(c => c.Id).SequenceEqual(
-                ["PF1_HERO_FROST", "PF1_HERO_SUN", "PF1_HERO_LIONESS"]), "select shadowfire from the preset list");
-        Capture("shadowfire-lineup");
+                ["PF1_HERO_BULL", "PF1_HERO_DUEL", "PF1_HERO_STAR"]), "select mixed from the preset list");
+        Capture("mixed-lineup");
         Click(389, 788);
         yield return 0;
-        Check(Watching && _recording?.Opening == ("shadowfire", 212), "play the selected deck's lesson");
+        Check(Watching && _recording?.Opening == ("mixed", 849), "play the selected deck's lesson");
         Go(Page.Home);
         yield return 0;
 
         void Hover(Vector2 point) => _GuiInput(new InputEventMouseMotion { Position = point });
-        foreach (string code in new[] { "BLUE", "PANTHER", "TEMPEST", "GREEN", "LIONESS" })
+        foreach (string code in new[] { "BLUE", "TEMPEST", "GREEN", "LIONESS" })
         {
             Start("hotseat");
             int caster = 0, minion = 0, enemy = 0;
@@ -193,13 +193,13 @@ public partial class Front
             Open();
             yield return 0;
             Check(MyPrompt && !CanPass && !Target(1) && !Target(2), "aim skills locally without targeting bases");
-            if (code is "PANTHER" or "TEMPEST")
+            if (code == "TEMPEST")
             {
-                var first = code == "PANTHER" ? Lane(true, 3) : Lane(false, 6);
+                var first = Lane(false, 6);
                 ClickBox(first);
                 yield return 0;
                 Check(_skillPrompt?["firstTarget"] != null && JsonNode.DeepEquals(before, View) &&
-                    (code == "PANTHER" ? Target(enemy) : SelectingDirection), "first click only refines the legal choices");
+                    SelectingDirection, "first click only refines the legal choices");
                 Back();
                 yield return 0;
                 Check(!MyPrompt && CanPass && JsonNode.DeepEquals(before, View), "cancel a compound skill for free");
@@ -222,7 +222,7 @@ public partial class Front
                 "rightward branch previews exactly two targets");
             else
             {
-                int moved = code switch { "GREEN" => enemy, "PANTHER" => minion, _ => caster };
+                int moved = code == "GREEN" ? enemy : caster;
                 Check(ForecastSlot(moved) == Lane(true, code == "GREEN" ? 3 : 6), $"{code} final lane in forecast");
             }
             Capture("skill-" + code.ToLowerInvariant());
@@ -233,7 +233,6 @@ public partial class Front
             Check(code switch
             {
                 "GREEN" => (int)Entity(enemy)["owner"]! == 0 && Entity(minion)["slot"] == null,
-                "PANTHER" => (int)Entity(minion)["slot"]! == 6 && (int)Entity(enemy)["damage"]! == 3,
                 "TEMPEST" => Entity(caster)["charges"] == null && (int)Entity(enemy)["damage"]! == 2,
                 "BLUE" => Face((int)View["slots"]![0]![4]!).Id == "PF1_ECHO" && (int)Entity(enemy)["damage"]! == 2,
                 _ => (bool)Entity(caster)["flags"]!["quickstrike"]!
@@ -270,12 +269,12 @@ public partial class Front
             "hero inspection shows only the hero and spends no action");
         Back();
         yield return 0;
-        var scorch = ButtonFor("赤焰舞者");
-        Click(scorch.X, scorch.Y);
+        var tiger = ButtonFor("赤痕虎侯");
+        Click(tiger.X, tiger.Y);
         yield return 0;
         _GuiInput(new InputEventMouseMotion { Position = enemy });
         yield return 0;
-        Check(!Target(2) && !Target(1) && Target(66) && _forecast!.Fallen.Contains(66), "preview the piercing ray on a unit");
+        Check(!Target(2) && !Target(1) && Target(66) && _forecast!.BeforeCombat.Any(e => (string?)e["name"] == "struck"), "preview the duel on a unit");
         _Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
         yield return 0;
         Check(!MyPrompt && CanPass && (int)View["seq"]! == before, "escape cancels unit targeting");
@@ -320,22 +319,21 @@ public partial class Front
         Capture("skill-trigger");
         Advance(2);
         yield return 0;
-        var sun = ButtonFor("赤焰舞者");
-        Click(sun.X, sun.Y);
+        var stunned = ButtonFor("赤痕虎侯");
+        Click(stunned.X, stunned.Y);
         yield return 0;
         Check(!MyPrompt && (int)View["seq"]! == before + 1 && _notice.Contains("晕眩"), "stunned skill disabled");
-        Check(_hits.Any(h => h.Hand && h.Card?.Id == "PF1_R25" && h.Source > 0),
-            "the wellspring still unlocks the stunned dancer's spell");
         _session.ArrangeUiTest(game =>
         {
             game.DeployHero(game.Entities[68], 8);
             game.Create(1, "PF1_G23", "hand");
+            game.Create(1, "PF1_R36", "hand");
         });
         yield return 0;
-        var blue = _hits.First(h => h.Hand && h.Card?.Id == "PF1_R25");
-        Check(blue.ColorLocked && blue.Source == 0 && _hits.Any(h => h.Hand && h.Card?.Id == "PF1_G23" && h.Source > 0),
-            "replacing the other blue hero leaves only the stunned dancer and locks blue cards");
-        ClickBox(blue.Box);
+        var red = _hits.First(h => h.Hand && h.Card?.Id == "PF1_R36");
+        Check(red.ColorLocked && red.Source == 0 && _hits.Any(h => h.Hand && h.Card?.Id == "PF1_G23" && h.Source > 0),
+            "the stunned tiger cannot unlock red cards while green stays available");
+        ClickBox(red.Box);
         for (int i = 0; i < 9; i++) yield return 0;
         Check(!Choosing && (int)View["seq"]! == before + 1 && _notice.Contains("同色英雄已晕眩"),
             "clicking a locked card explains the stun without spending an action");
@@ -348,54 +346,34 @@ public partial class Front
         _GuiInput(new InputEventMouseMotion { Position = thorns });
         yield return 0;
         Check((string?)SkillOption(64)!["reason"] == "no_target", "thorn armor needs a friendly minion");
-        var falcon = ButtonFor("赤隼统领");
-        Click(falcon.X, falcon.Y);
-        yield return 0;
-        var right = BranchChoices().Last().Box;
-        Check(At(right.End - new Vector2(12, 4))?.Box == right, "the cancel button leaves both directions clickable");
-        Click(1444, 838);
-        yield return 0;
-        Check(!MyPrompt && CanPass && (bool)SkillOption(63)!["legal"]!, "cancel the branch with its own button");
-        Click(falcon.X, falcon.Y);
-        yield return 0;
-        var left = BranchChoices().First().Box.GetCenter();
-        _GuiInput(new InputEventMouseMotion { Position = left });
-        yield return 0;
-        Check(_forecast!.Attacks.Any(a => a is { Seat: 0, Slot: 0, Direction: 0, Open: false } && a.Amount == Face(63).Attack),
-            "an off-board order previews a frontal attack without a diagonal aura");
-        Capture("skill-direction");
-        Click(left.X, left.Y);
-        yield return 0;
-        Check(_handover && (int)Entity(63)["tags"]!["direction"]! == 0, "the chosen branch keeps the frontal target");
-        Click(800, 575);
-        Advance(2);
-        yield return 0;
-        PrimaryAction();
-        yield return 0;
-        Check(_handover && Seat == 0, "pass back to inspect the caster");
-        Click(800, 575);
-        Advance(2);
-        yield return 0;
-        Check(SkillReason(SkillOption(63)).Contains("第 3 轮恢复") && (int)Entity(63)["skillCooldown"]! == 2,
-            "the caster can see when the skill will be ready");
-        Capture("skill-spent");
+        Check((string?)SkillOption(63)!["reason"] == "no_target", "the rider also needs a friendly minion");
         Go(Page.Home);
 
         _deckIndex = Array.IndexOf(Presets, "mixed");
         yield return 0;
         foreach (int step in DeployHotseatCorners()) yield return step;
-        var forge = ButtonFor("熔城督军");
-        _GuiInput(new InputEventMouseMotion { Position = forge });
+        var bull = ButtonFor("铜角可汗");
+        _GuiInput(new InputEventMouseMotion { Position = bull });
         yield return 0;
         Check(_forecast!.BeforeCombat.Count(e => (string?)e["name"] == "buffed" && (int?)e["target"] == 63) == 2,
-            "preview tempering before committing the quick skill");
+            "preview armor and taunt before committing the skill");
         Capture("skill-immediate");
-        Click(forge.X, forge.Y);
-        while (Busy) yield return 0;
+        Click(bull.X, bull.Y);
         yield return 0;
-        Check(!MyPrompt && Seat == 0 && (int)Entity(63)["armorLeft"]! == Face(63).Armor + 2 &&
-            (int)Entity(63)["tags"]!["atk"]! == Face(63).Attack + 2,
-            "immediate tempering keeps priority and affects only the castellan");
+        Check(_handover && Seat == 1 && (int)Entity(63)["armorLeft"]! == Face(63).Armor + 3 &&
+            (bool)Entity(63)["flags"]!["taunt"]!, "the bull gains armor and taunt without a target");
+        Click(800, 575);
+        Advance(3);
+        yield return 0;
+        PrimaryAction();
+        yield return 0;
+        Check(_handover && Seat == 0, "pass back to inspect the caster");
+        Click(800, 575);
+        Advance(3);
+        yield return 0;
+        Check(SkillReason(SkillOption(63)).Contains("第 3 轮恢复") && (int)Entity(63)["skillCooldown"]! == 2,
+            "the caster can see when the skill will be ready");
+        Capture("skill-spent");
         Go(Page.Home);
     }
 }

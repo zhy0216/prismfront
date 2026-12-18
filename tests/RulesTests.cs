@@ -110,13 +110,13 @@ public static partial class RulesTests
             throw new InvalidOperationException("accepted invalid deck");
         }
         InvalidDeck(deck[..^1]);
-        InvalidDeck([.. deck, "PF1_R11"]);
+        InvalidDeck([.. deck, "PF1_R54"]);
         foreach (var id in new[] { null, "", "UNKNOWN", "PF1_HERO_RED", "PF1_B01", "PF1_BUD", "PF1_G01" })
         {
             deck[9] = id!;
             InvalidDeck(deck);
         }
-        deck[9] = "PF1_R04";
+        deck[9] = "PF1_R12";
         InvalidDeck(deck); // Same color, but a fourth owner.
         deck[9] = "PF1_G18";
         InvalidDeck(deck); // All card counts are legal, but two heroes now have 9 and 11.
@@ -132,10 +132,10 @@ public static partial class RulesTests
             p.Value.EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
         var mixed = GameMatch.MixedPresets.Select(name => GameMatch.Presets.GetProperty(name)
             .EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
-        Check(heroes.Length == 30 && mixed.SelectMany(GameMatch.DeckHeroes).Order().SequenceEqual(heroes.Order()),
-            "the mixed starter decks feature every hero once");
+        Check(heroes.Length == 23 && mixed.SelectMany(GameMatch.DeckHeroes).ToHashSet().SetEquals(heroes),
+            "the mixed starter decks feature every hero");
         Check(mixed.SelectMany(d => d).ToHashSet().SetEquals(heroes.SelectMany(GameMatch.ExclusiveCards)),
-            "all 210 exclusive cards are in the starter decks");
+            "all 161 exclusive cards are in the starter decks");
         static int Attack(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("tags").GetProperty("atk").GetInt32();
         static bool IsSpell(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("kind").ValueEquals("spell");
         var attackers = heroes.Where(h => GameMatch.HeroColors[h] == "red");
@@ -166,14 +166,14 @@ public static partial class RulesTests
             var match = new GameMatch(deck: deck, seedValue: tested++, opponentPreset: "frostfire");
             string[] Fountain(int seat) => match.Zones[$"p{seat}:fountain"].Select(id => match.Entities[id].CardId).ToArray();
             Check(Fountain(0).SequenceEqual(roster) &&
-                Fountain(1).SequenceEqual(["PF1_HERO_SUN", "PF1_HERO_FROST", "PF1_HERO_SPRING"]),
+                Fountain(1).SequenceEqual(["PF1_HERO_TIGER", "PF1_HERO_FROST", "PF1_HERO_SPRING"]),
                 "each seat deploys only its own heroes");
             Check(deck.Length == 30 && deck.Distinct().Count() == 21 && roster.All(hero =>
                 GameMatch.ExclusiveCards(hero).Select(id => deck.Count(c => c == id))
                     .SequenceEqual([2, 2, 2, 1, 1, 1, 1])),
                 "each default group doubles the first three cards in cost and ID order");
         }
-        Check(tested == 4060, "every possible roster");
+        Check(tested == 1771, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],
             [heroes[0], heroes[1], "UNKNOWN"], [heroes[0], heroes[1], "PF1_G01"] })
         {
@@ -194,39 +194,34 @@ public static partial class RulesTests
             return game;
         }
         Open("concentrated", 1377, "R01", "R01", "G04", "R17");
-        Open("spread", 23, "R04", "B21", "B20", "R20");
-        Open("mixed", 359, "R11", "B18", "B10");
-        Open("mixed", 142, "R06", "G03", "G11");
+        Open("spread", 23, "R43", "B21", "B20", "R47");
+        Open("mixed", 359, "R54", "B18", "B10");
+        Open("mixed", 142, "R53", "G03", "G11");
         Open("breakthrough", 55, "G17", "R16", "B13");
         Open("concentrated", 1791, "R26", "G27", "G26", "B27");
-        Open("spread", 1457, "G30", "R29", "R28", "B30");
+        Open("spread", 1457, "G30", "R44", "R46", "B30");
         Open("mixed", 849, "G29", "G28", "B28");
         Open("breakthrough", 84, "B33", "R12", "R33");
-        Open("frostfire", 27, "B35", "R25", "R34");
+        Open("frostfire", 27, "B35", "R40", "R36");
         Open("scars", 2, "R40", "B36", "B38");
         Open("gale", 47, "G43", "G44", "G47");
         Open("bastion", 5, "R53", "G53");
         Open("thunder", 5, "G61", "G63", "B57");
         Open("dawn", 14, "R67", "R69", "R64");
-        var trio = Open("shadowfire", 212, "B25", "R25", "R69", "R08");
-        Check(trio.Zones["p0:fountain"].Select(id => trio.Entities[id].CardId)
-            .SequenceEqual(["PF1_HERO_FROST", "PF1_HERO_SUN", "PF1_HERO_LIONESS"]),
-            "shadowfire opens with the spell pair and brings the assassin on round two");
-        var game = Open("frostfire", 61, "R25", "B25", "G24");
+        var game = Open("frostfire", 61, "R42", "B25", "G24");
         Apply(game, 0, Deploy((63, 0), (64, 8)));
         Apply(game, 1, Deploy((66, 0), (67, 8)));
         int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
         Apply(game, 0, Play(Held("B25")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 0 && game.Entities[66].IsStunned && game.Entities[66].Damage == 1 &&
-            game.Entities[63].PassiveUses == 1 && game.Players[0].Crystals == 5, "quick frost refunds and ignites once");
-        Apply(game, 0, Play(Held("R25")));
+        Check(game.Priority == 0 && game.Entities[66].IsStunned && game.Players[0].Crystals == 5,
+            "quick frost refunds the cost");
+        Apply(game, 0, Play(Held("R42")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 1 && game.Players[0].Crystals == 2 && game.Entities[66].Slot == null &&
-            game.Entities[63].PassiveUses == 2 && game.Entities[game.Players[1].BaseId].Damage == 4,
-            "the second flame finds the base after the spell kills its blocker");
+        Check(game.Priority == 1 && game.Entities[66].IsFeeble && game.Entities[66].Damage == 1,
+            "blue support adds piercing damage to the weakened target");
 
-        game = Open("red", 30, "R17", "R06", "R02");
+        game = Open("red", 30, "R17", "R50", "R02");
         Start(game);
         Apply(game, 0, Play(Held("R17")));
         Apply(game, 0, Respond(63));
@@ -270,7 +265,6 @@ public static partial class RulesTests
     {
         var game = new GameMatch("mixed", seedValue: 6);
         int tree = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_G05");
-        int colossus = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_R21");
         Apply(game, 0, Deploy((63, 0), (64, 1)));
         Apply(game, 1, Deploy((66, 8), (67, 7)));
         Pass(game);
@@ -281,11 +275,11 @@ public static partial class RulesTests
         Pass(game);
         Check(game.Round == 3 && game.Players[0].Crystals == 7, "third round budget");
         Reject(game, 0, Play(tree, 4), "not_enough_crystals");
-        Check(GameMatch.Predict(game.View(0), colossus, 4) == null, "cannot preview an unaffordable eight-drop");
+        Check(GameMatch.Predict(game.View(0), tree, 4) == null, "cannot preview an unaffordable eight-drop");
         Pass(game);
         Pass(game);
         Check(game.Round == 4 && game.Players[0].Crystals == 8 &&
-            GameMatch.Predict(game.View(0), colossus, 4)?.Resources[0].Crystals == 0,
+            GameMatch.Predict(game.View(0), tree, 4)?.Resources[0].Crystals == 0,
             "the fourth round funds an eight-crystal card");
         Apply(game, 0, Play(tree, 4));
         Check(game.Players[0].Crystals == 0 && game.Slots[0][4] == tree && game.Entities[tree].HasTaunt,
@@ -294,18 +288,18 @@ public static partial class RulesTests
 
     private static void SharedColorUnlocks()
     {
-        var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_FALCON"));
+        var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_BREACH"));
         Apply(game, 0, Deploy((63, 0), (64, 8)));
         Apply(game, 1, Deploy((66, 0), (67, 8)));
-        // The falcon is still in the fountain. The Khan unlocks all red cards.
-        var bird = game.Create(0, "PF1_R18", "hand");
-        Apply(game, 0, Play(bird.Id, 2));
+        // The rhino is still in the fountain. The Khan unlocks all red cards.
+        var pioneer = game.Create(0, "PF1_R12", "hand");
+        Apply(game, 0, Play(pioneer.Id, 2));
         Pass(game);
         Pass(game);
         Check(game.Entities[63].RespawnAt == 3, "khan defeated");
         Apply(game, 0, Deploy((65, 3)));
         Apply(game, 1, Deploy((68, 3)));
-        Check(game.Entities[65].ArmorLeft == 1, "falcon deploys with printed armor");
+        Check(game.Entities[65].ArmorLeft == 1, "rhino deploys with printed armor");
         Apply(game, 0, Play(game.Create(0, "PF1_R01", "hand").Id, 5));
         Pass(game);
         game.Entities[65].Damage = game.Entities[65].MaxHealth;
@@ -353,14 +347,14 @@ public static partial class RulesTests
         Reject(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2), "color_locked");
         Apply(game, 1, Play(game.Create(1, "PF1_G02", "hand").Id, 2));
 
-        game = StunKhan("FALCON");
+        game = StunKhan("BREACH");
         game.Entities[67].BaseFlags.Add(UnitFlag.Silenced);
         game.Effects.RefreshStats();
         Apply(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2));
 
-        game = StunKhan("SUN");
+        game = StunKhan("MIRROR");
         Reject(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2), "color_locked");
-        Apply(game, 1, Play(game.Create(1, "PF1_R23", "hand").Id, 2));
+        Apply(game, 1, Play(game.Create(1, "PF1_B11", "hand").Id, 2));
     }
 
     private static void HiddenInformation()
@@ -391,8 +385,8 @@ public static partial class RulesTests
     {
         var custom = GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_RED", "PF1_HERO_BLUE");
         custom[9] = custom[0]; // Remove one kind and take three copies of another.
-        var preset = GameMatch.Presets.GetProperty("shadowfire").EnumerateArray().Select(v => v.GetString()!).ToArray();
-        var game = new GameMatch("shadowfire", opponentDeck: custom);
+        var preset = GameMatch.Presets.GetProperty("dawn").EnumerateArray().Select(v => v.GetString()!).ToArray();
+        var game = new GameMatch("dawn", opponentDeck: custom);
         var decks = new[] { preset, custom };
         for (int seat = 0; seat < 2; seat++)
         {
@@ -595,13 +589,13 @@ public static partial class RulesTests
 
     private static void SpellsAndFullRows()
     {
-        var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_SUN");
+        var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_BULL");
         var game = new GameMatch(deck: deck);
         Start(game);
         for (int i = 2; i < 9; i++)
             game.Move(game.Create(0, "PF1_G01", "hand").Id, "board", i);
         game.EventLog.Clear();
-        var spell = game.Create(0, "PF1_R09", "hand");
+        var spell = game.Create(0, "PF1_R54", "hand");
         var legal = game.Legal(0)["playCard"]!.AsArray();
         var row = legal.Single(a => (int)a!["card"]! == spell.Id)!;
         Check((bool)row["legal"]! && row["slots"]!.AsArray().Count == 0, "spells need no vacancy");
@@ -614,15 +608,15 @@ public static partial class RulesTests
         Apply(game, 0, JsonNode.Parse("""{"t":"respond","chosen":63}""")!.AsObject());
         Reject(game, 0, Respond(2), "invalid_choice");
         Apply(game, 0, Respond(66));
-        Check(game.Entities[66].Slot == null && game.Entities[63].Damage == 0 && game.Entities[2].Damage == 0 &&
+        Check(game.Entities[66].Slot == null && game.Entities[63].Damage == 3 && game.Entities[2].Damage == 0 &&
             game.Players[0].Crystals == 5 - spell.Cost && game.Priority == 1,
-            "two network targets, hero strike without a return hit and single cost payment");
+            "two network targets, armored hero duel and single cost payment");
 
         game = new GameMatch(deck: deck);
         Start(game);
         game.Move(66, "graveyard");
         game.Move(67, "graveyard");
-        Reject(game, 0, Play(game.Create(0, "PF1_R09", "hand").Id), "no_target");
+        Reject(game, 0, Play(game.Create(0, "PF1_R54", "hand").Id), "no_target");
     }
 
     private static void OneSidedRevival()
@@ -643,19 +637,19 @@ public static partial class RulesTests
 
     private static void RespondAndConcede()
     {
-        var game = new GameMatch();
+        var game = new GameMatch("breakthrough");
         Start(game);
-        var unit = game.Create(0, "PF1_R04", "hand");
-        Apply(game, 0, Play(unit.Id, 8));
+        var spell = game.Create(0, "PF1_B15", "hand");
+        Apply(game, 0, Play(spell.Id));
         Reject(game, 1, new() { ["t"] = "pass" }, "awaiting_input");
-        Reject(game, 1, Respond("left"), "wrong_player");
+        Reject(game, 1, Respond("draw"), "wrong_player");
         Reject(game, 0, Respond("unknown"), "invalid_choice");
         Check(game.View(1)["pendingInput"]!["options"]!.AsArray().All(o => o == null), "private branch options");
-        Apply(game, 0, Respond("right"));
+        int before = game.Zones["p0:hand"].Count;
+        Apply(game, 0, Respond("draw"));
+        Check(game.Zones["p0:hand"].Count == before + 2, "the chosen branch resolves");
         Pass(game);
         Pass(game);
-        Check(unit.Direction == 0 && game.Entities[2].Damage == unit.Attack,
-            "the off-board choice falls back to a clear frontal lane");
         Apply(game, 0, new() { ["t"] = "concede" });
         Check(game.Winner is 1 && game.Phase == "over", "concession during deployment");
         Reject(game, 0, new() { ["t"] = "pass" }, "game_over");

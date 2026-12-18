@@ -10,19 +10,17 @@ public partial class Front
 
     private static Motif ThemeOf(Card card) => (card.HeroId ?? card.Id) switch
     {
-        "PF1_HERO_FORGE" or "PF1_HERO_BULL" or "PF1_HERO_BREACH" => Motif.Forge,
-        "PF1_HERO_FALCON" or "PF1_HERO_KITE" or "PF1_HERO_HERON" => Motif.Wing,
-        "PF1_HERO_LIONESS" or "PF1_HERO_TIGER" or "PF1_HERO_PANTHER" => Motif.Hunt,
+        "PF1_HERO_BULL" or "PF1_HERO_BREACH" => Motif.Forge,
+        "PF1_HERO_HERON" => Motif.Wing,
+        "PF1_HERO_LIONESS" or "PF1_HERO_TIGER" => Motif.Hunt,
         "PF1_HERO_DUEL" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL" or "PF1_HERO_STAG" => Motif.Thorn,
         "PF1_HERO_MOON" or "PF1_WOLF" => Motif.Moon,
-        "PF1_HERO_SUN" => Motif.Flame,
         "PF1_HERO_FROST" => Motif.Frost,
         "PF1_HERO_TEMPEST" => Motif.Storm,
         "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" or "PF1_ECHO" => Motif.Prism,
         "PF1_HERO_VOID" => Motif.Void,
         "PF1_HERO_STAR" or "PF1_HERO_ECLIPSE" => Motif.Stars,
         "PF1_HERO_CLOCK" => Motif.Clock,
-        "PF1_HERO_WHALE" or "PF1_HERO_SURF" => Motif.Tide,
         _ => card.Faction switch { "green" => Motif.Bloom, "blue" => Motif.Prism, _ => Motif.Flame }
     };
 
@@ -42,12 +40,12 @@ public partial class Front
     // shows less than a third of the scene, even at the end of the pan.
     private static float EyeHeight(string id) => id switch
     {
-        "PF1_HERO_SHELL" or "PF1_HERO_SURF" => .12f,
+        "PF1_HERO_SHELL" => .12f,
         "PF1_HERO_VOID" or "PF1_HERO_GREEN" or "PF1_HERO_MOON" => .15f,
-        "PF1_HERO_BLUE" or "PF1_HERO_TEMPEST" or "PF1_HERO_SUN" => .19f,
+        "PF1_HERO_BLUE" or "PF1_HERO_TEMPEST" => .19f,
         "PF1_HERO_TIGER" or "PF1_HERO_RED" => .26f,
         "PF1_HERO_CLOCK" or "PF1_HERO_ECLIPSE" or "PF1_HERO_STAR" or "PF1_HERO_BREACH" or "PF1_HERO_MIRROR" => .31f,
-        "PF1_HERO_BULL" or "PF1_HERO_FALCON" or "PF1_HERO_FORGE" or "PF1_HERO_KITE" or "PF1_HERO_LIONESS" => .38f,
+        "PF1_HERO_BULL" or "PF1_HERO_LIONESS" => .38f,
         "PF1_HERO_STAG" => .44f,
         _ => .215f
     };

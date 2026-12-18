@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 244 && bundle["enchantments"]!.AsObject().Count == 21,
+        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 18,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -60,25 +60,25 @@ public static class CardToolsTests
         Reject("只有英雄可声明主题", (b, _, _) => b["cards"]!["PF1_R17"]!["data"]!["theme"] = "英雄突击");
         static JsonObject Skills(JsonObject b, string hero) => b["cards"]!["PF1_HERO_" + hero]!["script"]!.AsObject();
         var withoutSkills = bundle.DeepClone().AsObject();
-        Skills(withoutSkills, "RED").Clear();
+        Skills(withoutSkills, "FROST").Clear();
         withoutSkills["bundleId"] = CardTools.BundleId(withoutSkills);
         CardValidator.Validate(withoutSkills, presets, descriptions);
-        var emptyHero = JsonSerializer.SerializeToElement(withoutSkills["cards"]!["PF1_HERO_RED"]);
+        var emptyHero = JsonSerializer.SerializeToElement(withoutSkills["cards"]!["PF1_HERO_FROST"]);
         var emptyScript = emptyHero.GetProperty("script");
         Check(CardCompiler.ReadCard(emptyHero) is { Active: null, Triggers.Length: 0, Auras.Length: 0 } &&
             HeroSkill.Read(emptyScript, "active") == null && HeroSkill.Read(emptyScript, "passive") == null,
             "a hero with both skills removed has no actions, triggers, auras or skill labels");
-        Reject("active", (b, _, _) => Skills(b, "SUN")["active"] = new JsonArray());
-        Reject("passive", (b, _, _) => Skills(b, "SUN")["passive"] = new JsonArray());
-        Reject("不支持字段", (b, _, _) => Skills(b, "SUN")["third"] = new JsonObject());
-        Reject("不能同名", (b, _, _) => Skills(b, "SUN")["active"]!["name"] = "连焰");
+        Reject("active", (b, _, _) => Skills(b, "ECLIPSE")["active"] = new JsonArray());
+        Reject("passive", (b, _, _) => Skills(b, "ECLIPSE")["passive"] = new JsonArray());
+        Reject("不支持字段", (b, _, _) => Skills(b, "ECLIPSE")["third"] = new JsonObject());
+        Reject("不能同名", (b, _, _) => Skills(b, "ECLIPSE")["active"]!["name"] = "月蚀");
         Reject("技能费用", (b, _, _) => Skills(b, "FROST")["active"]!["cost"] = 0);
         Reject("冷却", (b, _, _) => Skills(b, "FROST")["active"]!["cooldown"] = 0);
-        Reject("cooldown", (b, _, _) => Skills(b, "SUN")["active"]!.AsObject().Remove("cooldown"));
+        Reject("cooldown", (b, _, _) => Skills(b, "ECLIPSE")["active"]!.AsObject().Remove("cooldown"));
         Reject("布尔字段", (b, _, _) => Skills(b, "RED")["active"]!["target"]!["blocked"] = "yes");
         Reject("未知动作", (b, _, _) => Skills(b, "FROST")["active"]!["play"]![0]!["else"]![0]!["op"] = "bad");
         Reject("未知条件", (b, _, _) =>
-            b["cards"]!["PF1_R25"]!["script"]!["play"]![0]!["cond"]!["of"]![1]!["op"] = "bad");
+            b["cards"]!["PF1_R39"]!["script"]!["play"]![0]!["cond"]!["op"] = "bad");
         Reject("主动技能缺少动作", (b, _, _) => Skills(b, "MOON")["active"]!.AsObject().Remove("play"));
         Reject("被动技能", (b, _, _) => Skills(b, "RED")["passive"]!["triggers"]!.AsArray().Add(
             Skills(b, "RED")["passive"]!["triggers"]![0]!.DeepClone()));
@@ -91,13 +91,20 @@ public static class CardToolsTests
         Reject("二次选目标", (b, _, _) =>
             Skills(b, "BLUE")["active"]!["play"]![0] = b["cards"]!["PF1_B01"]!["script"]!["play"]![0]!.DeepClone());
         Reject("选择空格", (b, _, _) =>
-            Skills(b, "BLUE")["active"]!["target"] = Skills(b, "SUN")["active"]!["target"]!.DeepClone());
+            Skills(b, "BLUE")["active"]!["target"] = Skills(b, "ECLIPSE")["active"]!["target"]!.DeepClone());
         Reject("英雄魔咒", (b, _, _) =>
             Skills(b, "RIDER")["passive"]!["triggers"]![0]!["do"]![0]!["ench"] = "PF1_R16_ENCH");
-        Reject("触发次数", (b, _, _) =>
-            Skills(b, "SUN")["passive"]!["triggers"]![0]!.AsObject().Remove("counter"));
-        Reject("整场计数", (b, _, _) => Skills(b, "SUN")["passive"]!["triggers"]![0]!["counter"] = "invalid");
-        Reject("整场计数", (b, _, _) => Skills(b, "SUN")["passive"]!["triggers"]![0]!["limit"] = 3);
+        static JsonObject CountedTrigger(JsonObject b)
+        {
+            var trigger = Skills(b, "TEMPEST")["passive"]!["triggers"]![0]!.AsObject();
+            trigger.Remove("cooldown");
+            trigger["counter"] = "match";
+            trigger["do"]![0]!["amount"] = new JsonObject { ["op"] = "num.trigger_count" };
+            return trigger;
+        }
+        Reject("触发次数", (b, _, _) => CountedTrigger(b).Remove("counter"));
+        Reject("整场计数", (b, _, _) => CountedTrigger(b)["counter"] = "invalid");
+        Reject("整场计数", (b, _, _) => CountedTrigger(b)["limit"] = 3);
         Reject("整场计数", (b, _, _) => Skills(b, "FROST")["passive"]!["triggers"]![0]!["counter"] = "match");
         Reject("每轮上限", (b, _, _) =>
             Skills(b, "FROST")["passive"]!["triggers"]![0]!["limit"] = 2);
@@ -106,9 +113,9 @@ public static class CardToolsTests
                 Skills(b, "TEMPEST")["passive"]!["triggers"]![0]!["do"]![1]!.DeepClone());
         Reject("传导", (b, _, _) =>
             Skills(b, "TEMPEST")["active"]!["play"]!.AsArray().Insert(0,
-                Skills(b, "SUN")["active"]!["play"]![0]!.DeepClone()));
+                Skills(b, "ECLIPSE")["active"]!["play"]![0]!.DeepClone()));
         Reject("衍生小兵", (b, _, _) => Skills(b, "STAG")["active"]!["play"]![0]!["card"] = "PF1_R01");
-        Reject("30 位英雄", (b, _, d) =>
+        Reject("23 位英雄", (b, _, d) =>
         {
             var cards = b["cards"]!.AsObject();
             cards["EXTRA"] = cards["PF1_HERO_BLUE"]!.DeepClone();
@@ -119,7 +126,7 @@ public static class CardToolsTests
         Reject("PF1_G07", (b, _, _) => b["enchantments"]!.AsObject().Remove("PF1_G07_ENCH"));
         Reject("递归命中", (b, _, _) =>
             b["cards"]!["PF1_G07"]!["script"]!["intercepts"]![0]!["then"]![0]!["op"] = "act.hit");
-        Reject("PF1_R04", (b, _, _) => b["cards"]!["PF1_R04"]!["script"]!["chooseOne"]![1]!["id"] = "left");
+        Reject("PF1_B15", (b, _, _) => b["cards"]!["PF1_B15"]!["script"]!["chooseOne"]![1]!["id"] = "draw");
         Reject("未知动作", (b, _, _) => b["cards"]!["PF1_B02"]!["script"]!["play"]![0]!["op"] = "act.missing");
         Reject("opsUsed", (b, _, _) => b["opsUsed"]!.AsArray().RemoveAt(0));
         Reject("PF1_G01", (_, _, d) => d.Remove("PF1_G01"));
@@ -133,16 +140,16 @@ public static class CardToolsTests
         });
         Reject("3 名不同英雄", (_, p, _) =>
         {
-            p["concentrated"]![2] = "PF1_R04";
-            p["concentrated"]![3] = "PF1_R04";
+            p["concentrated"]![2] = "PF1_R12";
+            p["concentrated"]![3] = "PF1_R12";
         });
         Reject("可构筑", (_, p, _) => p["spread"]![0] = "UNKNOWN");
         Reject("预构筑", (_, p, _) => p["mixed"]!.AsArray().RemoveAt(0));
         Reject("可构筑", (_, p, _) => p["breakthrough"]![10] = "PF1_WOLF");
         Reject("护甲", (b, _, _) => b["cards"]!["PF1_R13"]!["data"]!["tags"]!["armor"] = -1);
         Reject("护甲", (b, _, _) => b["enchantments"]!["PF1_G15_ENCH"]!["mods"]!["armor"] = -1);
-        Reject("出手方向", (b, _, _) => b["cards"]!["PF1_R18"]!["data"]!["tags"]!["direction"] = -2);
-        Reject("斜攻", (b, _, _) => b["enchantments"]!["PF1_RIGHT_ENCH"]!["mods"]!["direction"] = 2);
+        Reject("出手方向", (b, _, _) => b["cards"]!["PF1_R44"]!["data"]!["tags"]!["direction"] = -2);
+        Reject("斜攻", (b, _, _) => b["enchantments"]!["PF1_DRUM_ENCH"]!["mods"]!["direction"] = 2);
         Reject("嘲讽", (b, _, _) => b["enchantments"]!["PF1_TAUNT_ENCH"]!["duration"] = "permanent");
         Reject("嘲讽", (b, _, _) => Skills(b, "BREACH")["passive"]!["auras"]![0]!["flags"]![0] = "taunt");
         Reject("初始状态", (b, _, _) => b["cards"]!["PF1_R12"]!["data"]!["flags"]![0] = "fake");

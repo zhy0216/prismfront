@@ -265,9 +265,9 @@ public partial class Front
         for (int i = 0; i < Presets.Length - GameMatch.MixedPresets.Length; i++)
         {
             int index = GameMatch.MixedPresets.Length + i;
-            var box = new Rect2(380 + i * 213, 150, 201, 57);
+            var box = new Rect2(380 + i * 284, 150, 272, 57);
             Button(box, $"{DeckNames[index]} · {DeckNotes[index]}", () => ChooseDeck(index), index == selected, size: 19);
-            Diamond(new(box.Position.X + 16, box.GetCenter().Y), 6, i < Factions.Length ? Card.FactionTint(Factions[i]) : Gold, Ivory, 1);
+            Diamond(new(box.Position.X + 16, box.GetCenter().Y), 6, Card.FactionTint(Factions[i]), Ivory, 1);
         }
         for (int i = 0; i < GameMatch.MixedPresets.Length; i++)
         {

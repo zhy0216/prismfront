@@ -25,6 +25,7 @@ for (const [, atlas, cells] of source.matchAll(/\["([a-z0-9_-]+)"\]\s*=\s*\[([^\
   const ids = JSON.parse('[' + cells + ']');
   const columns = ids.length > 4 ? 4 : 2;
   ids.forEach((cell, index) => {
+    if (cell == null) return;
     const id = 'PF1_' + cell;
     art[id] = { atlas, columns, index };
     if (cell.startsWith('HERO_')) {

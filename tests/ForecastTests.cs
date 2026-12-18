@@ -64,9 +64,11 @@ internal static class ForecastTests
                 }
                 if (preview == null) throw new InvalidDataException($"Missing forecast {step}");
                 covered.Add(kind);
+                if (kind == "use_skill" && action["chosen"] is JsonObject choice && choice["direction"] != null)
+                    covered.Add("direction");
                 if (view["pendingInput"]?["firstTarget"] != null) covered.Add("second");
                 if ((string?)view["pendingInput"]?["kind"] == "choose_one")
-                    covered.Add((string?)action["chosen"] is "left" or "right" ? "direction" : "spell branch");
+                    covered.Add("spell branch");
 
                 var actual = result.Events.OfType<JsonObject>().TakeWhile(e => (string?)e["name"] != "combat_ended").ToArray();
                 if (!combat)

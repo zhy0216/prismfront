@@ -9,8 +9,12 @@ import {
 const { bundle } = loadCards();
 const copy = id => structuredClone(bundle.cards[id]);
 
-test('连焰可切换整场计数和每轮计数，保留伤害公式且不能直接取消计数', () => {
-  const [rule] = copy('PF1_HERO_SUN').script.passive.triggers;
+test('触发器可切换整场计数和每轮计数，保留伤害公式且不能直接取消计数', () => {
+  const trigger = {
+    on: 'spell_resolved', counter: 'match',
+    do: [{ op: 'act.hit', target: { op: 'sel.combat_target' }, amount: { op: 'num.trigger_count' } }],
+  };
+  const rule = structuredClone(trigger);
   assert.equal(rule.counter, 'match');
   assert.equal(rule.limit, undefined);
   assert.ok(changeTriggerMode(rule, 'cooldown'));
@@ -20,12 +24,12 @@ test('连焰可切换整场计数和每轮计数，保留伤害公式且不能�
   assert.equal(rule.limit, 1);
   assert.ok(changeTriggerMode(rule, ''));
   assert.equal(changeTriggerMode(rule, 'match'), undefined);
-  assert.deepEqual(rule, bundle.cards.PF1_HERO_SUN.script.passive.triggers[0]);
+  assert.deepEqual(rule, trigger);
 });
 
 test('英雄的空格、对位、传导与收编不能切换成会丢失绑定的施放方式', () => {
   for (const [code, modes] of Object.entries({
-    BLUE: ['single', 'double', 'group'], PANTHER: ['single', 'group'], LIONESS: ['auto', 'group'],
+    BLUE: ['single', 'double', 'group'], LIONESS: ['auto', 'group'],
     TEMPEST: ['auto', 'double', 'group'], GREEN: ['auto', 'group'], STAG: ['auto', 'group'],
   })) {
     const card = copy('PF1_HERO_' + code);
@@ -91,7 +95,7 @@ test('读取全卡表不改写脚本，逐个删除技能后不留空数组或�
 });
 
 test('可重复添加触发和灵气，删除其中一个不会改变其他技能或模板', () => {
-  const card = copy('PF1_R05');
+  const card = copy('PF1_R44');
   const second = addSkill(card, 'triggers');
   addSkill(card, 'auras');
   addSkill(card, 'play');

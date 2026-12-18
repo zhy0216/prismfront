@@ -47,7 +47,6 @@ public partial class Front
         string? status = (string?)unit?["cardId"] switch
         {
             "PF1_HERO_TEMPEST" => $"雷能 {(int?)unit["charges"] ?? 0}/3",
-            "PF1_HERO_SUN" => FlameStatus((int?)unit["passiveUses"] ?? 0),
             "PF1_HERO_FROST" when (int?)unit["passiveCooldown"] > 0 => "本轮已触发",
             _ when unit?["deploymentBuff"] != null => "归队时 +2 攻",
             _ when (int?)unit?["passiveCooldown"] > 0 => $"冷却 {unit["passiveCooldown"]} 轮",
@@ -55,8 +54,6 @@ public partial class Front
         };
         return $"被动 · {name}" + (status == null ? "" : $"    {status}");
     }
-
-    private static string FlameStatus(int count) => $"已触发 {count} 次    下次 {count + 1} 伤";
 
     private string SkillReason(JsonNode? option) => (string?)option?["reason"] switch
     {

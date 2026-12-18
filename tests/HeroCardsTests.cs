@@ -14,7 +14,7 @@ public static partial class EffectsTests
         TauntAndDraw();
         AfterCombatGarden();
         SilenceAndDestroy();
-        FrostAndFire();
+        Frost();
     }
 
     private static void NeighborsAndFlanks()
@@ -33,13 +33,13 @@ public static partial class EffectsTests
         game.Move(sprout.Id, "graveyard");
 
         var enemy = Place(game, "G04", 1, 6);
-        Place(game, "R19", 0, 6);
+        Place(game, "R66", 0, 6);
         Check(enemy.Slot == 7, "push on entry");
-        Cast(game, "R20", enemy.Id);
-        Check(enemy.Slot == 6 && enemy.Damage == 1, "quick pull deals damage before displacement");
-        Place(game, "R18", 0, 0);
-        var line = GameMatch.Predict(game.View(0))!.Attacks.Single(l => l.Seat == 0 && l.Slot == 0);
-        Check(line.Open && line.Direction == 0, "a leftward attack over the edge goes straight to the base");
+        Cast(game, "B08", enemy.Id);
+        Check(enemy.Slot == 6, "pull the blocker back");
+        Place(game, "R44", 0, 8);
+        var line = GameMatch.Predict(game.View(0))!.Attacks.Single(l => l.Seat == 0 && l.Slot == 8);
+        Check(line.Open && line.Direction == 0, "a rightward attack over the edge goes straight to the base");
     }
 
     private static void ReturnCurrent()
@@ -132,10 +132,6 @@ public static partial class EffectsTests
         var nexus = game.Entities[game.Players[1].BaseId];
         var enemy = Place(game, "G04", 1, 1);
         var leader = Place(game, "HERO_GREEN", 1, 2);
-        Place(game, "R21", 0, 1);
-        Place(game, "R21", 0, 2);
-        game.Effects.TriggerEvent("combat_began");
-        Check(enemy.Damage == 3 && leader.Damage == 0, "pre-combat bombardment hits only minions");
         var hunter = Place(game, "G19", 0, 3);
         var hand = game.Zones["p0:hand"];
         int before = hand.Count;
@@ -145,21 +141,10 @@ public static partial class EffectsTests
         Cast(game, "G11", hunter.Id, enemy.Id);
         Check(hand.Count == before + 1 && hunter.Slot == null, "a lethal duel with a minion still draws a card");
 
-        var siege = Place(game, "R06", 0, 4);
-        var khan = Place(game, "HERO_RED", 0, 5);
+        var siege = Place(game, "R50", 0, 4);
         var minion = Place(game, "G13", 1, 6);
-        minion.Damage = 1;
-        Cast(game, "G22", siege.Id); // Keep the siege aura in play through the return hit.
         Cast(game, "G11", siege.Id, minion.Id);
-        Check(nexus.Damage == 1, "a duel triggers siege before normal combat");
-        Cast(game, "R11", khan.Id, minion.Id);
-        Check(minion.Slot == null && nexus.Damage == 2, "an adjacent hero also gets siege on a lethal duel");
-        Cast(game, "R22", khan.Id);
-        Check(khan.Attack == khan.BaseStats.Attack + 2 && nexus.Damage == 3, "banner and battle growth stack");
-        game.Move(khan.Id, "board", 7);
-        var far = Place(game, "G02", 1, 7);
-        Cast(game, "R09", khan.Id, far.Id);
-        Check(nexus.Damage == 3 && far.Slot == null, "leaving the behemoth ends its hero siege bonus");
+        Check(nexus.Damage == 2, "a duel triggers siege before normal combat");
     }
 
     private static void TauntAndDraw()
@@ -238,10 +223,9 @@ public static partial class EffectsTests
             "selective wipe spares allies and unsilenced enemies and needs a legal target");
     }
 
-    private static void FrostAndFire()
+    private static void Frost()
     {
         var game = new GameMatch();
-        var nexus = game.Entities[game.Players[1].BaseId];
         var line = Enumerable.Range(1, 5).Select(slot => Place(game, "G04", 1, slot)).ToArray();
         Place(game, "B22", 0, 1);
         Place(game, "B23", 0, 2);
@@ -251,26 +235,7 @@ public static partial class EffectsTests
             "entry frost and the three-slot spell combine");
         game.Effects.TriggerEvent("combat_began");
         Check(line[1].Damage == 4 && line[4].Damage == 0, "the warden needs a stunned enemy");
-        Cast(game, "R25", line[4].Id);
-        Check(line[4].Damage == 3 && nexus.Damage == 0, "the first hit cannot prime its own bonus");
-        Cast(game, "R25", line[4].Id);
-        Check(line[4].Damage == 6 && nexus.Damage == 2, "the next brand recognizes an existing wound");
-        var small = Place(game, "G02", 1, 7);
-        Cast(game, "B25", small.Id);
-        Cast(game, "R25", small.Id);
-        Check(small.Slot == null && nexus.Damage == 4, "frostfire bonus survives a lethal first hit");
-        Cast(game, "R25", line[1].Id);
-        Check(line[1].Slot == null && nexus.Damage == 6, "wound plus stun grants just one bonus, even on lethal");
         game.Effects.Expire("end_of_combat");
         Check(line.All(e => !e.IsStunned), "frost wears off after combat");
-        var oracle = Place(game, "HERO_SUN", 0, 7);
-        Place(game, "R23", 0, 6);
-        Check(nexus.Damage == 6 && oracle.Attack == oracle.BaseStats.Attack + 1, "raven grows an adjacent hero");
-        Place(game, "R24", 0, 8);
-        nexus.Damage = nexus.MaxHealth - 1;
-        var forecast = GameMatch.Predict(game.View(0))!;
-        game.ResolveRound();
-        Check(game.Winner is 0 && forecast.BaseDamage[1] == 1 && forecast.Attacks.Count == 0,
-            "pre-combat lethal prevents the strike wave in the forecast and the match");
     }
 }

@@ -2,7 +2,7 @@
 
 [画风对比页](../plan-docs/card-styles.html)中的 E 组「古典油画」是全套插画的参考。苔背巨鹿、燎火汗王、引光术、霜镜先知直接取自该页内嵌的 `--oil` 图集，原始提示词见[试稿的共同描述和 E 段](../plan-docs/card-styles-prompts.md)。
 
-初稿使用了当时的牌名。后续改名及转为法术的卡牌仍使用同一 ID 和图集位置，详见[逐卡改动](三色定位与卡组调整.md#逐卡改动)。
+本文保留历次绘制的提示词和当时的牌名，包括已移除的英雄与专属卡。现行名单见[英雄与专属卡](英雄与专属卡.md)。后续改名及转为法术的卡牌仍使用同一 ID 和图集位置，详见[逐卡改动](三色定位与卡组调整.md#逐卡改动)。
 
 ## 卡牌
 
@@ -204,7 +204,7 @@ LOWER LEFT: A powerful golden cheetah with black tear stripes leaping to the RIG
 LOWER RIGHT: A tiny red-cloaked rider on a dark steed dragged sideways to the LEFT by an immense curling breaker of bronze-red sand. Sweeping diagonal, dark red sky, glinting sand against dramatic shadows.
 ```
 
-### [R21 · R22 · R23 · R24](../assets/cards/caldera.png)
+### R21 · R22 · R23 · R24
 
 ```text
 Four paintings of volcanic sorcery, oxblood and nearly black skies, molten gold, deep red.
@@ -487,7 +487,7 @@ BOTTOM LEFT — Silver-haired short-bearded mentor, thin gold circlet. Twisting 
 BOTTOM RIGHT — Orange tiger lord, diagonal red scar across eye, golden chin armor. Lunging straight out of shadow toward us in a pounce, an enormous forepaw thrust into the lower left foreground with a red oath ribbon streaming from the wrist. Face clearly visible above it. Dark wine-red background.
 ```
 
-### [赤隼统领](../assets/heroes/PF1_HERO_FALCON.webp) · [熔城督军](../assets/heroes/PF1_HERO_FORGE.webp) · [破军犀王](../assets/heroes/PF1_HERO_BREACH.webp) · [焚日祭司](../assets/heroes/PF1_HERO_SUN.webp)
+### 赤隼统领 · 熔城督军 · [破军犀王](../assets/heroes/PF1_HERO_BREACH.webp) · 焚日祭司
 
 头像取自 [khanate](../assets/cards/khanate.png) 的四格。
 
@@ -520,7 +520,7 @@ BOTTOM LEFT — Blue-skinned young adult male with swept black hair, long fin ea
 BOTTOM RIGHT — Silver-haired mature ice queen in a spiked crystal crown and navy fur-lined mantle mid-cast, throwing a single giant luminous six-pointed ice star from her hand toward the left. Stern profile, a single sweep of flying white hair, deep indigo night behind.
 ```
 
-### [逐风少主](../assets/heroes/PF1_HERO_RIDER.webp) · [铜角可汗](../assets/heroes/PF1_HERO_BULL.webp) · [赤翎鹫王](../assets/heroes/PF1_HERO_KITE.webp) · [曙光狮后](../assets/heroes/PF1_HERO_LIONESS.webp)
+### [逐风少主](../assets/heroes/PF1_HERO_RIDER.webp) · [铜角可汗](../assets/heroes/PF1_HERO_BULL.webp) · 赤翎鹫王 · [曙光狮后](../assets/heroes/PF1_HERO_LIONESS.webp)
 
 头像取自 [rising](../assets/cards/rising.png) 按行读取的第 2 至 5 格。
 
@@ -542,7 +542,7 @@ BOTTOM LEFT — A giant elderly tortoise with a mossy craggy shell and amber eye
 BOTTOM RIGHT — The regal golden stag with flowering antlers and deep green velvet cloak bows his head down in profile to touch his nose to two little luminous golden acorns nestled together on moss. Antlers framing the upper edge. One large white blossom. Warm amber against calm dark green.
 ```
 
-### [青雾豹姬](../assets/heroes/PF1_HERO_PANTHER.webp) · [蚀月星使](../assets/heroes/PF1_HERO_ECLIPSE.webp) · [潮汐领航员](../assets/heroes/PF1_HERO_SURF.webp) · [漏刻守望者](../assets/heroes/PF1_HERO_CLOCK.webp)
+### 青雾豹姬 · [蚀月星使](../assets/heroes/PF1_HERO_ECLIPSE.webp) · 潮汐领航员 · [漏刻守望者](../assets/heroes/PF1_HERO_CLOCK.webp)
 
 头像取自 [rising](../assets/cards/rising.png) 按行读取的第 10 至 13 格。
 
@@ -553,7 +553,7 @@ BOTTOM LEFT — A dark-skinned athletic adult tide navigator with flying dreadlo
 BOTTOM RIGHT — An old man in a deep blue hood, curled white moustache, white beard, bright blue monocle, turns a tilted big brass hourglass upside down between his hands so its luminous gold sand runs upwards. Intent gaze focused on the hourglass, warm light against deep sapphire shadow.
 ```
 
-### [云巅唤雷师](../assets/heroes/PF1_HERO_TEMPEST.webp) · [巡海星鲸](../assets/heroes/PF1_HERO_WHALE.webp)
+### [云巅唤雷师](../assets/heroes/PF1_HERO_TEMPEST.webp) · 巡海星鲸
 
 头像取自 [rising](../assets/cards/rising.png) 按行读取的第 14、15 格。
 
@@ -690,7 +690,7 @@ REMOVE all stippling, speckling, sparks, dots, floating lights, embers, droplets
 Keep exactly the input SQUARE 2 by 2 atlas, four independent full-bleed square paintings touching at the exact middle of each axis. Straight edges with no divider, no gutter, no border, no letters, text, frames, logos, signatures or UI. No part of one picture crosses into another.
 ```
 
-### [绯影猎姬](../assets/heroes/PF1_HERO_LIONESS.webp) · [霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp) · [赤焰舞者](../assets/heroes/PF1_HERO_SUN.webp) · [不灭先锋](../assets/heroes/PF1_HERO_RIDER.webp)
+### [绯影猎姬](../assets/heroes/PF1_HERO_LIONESS.webp) · [霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp) · 赤焰舞者 · [不灭先锋](../assets/heroes/PF1_HERO_RIDER.webp)
 
 头像
 
@@ -712,7 +712,7 @@ BOTTOM LEFT. The joyful brown-skinned dancer with cropped curls and broad molten
 BOTTOM RIGHT. The dark ram-headed warrior with large curled horns and an unbroken plain scarlet mantle extends his hand as he rises. Single broad bronze breastplate. Behind him one majestic orange phoenix in flight made of a single sweep of fire against deep red smoke. No scales, little tongues of fire or ground detail.
 ```
 
-### [翠冠驭灵者](../assets/heroes/PF1_HERO_GREEN.webp) · [雾林猎后](../assets/heroes/PF1_HERO_PANTHER.webp) · [森林孕育者](../assets/heroes/PF1_HERO_STAG.webp) · [树卫](../assets/cards/echoes.png)
+### [翠冠驭灵者](../assets/heroes/PF1_HERO_GREEN.webp) · 雾林猎后 · [森林孕育者](../assets/heroes/PF1_HERO_STAG.webp) · [树卫](../assets/cards/echoes.png)
 
 头像
 
@@ -773,7 +773,7 @@ Do not change the lower two paintings. No added detail. No noise, scattered spec
 
 ### 英雄场景
 
-参考图依次为 `41f1042` 中的赤焰舞者原画和[霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp)。[新版场景](../assets/heroes/PF1_HERO_SUN.webp)用于英雄大卡、详情和官网。
+参考图依次为 `41f1042` 中的赤焰舞者原画和[霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp)。当时的场景用于英雄大卡、详情和官网。
 
 ```text
 Use case: identity-preserve. Single square full-bleed hero illustration for Prismfront, our original fantasy card game. Repaint image 1, Ember Dancer, as the blue faction's fire sorceress in a new action scene. Image 2 only for the game’s classical oil brushwork and cool blues, do not borrow her features. Keep the very same adult woman from image 1, with deep warm brown skin, short black curls, joyful confident expression, fan-shaped gold earrings, gold cuffs and a sweeping asymmetric crest of golden phoenix feathers. Now in windblown rich lapis blue silk with a high gold collar and an indigo sash. Make her magical and unmistakable.
@@ -787,8 +787,8 @@ Bold, dynamic, waist-up composition, head near upper center-left, big clear lumi
 
 | 图组 | 左上 | 右上 | 左下 | 右下 |
 | --- | --- | --- | --- | --- |
-| 头像和小兵 | [赤焰舞者](../assets/cards/khanate.png) 右下 | [R23 火羽渡鸦](../assets/cards/caldera.png) 左下 | [R34 赤阳灵狐](../assets/cards/sunrise.png) 左上 | [R24 日轮司炬](../assets/cards/caldera.png) 右下 |
-| 法术 | [R08 赤日加冕](../assets/cards/fire.png) 左上 | [R09 烈日突袭](../assets/cards/fire.png) 右上 | [R25 焚心烙印](../assets/cards/oath.png) 左上 | [R35 碎日](../assets/cards/sunrise.png) 右上 |
+| 头像和小兵 | [赤焰舞者](../assets/cards/khanate.png) 右下 | R23 火羽渡鸦 左下 | [R34 赤阳灵狐](../assets/cards/sunrise.png) 左上 | R24 日轮司炬 右下 |
+| 法术 | R08 赤日加冕 左上 | R09 烈日突袭 右上 | [R25 焚心烙印](../assets/cards/oath.png) 左上 | [R35 碎日](../assets/cards/sunrise.png) 右上 |
 
 每组使用以下共同开头，换行后接对应的画面描述。
 

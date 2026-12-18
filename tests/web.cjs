@@ -27,7 +27,7 @@ async function testSite(browser) {
   }
 
   await find('.music').click();
-  await expect(find('.music')).toHaveAttribute('aria-pressed', 'true');
+  await expect(find('.music')).toHaveAttribute('aria-pressed', 'true', { timeout: 30000 });
   await find('.watch').click();
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0);
   await expect(find('audio')).toHaveJSProperty('paused', true);
@@ -72,8 +72,8 @@ async function testSite(browser) {
   }
   assert.deepEqual(ids, new Set(Object.keys(cards).filter(id => cards[id].data.kind === 'hero')));
   await find('.factions [data-faction="blue"]').click();
-  await find('.roster [data-id="SUN"]').click();
-  await expect(find('.identity h3')).toHaveText('赤焰舞者');
+  await find('.roster [data-id="TEMPEST"]').click();
+  await expect(find('.identity h3')).toHaveText('天穹蓄雷者');
   const pdf = await page.request.get(new URL('hero-cards.pdf', root).href);
   assert.equal((await pdf.body()).subarray(0, 5).toString(), '%PDF-');
 

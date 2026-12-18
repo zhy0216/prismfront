@@ -99,12 +99,11 @@ internal sealed record HeroProfile(Card Hero, string Theme, Card[] Cards, Card[]
 
 internal sealed class CardLibrary
 {
-    // Row order. The larger Rising atlases reserve the last of 16 cells.
-    private static readonly Dictionary<string, string[]> Atlas = new()
+    // Row order. Null cells preserve the positions of the remaining artwork.
+    private static readonly Dictionary<string, string?[]> Atlas = new()
     {
         ["ember"] = ["HERO_RED", "R01", "R02", "R03"],
-        ["vanguard"] = ["R04", "R05", "R06", "R07"],
-        ["fire"] = ["R08", "R09", "R10", "R11"],
+        ["vanguard"] = [null, null, null, "R07"],
         ["grove"] = ["HERO_GREEN", "G01", "G02", "G03"],
         ["wilds"] = ["G04", "G05", "G06", "G07"],
         ["bloom"] = ["G08", "G09", "G10", "G11"],
@@ -115,19 +114,18 @@ internal sealed class CardLibrary
         ["moonwood"] = ["G13", "G14", "G15", "WOLF"],
         ["reflections"] = ["B11", "B12", "B13", "B14"],
         ["rally"] = ["R16", "G16", "G17", "B15"],
-        ["khanate"] = ["HERO_FALCON", "HERO_FORGE", "HERO_BREACH", "HERO_SUN"],
+        ["khanate"] = [null, null, "HERO_BREACH", null],
         ["council"] = ["HERO_DUEL", "HERO_BRIAR", "HERO_MOON", "HERO_SPRING"],
         ["academy"] = ["HERO_STAR", "HERO_VOID", "HERO_MIRROR", "HERO_FROST"],
-        ["flank"] = ["R17", "R18", "R19", "R20"],
-        ["caldera"] = ["R21", "R22", "R23", "R24"],
-        ["oath"] = ["R25", "G18", "G19", "G20"],
+        ["flank"] = ["R17", null, null, null],
+        ["oath"] = [null, "G18", "G19", "G20"],
         ["thicket"] = ["G21", "G22", "G23", "G24"],
         ["solstice"] = ["G25", "BUD", "B16", "B17"],
         ["archive"] = ["B18", "B19", "B20", "B21"],
         ["winter"] = ["B22", "B23", "B24", "B25"],
-        ["cavalry"] = ["R26", "R27", "R28", "R29"],
-        ["breach"] = ["R30", "R31", "R32", "R33"],
-        ["sunrise"] = ["R34", "R35", "G26", "G27"],
+        ["cavalry"] = ["R26", "R27", null, null],
+        ["breach"] = [null, null, "R32", "R33"],
+        ["sunrise"] = [null, null, "G26", "G27"],
         ["briars"] = ["G28", "G29", "G30", "G31"],
         ["verdure"] = ["G32", "G33", "G34", "G35"],
         ["orrery"] = ["B26", "B27", "B28", "B29"],
@@ -135,37 +133,37 @@ internal sealed class CardLibrary
         ["glacier"] = ["B34", "B35"],
         ["echoes"] = ["ECHO", "TREE"],
         ["rising"] = [
-            "HERO_TIGER", "HERO_RIDER", "HERO_BULL", "HERO_KITE", "HERO_LIONESS",
-            "HERO_HERBALIST", "HERO_HERON", "HERO_SHELL", "HERO_STAG", "HERO_PANTHER",
-            "HERO_ECLIPSE", "HERO_SURF", "HERO_CLOCK", "HERO_TEMPEST", "HERO_WHALE"
+            "HERO_TIGER", "HERO_RIDER", "HERO_BULL", null, "HERO_LIONESS",
+            "HERO_HERBALIST", "HERO_HERON", "HERO_SHELL", "HERO_STAG", null,
+            "HERO_ECLIPSE", null, "HERO_CLOCK", "HERO_TEMPEST", null
         ],
         ["outliers"] = [
             "R36", "R37", "R38", "R43", "R44", "R45", "R50", "R51", "R52",
-            "R57", "R58", "R59", "R64", "R65", "R66"
+            null, null, null, "R64", "R65", "R66"
         ],
         ["pact"] = [
             "R39", "R40", "R41", "R46", "R47", "R48", "R53", "R54", "R55",
-            "R60", "R61", "R62", "R67", "R68", "R69"
+            null, null, null, "R67", "R68", "R69"
         ],
         ["woodland"] = [
             "G36", "G37", "G38", "G43", "G44", "G45", "G50", "G51", "G52",
-            "G57", "G58", "G59", "G64", "G65", "G66"
+            "G57", "G58", "G59", null, null, null
         ],
         ["orchard"] = [
             "G39", "G40", "G41", "G46", "G47", "G48", "G53", "G54", "G55",
-            "G60", "G61", "G62", "G67", "G68", "G69"
+            "G60", "G61", "G62", null, null, null
         ],
         ["seers"] = [
-            "B36", "B37", "B38", "B43", "B44", "B45", "B50", "B51", "B52",
-            "B57", "B58", "B59", "B64", "B65", "B66"
+            "B36", "B37", "B38", null, null, null, "B50", "B51", "B52",
+            "B57", "B58", "B59", null, null, null
         ],
         ["tempest"] = [
-            "B39", "B40", "B41", "B46", "B47", "B48", "B53", "B54", "B55",
-            "B60", "B61", "B62", "B67", "B68", "B69"
+            "B39", "B40", "B41", null, null, null, "B53", "B54", "B55",
+            "B60", "B61", "B62", null, null, null
         ],
         ["omens"] = [
-            "R42", "R49", "R56", "R63", "R70", "G42", "G49", "G56", "G63",
-            "G70", "B42", "B49", "B56", "B63", "B70"
+            "R42", "R49", "R56", null, "R70", "G42", "G49", "G56", "G63",
+            null, "B42", null, "B56", "B63", null
         ]
     };
 
@@ -184,6 +182,7 @@ internal sealed class CardLibrary
             var size = Vector2.One * ((float)image.GetWidth() / columns);
             for (int i = 0; i < cells.Length; i++)
             {
+                if (cells[i] == null) continue;
                 var id = "PF1_" + cells[i];
                 var definition = GameMatch.Definitions[id];
                 var data = GameMatch.Cards.GetProperty(id).GetProperty("data");
@@ -218,7 +217,7 @@ internal sealed class CardLibrary
     {
         "GOLDEN_RED_STRIKER" => "PF1_R01",
         "GOLDEN_BLUE_STRIKER" => "PF1_B06",
-        "GOLDEN_DIAGONAL" or "GOLDEN_DIAGONAL_NEG" => "PF1_R04",
+        "GOLDEN_DIAGONAL" or "GOLDEN_DIAGONAL_NEG" => "PF1_R44",
         "GOLDEN_HERO_BLUE" => "PF1_HERO_BLUE",
         "GOLDEN_HERO_RED" => "PF1_HERO_RED",
         "GOLDEN_THORNS" => "PF1_G06",

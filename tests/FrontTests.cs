@@ -51,20 +51,18 @@ public partial class Front
             Check(rows.SelectMany(CardKeywords.Find).Select(k => k.Word).SequenceEqual(expected),
                 $"keywords stay intact in {id} captions: {string.Join(" / ", rows)}");
         }
-        Check(cards.All.Values.Count(c => c.Collectible) == 210 &&
+        Check(cards.All.Values.Count(c => c.Collectible) == GameMatch.HeroCount * GameMatch.KindsPerHero &&
             cards.Heroes.Values.All(h => h.Cards.Length == GameMatch.KindsPerHero &&
                 h.Cards.Count(c => c.Support != null && c.Spell) == 1 &&
                 h.Cards.Where(c => c.Support != null).Select(c => c.Support!.Faction).Order()
                     .SequenceEqual(Factions.Where(f => f != h.Hero.Faction).Order())),
             "each hero has one card supported by each other color");
-        Check(cards.Heroes.Count == 30 && cards.Heroes.Values.All(h =>
+        Check(cards.Heroes.Count == GameMatch.HeroCount && cards.Heroes.Values.All(h =>
             h.Cards.All(c => c.HeroId == h.Hero.Id) && (h.Active == null || h.Active.Cooldown >= 1)),
             "gallery groups cards by owner and shows a cooldown per active skill");
-        var dancer = cards.Heroes["PF1_HERO_SUN"];
-        Check(dancer.Hero.Faction == "blue" && dancer.Cards.All(c => c.Faction == "blue") &&
-            cards.Get("PF1_R35").Support?.Faction == "red", "the dancer's entire pool is blue, regardless of legacy IDs");
-        Check(ThemeOf(dancer.Hero) == Motif.Flame && dancer.Cards.All(c => ThemeOf(c) == Motif.Flame),
-            "the dancer and her blue spells share the flame effect");
+        foreach (var profile in cards.Heroes.Values)
+            Check(profile.Cards.All(c => c.Faction == profile.Hero.Faction && ThemeOf(c) == ThemeOf(profile.Hero)),
+                $"exclusive cards share their hero's color and effects for {profile.Hero.Id}");
         foreach (var card in cards.All.Values)
         {
             var (atlas, crop) = card.Thumbnail;
@@ -434,18 +432,18 @@ public partial class Front
         foreach (int step in ExerciseCardCounts()) yield return step;
         ClickBox(StripHero(1));
         yield return 0;
-        Check(!DeckChanged && _profile.Hero.Id == "PF1_HERO_FALCON", "inspect before replacing");
+        Check(!DeckChanged && _profile.Hero.Id == "PF1_HERO_BREACH", "inspect before replacing");
         Capture("deck-replace");
         BeginDrag(StripHero(1).GetCenter(), HeroGroupBox(1).GetCenter());
         yield return 0;
         Capture("deck-drag-hero");
         Release();
         yield return 0;
-        Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_FALCON", "PF1_HERO_BLUE"]) &&
-            !CurrentDeck.Cards.Contains("PF1_R18"), "two red heroes, draft isolated");
+        Check(_roster.SequenceEqual(["PF1_HERO_RED", "PF1_HERO_BREACH", "PF1_HERO_BLUE"]) &&
+            !CurrentDeck.Cards.Contains("PF1_R12"), "two red heroes, draft isolated");
         Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 2, 2, 1, 1, 1, 1]),
             "new heroes start with all seven cards, doubling the first three");
-        Check(HasSupport(_library.Get("PF1_R28").Support!) && !HasSupport(_library.Get("PF1_R29").Support!),
+        Check(HasSupport(_library.Get("PF1_R33").Support!) && !HasSupport(_library.Get("PF1_R32").Support!),
             "deck support follows the replacement hero's color");
         _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(1).GetCenter() });
         yield return 0;
@@ -472,7 +470,7 @@ public partial class Front
         Capture("deck-green");
         Click(1278, HeroGroupBox(0).Position.Y + 22, HeroGroupBox(2).GetCenter());
         yield return 0;
-        Check(_roster.SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON", "PF1_HERO_RED"]),
+        Check(_roster.SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_BREACH", "PF1_HERO_RED"]),
             "move the third hero into the opening pair before saving");
         ClickBox(EditorTowerButton);
         yield return 0;
@@ -493,8 +491,8 @@ public partial class Front
         yield return 0;
         Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == "烈焰前线", "saved and selected");
         var saved = CurrentDeck.Cards;
-        Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R29") == 2 &&
-            saved.Count(id => id == "PF1_R19") == 2 && saved.Count(id => id == "PF1_R20") == 1,
+        Check(saved.SequenceEqual(_composition.Build()) && saved.Count(id => id == "PF1_R12") == 2 &&
+            saved.Count(id => id == "PF1_R32") == 2 && saved.Count(id => id == "PF1_R33") == 1,
             "save uses the custom quantities for all thirty cards");
         foreach (int step in OpenEditorDecks()) yield return step;
         while (Age < .5f) yield return 0;
@@ -544,14 +542,14 @@ public partial class Front
         Check(_lineup.Opponent == null && _deckDialog == DeckDialog.None, "random option in the AI list");
         Click(1106, 647);
         yield return 0;
-        Click(906, 178);
+        Click(1084, 178);
         yield return 0;
         Capture("match-setup-fixed");
         Click(800, 788);
         yield return 0;
         var expected = new GameMatch(seedValue: _seed, deck: saved, opponentPreset: "blue", towerSkill: "draw");
         Check(_page == Page.Match && JsonNode.DeepEquals(View, expected.View(0)), "custom deck against a chosen AI preset");
-        Check(DeploymentOrder.Select(id => Face(id).Id).SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_FALCON"]),
+        Check(DeploymentOrder.Select(id => Face(id).Id).SequenceEqual(["PF1_HERO_BLUE", "PF1_HERO_BREACH"]),
             "saved deployment order survives loading and shuffling");
         foreach (int step in ExerciseDeckTracker()) yield return step;
         Send(new() { ["t"] = "concede" });
@@ -621,44 +619,44 @@ public partial class Front
         _GuiInput(new InputEventMouseMotion { Position = last - new Vector2(320, 0) });
         Release();
         for (int i = 0; i < 10; i++) yield return 0;
-        Check(StripHero(0).GetCenter() == first && At(first)?.Card?.Id == "PF1_HERO_FORGE" &&
+        Check(StripHero(0).GetCenter() == first && At(first)?.Card?.Id == "PF1_HERO_BREACH" &&
             _profile.Hero.Id == "PF1_HERO_RED" && !DeckChanged,
             "swiping over heroes scrolls without selecting or adding one");
         WheelHeroes(MouseButton.WheelLeft);
         yield return 0;
-        Check(At(first)?.Card?.Id == "PF1_HERO_FALCON", "horizontal wheel scrolls back one hero");
+        Check(At(first)?.Card?.Id == "PF1_HERO_RED", "horizontal wheel scrolls back one hero");
         _GuiInput(new InputEventPanGesture { Position = first, Delta = new(-12, 0) });
         yield return 0;
         Check(At(first)?.Card?.Id == "PF1_HERO_RED", "trackpad stops at the first hero");
         Click(1190, 490);
         yield return 0;
-        Check(At(first)?.Card?.Id == "PF1_HERO_FALCON", "right arrow advances one hero");
+        Check(At(first)?.Card?.Id == "PF1_HERO_BREACH", "right arrow advances one hero");
         _GuiInput(new InputEventMouseButton { Position = first, ButtonIndex = MouseButton.Right, Pressed = true });
         WheelHeroes(MouseButton.WheelDown);
         yield return 0;
-        Check(_detail?.Id == "PF1_HERO_FALCON", "inspect a hero after scrolling");
+        Check(_detail?.Id == "PF1_HERO_BREACH", "inspect a hero after scrolling");
         Back();
         yield return 0;
-        Check(At(first)?.Card?.Id == "PF1_HERO_FALCON", "details block scrolling the row underneath");
+        Check(At(first)?.Card?.Id == "PF1_HERO_BREACH", "details block scrolling the row underneath");
         ClickBox(HeroThumb, HeroTrack.End);
         yield return 0;
-        Check(At(first)?.Card?.Id == "PF1_HERO_TIGER" && At(last)?.Card?.Id == "PF1_HERO_LIONESS",
+        Check(At(first)?.Card?.Id == "PF1_HERO_BREACH" && At(last)?.Card?.Id == "PF1_HERO_LIONESS",
             "dragging the scrollbar reaches the last hero");
         BeginDrag(first, first + new Vector2(180, 0));
         yield return 0;
         _GuiInput(new InputEventMouseMotion { Position = HeroGroupBox(0).GetCenter() });
         Release();
         yield return 0;
-        Check(_roster.SequenceEqual(["PF1_HERO_TIGER"]) && _composition.Total(_roster[0]) == 10,
+        Check(_roster.SequenceEqual(["PF1_HERO_BREACH"]) && _composition.Total(_roster[0]) == 10,
             "dragging across the row into the deck adds the original hero");
-        for (int i = 1; i < 3; i++)
+        foreach (int i in new[] { 1, 4 })
         {
             ClickBox(StripHero(i));
             yield return 0;
             ClickBox(EditorAction);
             yield return 0;
         }
-        Check(_roster.SequenceEqual(["PF1_HERO_TIGER", "PF1_HERO_RIDER", "PF1_HERO_BULL"]) &&
+        Check(_roster.SequenceEqual(["PF1_HERO_BREACH", "PF1_HERO_TIGER", "PF1_HERO_LIONESS"]) &&
             _composition.Build().Length == 30, "three different same-color heroes after scrolling");
         Capture("deck-mono");
         Click(770, 160);
@@ -943,7 +941,7 @@ public partial class Front
         foreach (int step in DeployHotseatCorners()) yield return step;
         _seed = 7001;
         var enemy = Lane(false, 0).GetCenter();
-        foreach (string key in new[] { "PF1_B25", "PF1_R25" })
+        foreach (string key in new[] { "PF1_B25", "PF1_R42" })
         {
             var spell = Held(key);
             Click(spell.X, spell.Y);
@@ -952,15 +950,15 @@ public partial class Front
             Check(MyPrompt, "choose a frostfire target");
             _GuiInput(new InputEventMouseMotion { Position = enemy });
             yield return 0;
-            if (key == "PF1_R25")
+            if (key == "PF1_R42")
             {
-                Check(_forecast!.BaseDamage[1] == 8 && _forecast.BeforeCombat.Any(e =>
-                    (string?)e["name"] == "skill_triggered" && (int?)e["source"] == 63),
-                    "preview includes burn, an unblocked flame and the open lane");
+                Check(_forecast!.BeforeCombat.Any(e => (string?)e["name"] == "damaged" &&
+                    (int?)e["target"] == 66 && (bool?)e["piercing"] == true),
+                    "preview includes the piercing damage from blue support");
                 Capture("frostfire");
             }
             Click(enemy.X, enemy.Y);
-            if (key == "PF1_R25")
+            if (key == "PF1_R42")
             {
                 while (Busy && !_handover) yield return 0;
                 break;
@@ -969,7 +967,7 @@ public partial class Front
             yield return 0;
             Check(_quick && !_handover && Seat == 0 && CanPass, "quick stun allows the follow-up");
         }
-        Check(_handover && Seat == 1 && (int)Entity((int)View["players"]![1]!["baseId"]!)["damage"]! == 4,
+        Check(_handover && Seat == 1 && (int)Entity(66)["damage"]! == 1 && (bool)Entity(66)["flags"]!["feeble"]!,
             "hand over only after both spells");
         Go(Page.Home);
     }
@@ -988,7 +986,7 @@ public partial class Front
         {
             foreach (int step in OpenEditorDecks()) yield return step;
             if (i == 0) Capture("color-decks");
-            Click(480 + i * 213, 178);
+            Click(516 + i * 284, 178);
             yield return 0;
             Check(IsPreset && Presets[_deckIndex] == Factions[i] && SelectedHeroes().All(h => h.Faction == Factions[i]),
                 "each color button loads its own three heroes");
@@ -1100,11 +1098,11 @@ public partial class Front
         Advance(3);
         Go(Page.Home);
 
-        // Flame hits the new combat target after the pull.
-        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_SUN", "PF1_HERO_FALCON", "PF1_HERO_GREEN"),
+        // Lightning hits the new combat target after the pull.
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_TEMPEST", "PF1_HERO_BLUE", "PF1_HERO_GREEN"),
             opponentDeck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"));
         _mode = "pve";
-        var wind = game.Create(0, "PF1_R20", "hand");
+        var wind = game.Create(0, "PF1_B08", "hand");
         var target = game.Create(1, "PF1_G02", "hand");
         Step(0, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
             new JsonObject { ["hero"] = 63, ["slot"] = 4 }, new JsonObject { ["hero"] = 64, ["slot"] = 7 }) });
@@ -1117,21 +1115,21 @@ public partial class Front
         Advance(3);
         Step(0, new() { ["t"] = "respond", ["chosen"] = target.Id });
         var pull = _cues.Single(c => c.Kind == "unit_moved");
-        var embers = _cues.Single(c => c.Kind == "damaged" && c.Source == 63);
-        Check(target.Slot == 4 && Movement(pull).End == Lane(false, 4).GetCenter() && embers.Begin >= pull.End,
-            "flame waits for the target to reach its destination");
+        var lightning = _cues.Single(c => c.Kind == "damaged" && c.Source == 63);
+        Check(target.Slot == 4 && Movement(pull).End == Lane(false, 4).GetCenter() && lightning.Begin >= pull.End,
+            "lightning waits for the target to reach its destination");
         Advance(pull.Begin + .14f);
         yield return 0;
-        Check((int)DisplayUnit(target.Id)["damage"]! == 1, "first hit is visible during the pull");
-        Advance(embers.Begin - _elapsed + .08f);
+        Check((int)DisplayUnit(target.Id)["damage"]! == 0, "lightning waits during the pull");
+        Advance(lightning.Begin - _elapsed + .08f);
         yield return 0;
-        Check((int)DisplayUnit(target.Id)["damage"]! == 2 && target.Damage == 2, "flame hits after the move");
+        Check((int)DisplayUnit(target.Id)["damage"]! == 1 && target.Damage == 1, "lightning hits after the move");
         Advance(3);
         Go(Page.Home);
 
-        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_FORGE", "PF1_HERO_STAR", "PF1_HERO_DUEL"));
+        game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_TIGER", "PF1_HERO_STAR", "PF1_HERO_DUEL"));
         _mode = "pve";
-        var burst = game.Create(0, "PF1_R31", "hand");
+        var burst = game.Create(0, "PF1_R42", "hand");
         for (int seat = 0; seat < 2; seat++)
             Step(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
         Advance(3);
@@ -1140,8 +1138,8 @@ public partial class Front
         Step(0, new() { ["t"] = "respond", ["chosen"] = 67 });
         Advance(3);
         Check(_history[^1].Title.Contains("蓝援") && _history[^1].Detail.Contains("星图馆长") &&
-            game.Entities[66].Damage == 2 && game.Entities[67].Damage == 3,
-            "burst records the chosen hero even when its first hit is on the neighboring general");
+            game.Entities[67].Damage == 1 && game.Entities[67].IsFeeble,
+            "blue support records the extra piercing hit on the chosen hero");
         Go(Page.Home);
     }
 
@@ -1427,7 +1425,7 @@ public partial class Front
             Watch(replay.Name, 0);
             _paused = true;
             yield return 0;
-            if (replay.Name == "shadowfire")
+            if (replay.Name == "alliance")
             {
                 _paused = false;
                 _nextFrame = _clock;
@@ -1452,30 +1450,6 @@ public partial class Front
                     Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");
                     Capture($"alliance-{_index}");
                 }
-                if (replay.Name == "signature" && _index is 5 or 12 or 14 or 17)
-                {
-                    yield return 0;
-                    Check(Hint() == LessonCaption && _hits.Any(h => h.Skill && h.Unit == 63 && h.Source == 0),
-                        "the hero lesson shows the castellan's skill in read-only mode");
-                    Capture($"signature-{_index}");
-                }
-                if (replay.Name == "shadowfire" && _index is 3 or 8 or 14 or 17)
-                {
-                    yield return 0;
-                    Check(Hint() == LessonCaption && (_index != 14 || (bool)Entity(65)["flags"]!["quickstrike"]!),
-                        "shadowfire shows the spell sequence and the assassin's quickstrike");
-                    Capture($"shadowfire-{_index + 1}");
-                    if (_index == 17)
-                    {
-                        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 4).Position + new Vector2(67, 98) });
-                        for (int i = 0; i < 10; i++) yield return 0;
-                        Check(_hoveredStatus == Glyph.Flame && _popover != null &&
-                            PassiveStatus("连焰", Entity(64)).Contains("已触发 4 次    下次 5 伤"),
-                            "flame counter explains the next hit after crossing a round boundary");
-                        Capture("shadowfire-counter");
-                        _GuiInput(new InputEventMouseMotion { Position = Vector2.Zero });
-                    }
-                }
                 if (replay.Name == "breakthrough" && (_index == 6 || _index == 12 || _index == replay.Frames.Count - 2))
                 {
                     yield return 0;
@@ -1483,13 +1457,6 @@ public partial class Front
                     Capture(_index switch { 6 => "lesson-taunt", 12 => "lesson-skills", _ => "lesson-piercing" });
                 }
                 NextStep();
-                if (replay.Name == "shadowfire" && _cues.Find(c => c.Kind == "stunned") is { } stun)
-                {
-                    Advance(stun.Begin);
-                    Check(_cues.Any(c => c.Id == stun.Id && c.Kind == "damaged" && c.Begin > _elapsed) &&
-                        UnitMarks(Face(stun.Id), DisplayUnit(stun.Id)).Any(mark => mark.Symbol == Glyph.Stun),
-                        "the stun appears on contact before the subsequent passive hit");
-                }
                 yield return 0;
                 Advance(_combat ? .33f : .16f);
                 yield return 0;
@@ -1502,7 +1469,7 @@ public partial class Front
                 Check(LessonEnded && _forecast == null, "lesson finishes without predicting an unplayed third round");
                 Capture("lesson-end");
             }
-            if (replay.Name is "alliance" or "shadowfire")
+            if (replay.Name == "alliance")
             {
                 Advance(4);
                 yield return 0;
@@ -1511,9 +1478,7 @@ public partial class Front
                 var play = TowerButton.GetCenter();
                 Click(play.X, play.Y);
                 yield return 0;
-                string[] hand = replay.Name == "shadowfire"
-                    ? ["PF1_R34", "PF1_R69", "PF1_R25", "PF1_B25", "PF1_R08"]
-                    : ["PF1_G29", "PF1_B28", "PF1_G11", "PF1_G28", "PF1_G11"];
+                string[] hand = ["PF1_G29", "PF1_B28", "PF1_G11", "PF1_G28", "PF1_G11"];
                 Check(_mode == "pve" && !Watching && Deploying && _practice == replay.Opening &&
                     Zone(Seat, "hand").Select(id => Face(id).Id).SequenceEqual(hand),
                     "play the lesson's exact opening against a live bot");

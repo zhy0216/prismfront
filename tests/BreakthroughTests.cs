@@ -84,7 +84,7 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var guard = Place(game, "R13", 1, 3);
-        Cast(game, "R35", guard.Id);
+        Cast(game, "R39", guard.Id);
         Check(guard.ArmorLeft == 0 && guard.Damage == 1, "first hit uses the two points of armor");
         game.Move(guard.Id, "board", 4);
         game.Effects.RefreshStats();
@@ -164,10 +164,10 @@ public static partial class EffectsTests
     private static void DiagonalNeedsDefender()
     {
         var game = new GameMatch();
-        var blocker = Place(game, "G03", 1, 0);
-        var edge = Place(game, "R18", 0, 0);
-        var open = Place(game, "R18", 0, 2);
-        Check(ForecastAttack(game, 0, 0) is { Direction: 0, Open: false } &&
+        var blocker = Place(game, "G03", 1, 8);
+        var edge = Place(game, "R44", 0, 8);
+        var open = Place(game, "R44", 0, 2);
+        Check(ForecastAttack(game, 0, 8) is { Direction: 0, Open: false } &&
             ForecastAttack(game, 0, 2) is { Direction: 0, Open: true },
             "an off-board or empty diagonal falls back to the opposite slot");
         game.ResolveRound();
@@ -178,8 +178,7 @@ public static partial class EffectsTests
         Place(game, "G03", 1, 3);
         blocker = Place(game, "G03", 1, 4);
         var flank = Place(game, "G03", 1, 5);
-        var spearman = Place(game, "R04", 0, 4);
-        game.Effects.Respond("right");
+        var eagle = Place(game, "R44", 0, 4);
         Check(ForecastAttack(game, 0, 4) is { Direction: 1, Open: false }, "a real flanking target can be chosen");
         var preview = GameMatch.Predict(game.View(1), flank.Id, 6)!;
         Check(preview.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 0, Open: false }),
@@ -190,7 +189,7 @@ public static partial class EffectsTests
             "filling the vacated diagonal does not restore the old order");
         Pass(game);
         Pass(game);
-        Check(blocker.Damage == spearman.Attack && substitute.Damage == 0 && game.Entities[game.Players[1].BaseId].Damage == 0,
+        Check(blocker.Damage == eagle.Attack && substitute.Damage == 0 && game.Entities[game.Players[1].BaseId].Damage == 0,
             "the attack hits the opposite defender even when both flanks are occupied");
     }
 
@@ -296,26 +295,12 @@ public static partial class EffectsTests
 
     private static void ReplacingDirectionOrders()
     {
-        foreach (bool occupied in new[] { false, true })
-        {
-            var game = SkillField("FALCON");
-            Place(game, "G03", 1, 2);
-            var bird = Place(game, "R18", 0, 3);
-            Check(bird.Direction == -1, "printed diagonal has a target");
-            Place(game, "R13", 1, 3);
-            Check(bird.Direction == 0 && ForecastAttack(game, 0, 3).Direction == 0,
-                "a frontal taunt overrides the printed diagonal");
-            if (!occupied) game.Move(66, "board", 6);
-            Use(game, "right");
-            if (occupied)
-            {
-                Check(bird.Direction == 1, "a later order can replace a taunt");
-                Step(game, 1, new() { ["t"] = "shift", ["unit"] = 66, ["slot"] = 5 });
-            }
-            Check(bird.Direction == 0 && bird.Attack == bird.BaseStats.Attack &&
-                ForecastAttack(game, 0, 3) is { Direction: 0, Open: false },
-                "a missing right target returns to center instead of reviving a previous left order");
-        }
+        var game = SkillField("RIDER");
+        var bird = Place(game, "R44", 0, 3);
+        Check(bird.Direction == 1, "printed diagonal has a target");
+        Place(game, "R13", 1, 3);
+        Check(bird.Direction == 0 && ForecastAttack(game, 0, 3).Direction == 0,
+            "a frontal taunt overrides the printed diagonal");
     }
 
     private static void PackDeployment()

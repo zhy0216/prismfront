@@ -17,11 +17,11 @@ public partial class Front : Control
     private static readonly string[] Factions = GameMatch.ColorPresets;
     private static readonly string[] Presets = GameMatch.PresetNames;
     private static readonly string[] DeckNames = [
-        "疾袭", "万象", "均衡", "破阵", "霜火", "赤痕", "逐风", "铜壁", "雷鸣", "破晓", "纯红", "纯绿", "纯蓝", "影焰"
+        "疾袭", "万象", "均衡", "破阵", "霜火", "赤痕", "逐风", "铜壁", "雷鸣", "破晓", "纯红", "纯绿", "纯蓝"
     ];
     private static readonly string[] DeckNotes = [
-        "邻位突击", "沉默包抄", "攻城决斗", "狼群集火", "冰火连击",
-        "负伤追击", "换位归阵", "重甲反攻", "灵芽雷暴", "踏影决斗", "英雄攻城", "小兵守线", "回魔清场", "冰火猎首"
+        "邻位突击", "沉默换位", "攻城决斗", "狼群集火", "冰霜追击",
+        "负伤追击", "换位归阵", "重甲反攻", "灵芽雷暴", "踏影决斗", "英雄攻城", "小兵守线", "回魔清场"
     ];
     private float _clock, _entered, _noticeUntil;
     private float Age => _clock - _entered;

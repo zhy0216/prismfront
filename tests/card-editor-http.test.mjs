@@ -36,10 +36,10 @@ test('卡牌编辑器只提供编辑资源，并拒绝跨站写入', async t => 
   assert.deepEqual(Object.keys(descriptions).sort(), ids);
   assert.deepEqual(Object.keys(art).sort(), ids);
   assert.equal(new Set(Object.values(art).map(({ atlas, index }) => atlas + '/' + index)).size, ids.length);
-  assert.deepEqual(art.PF1_R05, { atlas: 'vanguard', columns: 2, index: 1 });
+  assert.deepEqual(art.PF1_R07, { atlas: 'vanguard', columns: 2, index: 3 });
   assert.deepEqual(art.PF1_B35, { atlas: 'glacier', columns: 2, index: 1 });
-  assert.deepEqual(art.PF1_HERO_WHALE, {
-    atlas: 'rising', columns: 4, index: 14, illustration: '/assets/heroes/PF1_HERO_WHALE.webp',
+  assert.deepEqual(art.PF1_HERO_TEMPEST, {
+    atlas: 'rising', columns: 4, index: 13, illustration: '/assets/heroes/PF1_HERO_TEMPEST.webp',
   });
   const heroes = ids.filter(id => bundle.cards[id].data.kind === 'hero');
   assert.deepEqual(ids.filter(id => art[id].illustration), heroes);
@@ -56,11 +56,11 @@ test('卡牌编辑器只提供编辑资源，并拒绝跨站写入', async t => 
   assert.ok((await png.arrayBuffer()).byteLength > 0);
 
   for (const path of ['/data/cards.json', '/scripts/card-editor/storage.mjs', '/assets/cards/..%2F..%2Fdata%2Fcards.json',
-    '/assets/heroes/PF1_R05.webp', '/assets/heroes/PF1_HERO_RED.webp.import']) {
+    '/assets/heroes/PF1_R07.webp', '/assets/heroes/PF1_HERO_RED.webp.import']) {
     const response = await fetch(origin + path);
     assert.ok([400, 403, 404].includes(response.status), path);
   }
-  const card = bundle.cards.PF1_R05;
+  const card = bundle.cards.PF1_R07;
   card.data.cost++;
   const body = JSON.stringify({ revision, card, description: descriptions[card.id] });
   for (const headers of [

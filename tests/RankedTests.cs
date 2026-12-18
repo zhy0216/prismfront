@@ -47,7 +47,7 @@ internal static partial class SessionTests
             PumpUntil(() => other.Status != "", other);
             Check(other.Status.Contains("已被使用"), "name alone cannot claim a player: " + other.Status);
         }
-        string[] deckA = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_SUN", "PF1_HERO_FROST");
+        string[] deckA = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_MIRROR", "PF1_HERO_FROST");
         string[] deckB = GameMatch.Presets.GetProperty("breakthrough").Deserialize<string[]>()!;
         a.Client.Queue([.. Enumerable.Repeat(deckA[0], 30)]);
         Wait(() => !a.Client.Pending);

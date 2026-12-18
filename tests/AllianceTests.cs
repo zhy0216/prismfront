@@ -20,7 +20,7 @@ public static partial class EffectsTests
 
     private static void SupportEligibility()
     {
-        var game = SkillField("RED", "SUN");
+        var game = SkillField("RED", "STAR");
         Place(game, "G01", 0, 1);
         Play(game, "R26", 2);
         var solo = game.Entities[game.Slots[0][2]!.Value];
@@ -53,7 +53,7 @@ public static partial class EffectsTests
         game.Effects.Respond(victim.Id);
         victim.Damage = victim.BaseStats.Health;
         game.EventLog.Clear();
-        Cast(game, "R35", victim.Id);
+        Place(game, "B30", 0, 3);
         Check(victim.Slot == null && victim.Damage == victim.BaseStats.Health && !game.EventLog.Any(e => (string?)e!["name"] == "damaged"),
             "a target already lost to silence takes no damage in the graveyard");
 
@@ -68,26 +68,13 @@ public static partial class EffectsTests
 
     private static void SameColorPairs()
     {
-        var game = SkillField("RED", "FALCON", third: "SUN");
-        Play(game, "R28", 3);
-        var falcon = game.Entities[game.Slots[0][3]!.Value];
-        Check(falcon.Attack == falcon.BaseStats.Attack + 1 && falcon.Direction == 1,
-            "the marshal strengthens a diagonal attacker without blue support");
-
-        game = SkillField("GREEN", "SPRING", 6, "DUEL");
+        var game = SkillField("GREEN", "SPRING", 6, "DUEL");
         Play(game, "G28", 5);
         var mantis = game.Entities[game.Slots[0][5]!.Value];
         mantis.Damage = 3;
         game.Effects.TriggerEvent("combat_ended");
         Check(mantis.Damage == 1 && mantis.Attack == mantis.BaseStats.Attack + 1 && mantis.MaxHealth == mantis.BaseStats.Health + 1,
             "the same surviving neighbor is healed by the sage and grown by spring");
-
-        game = SkillField("SUN", "FROST");
-        var shield = Place(game, "G07", 1, 2);
-        Play(game, "R35");
-        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = shield.Id });
-        Check(shield.Slot == 2 && !shield.HasDivineShield && !shield.IsSilenced && shield.Damage == 0,
-            "two blue heroes can play shatter sun but cannot enable its red silence");
 
         game = SkillField("FROST", "BLUE", third: "STAR");
         Play(game, "B04");
@@ -156,49 +143,13 @@ public static partial class EffectsTests
         game.Effects.Expire("end_of_round");
         Check(horse.Attack == horse.BaseStats.Attack + bonus, "only the horn wears off");
 
-        var enemy = Place(game, "G04", 1, 3);
-        Place(game, "G03", 1, 4);
-        Place(game, "G03", 1, 7);
-        var falcon = Place(game, "R28", 0, 3);
-        Check(falcon.Direction == 1 && enemy.IsStunned == supported,
-            "right wing stuns the opposite slot, not the diagonal");
-        var wing = game.Create(0, "PF1_R29", "graveyard");
-        game.Effects.Play(wing.Id);
-        Check(!Options(game).Contains(falcon.Id) && !Options(game).Contains(horse.Id) && Options(game).Contains(captain.Id), "pinions require a straight attacker");
-        game.Effects.Respond(captain.Id);
-        Check(captain.Direction == 1 && captain.Attack == captain.BaseStats.Attack + 2 * bonus,
-            "green supplies extra attack on the new diagonal");
-        game.Effects.Expire("end_of_round");
-        Check(captain.Direction == 0 && captain.Attack == captain.BaseStats.Attack,
-            "both parts of the flight order expire together");
-
         game = SupportBoard(supported);
-        var ram = Place(game, "R30", 0, 4);
-        var left = Place(game, "G03", 1, 3);
-        var center = Place(game, "G01", 1, 4);
         var right = Place(game, "G03", 1, 5);
-        Cast(game, "R31", center.Id);
-        var support = game.EventLog.SingleOrDefault(e => (string?)e!["name"] == "support_activated" &&
-            (string?)e["cardId"] == "PF1_R31");
-        Check(supported ? (int?)support?["target"] == center.Id && (string?)support["color"] == "blue" : support == null,
-            "blue support records the chosen target before hitting its neighbors");
-        Check(center.Slot == null && left.Damage == 2 * bonus && right.Damage == 2 * bonus,
-            "blue burst hits both neighbors even around a lethal center");
-        game.Effects.ResolveStrikes([new(ram.Id, left.Id, ram.Attack)]);
-        Check(ram.Armor == bonus && game.Entities[game.Players[1].BaseId].Damage == 1,
-            "ram has siege regardless of green armor");
         var bison = Place(game, "R32", 0, 5);
         Cast(game, "R33", right.Id);
         Check(bison.HasTaunt && bison.Attack == bison.BaseStats.Attack + bonus &&
             bison.MaxHealth == bison.BaseStats.Health + bonus && right.IsFeeble &&
             right.IsStunned == supported, "bison gets green growth and rift adds blue stun");
-
-        game = SupportBoard(supported);
-        var fox = Place(game, "R34", 0, 4);
-        var shield = Place(game, "G07", 1, 4);
-        Cast(game, "R35", shield.Id);
-        Check(fox.MaxHealth == fox.BaseStats.Health + 2 * bonus && game.Entities[game.Players[1].BaseId].Damage == 1 &&
-            (shield.Slot == null) == supported, "fox reacts once, red support silences before the shielded hit");
     }
 
     private static void GreenSupport(bool supported)

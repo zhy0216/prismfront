@@ -78,7 +78,6 @@ public partial class Front
     private static StatusMark? PassiveMark(JsonNode? unit) => (string?)unit?["cardId"] switch
     {
         "PF1_HERO_TEMPEST" => new(Glyph.Lightning, new("a5dfff"), ""),
-        "PF1_HERO_SUN" => new(Glyph.Flame, new("ff985c"), ""),
         "PF1_HERO_FROST" when (int?)unit["passiveCooldown"] > 0 => new(Glyph.Wellspring, Aqua, ""),
         _ => null
     };
@@ -129,17 +128,6 @@ public partial class Front
     {
         bool spent = mark.Symbol == Glyph.Wellspring;
         Color hue = mark.Tint;
-        if (mark.Symbol == Glyph.Flame)
-        {
-            string count = ((int?)unit["passiveUses"] ?? 0).ToString();
-            float width = Math.Min(34, 12 * count.Length);
-            var counter = Center(new(67, 98), new(32 + width, 23));
-            Panel(counter, Alpha(Ink, .95f), hue, 7, 1.4f);
-            HighlightStatus(mark, counter, pointer, 7);
-            StatusIcon(mark, new(counter.Position.X + 13, 98), 19);
-            Hud(count, 76, 98, 18, Ivory, width, bold: true);
-            return;
-        }
         float x = spent ? 67 : 49;
         var band = Center(new(67, 98), new(spent ? 24 : 62, 21));
         Panel(band, Alpha(Ink, .91f), Alpha(hue, .6f), 6);
