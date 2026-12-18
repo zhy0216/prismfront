@@ -140,13 +140,31 @@ public partial class Front
 
     private void OpenDeckName()
     {
-        if (!_composition.Ready) return;
+        if (_composition.CountError is { } error)
+        {
+            SelectHero(_library.Heroes[error.Hero]);
+            // Bring all seven controls for this hero into view without moving visible groups.
+            int start = _roster.IndexOf(error.Hero) * GameMatch.KindsPerHero;
+            ScrollDeck(Math.Clamp(FirstDeckRow, start + GameMatch.KindsPerHero - VisibleRows, start));
+            string name = _library.Get(error.Card ?? error.Hero).Name;
+            int limit = error.Card == null ? GameMatch.CardsPerHero : GameMatch.MaxCopies;
+            _deckError = error.Difference > 0
+                ? $"{name}超出 {error.Difference} 张，限 {limit} 张"
+                : $"{name}还缺 {-error.Difference} 张专属卡";
+            return;
+        }
+        if (_roster.Count != GameMatch.HeroesPerDeck)
+        {
+            _deckError = $"请选满 {GameMatch.HeroesPerDeck} 位英雄";
+            return;
+        }
         _deckName.Text = SavedSourceName ?? "";
         ShowDeckDialog(DeckDialog.Name);
     }
 
     private void SaveDeck()
     {
+        if (_deckDialog != DeckDialog.Name) return;
         string name = _deckName.Text.Trim();
         int existing = _decks.FindIndex(Presets.Length, d => d.Name == name);
         if (name.Length == 0 || (DeckNames.Contains(name) && (existing < 0 || SavedSourceName != name)))

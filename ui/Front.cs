@@ -233,7 +233,6 @@ public partial class Front : Control
         {
             _audio.Play(Sound.Pick);
             _drag = true;
-            _pendingCopy = null;
             if (_pressed.Hand) PrepareCard(_pressed.Source);
             else _selected = _pressed.Source;
         }
@@ -241,7 +240,7 @@ public partial class Front : Control
         var hit = At(_pointer);
         if (b is { ButtonIndex: MouseButton.Right, Pressed: true })
         {
-            if (_drag || _pendingCopy != null || _detail != null || Choosing && _battlePanel == BattlePanel.None) Back();
+            if (_drag || _detail != null || Choosing && _battlePanel == BattlePanel.None) Back();
             else if (hit?.Card is { } card)
             {
                 _detailUnit = hit.Unit;
@@ -267,12 +266,6 @@ public partial class Front : Control
         }
         var pressed = _pressed;
         _pressed = null;
-        // A swap choice applies to exactly one click, including a click outside the group.
-        if (_pendingCopy != null && pressed?.Click != Back)
-        {
-            _pendingCopy = null;
-            _hits.Clear();
-        }
         if (_drag)
         {
             _drag = false;
@@ -344,7 +337,6 @@ public partial class Front : Control
         else if (_battlePanel != BattlePanel.None) _battlePanel = BattlePanel.None;
         else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
-        else if (_pendingCopy != null) { _pendingCopy = null; _pressed = null; _hits.Clear(); }
         else if (_drag || Choosing)
         {
             ResetPlanning();

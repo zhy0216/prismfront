@@ -90,7 +90,7 @@ public partial class Front
     }
 
     private bool CanReadCard => !_drag && _pressed == null && _deckDialog == DeckDialog.None &&
-        _pendingCopy == null && _heroGrab == null && _deckScrollGrab == null && _page switch
+        _heroGrab == null && _deckScrollGrab == null && _page switch
         {
             Page.Match when _battlePanel == BattlePanel.Decks => true,
             Page.Match => !_handover && !_confirm && _battlePanel == BattlePanel.None && !Choosing && !MyPrompt && !Busy && !SuppressDeploymentHover &&

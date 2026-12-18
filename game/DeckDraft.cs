@@ -1,7 +1,7 @@
 namespace Prismfront;
 
-// A hero may be temporarily short of ten cards while editing. Only complete
-// drafts can cross the boundary into saves, matches and recordings.
+// Card counts can be adjusted in any order. Only legal drafts can be built
+// for saves, matches and recordings.
 internal sealed class DeckDraft
 {
     private readonly string[] _original, _originalHeroes;
@@ -13,7 +13,7 @@ internal sealed class DeckDraft
     public int SuggestedCopies(string hero, string id) => GameMatch.ExclusiveCards(hero).Any(_copies.ContainsKey)
         ? Copies(id) : GameMatch.DefaultHeroCards(hero).Count(key => key == id);
     public int Total(string hero) => GameMatch.ExclusiveCards(hero).Sum(Copies);
-    public bool Ready => Heroes.Count == GameMatch.HeroesPerDeck && Heroes.All(h => Total(h) == GameMatch.CardsPerHero);
+    public bool Ready => Heroes.Count == GameMatch.HeroesPerDeck && CountError == null;
     public bool Changed => TowerSkill != _originalTowerSkill || CardsChanged;
     private bool CardsChanged => !Heroes.SequenceEqual(_originalHeroes) ||
         Heroes.SelectMany(GameMatch.ExclusiveCards).Any(id => Copies(id) != _initial.GetValueOrDefault(id));
@@ -60,13 +60,31 @@ internal sealed class DeckDraft
         foreach (var id in GameMatch.DefaultHeroCards(hero)) _copies[id]++;
     }
 
-    public bool CanAdjust(string hero, string id, int delta) =>
-        Heroes.Contains(hero) && GameMatch.ExclusiveCards(hero).Contains(id) && delta switch
+    public (string Hero, string? Card, int Difference)? CountError
+    {
+        get
         {
-            -1 => Copies(id) > 0,
-            1 => Copies(id) < GameMatch.MaxCopies && Total(hero) < GameMatch.CardsPerHero,
-            _ => false
-        };
+            (string Hero, string? Card, int Difference)? shortage = null;
+            foreach (string hero in Heroes)
+            {
+                int total = 0;
+                foreach (string id in GameMatch.ExclusiveCards(hero))
+                {
+                    int count = Copies(id);
+                    if (count > GameMatch.MaxCopies) return (hero, id, count - GameMatch.MaxCopies);
+                    total += count;
+                }
+                int difference = total - GameMatch.CardsPerHero;
+                if (difference > 0) return (hero, null, difference);
+                if (difference < 0) shortage ??= (hero, null, difference);
+            }
+            return shortage;
+        }
+    }
+
+    public bool CanAdjust(string hero, string id, int delta) =>
+        Heroes.Contains(hero) && GameMatch.ExclusiveCards(hero).Contains(id) &&
+        (delta == 1 || delta == -1 && Copies(id) > 0);
 
     public void Adjust(string hero, string id, int delta)
     {
@@ -74,8 +92,7 @@ internal sealed class DeckDraft
     }
 
     public bool CanExchange(string hero, string incoming, string outgoing) =>
-        incoming != outgoing && CanAdjust(hero, outgoing, -1) &&
-        GameMatch.ExclusiveCards(hero).Contains(incoming) && Copies(incoming) < GameMatch.MaxCopies;
+        incoming != outgoing && CanAdjust(hero, outgoing, -1) && CanAdjust(hero, incoming, 1);
 
     public void Exchange(string hero, string incoming, string outgoing)
     {
@@ -86,7 +103,7 @@ internal sealed class DeckDraft
 
     public string[] Build()
     {
-        if (!Ready) throw new InvalidDataException("请为每位英雄配满专属卡");
+        if (!Ready) throw new InvalidDataException("牌组的英雄人数或卡牌张数不符合构筑规则");
         // An untouched save can have arbitrary interleaving. Preserve its seeded draws.
         if (!CardsChanged) return [.. _original];
         var cards = Heroes.SelectMany(GameMatch.ExclusiveCards)

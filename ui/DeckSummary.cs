@@ -4,7 +4,6 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private Card? _pendingCopy;
     private const int GroupHeader = 44, GroupGap = 6, RowHeight = 31, VisibleRows = 14;
     private static readonly Rect2 DeckPanel = new(1240, 135, 300, 730);
     private static readonly Rect2 DeckRows = new(1252, 200, 264,
@@ -13,6 +12,7 @@ public partial class Front
     private float? _deckScrollGrab;
     private int FirstDeckRow => Mathf.RoundToInt(_deckScroll);
     private int LastDeckRow => Math.Max(0, _roster.Count * GameMatch.KindsPerHero - VisibleRows);
+    private bool ShowDeckErrors => _deckDialog == DeckDialog.None && _deckError != "";
 
     // Scroll only card rows. All three headers stay available as drag targets.
     private int RowsBefore(int group) => Math.Clamp(group * GameMatch.KindsPerHero - FirstDeckRow, 0, VisibleRows);
@@ -90,8 +90,7 @@ public partial class Front
         int total = _roster.Sum(_composition.Total);
         int spells = _roster.SelectMany(id => _library.Heroes[id].Cards)
             .Where(c => c.Spell).Sum(c => _composition.Copies(c.Id));
-        bool ready = _composition.Ready;
-        Text($"{total} / {GameMatch.DeckSize} 张   ·   小兵 {total - spells}   法术 {spells}", x, 182, 17, ready ? Aqua : Mist, false);
+        Text($"{total} / {GameMatch.DeckSize} 张   ·   小兵 {total - spells}   法术 {spells}", x, 182, 17, Aqua, false, 270);
         for (int i = 0; i < GameMatch.HeroesPerDeck; i++) DeckGroup(i, replacing);
         if (LastDeckRow > 0)
         {
@@ -99,14 +98,11 @@ public partial class Front
             DrawRect(DeckThumb.GrowIndividual(-7, 0, -7, 0), _deckScrollGrab != null || DeckTrack.HasPoint(_pointer) ? Ivory : Gold);
         }
 
-        var shortHero = _roster.FirstOrDefault(h => _composition.Total(h) < GameMatch.CardsPerHero);
-        string hint = shortHero != null
-            ? $"{_library.Get(shortHero).Name}还缺 {GameMatch.CardsPerHero - _composition.Total(shortHero)} 张专属卡"
-            : replacing ? $"选择一位英雄换成{_profile.Hero.Name}" : ready ? "拖动头像换位   ·   滚动查看卡牌" :
-                $"还需选择 {GameMatch.HeroesPerDeck - _roster.Count} 位英雄";
-        if (_pendingCopy != null) hint = $"换入{_pendingCopy.Name}   ·   请选择换出的牌";
-        Text(hint, x, 795, 17, _pendingCopy != null ? Aqua : shortHero != null ? Coral : Mist, false, 270);
-        Button(new(1258, 812, 264, 42), "保存并使用", OpenDeckName, true, ready && _pendingCopy == null, 21);
+        string hint = ShowDeckErrors ? _deckError :
+            _roster.Count < GameMatch.HeroesPerDeck ? $"还需选择 {GameMatch.HeroesPerDeck - _roster.Count} 位英雄" :
+            replacing ? $"选择一位英雄换成{_profile.Hero.Name}" : "拖动头像换位   ·   滚动查看卡牌";
+        Text(hint, x, 795, 17, ShowDeckErrors ? Coral : Mist, false, 270);
+        Button(new(1258, 812, 264, 42), "保存并使用", OpenDeckName, true, size: 21);
     }
 
     private void DeckGroup(int index, bool replacing)
@@ -141,7 +137,9 @@ public partial class Front
         Panel(header, Alpha(hero.Tint, active ? .14f : .08f), default, 7);
         DrawCardArt(hero.Thumbnail, new(x + 7, y - 19, 38, 38));
         Text(index < 2 ? "首轮" : "次轮", x + 77, y - 1, 17, index < 2 ? Gold : Mist, false);
-        Text($"{total} / {GameMatch.CardsPerHero}", x + 138, y - 1, 18, total == GameMatch.CardsPerHero ? hero.Tint : Coral, false);
+        bool invalid = ShowDeckErrors && total != GameMatch.CardsPerHero;
+        if (invalid) Panel(new(x + 100, y - 15, 76, 30), Alpha(Coral, .17f), Coral, 5);
+        Text($"{total} / {GameMatch.CardsPerHero}", x + 138, y - 1, 18, invalid ? Ivory : hero.Tint, false, 72);
         _hits.Add(new(header, () => SelectHero(member), hero, DeckDrag: true));
         string? candidate = replacing ? _profile.Hero.Id : null;
         Button(new(x + 180, y - 16, 78, 32), replacing ? "替换" : "移除",
@@ -163,7 +161,7 @@ public partial class Front
             if (card.Support is { } support)
                 Text(support.Label, x + 105, cy - 1, 15, HasSupport(support) && !unused ? support.Tint : Mist, false);
             _hits.Add(new(line, () => SelectHero(member), card));
-            CopyControls(card, new(x + 132, line.Position.Y, 128, line.Size.Y), line);
+            CopyControls(card, new(x + 132, line.Position.Y, 128, line.Size.Y));
         }
     }
 
@@ -183,40 +181,22 @@ public partial class Front
                 19, Ivory, false, 248);
     }
 
-    private void CopyControls(Card card, Rect2 box, Rect2 area)
+    private void CopyControls(Card card, Rect2 box)
     {
         string hero = card.HeroId!;
         int count = _composition.Copies(card.Id);
         bool small = box.Size.Y == RowHeight;
         var mid = box.GetCenter();
-        int size = small ? 16 : 22;
-        if (_pendingCopy is { } incoming && incoming.HeroId == hero)
-        {
-            bool cancel = incoming == card;
-            bool canSwap = _composition.CanExchange(hero, incoming.Id, card.Id);
-            var hue = cancel ? Gold : canSwap ? Aqua : Mist;
-            bool hover = (cancel || canSwap) && area.HasPoint(_pointer);
-            string label = cancel ? $"×{count}   取消" : canSwap ? $"×{count}   换出" : "×0";
-            if (canSwap || cancel)
-            {
-                Panel(box.Grow(-1), Alpha(hue, hover ? .3f : .1f), hue, 5);
-                _hits.Add(new(area, () =>
-                {
-                    if (canSwap) _composition.Exchange(hero, incoming.Id, card.Id);
-                }, card));
-            }
-            Text(label, mid.X, mid.Y - 1, size, hue);
-            return;
-        }
-        Text(count.ToString(), mid.X, mid.Y - 1, size, count == 0 ? Mist : count == GameMatch.MaxCopies ? Gold : Ivory);
+        if (ShowDeckErrors && count > GameMatch.MaxCopies)
+            Panel(Center(mid, new(38, box.Size.Y - 4)), Alpha(Coral, .17f), Coral, 5);
+        Text(count.ToString(), mid.X, mid.Y - 1, small ? 16 : 22, count == 0 ? Mist : Ivory, width: 40);
         foreach (int delta in new[] { -1, 1 })
         {
             var center = mid + Vector2.Right * delta * (small ? 44 : 42);
             var hit = Center(center, new(small ? 40 : 42, box.Size.Y));
-            bool exchange = delta > 0 && count < GameMatch.MaxCopies && _composition.Total(hero) == GameMatch.CardsPerHero;
-            bool enabled = exchange || _composition.CanAdjust(hero, card.Id, delta);
+            bool enabled = _composition.CanAdjust(hero, card.Id, delta);
             bool hover = enabled && hit.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
-            var hue = hover ? Ivory : exchange ? Gold : enabled ? Aqua : Alpha(Mist, .39f);
+            var hue = hover ? Ivory : enabled ? Aqua : Alpha(Mist, .39f);
             var tile = hit.Grow(-2);
             Panel(tile, Alpha(hue, hover ? .27f : .08f), Alpha(hue, hue.A * .65f), small ? 4 : 7);
             int radius = small ? 6 : 8;
@@ -224,13 +204,9 @@ public partial class Front
             if (delta > 0) DrawLine(center - Vector2.Down * radius, center + Vector2.Down * radius, hue, 2, true);
             if (enabled) _hits.Add(new(hit, () =>
             {
-                SelectHero(_library.Heroes[hero]);
-                if (exchange)
-                {
-                    _pendingCopy = card;
-                    _hits.Clear();
-                }
-                else _composition.Adjust(hero, card.Id, delta);
+                if (_profile.Hero.Id != hero) SelectHero(_library.Heroes[hero]);
+                _composition.Adjust(hero, card.Id, delta);
+                _deckError = "";
             }));
         }
     }
@@ -272,7 +248,10 @@ public partial class Front
         if (card.Hero && HeroDropIndex(card) is int index and >= 0)
             ChangeHero(index, card.Id);
         else if (!card.Hero && ExchangeCard(card) is { } outgoing)
+        {
             _composition.Exchange(card.HeroId!, card.Id, outgoing.Id);
+            _deckError = "";
+        }
         else
         {
             _audio.Play(Sound.Back);

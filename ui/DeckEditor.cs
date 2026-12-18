@@ -12,7 +12,7 @@ public partial class Front
 
     private void BrowseHeroes(SavedDeck? source)
     {
-        _pendingCopy = null;
+        _deckError = "";
         _deckScroll = 0;
         _deckScrollGrab = null;
         _sourceDeck = source;
@@ -31,6 +31,7 @@ public partial class Front
     private void ChangeHero(int index, string? heroId)
     {
         if (!_composition.ChangeHero(index, heroId)) return;
+        _deckError = "";
         _deckScroll = Math.Min(_deckScroll, LastDeckRow);
         _hits.Clear(); // A second click before redraw must not reuse a stale row.
         if (heroId != null) SelectHero(_library.Heroes[heroId]);
@@ -114,8 +115,7 @@ public partial class Front
             column++;
             float x = box.GetCenter().X;
             bool hover = box.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
-            bool draggable = edit && joined && _composition.Copies(card.Id) < GameMatch.MaxCopies;
-            bool highlight = hover || edit && (ExchangeTarget(card) || _pendingCopy == card);
+            bool highlight = hover || edit && ExchangeTarget(card);
             PaintCard(card, box, lit: highlight, faded: edit && joined && _composition.Copies(card.Id) == 0 && !highlight);
             float spacing = edit && card.Caption.Length == 3 ? 18 : 24;
             for (int line = 0; line < card.Caption.Length; line++)
@@ -125,9 +125,9 @@ public partial class Front
                     ? edit && !HasSupport(s) ? Mist : s.Tint : Ivory;
                 Text(card.Caption[line], x, y, 16, tint, false, edit ? 122 : 136);
             }
-            _hits.Add(new(box, () => _detail = card, card, DeckDrag: draggable));
+            _hits.Add(new(box, () => _detail = card, card, DeckDrag: edit && joined));
             if (!edit) continue;
-            if (joined) CopyControls(card, Center(new(x, 816), new(126, 42)), box.GrowSide(Side.Bottom, 115));
+            if (joined) CopyControls(card, Center(new(x, 816), new(126, 42)));
             else
             {
                 int count = _composition.SuggestedCopies(hero.Id, card.Id);
@@ -140,13 +140,12 @@ public partial class Front
         var focus = At(_pointer)?.Card;
         string hint = !edit ? "每位英雄有 7 种专属卡   ·   红援、绿援、蓝援在己方对应颜色的英雄在场时生效" :
             !joined ? "将英雄拖入右侧牌组   ·   每位英雄带 10 张专属卡，数量可调整" :
-            "同名最多 3 张   ·   配满后点加号选择换出的牌，也可拖动专属卡直接替换";
+            $"可先加后减，也可拖动换牌   ·   保存时每位英雄须带 {GameMatch.CardsPerHero} 张，同名最多 {GameMatch.MaxCopies} 张";
         if (focus != null) hint = $"{focus.Name}   ·   {focus.Text}";
         if (focus?.Support is { } support)
             hint += edit && !HasSupport(support) ? $"    ·    队内缺少{support.ColorName}色英雄，仍可使用基础效果"
                 : $"    ·    己方{support.ColorName}色英雄在场时触发{support.Label}";
         if (_drag && edit) hint = DeckDragHint();
-        else if (_pendingCopy != null) hint = "选择同英雄的另一张牌换出   ·   右键取消";
         Text(hint, edit ? 770 : 564, 868, 19, _drag ? Aqua : focus?.Tint ?? Mist, false, edit ? 898 : 990);
         if (_drag && edit) DrawDeckDrag();
         else if (edit && DeckHoverCard() is { } preview) DrawDeckPreview(preview);
@@ -185,15 +184,21 @@ public partial class Front
         Rule(x, 670, 182);
         Text($"攻击 {hero.Attack}   护甲 {hero.Armor}   生命 {hero.Health}", x, 706, 17, Ivory, false, 210);
 
-        int total = _composition.Total(hero.Id);
-        if (_pendingCopy != null) Text($"换入 1 张{_pendingCopy.Name}", x, 762, 18, Aqua, width: 210);
-        else if (joined) Text($"已选 {total} / {GameMatch.CardsPerHero} 张", x, 762, 18,
-            total < GameMatch.CardsPerHero ? Coral : Mist, false);
-        else Text($"同名最多 {GameMatch.MaxCopies} 张", x, 762, 18, Mist, false);
-        if (_pendingCopy != null) Button(EditorAction, "取消换卡", Back, size: 20);
-        else if (joined) Button(EditorAction, "恢复默认", () => _composition.Reset(hero.Id), size: 20);
-        else if (!full) Button(EditorAction, "加入队伍", () => ChangeHero(_roster.Count, hero.Id), true, size: 20);
-        else Text("拖至右侧替换 ›", x, EditorAction.GetCenter().Y, 19, Aqua);
+        if (joined)
+        {
+            Text($"已选 {_composition.Total(hero.Id)} / {GameMatch.CardsPerHero} 张", x, 762, 18, Mist, false);
+            Button(EditorAction, "恢复默认", () =>
+            {
+                _composition.Reset(hero.Id);
+                _deckError = "";
+            }, size: 20);
+        }
+        else
+        {
+            Text($"同名最多 {GameMatch.MaxCopies} 张", x, 762, 18, Mist, false);
+            if (!full) Button(EditorAction, "加入队伍", () => ChangeHero(_roster.Count, hero.Id), true, size: 20);
+            else Text("拖至右侧替换 ›", x, EditorAction.GetCenter().Y, 19, Aqua);
+        }
     }
 
     private void GallerySkills()

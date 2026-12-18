@@ -84,14 +84,25 @@ internal static class DeckStoreTests
             "default order is cost then ID");
         draft.Adjust(red, "PF1_R03", 1);
         draft.Exchange(red, "PF1_R03", "PF1_B01");
+        Check(!draft.Ready && draft.Total(red) == 11 && draft.Copies("PF1_R03") == 2 &&
+            draft.CountError == (red, null, 1) && !draft.CanAdjust(red, "PF1_B01", 1),
+            "a full group accepts an extra card but cannot take another hero's cards");
+        Reject<InvalidDataException>(() => draft.Build());
+        draft.Adjust(red, "PF1_R03", -1);
         draft.Exchange(red, "PF1_R07", "PF1_R02");
         draft.Exchange(red, "PF1_R07", "PF1_R01");
-        Check(draft.Ready && draft.Copies("PF1_R03") == 1 && draft.Copies("PF1_R07") == 3,
-            "guard quota, other owners and fourth copies");
-        draft.Adjust(red, "PF1_R17", -1);
-        Check(!draft.Ready && draft.Total(red) == 9 && !draft.CanAdjust(blue, "PF1_B04", 1),
-            "a vacancy belongs to its hero");
+        Check(!draft.Ready && draft.Total(red) == 10 && draft.CountError == (red, "PF1_R07", 1) &&
+            !draft.CanAdjust(red, "PF1_R02", -1), "a fourth copy is draft-only and counts cannot go negative");
         Reject<InvalidDataException>(() => draft.Build());
+        draft.Exchange(red, "PF1_R01", "PF1_R07");
+        Check(draft.Ready && draft.Copies("PF1_R07") == 3, "undo the fourth copy");
+        draft.Adjust(red, "PF1_R17", -1);
+        Check(!draft.Ready && draft.CountError == (red, null, -1), "a short group needs another card");
+        draft.Adjust(blue, "PF1_B04", 1);
+        Check(!draft.Ready && draft.Total(red) == 9 && draft.Total(blue) == 11 && draft.CountError == (blue, null, 1) &&
+            draft.Heroes.Sum(draft.Total) == GameMatch.DeckSize, "thirty cards cannot mask unbalanced groups");
+        Reject<InvalidDataException>(() => draft.Build());
+        draft.Adjust(blue, "PF1_B04", -1);
         draft.Adjust(red, "PF1_R03", 1);
         draft.Exchange(red, "PF1_R03", "PF1_R01");
         Check(draft.Ready && draft.Copies("PF1_R03") == 3 && draft.Copies("PF1_R01") == 1, "manual and direct exchange");

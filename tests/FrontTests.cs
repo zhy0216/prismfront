@@ -295,6 +295,83 @@ public partial class Front
         yield return 0;
     }
 
+    private IEnumerable<int> ExerciseCardCounts()
+    {
+        Click(470, 160);
+        yield return 0;
+        Click(EditorCardBox(0).GetCenter().X - 42, 816);
+        yield return 0;
+        Check(DeckChanged && !_composition.Ready && _composition.Copies("PF1_R01") == 1 &&
+            _composition.Total("PF1_HERO_RED") == 9, "remove one copy under the card");
+        Click(1390, 833);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && _deckError.Contains("还缺 1 张"),
+            "saving a short group shows its deficit in the editor");
+        Capture("deck-short");
+        AdjustRow(0, 6, 1);
+        yield return 0;
+        Check(_composition.Ready && _composition.Copies("PF1_R03") == 2 && DeckChanged && _deckError == "",
+            "add a second copy from the seventh row and clear the save warning");
+        Back();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Confirm, "changing only copies needs discard confirmation");
+        Back();
+        yield return 0;
+        ClickBox(EditorCardBox(0), CopyRowBox(0, 6).GetCenter());
+        yield return 0;
+        Check(!DeckChanged && _composition.Build().SequenceEqual(CurrentDeck.Cards), "undo a count change by dragging");
+        Click(EditorCardBox(6).GetCenter().X + 42, 816);
+        yield return 0;
+        Check(_composition.Total("PF1_HERO_RED") == 11 && _composition.Copies("PF1_R03") == 2 &&
+            _composition.Copies("PF1_R01") == 2 && DeckChanged && _deckDialog == DeckDialog.None && _deckError == "",
+            "plus at capacity adds one immediately without forcing a swap");
+        Capture("deck-over");
+        AdjustRow(0, 6, 1);
+        yield return 0;
+        Check(_composition.Total("PF1_HERO_RED") == 12 && _deckError == "", "keep adding from the summary");
+        Click(1070, 160);
+        ScrollDeck(LastDeckRow);
+        yield return 0;
+        Click(1390, 833);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && !_deckName.Visible && _profile.Hero.Id == "PF1_HERO_RED" &&
+            FirstDeckRow == 0 && _deckError.Contains(_profile.Hero.Name) && _deckError.Contains("超出 2 张") &&
+            _composition.Total(_profile.Hero.Id) == 12 && _deckStore.Load(out _).Count == 0,
+            "save locates the overfull hero and keeps all edits without writing");
+        Capture("deck-over-save");
+        AdjustRow(0, 6, -1);
+        yield return 0;
+        Check(_deckError == "" && !_composition.Ready, "editing clears the warning even if still over quota");
+        AdjustRow(1, 0, -1);
+        yield return 0;
+        Click(1390, 833);
+        yield return 0;
+        Check(ShowDeckErrors && _deckError.Contains("超出 1 张") && _roster.Sum(_composition.Total) == 30,
+            "a 30-card draft still needs ten cards per hero");
+        Capture("deck-unbalanced-save");
+        AdjustRow(1, 0, 1);
+        yield return 0;
+        AdjustRow(0, 6, -1);
+        yield return 0;
+        Check(!DeckChanged && _composition.Build().SequenceEqual(CurrentDeck.Cards), "undo restores the original order");
+        AdjustRow(0, 4, 1);
+        yield return 0;
+        Click(EditorCardBox(0).GetCenter().X - 42, 816);
+        yield return 0;
+        Check(_composition.Copies("PF1_R17") == 4 && _composition.Total("PF1_HERO_RED") == 10 &&
+            !_composition.Ready && _deckError == "", "the draft can temporarily exceed the same-card limit");
+        Click(1390, 833);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && _deckError.Contains(_library.Get("PF1_R17").Name) &&
+            _deckError.Contains("限 3 张"), "save identifies an overused card even in a thirty-card deck");
+        Capture("deck-copies-save");
+        AdjustRow(0, 4, -1);
+        yield return 0;
+        Click(EditorCardBox(0).GetCenter().X + 42, 816);
+        yield return 0;
+        Check(!DeckChanged && _deckError == "", "undo the fourth copy using both sets of controls");
+    }
+
     private IEnumerable<int> ExerciseDeckEditor()
     {
         Click(352, 504);
@@ -341,52 +418,15 @@ public partial class Front
         Click(1470, HeroGroupBox(2).Position.Y + 22);
         yield return 0;
         Click(1390, 833);
-        Check(_roster.Count == 2 && _deckDialog == DeckDialog.None, "incomplete deck cannot be saved");
+        Check(_roster.Count == 2 && _deckDialog == DeckDialog.None && _deckError.Contains("英雄"),
+            "saving an incomplete roster asks for three heroes");
         Click(1070, 160);
         yield return 0;
         ClickBox(EditorAction);
         yield return 0;
         Check(!DeckChanged, "adding back the same hero restores the draft");
         foreach (int step in ExerciseDeckPreview()) yield return step;
-        Click(470, 160);
-        yield return 0;
-        Click(EditorCardBox(0).GetCenter().X - 42, 816);
-        yield return 0;
-        Check(DeckChanged && !_composition.Ready && _composition.Copies("PF1_R01") == 1 &&
-            _composition.Total("PF1_HERO_RED") == 9, "remove one copy under the card");
-        Click(1390, 833);
-        yield return 0;
-        Check(_deckDialog == DeckDialog.None, "incomplete ten-card allocation disables save");
-        Capture("deck-short");
-        AdjustRow(0, 6, 1);
-        yield return 0;
-        Check(_composition.Ready && _composition.Copies("PF1_R03") == 2 && DeckChanged, "add a second copy from the seventh row");
-        Back();
-        yield return 0;
-        Check(_deckDialog == DeckDialog.Confirm, "changing only copies needs discard confirmation");
-        Back();
-        yield return 0;
-        ClickBox(EditorCardBox(0), CopyRowBox(0, 6).GetCenter());
-        yield return 0;
-        Check(!DeckChanged && _composition.Build().SequenceEqual(CurrentDeck.Cards), "undo a count change by dragging");
-        Click(EditorCardBox(6).GetCenter().X + 42, 816);
-        yield return 0;
-        Check(_pendingCopy?.Id == "PF1_R03" && !DeckChanged, "plus at capacity asks for a card to trade out");
-        Capture("deck-swap-choice");
-        ClickBox(EditorAction);
-        yield return 0;
-        Check(_pendingCopy == null && !DeckChanged && _page == Page.DeckEditor, "cancel exchange");
-        AdjustRow(0, 6, 1);
-        yield return 0;
-        ClickBox(EditorCardBox(0));
-        yield return 0;
-        Check(_pendingCopy == null && _composition.Copies("PF1_R01") == 1 && _composition.Copies("PF1_R03") == 2 &&
-            _composition.Ready, "exchange one without dragging");
-        Click(EditorCardBox(0).GetCenter().X + 42, 816);
-        yield return 0;
-        AdjustRow(0, 6, -1);
-        yield return 0;
-        Check(!DeckChanged, "undo via row exchange");
+        foreach (int step in ExerciseCardCounts()) yield return step;
         ClickBox(StripHero(1));
         yield return 0;
         Check(!DeckChanged && _profile.Hero.Id == "PF1_HERO_FALCON", "inspect before replacing");
@@ -521,6 +561,17 @@ public partial class Front
         yield return 0;
         Check(!DeckChanged && _composition.TowerSkill == "draw" && _composition.Build().SequenceEqual(saved),
             "load the exact saved allocation and tower skill");
+        int add = Array.FindIndex(_profile.Cards, card => _composition.Copies(card.Id) < GameMatch.MaxCopies);
+        int remove = Array.FindIndex(_profile.Cards, card => card != _profile.Cards[add] && _composition.Copies(card.Id) > 0);
+        AdjustRow(0, add, 1);
+        yield return 0;
+        Click(1390, 833);
+        yield return 0;
+        Check(ShowDeckErrors && !_deckName.Visible && _deckStore.Load(out _).Single().Cards.SequenceEqual(saved),
+            "an oversized edit cannot overwrite the selected save");
+        AdjustRow(0, remove, -1);
+        yield return 0;
+        Check(!ShowDeckErrors && _composition.Ready && DeckChanged, "choose what to remove later");
         Click(1390, 833);
         yield return 0;
         Click(940, 570);
@@ -528,7 +579,9 @@ public partial class Front
         Check(_deckDialog == DeckDialog.Confirm && !_deckName.Visible, "overwrite confirmation");
         Click(940, 570);
         yield return 0;
-        Check(_page == Page.Home && _decks.Count == Presets.Length + 1, "overwrite without duplicate");
+        Check(_page == Page.Home && _decks.Count == Presets.Length + 1 &&
+            _deckStore.Load(out _).Single().Cards.SequenceEqual(_composition.Build()),
+            "overwrite with the corrected quantities and no duplicate");
         foreach (int step in OpenEditorDecks()) yield return step;
         Click(1134, 392);
         yield return 0;
