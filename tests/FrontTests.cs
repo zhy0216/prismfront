@@ -1002,8 +1002,8 @@ public partial class Front
         Advance(3);
         Step(0, PlayAt(storm));
         var shield = _cues.Single(c => c.Kind == "shield_broken");
-        Check(_cues.Count(c => c.Kind == "bolt") == 3 && _cues.Count(c => c.Kind == "damaged") == 3,
-            "storm hits every enemy then minions again, ward prevents only the first hit");
+        Check(_cues.Count(c => c.Kind == "bolt") == 3 && _cues.Count(c => c.Kind == "damaged") == 2 &&
+            ward.Damage == 0, "storm hits each enemy once and the ward blocks all damage");
         Advance(shield.Begin - .09f);
         yield return 0;
         Check(_sounds.UnorderedItems.Any(s => s.Element == Sound.Shield && s.Priority == shield.Begin),

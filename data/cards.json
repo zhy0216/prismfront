@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@cd377f6c6b4caab5",
+  "bundleId": "pf1@ee4e6de310a22f04",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -408,7 +408,7 @@
           "en": "Frostglass Storm"
         },
         "text": {
-          "zh": "全体敌军受3伤，小兵再受2伤。"
+          "zh": "全体敌军受3伤。"
         },
         "kind": "spell",
         "cost": 5,
@@ -435,19 +435,6 @@
               "zone": "board"
             },
             "amount": 3
-          },
-          {
-            "op": "act.hit",
-            "target": {
-              "op": "sel.filter",
-              "of": {
-                "op": "sel.zone",
-                "side": "enemy",
-                "zone": "board"
-              },
-              "kind": "minion"
-            },
-            "amount": 2
           }
         ]
       }

@@ -128,9 +128,12 @@ public static partial class EffectsTests
             "an empowered hero strikes without return damage and earns growth");
         var fragile = Place(game, "R01", 1, 2);
         var rival = Place(game, "HERO_BLUE", 1, 3);
+        var stag = Place(game, "G04", 1, 6);
         Cast(game, "B09");
-        Check(fragile.Slot == null && rival.Damage == 3 && ally.Damage == 0 && game.Entities[2].Damage == 0,
-            "blue sweep skips friendly units and bases");
+        Check(fragile.Slot == null && rival.Damage == 3 && stag.Damage == 3,
+            "Frostglass Storm deals three damage to enemy heroes and minions alike");
+        Check(ally.Damage == 0 && hero.Damage == 0 && game.Entities[1].Damage == 0 && game.Entities[2].Damage == 0,
+            "Frostglass Storm skips friendly units and bases");
     }
 
     private static void ShieldIsConsumedOncePerHit()
