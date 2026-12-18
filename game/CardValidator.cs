@@ -134,9 +134,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
     private static void Decks(JsonObject cards, JsonObject presets)
     {
         var heroes = cards.Where(p => (string?)p.Value!["data"]!["kind"] == "hero").ToArray();
-        foreach (string color in GameMatch.ColorPresets)
-            Require(heroes.Count(p => (string?)p.Value!["data"]!["colors"]![0] == color) == GameMatch.HeroesPerColor,
-                cards, $"{color} 需要 {GameMatch.HeroesPerColor} 位英雄");
+        Require(heroes.Length == GameMatch.HeroCount, cards, $"PF1 需要 {GameMatch.HeroCount} 位英雄");
         foreach (var (hero, card) in heroes)
         {
             int pool = cards.Count(p => (string?)p.Value?["data"]?["hero"] == hero);
@@ -263,7 +261,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 }
                 else
                 {
-                    Only(rule, "on", "zone", "filter", "cond", "do", "cooldown", "limit");
+                    Only(rule, "on", "zone", "filter", "cond", "do", "cooldown", "limit", "counter");
                     var when = Text(rule, "on");
                     Require(when is "combat_ended" or "struck" or "combat_began" or "hero_deployed" or
                         "round_began" or "round_ended" or "unit_moved" or "stunned" or "spell_resolved" or "self_died",
@@ -274,6 +272,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     if (rule.ContainsKey("limit"))
                         Require(hero && when == "spell_resolved" && Int(rule, "limit") > 0 &&
                             !rule.ContainsKey("cooldown"), rule, "每轮上限须用于英雄施法触发，且不能与冷却并用");
+                    if (rule.ContainsKey("counter"))
+                        Require(hero && when == "spell_resolved" && Text(rule, "counter") == "match" &&
+                            !rule.ContainsKey("limit") && !rule.ContainsKey("cooldown"), rule,
+                            "整场计数须用于英雄施法触发，且不能与每轮上限或冷却并用");
                     if (when == "self_died")
                     {
                         var actions = Items(rule, "do");
@@ -307,7 +309,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 }
                 if (rule["cond"] != null) Condition(Object(rule, "cond"), reaction);
                 if (hero) reaction |= Scope.Passive;
-                if (rule.ContainsKey("limit")) reaction |= Scope.Counted;
+                if (rule.ContainsKey("limit") || rule.ContainsKey("counter")) reaction |= Scope.Counted;
                 Actions(Items(rule, key == "intercepts" ? "then" : "do"), reaction);
             }
         }
@@ -473,7 +475,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 case "act.hit" or "act.heal":
                     if (node["amount"] is JsonObject value)
                         Require(op == "act.hit" && scope.HasFlag(Scope.Counted) && Op(value) == "num.trigger_count",
-                            node, "触发次数只能用于有每轮上限的伤害");
+                            node, "触发次数只能用于有每轮上限或整场计数的伤害");
                     else Require(Int(node, "amount") > 0, node, "伤害或治疗量须为正");
                     if (node.ContainsKey("piercing"))
                         Require(op == "act.hit" && node["piercing"] is JsonValue p && p.TryGetValue<bool>(out _),

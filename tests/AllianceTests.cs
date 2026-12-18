@@ -82,6 +82,13 @@ public static partial class EffectsTests
         Check(mantis.Damage == 1 && mantis.Attack == mantis.BaseStats.Attack + 1 && mantis.MaxHealth == mantis.BaseStats.Health + 1,
             "the same surviving neighbor is healed by the sage and grown by spring");
 
+        game = SkillField("SUN", "FROST");
+        var shield = Place(game, "G07", 1, 2);
+        Play(game, "R35");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = shield.Id });
+        Check(shield.Slot == 2 && !shield.HasDivineShield && !shield.IsSilenced && shield.Damage == 0,
+            "two blue heroes can play shatter sun but cannot enable its red silence");
+
         game = SkillField("FROST", "BLUE", third: "STAR");
         Play(game, "B04");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
@@ -191,7 +198,7 @@ public static partial class EffectsTests
         var shield = Place(game, "G07", 1, 4);
         Cast(game, "R35", shield.Id);
         Check(fox.MaxHealth == fox.BaseStats.Health + 2 * bonus && game.Entities[game.Players[1].BaseId].Damage == 1 &&
-            (shield.Slot == null) == supported, "fox reacts once, blue silence precedes the shielded hit");
+            (shield.Slot == null) == supported, "fox reacts once, red support silences before the shielded hit");
     }
 
     private static void GreenSupport(bool supported)

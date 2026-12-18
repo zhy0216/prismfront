@@ -15,6 +15,7 @@ public partial class Front
         "PF1_HERO_LIONESS" or "PF1_HERO_TIGER" or "PF1_HERO_PANTHER" => Motif.Hunt,
         "PF1_HERO_DUEL" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL" or "PF1_HERO_STAG" => Motif.Thorn,
         "PF1_HERO_MOON" or "PF1_WOLF" => Motif.Moon,
+        "PF1_HERO_SUN" => Motif.Flame,
         "PF1_HERO_FROST" => Motif.Frost,
         "PF1_HERO_TEMPEST" => Motif.Storm,
         "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" or "PF1_ECHO" => Motif.Prism,

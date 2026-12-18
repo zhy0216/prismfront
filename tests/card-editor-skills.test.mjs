@@ -2,12 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadCards } from '../scripts/card-editor/storage.mjs';
 import {
-  actions, addSkill, allowedActions, availableSkills, cardWords, changeTargetMode, flags, groupPlay, newAction,
+  actions, addSkill, allowedActions, availableSkills, cardWords, changeTargetMode, changeTriggerMode, flags, groupPlay, newAction,
   removeSkill, ruleNames, selectorName, skillList, timing, usesSelector, zone,
 } from '../scripts/card-editor/skills.mjs';
 
 const { bundle } = loadCards();
 const copy = id => structuredClone(bundle.cards[id]);
+
+test('连焰可切换整场计数和每轮计数，保留伤害公式且不能直接取消计数', () => {
+  const [rule] = copy('PF1_HERO_SUN').script.passive.triggers;
+  assert.equal(rule.counter, 'match');
+  assert.equal(rule.limit, undefined);
+  assert.ok(changeTriggerMode(rule, 'cooldown'));
+  assert.equal(rule.counter, 'match');
+  assert.equal(changeTriggerMode(rule, 'limit'), undefined);
+  assert.equal(rule.counter, undefined);
+  assert.equal(rule.limit, 1);
+  assert.ok(changeTriggerMode(rule, ''));
+  assert.equal(changeTriggerMode(rule, 'match'), undefined);
+  assert.deepEqual(rule, bundle.cards.PF1_HERO_SUN.script.passive.triggers[0]);
+});
 
 test('英雄的空格、对位、传导与收编不能切换成会丢失绑定的施放方式', () => {
   for (const [code, modes] of Object.entries({

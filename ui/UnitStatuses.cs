@@ -128,14 +128,25 @@ public partial class Front
     private void PassiveMeter(StatusMark mark, JsonNode unit, Vector2? pointer)
     {
         bool spent = mark.Symbol == Glyph.Wellspring;
-        int filled = (int?)unit[mark.Symbol == Glyph.Flame ? "passiveUses" : "charges"] ?? 0;
         Color hue = mark.Tint;
+        if (mark.Symbol == Glyph.Flame)
+        {
+            string count = ((int?)unit["passiveUses"] ?? 0).ToString();
+            float width = Math.Min(34, 12 * count.Length);
+            var counter = Center(new(67, 98), new(32 + width, 23));
+            Panel(counter, Alpha(Ink, .95f), hue, 7, 1.4f);
+            HighlightStatus(mark, counter, pointer, 7);
+            StatusIcon(mark, new(counter.Position.X + 13, 98), 19);
+            Hud(count, 76, 98, 18, Ivory, width, bold: true);
+            return;
+        }
         float x = spent ? 67 : 49;
         var band = Center(new(67, 98), new(spent ? 24 : 62, 21));
         Panel(band, Alpha(Ink, .91f), Alpha(hue, .6f), 6);
         HighlightStatus(mark, band, pointer, 6);
         StatusIcon(mark, new(x, 98), 18);
         if (spent) return;
+        int filled = (int?)unit["charges"] ?? 0;
         for (int i = 0; i < 3; i++)
         {
             var p = new Vector2(64 + i * 11, 98);

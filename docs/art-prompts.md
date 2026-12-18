@@ -766,3 +766,53 @@ UPPER LEFT ONLY: the white-haired man's outstretched hand needs a natural, anato
 UPPER RIGHT ONLY: The three blue orbs between the raven's talons should be connected in the same order by a clean, natural, white-violet lightning bolt with just two or three zigzags between each pair, with a gentle luminous glow. NO straight connector lines, NO arrows or arrowheads. No branches, dots or sparks. Keep the raven as-is.
 Do not change the lower two paintings. No added detail. No noise, scattered specks, filigree, sparks, embroidery, small decorations, stars, markings, paper texture, borders, words, type or signatures. Keep the four pictures completely separate, meeting precisely at 50 percent, full bleed.
 ```
+
+## 赤焰舞者与蓝色专属卡
+
+这组插图由内置 imagegen 生成。赤焰舞者沿用原来的卷发、金羽冠和扇形耳环，改穿群青色舞衣。让钴蓝占据大色块，橙金色火光勾出手势和施法目标。四张法术分别描绘为友军加冕、引火突袭、近身烙印和击碎黑日。
+
+### 英雄场景
+
+参考图依次为 `41f1042` 中的赤焰舞者原画和[霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp)。[新版场景](../assets/heroes/PF1_HERO_SUN.webp)用于英雄大卡、详情和官网。
+
+```text
+Use case: identity-preserve. Single square full-bleed hero illustration for Prismfront, our original fantasy card game. Repaint image 1, Ember Dancer, as the blue faction's fire sorceress in a new action scene. Image 2 only for the game’s classical oil brushwork and cool blues, do not borrow her features. Keep the very same adult woman from image 1, with deep warm brown skin, short black curls, joyful confident expression, fan-shaped gold earrings, gold cuffs and a sweeping asymmetric crest of golden phoenix feathers. Now in windblown rich lapis blue silk with a high gold collar and an indigo sash. Make her magical and unmistakable.
+A dancer in the act of spellcasting. She twists toward us with a smile of fierce delight, commanding a single, large, exquisitely legible phoenix MADE OF FIRE that bursts from her palm. Her foreshortened arm sweeps across the lower foreground toward the right. The bird's molten gold head, curved beak, one great upswept wing and white-hot feather tips emerge from a flowing ribbon of flame in a graceful spiral. Light the face and fingers with that same source. A vivid blue twilight sky above half-seen monumental arches in the distance. Deep sapphire blue must predominate with a single blazing vermilion and gold accent. Give it the breathtaking magic of a myth.
+Bold, dynamic, waist-up composition, head near upper center-left, big clear luminous face and bird silhouetted separately. Traditional old-master fantasy oil painting, tactile broad brush marks, sculptural realism, strong warm-cool chiaroscuro, soft edges in shadows and restrained impasto highlights. Match the references' uncluttered design at small scale. Natural shoulders and beautiful anatomically correct hands. No clutter, confetti, excessive sparks, digital glow FX, filigree noise, text, runes, signatures, borders, panels, card frame or UI. No CGI or anime. One square painting.
+```
+
+### 头像与专属卡
+
+两张 2 × 2 图集的输入依次为新版英雄场景、[镜海使者的图集](../assets/cards/reflections.png)。头像组再加入 `41f1042` 中的 `assets/cards/caldera.png` 作为第三张参考图。按下表把生成的方图放回各自的图集，保留其余格子。官网头像从更新后的 [khanate](../web/site/images/khanate.webp) 右下角取景。
+
+| 图组 | 左上 | 右上 | 左下 | 右下 |
+| --- | --- | --- | --- | --- |
+| 头像和小兵 | [赤焰舞者](../assets/cards/khanate.png) 右下 | [R23 火羽渡鸦](../assets/cards/caldera.png) 左下 | [R34 赤阳灵狐](../assets/cards/sunrise.png) 左上 | [R24 日轮司炬](../assets/cards/caldera.png) 右下 |
+| 法术 | [R08 赤日加冕](../assets/cards/fire.png) 左上 | [R09 烈日突袭](../assets/cards/fire.png) 右上 | [R25 焚心烙印](../assets/cards/oath.png) 左上 | [R35 碎日](../assets/cards/sunrise.png) 右上 |
+
+每组使用以下共同开头，换行后接对应的画面描述。
+
+```text
+Use case: stylized-concept. Repaint Image 2 as a NEW card art atlas for our original game Prismfront. Image 1 is our own new Ember Dancer character and color reference. She is a radiant adult woman with warm dark brown skin, short black curls, a distinctive swept fan of golden phoenix feathers on one side, large gold fan earrings, gold cuffs and flowing ultramarine blue silk. Preserve her exact identity across the set. Image 2 provides the traditional painting style, crop, values and precise grid, replace ALL subjects with the ones below.
+Produce ONE square canvas with EXACTLY 2 by 2 equal square, independent, full bleed oil paintings, adjoining precisely at the 50% centerlines. Absolutely NO gutters, margins, separators, shared elements, crossing over, frames, lettering, calligraphy, signatures or UI. These paintings must read clearly when each is separately displayed 100 pixels wide. Keep key faces inside the central 75%, keep top left corners quiet. Paint four very distinct, unmistakable silhouettes. Lush classical high fantasy oils on linen, raking light on sculptural, anatomically believable forms, rich layers of painterly pigment, selective impasto, confident lost edges into large quiet masses of shadow. Each painting is unmistakably BLUE, jewel-toned lapis, cobalt and midnight-blue darkness, with ONE striking accent of luminous vermilion-gold fire casting warm reflections. A legendary world seen by firelight. No visual clutter, no tiny sparks everywhere, ornate noise, anime, photography, 3D gloss or digital effects.
+```
+
+#### 头像和小兵
+
+```text
+Four close-up ICON portraits. Image 3 provides only the raven and the torch keeper identities from its bottom two paintings. Use the same creatures in new poses and BLUE colors. No red backgrounds or red clothes.
+UPPER LEFT — Ember Dancer. An intimate, heroic close-up of ONLY the woman in image 1. Face very large, centered, eyes 43% down, turned three quarters toward us with a fierce joyful smile and direct gleaming gaze, gold feather crest sweeping out to the left, lit by one flame curling from her blue-draped shoulder along the right edge. Midnight-blue ground. No hands or bird.
+UPPER RIGHT — Cinder Raven. A single majestic blue-black raven swooping down, eye like a drop of molten amber, massive hooked glossy black beak, wing thrown up behind it. The ends of its blue wing feathers are turning into golden fire in a single bold diagonal. Moonlit blue clouds.
+LOWER LEFT — Sunfire Fox. A vivid, sharp-eyed red fox familiar with a white muzzle, curled in an elegant C around a great curling tail made of flame. It glances back over its shoulder, large triangular ears, one little lapis jewel at its throat. Strong clear outline against cool indigo stone.
+LOWER RIGHT — Sun Keeper. A dignified bronze-skinned, black-bearded older male acolyte in deep ultramarine and gold cowl with determined downcast eyes. He cradles a single broad bronze brazier in the shape of a sun below his face. A tall flame lights his features from below. Through the open arch behind him a sapphire sky. Tight bust portrait.
+```
+
+#### 四张法术
+
+```text
+All four are different narrative action spells. The SAME Ember Dancer of image 1 appears in a radically different pose in EACH painting. No literal bird. Each scene needs only a few broad shapes, with a dramatic gesture and a single dominant magical manifestation. Evoke real, kinetic confrontations. Clear expressive faces, hands, natural anatomy. Four compositions in reading order:
+UPPER LEFT — Solar Coronation. A quiet, luminous side view. The blue-robed Ember Dancer on the right raises a hand to crown a kneeling young adult allied knight in silver on the left with a hovering, blazing circlet of golden rays. Their faces and the fiery crown form a close triangle. Indigo sanctuary.
+UPPER RIGHT — Solar Assault. Rushing towards the RIGHT through a blue storm, the blue-clad Ember Dancer in profile, gold feathers streaming behind, sweeps an arm forward. Her long twisting bright flame courses along a charging allied knight’s raised sword as he lunges diagonally out of the foreground. Emphasize motion and the sword's bright diagonal. Strong blue shadows.
+LOWER LEFT — Solar Brand. Intense close-quarters duel. The fierce Ember Dancer in blue at the LEFT slams her glowing open palm against the chest of an opposing black iron knight on the RIGHT, leaving one searing red-orange solar mark on the dark breastplate. He reels back from the impact. Clear silhouettes and dramatic ember light on their two faces against a dark sapphire background.
+LOWER RIGHT — Shatter the Sun. Wide mystical view from BEHIND the Ember Dancer. Her swept golden feather crest and billowing blue sash unmistakable in the lower middle. She raises both arms in a dancer's gesture to break a huge eclipsed black sun into a FEW monumental angular pieces along blazing golden cracks, in a deep blue sky above two distant spires. Bold black disk, bright corona, sublime scale.
+```

@@ -95,7 +95,10 @@ public static class CardToolsTests
         Reject("英雄魔咒", (b, _, _) =>
             Skills(b, "RIDER")["passive"]!["triggers"]![0]!["do"]![0]!["ench"] = "PF1_R16_ENCH");
         Reject("触发次数", (b, _, _) =>
-            Skills(b, "SUN")["passive"]!["triggers"]![0]!.AsObject().Remove("limit"));
+            Skills(b, "SUN")["passive"]!["triggers"]![0]!.AsObject().Remove("counter"));
+        Reject("整场计数", (b, _, _) => Skills(b, "SUN")["passive"]!["triggers"]![0]!["counter"] = "invalid");
+        Reject("整场计数", (b, _, _) => Skills(b, "SUN")["passive"]!["triggers"]![0]!["limit"] = 3);
+        Reject("整场计数", (b, _, _) => Skills(b, "FROST")["passive"]!["triggers"]![0]!["counter"] = "match");
         Reject("每轮上限", (b, _, _) =>
             Skills(b, "FROST")["passive"]!["triggers"]![0]!["limit"] = 2);
         Reject("蓄能", (b, _, _) =>
@@ -105,7 +108,7 @@ public static class CardToolsTests
             Skills(b, "TEMPEST")["active"]!["play"]!.AsArray().Insert(0,
                 Skills(b, "SUN")["active"]!["play"]![0]!.DeepClone()));
         Reject("衍生小兵", (b, _, _) => Skills(b, "STAG")["active"]!["play"]![0]!["card"] = "PF1_R01");
-        Reject("10 位英雄", (b, _, d) =>
+        Reject("30 位英雄", (b, _, d) =>
         {
             var cards = b["cards"]!.AsObject();
             cards["EXTRA"] = cards["PF1_HERO_BLUE"]!.DeepClone();
@@ -173,7 +176,7 @@ public static class CardToolsTests
         next["cards"]!.AsObject().Remove("PF1_R01");
         next["enchantments"]!["NEW"] = new JsonObject { ["id"] = "NEW" };
         var diff = CardTools.Diff(bundle, next);
-        Check(diff.Contains("PF1_B10.script.play[0].amount") && diff.Contains("3 → 4")
+        Check(diff.Contains("PF1_B10.script.play[0].amount") && diff.Contains("2 → 4")
             && diff.Contains("- cards.PF1_R01") && diff.Contains("+ enchantments.NEW"), "field-level diff");
     }
 

@@ -152,21 +152,22 @@ internal static class BotTests
         game = Position("B10", "B20", "R11");
         game.Move(63, "fountain");
         game.Move(64, "fountain");
-        game.Move(65, "board", 4);
-        game.Entities[65].SkillCooldown = 1;
-        game.Players[0].Crystals = 2;
+        var archivist = game.Create(0, "PF1_HERO_STAR", "fountain");
+        game.Move(archivist.Id, "board", 4);
+        game.Players[0].Crystals = 4;
         var view = game.View(0);
         var tide = game.Zones["p0:hand"][0];
-        var trial = GameMatch.Trial(view, tide)!;
+        var trial = GameMatch.Trial(view, skill: archivist.Id)!;
         Check(!trial.UnlocksAction(view, 0), "a refill cannot supply a missing color or a silenced target");
         game.Create(0, "PF1_B05", "hand");
         view = game.View(0);
-        trial = GameMatch.Trial(view, tide)!;
+        Check(!GameMatch.Trial(view, tide)!.UnlocksAction(view, 0), "tide hands priority to the opponent");
+        trial = GameMatch.Trial(view, skill: archivist.Id)!;
         Check(trial.UnlocksAction(view, 0) && trial.UnlocksAction(view, 0) && JsonNode.DeepEquals(view, game.View(0)),
             "rechecking affordable actions only reads the known hand");
         var refill = Choose(game);
-        Check((string?)refill["t"] == "play_card" && game.Entities[(int)refill["card"]!].CardId == "PF1_B10" &&
-            game.Submit(0, refill).Ok && game.Players[0].Crystals == 4 && game.Priority == 0 &&
+        Check((string?)refill["t"] == "use_skill" && (int)refill["hero"]! == archivist.Id &&
+            game.Submit(0, refill).Ok && game.Players[0].Crystals == 5 && game.Priority == 0 &&
             (string?)Choose(game)["t"] == "play_card", "refill for a newly affordable removal spell");
 
         game = Position("B15");

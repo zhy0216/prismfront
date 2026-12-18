@@ -174,6 +174,16 @@ export function groupPlay(rule) {
   return !!rule.target && JSON.stringify(rule.play?.[0]?.target) === JSON.stringify(rule.target);
 }
 
+export function changeTriggerMode(rule, mode) {
+  if (mode !== 'limit' && mode !== 'match' && usesSelector(rule, 'num.trigger_count'))
+    return '请先将随触发次数增加的伤害改为固定伤害。';
+  delete rule.limit;
+  delete rule.counter;
+  delete rule.cooldown;
+  if (mode === 'match') rule.counter = 'match';
+  else if (mode === 'limit' || mode === 'cooldown') rule[mode] = 1;
+}
+
 export function usesSelector(value, op, field) {
   if (!value || typeof value !== 'object') return false;
   return value.op === op && (!field || field === value.field) ||

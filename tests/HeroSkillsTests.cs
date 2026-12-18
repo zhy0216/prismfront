@@ -365,7 +365,7 @@ public static partial class EffectsTests
                 GameMatch.Predict(game.View(0), tide.Id) == null, "a refill still needs its upfront cost");
 
             player.Crystals = before;
-            int gained = Math.Min(3, 5 - before + 1);
+            int gained = Math.Min(2, 5 - before + 1);
             var view = game.View(0);
             var preview = GameMatch.Predict(view, tide.Id)!;
             var expected = preview.BeforeCombat.Single(e => (string?)e["name"] == "crystal_gained");
@@ -376,8 +376,8 @@ public static partial class EffectsTests
             var actual = events.Single(e => (string?)e!["name"] == "crystal_gained")!;
             Check(JsonNode.DeepEquals(expected, actual) && (int)actual["source"]! == tide.Id &&
                 (int)actual["player"]! == player.BaseId && player.Crystals == before - 1 + gained &&
-                player.CrystalCap == 5 && game.Players[1].Crystals == 5 && game.Priority == 0,
-                "a quick tide restores only available space on its owner's side");
+                player.CrystalCap == 5 && game.Players[1].Crystals == 5 && game.Priority == 1,
+                "tide restores up to two crystals for its owner and passes priority");
             Check((int)game.View(1)["players"]![0]!["crystals"]! == player.Crystals,
                 "remaining crystals are public");
         }
@@ -448,9 +448,9 @@ public static partial class EffectsTests
         Play(game, "B25");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
         Use(game, 66);
-        Check(game.Entities[66].IsStunned && game.Entities[66].Damage == 5 &&
+        Check(game.Entities[66].IsStunned && game.Entities[66].Damage == 4 &&
             game.Entities[63].PassiveCooldown == 1 && game.Players[0].Crystals == 3,
-            "quick frost pays for itself and sets up four more damage");
+            "quick frost pays for itself and sets up four damage");
         game = SkillField("FROST");
         var frost = game.Entities[63];
         var foe = game.Entities[66];

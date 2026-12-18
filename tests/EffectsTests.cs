@@ -212,7 +212,7 @@ public static partial class EffectsTests
         Check(enemy.Slot == 6 && game.Zones["p0:hand"].Count == hand + 1 && game.Players[0].Crystals == 3,
             "pull spell moves the target, draws and restores a crystal");
         var apprentice = Place(game, "B06", 0, 5);
-        Check(apprentice.Cost == 1 && apprentice.Slot == 0, "warp into first empty slot");
+        Check(apprentice.Cost == 2 && apprentice.Slot == 0, "warp into first empty slot");
     }
 
     private static void AurasAndEnchantmentsAreRecomputed()

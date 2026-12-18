@@ -49,7 +49,8 @@ internal static partial class CardCompiler
             Active: script.TryGetProperty("active", out var skill) ? ReadSkill(skill) : null,
             Triggers: ReadList(inPlay, "triggers", rule =>
                 new Trigger(Text(rule, "on"), ReadFilter(rule), ReadActions(rule, "do"),
-                    OptionalInt(rule, "cooldown") ?? 0, OptionalInt(rule, "limit") ?? 0)),
+                    OptionalInt(rule, "cooldown") ?? 0, OptionalInt(rule, "limit") ?? 0,
+                    OptionalText(rule, "counter") == "match")),
             Auras: ReadList(inPlay, "auras", rule =>
                 new Aura(ReadSelector(rule.GetProperty("affects")), ReadModifier(rule))),
             Intercepts: ReadList(inPlay, "intercepts", ReadInterceptor));

@@ -498,12 +498,17 @@ dd { color: #cbd3dd; margin-top: 4px; }
 .card-guide { display: inline-block; margin-top: 18px; font-size: 15px; color: var(--gold); }
 .card-guide:hover, .card-guide:focus-visible { text-decoration: underline; text-underline-offset: .3em; }
 .roster {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 104px));
-  gap: clamp(8px, 1.3vw, 22px);
+  gap: clamp(8px, .9vw, 16px);
   margin-top: 40px;
 }
-.roster button { font: 700 16px var(--serif); letter-spacing: .04em; color: #bbc4cf; }
+.roster button {
+  flex: 1;
+  min-width: 0;
+  max-width: 104px;
+  font: 700 16px var(--serif);
+  letter-spacing: .04em;
+  color: #bbc4cf;
+}
 .roster span {
   display: block;
   margin: 0 auto 14px;
@@ -618,7 +623,16 @@ dialog a { text-decoration: underline; }
   .intro p { margin-block: 20px 32px; }
 }
 @media (max-width: 1150px) {
-  .roster { grid-template-columns: repeat(5, minmax(0, 108px)); gap: 22px; }
+  .roster {
+    --columns: 5;
+    --gap: min(22px, 2.5vw);
+    flex-wrap: wrap;
+    gap: 22px var(--gap);
+    max-width: calc((108px + var(--gap)) * var(--columns) - var(--gap));
+    margin-inline: auto;
+  }
+  .roster:has(> :nth-child(11)) { --columns: 6; }
+  .roster button { flex: 0 0 calc((100% + var(--gap)) / var(--columns) - var(--gap)); max-width: none; }
   :root { --edge: 4vw; }
   nav { gap: 30px; }
   .tools { gap: 15px; }
@@ -752,7 +766,8 @@ dialog a { text-decoration: underline; }
   dt { font-size: 16px; margin-top: 11px; }
   dt small { font-size: 12px; margin-left: 12px; }
   dd { font-size: 14px; }
-  .roster { gap: 18px 1vw; align-items: start; margin-top: 26px; }
+  .roster { --gap: 1vw; row-gap: 18px; align-items: start; margin-top: 26px; }
+  .roster:has(> :nth-child(11)) { --columns: 4; }
   .roster span { width: min(12.5vw, 60px); margin-bottom: 10px; }
   .roster button { font-size: clamp(10px, 3vw, 14px); letter-spacing: 0; }
   #faq { background-position: 78% center; isolation: isolate; }
@@ -775,7 +790,7 @@ dialog a { text-decoration: underline; }
   .actions { gap: 18px; }
   .start { width: 150px; font-size: 16px; height: 48px; }
   .watch { font-size: 13px; }
-  .roster { column-gap: 0; }
+  .roster { --gap: 0px; }
 }
 @media (max-height: 660px) and (orientation: portrait),
        (min-height: 550px) and (max-height: 660px) and (max-width: 740px) {

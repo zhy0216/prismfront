@@ -208,7 +208,7 @@ public static partial class RulesTests
         Open("bastion", 5, "R53", "G53");
         Open("thunder", 5, "G61", "G63", "B57");
         Open("dawn", 14, "R67", "R69", "R64");
-        var trio = Open("shadowfire", 212, "B25", "R25", "R69", "R70");
+        var trio = Open("shadowfire", 212, "B25", "R25", "R69", "R08");
         Check(trio.Zones["p0:fountain"].Select(id => trio.Entities[id].CardId)
             .SequenceEqual(["PF1_HERO_FROST", "PF1_HERO_SUN", "PF1_HERO_LIONESS"]),
             "shadowfire opens with the spell pair and brings the assassin on round two");
@@ -218,7 +218,7 @@ public static partial class RulesTests
         int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
         Apply(game, 0, Play(Held("B25")));
         Apply(game, 0, Respond(66));
-        Check(game.Priority == 0 && game.Entities[66].IsStunned && game.Entities[66].Damage == 2 &&
+        Check(game.Priority == 0 && game.Entities[66].IsStunned && game.Entities[66].Damage == 1 &&
             game.Entities[63].PassiveUses == 1 && game.Players[0].Crystals == 5, "quick frost refunds and ignites once");
         Apply(game, 0, Play(Held("R25")));
         Apply(game, 0, Respond(66));
@@ -261,9 +261,9 @@ public static partial class RulesTests
         Check(game.Players[0].Crystals == 5, "first spell already unlocks the sweep");
         int reserve = Held("B10");
         Apply(game, 0, Play(Held("B09")));
-        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && game.Entities[66].Damage == 4 &&
-            game.Entities[66].Slot == null && game.Entities[67].Damage == 3 && game.Entities[63].Damage == 0 &&
-            game.Entities[reserve].Zone == "p0:hand", "the refund saves the next refill while securing lethal on frost");
+        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && game.Entities[66].Damage == 3 &&
+            game.Entities[66].IsStunned && game.Entities[67].Damage == 3 && game.Entities[63].Damage == 0 &&
+            game.Entities[reserve].Zone == "p0:hand", "the storm hits both enemies equally and leaves the refill in hand");
     }
 
     private static void EightCrystalCards()
@@ -353,10 +353,14 @@ public static partial class RulesTests
         Reject(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2), "color_locked");
         Apply(game, 1, Play(game.Create(1, "PF1_G02", "hand").Id, 2));
 
-        game = StunKhan("SUN");
+        game = StunKhan("FALCON");
         game.Entities[67].BaseFlags.Add(UnitFlag.Silenced);
         game.Effects.RefreshStats();
         Apply(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2));
+
+        game = StunKhan("SUN");
+        Reject(game, 1, Play(game.Create(1, "PF1_R01", "hand").Id, 2), "color_locked");
+        Apply(game, 1, Play(game.Create(1, "PF1_R23", "hand").Id, 2));
     }
 
     private static void HiddenInformation()
@@ -591,7 +595,8 @@ public static partial class RulesTests
 
     private static void SpellsAndFullRows()
     {
-        var game = new GameMatch();
+        var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_SUN");
+        var game = new GameMatch(deck: deck);
         Start(game);
         for (int i = 2; i < 9; i++)
             game.Move(game.Create(0, "PF1_G01", "hand").Id, "board", i);
@@ -613,7 +618,7 @@ public static partial class RulesTests
             game.Players[0].Crystals == 5 - spell.Cost && game.Priority == 1,
             "two network targets, hero strike without a return hit and single cost payment");
 
-        game = new GameMatch();
+        game = new GameMatch(deck: deck);
         Start(game);
         game.Move(66, "graveyard");
         game.Move(67, "graveyard");

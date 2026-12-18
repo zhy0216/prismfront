@@ -51,7 +51,7 @@ public sealed partial class EffectExecutor
         int start = game.EventLog.Count;
         var trigger = reaction.Trigger;
         if (trigger.Cooldown > 0) source.PassiveCooldown = trigger.Cooldown;
-        if (trigger.Limit > 0) source.PassiveUses++;
+        if (trigger.Limit > 0 || trigger.CountForMatch) source.PassiveUses++;
         Run(reaction.Context, trigger.Actions);
         // Do not announce a passive when there was nothing to heal, buff or draw.
         if (source.IsHero && game.EventLog.Count > start)

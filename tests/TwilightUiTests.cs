@@ -124,7 +124,8 @@ public partial class Front
             game.Effects.Play(unit.Id);
             return unit;
         }
-        int target = AtSlot(1, 2), shield = AtSlot(1, 7), frost = AtSlot(0, 4);
+        int target = AtSlot(1, 2), shield = AtSlot(1, 7), frost = AtSlot(0, 4), sun = AtSlot(0, 8);
+        game.Entities[sun].PassiveUses = 9;
         Place(1, "HERO_TEMPEST", 4).Charges = 2;
         var hunter = Place(0, "HERO_LIONESS", 3);
         Place(0, "B19", 6);
@@ -170,10 +171,13 @@ public partial class Front
         while (Age < (fullSpeed ? 2.8f : .2f)) yield return 0;
         Capture("statuses");
         NextStep();
-        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null, "status and refund wait for spell contact");
+        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null && (int)DisplayUnit(sun)!["passiveUses"]! == 9,
+            "status, refund and flame count wait for spell contact");
         if (!fullSpeed) Advance(3);
         while (Busy) yield return 0;
-        Check(Has(target, Glyph.Stun) && PassiveMark(Entity(frost))?.Symbol == Glyph.Wellspring, "stun and refund are visible");
+        Check(Has(target, Glyph.Stun) && PassiveMark(Entity(frost))?.Symbol == Glyph.Wellspring &&
+            PassiveMark(DisplayUnit(sun))?.Symbol == Glyph.Flame && (int)DisplayUnit(sun)!["passiveUses"]! == 10,
+            "stun, refund and two-digit flame counter are visible");
         if (fullSpeed) while (_elapsed < 2.6f) yield return 0;
         yield return 0;
         Capture("statuses-stun");
@@ -203,7 +207,8 @@ public partial class Front
         if (!fullSpeed) Advance(5);
         while (Busy || fullSpeed && _elapsed < _duration + 1.5f) yield return 0;
         Check(!Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt) && PassiveMark(Entity(frost)) == null &&
-            JsonNode.DeepEquals(View, game.View(seat)), "new round drops temporary effects without changing the snapshot");
+            (int)DisplayUnit(sun)!["passiveUses"]! == 10 && JsonNode.DeepEquals(View, game.View(seat)),
+            "new round drops temporary effects but retains the flame count");
         Go(Page.Home);
     }
 
@@ -473,6 +478,8 @@ public partial class Front
         _session.ArrangeUiTest(game =>
         {
             TwilightPosition(game);
+            game.Move(game.Slots[0][4]!.Value, "graveyard");
+            game.Move(game.Create(0, "PF1_HERO_RED", "hand").Id, "board", 4);
             foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "deck");
             foreach (string key in new[] { "R17", "B25", "B13", "B49", "R40", "G18", "B54", "B20" })
                 game.Create(0, "PF1_" + key, "hand");

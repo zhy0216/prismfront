@@ -50,12 +50,15 @@ async function testSite(browser) {
   const ids = new Set();
   for (const button of await find('.factions button').all()) {
     await button.click();
-    await expect(find('.roster button')).toHaveCount(10);
+    const color = await button.getAttribute('data-faction');
+    const faction = Object.values(cards).filter(({ data }) => data.kind === 'hero' && data.colors[0] === color);
+    await expect(find('.roster button')).toHaveCount(faction.length);
     for (const hero of await find('.roster button').all()) {
       await hero.click();
       const id = 'PF1_HERO_' + await hero.getAttribute('data-id');
       ids.add(id);
       const { data, script, set } = cards[id];
+      assert.equal(data.colors[0], color);
       await expect(find('.identity h3')).toHaveText(data.name.zh);
       await expect(find('.painting')).toHaveAttribute('src', 'images/' + id + '.webp');
       await find('.painting').evaluate(image => image.decode());
@@ -68,6 +71,9 @@ async function testSite(browser) {
     }
   }
   assert.deepEqual(ids, new Set(Object.keys(cards).filter(id => cards[id].data.kind === 'hero')));
+  await find('.factions [data-faction="blue"]').click();
+  await find('.roster [data-id="SUN"]').click();
+  await expect(find('.identity h3')).toHaveText('赤焰舞者');
   const pdf = await page.request.get(new URL('hero-cards.pdf', root).href);
   assert.equal((await pdf.body()).subarray(0, 5).toString(), '%PDF-');
 
@@ -90,13 +96,14 @@ async function testSite(browser) {
   await find('#faq summary').last().click();
   await expect(find('#faq details p').last()).toBeVisible();
   await find('footer a').click();
-  for (const [width, height] of [[320, 480], [390, 844], [768, 1024], [740, 550], [844, 390], [1280, 720]]) {
+  for (const [width, height] of [[320, 480], [390, 844], [621, 844], [768, 1024], [740, 550], [844, 390], [1280, 720]]) {
     await page.setViewportSize({ width, height });
     assert.ok(await page.evaluate(() => {
       const intro = document.querySelector('.intro').getBoundingClientRect();
       const picker = document.querySelector('.featured').getBoundingClientRect();
       const portraits = [...document.querySelectorAll('.roster button')].map(b => b.getBoundingClientRect());
       if (!portraits.every(p => p.width > 0 && p.left >= 0 && p.right <= innerWidth)) return false;
+      if (!portraits.every(p => p.height === portraits[0].height) || portraits.at(-1).top !== portraits.at(-2).top) return false;
       return document.documentElement.scrollWidth <= innerWidth && picker.bottom <= innerHeight &&
         (intro.bottom <= picker.top || intro.right <= picker.left);
     }), '首页布局溢出或遮挡 ' + width + '×' + height);

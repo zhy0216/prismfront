@@ -324,10 +324,18 @@ public partial class Front
         Click(sun.X, sun.Y);
         yield return 0;
         Check(!MyPrompt && (int)View["seq"]! == before + 1 && _notice.Contains("晕眩"), "stunned skill disabled");
-        var red = _hits.First(h => h.Hand && h.Card?.Faction == "red");
-        Check(red.ColorLocked && red.Source == 0 && _hits.Any(h => h.Hand && h.Card?.Faction == "blue" && h.Source > 0),
-            "stunning the only red hero locks red cards and leaves blue cards playable");
-        ClickBox(red.Box);
+        Check(_hits.Any(h => h.Hand && h.Card?.Id == "PF1_R25" && h.Source > 0),
+            "the wellspring still unlocks the stunned dancer's spell");
+        _session.ArrangeUiTest(game =>
+        {
+            game.DeployHero(game.Entities[68], 8);
+            game.Create(1, "PF1_G23", "hand");
+        });
+        yield return 0;
+        var blue = _hits.First(h => h.Hand && h.Card?.Id == "PF1_R25");
+        Check(blue.ColorLocked && blue.Source == 0 && _hits.Any(h => h.Hand && h.Card?.Id == "PF1_G23" && h.Source > 0),
+            "replacing the other blue hero leaves only the stunned dancer and locks blue cards");
+        ClickBox(blue.Box);
         for (int i = 0; i < 9; i++) yield return 0;
         Check(!Choosing && (int)View["seq"]! == before + 1 && _notice.Contains("同色英雄已晕眩"),
             "clicking a locked card explains the stun without spending an action");

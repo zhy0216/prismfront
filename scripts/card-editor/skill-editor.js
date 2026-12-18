@@ -1,5 +1,5 @@
 import {
-  actions, addSkill, allowedActions, availableSkills, buffOnly, changeTargetMode, flags, groupPlay,
+  actions, addSkill, allowedActions, availableSkills, buffOnly, changeTargetMode, changeTriggerMode, flags, groupPlay,
   newAction, removeSkill, selectorChoices, selectorName, sides, skillList, stats, timing, usesSelector, zone,
 } from './skills.mjs';
 
@@ -163,8 +163,8 @@ export function renderSkills(panel, card, bundle, ui) {
       }
       case 'act.hit': {
         const counted = action.amount?.op === 'num.trigger_count';
-        if (context.counted) box.append(dropdown('伤害方式', counted ? 'count' : 'fixed',
-          { fixed: '固定伤害', count: '本轮第几次触发就造成几点伤害' }, key => {
+        if (context.counter) box.append(dropdown('伤害方式', counted ? 'count' : 'fixed',
+          { fixed: '固定伤害', count: context.counter === 'match' ? '等于整场触发次数' : '等于本轮触发次数' }, key => {
             action.amount = key === 'count' ? { op: 'num.trigger_count' } : 1;
           }));
         box.append(counted ? target() : row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
@@ -319,7 +319,7 @@ export function renderSkills(panel, card, bundle, ui) {
 
   function triggers(box, rule, intercept) {
     const on = intercept ? 'struck' : rule.on;
-    const context = { ...scope, on, intercept, counted: !!rule.limit };
+    const context = { ...scope, on, intercept, counter: rule.limit ? 'round' : rule.counter };
     const times = { ...timing };
     if (!scope.hero) delete times.self_died;
     const vacated = rule.do?.[0]?.placement === 'vacated';
@@ -327,7 +327,7 @@ export function renderSkills(panel, card, bundle, ui) {
     else box.append(dropdown('触发时机', on, times, value => {
       if (on === 'self_died' || value === 'self_died') {
         confirmRemove('原有效果', '切换阵亡触发会替换原先的效果和条件。', () => {
-          for (const key of ['filter', 'cond', 'limit', 'cooldown']) delete rule[key];
+          for (const key of ['filter', 'cond', 'limit', 'counter', 'cooldown']) delete rule[key];
           rule.on = value;
           if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
           const op = value === 'self_died' ? 'act.rapid_deploy' : buffOnly(value) ? 'act.buff' : 'act.hit';
@@ -338,8 +338,8 @@ export function renderSkills(panel, card, bundle, ui) {
       }
       if (vacated) return '请先将原位召唤改为附魔。';
       if (usesSelector(rule.do, 'act.charge')) return '请先移除积蓄雷能。';
-      if (rule.limit || rule.cooldown && !['spell_resolved', 'unit_moved'].includes(value))
-        return '请先取消触发次数或冷却限制。';
+      if (context.counter || rule.cooldown && !['spell_resolved', 'unit_moved'].includes(value))
+        return '请先取消计数或冷却限制。';
       if (buffOnly(value) && rule.do.some(a => a.op !== 'act.buff')) {
         return '移动和晕眩时只能附魔。请先把效果改为「附魔」。';
       }
@@ -354,15 +354,14 @@ export function renderSkills(panel, card, bundle, ui) {
     }));
     if (scope.hero && ['spell_resolved', 'unit_moved', 'self_died'].includes(on)) {
       const limits = { '': '每次触发', cooldown: '触发后冷却' };
-      if (on === 'spell_resolved') limits.limit = '每轮限制次数';
-      const key = rule.limit ? 'limit' : rule.cooldown ? 'cooldown' : '';
-      const select = dropdown('触发限制', key, limits, value => {
-        if (usesSelector(rule, 'num.trigger_count')) return '请先将随触发次数增加的伤害改为固定伤害。';
-        delete rule.limit;
-        delete rule.cooldown;
-        if (value) rule[value] = 1;
-      });
-      box.append(key ? row(select, number(key === 'limit' ? '每轮上限' : '冷却轮数', rule, key, 1)) : select);
+      if (on === 'spell_resolved') {
+        limits.limit = '每轮限制次数';
+        limits.match = '整场累计，不限次数';
+      }
+      const key = rule.limit ? 'limit' : rule.cooldown ? 'cooldown' : rule.counter ?? '';
+      const select = dropdown('触发方式', key, limits, value => changeTriggerMode(rule, value));
+      box.append(key === 'limit' || key === 'cooldown'
+        ? row(select, number(key === 'limit' ? '每轮上限' : '冷却轮数', rule, key, 1)) : select);
     }
     if (vacated) box.append(el('p', 'hint', '只在自身移至空格时触发，换位不消耗次数。'));
     else if (on === 'struck' || buffOnly(on) || on === 'spell_resolved') {

@@ -11,19 +11,21 @@ public static partial class EffectsTests
             var lesson = Recording.Shadowfire(seat);
             var frames = lesson.Frames;
             JsonNode Unit(int step, int id) => frames[step - 1].View["entities"]![id.ToString()]!;
-            Check(lesson.Opening == ("shadowfire", 212) && frames.Count == 19 &&
+            Check(lesson.Opening == ("shadowfire", 212) && frames.Count == 20 &&
                 frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "both seats can replay the entire ice, flame and quickstrike lesson");
-            Check((int)Unit(4, 67)["damage"]! == 2 && (int)frames[3].View["players"]![0]!["crystals"]! == 5 &&
-                (int)Unit(8, 64)["passiveUses"]! == 3 && (int)Unit(10, 2)["damage"]! == 14,
+            Check((int)Unit(4, 67)["damage"]! == 1 && (int)frames[3].View["players"]![0]!["crystals"]! == 5 &&
+                (int)Unit(9, 64)["passiveUses"]! == 3 && (int)Unit(9, 64)["tags"]!["atk"]! == 6 &&
+                (int)Unit(11, 2)["damage"]! == 14,
                 "the three flames and the round-one refund match the captions");
-            Check((int)Unit(14, 65)["slot"]! == 6 && (bool)Unit(14, 65)["flags"]!["quickstrike"]! &&
-                (int)Unit(17, 65)["damage"]! == 0 && Unit(17, 68)["slot"] == null &&
-                frames[16].Events.Single(e => (string?)e!["name"] == "struck") is { } strike &&
+            Check((int)Unit(15, 65)["slot"]! == 6 && (bool)Unit(15, 65)["flags"]!["quickstrike"]! &&
+                (int)Unit(18, 65)["damage"]! == 0 && Unit(18, 68)["slot"] == null &&
+                frames[17].Events.Single(e => (string?)e!["name"] == "struck") is { } strike &&
                 (int)strike["amount"]! == 8 && (bool)strike["quickstrike"]! &&
-                (int)frames[16].View["players"]![0]!["crystals"]! == 5 && (int)Unit(17, 2)["damage"]! == 15,
-                "one-sided lethal duel triggers both allies exactly once");
-            Check((int)Unit(19, 2)["damage"]! == 24 && Unit(19, 65)["flags"]!["quickstrike"] == null,
+                (int)frames[17].View["players"]![0]!["crystals"]! == 5 &&
+                (int)Unit(17, 64)["passiveUses"]! == 3 && (int)Unit(18, 64)["passiveUses"]! == 4 &&
+                (int)Unit(18, 2)["damage"]! == 18, "the first spell in round two triggers the fourth flame");
+            Check((int)Unit(20, 2)["damage"]! == 29 && Unit(20, 65)["flags"]!["quickstrike"] == null,
                 "normal attack against a base and end-of-round expiry");
         }
     }
@@ -91,18 +93,49 @@ public static partial class EffectsTests
         Check(sun.PassiveUses == 1 && frost.PassiveCooldown == 1 && game.Entities[66].Damage == 1 &&
             prediction.Resources[0].Restored == Math.Min(spell.Cost, 2) && prediction.Resources[0].Crystals == game.Players[0].Crystals,
             "refund capped at available room, flame uses post-swap aim");
-        game.Players[0].Crystals = 0;
         var guard = Place(game, "G51", 1, 5);
-        Cast(game, "B02");
-        Cast(game, "B02");
-        Cast(game, "B02");
+        Play(game, "B02");
+        Pass(game);
+        Play(game, "B02");
+        Pass(game);
+        var fourth = game.Create(0, "PF1_B02", "hand");
+        var preview = GameMatch.Predict(game.View(0), fourth.Id)!;
+        Check(preview.BeforeCombat.Any(e => (string?)e["name"] == "damaged" &&
+            (int?)e["source"] == sun.Id && (int?)e["target"] == guard.Id && (int?)e["amount"] == 4) &&
+            sun.PassiveUses == 3 && guard.Damage == 4, "fourth flame preview uses the count without advancing it");
+        Step(game, 0, new() { ["t"] = "play_card", ["card"] = fourth.Id });
         var copy = new GameMatch(game.View(1));
-        Check(guard.ArmorLeft == 0 && guard.Damage == 4 && sun.PassiveUses == 3 && game.Players[0].Crystals == 3 &&
-            copy.Entities[63].PassiveCooldown == 1 && copy.Entities[64].PassiveUses == 3,
-            "taunt redirects the second and third flames, the fourth spell gives no bonus");
+        Check(guard.ArmorLeft == 0 && guard.Damage == 8 && sun.PassiveUses == 4 && game.Players[0].Crystals == 2 &&
+            copy.Entities[63].PassiveCooldown == 1 && copy.Entities[64].PassiveUses == 4,
+            "taunt redirects all three follow-up flames, including the fourth in one round");
+
+        void NextRound()
+        {
+            Pass(game);
+            Pass(game);
+            for (int seat = 0; seat < 2; seat++)
+                if (!game.Deployed[seat]) Step(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
+            if (game.Priority == 1) Pass(game);
+        }
+        NextRound();
+        Check(frost.PassiveCooldown == 0 && sun.PassiveUses == 4 && sun.Slot == null,
+            "the refund resets but the fallen dancer keeps her flames in the fountain");
+        Play(game, "B02");
+        Check(sun.PassiveUses == 4, "off-board casts do not add flames");
+        NextRound();
+        int before = game.Entities[2].Damage;
+        Play(game, "B10");
+        Check(sun.PassiveUses == 5 && game.Entities[2].Damage == before + 5,
+            "the first spell on return hits the new combat target for five");
         Pass(game);
-        Pass(game);
-        Check(frost.PassiveCooldown == 0 && sun.PassiveUses == 0, "spell counters reset at the start of each round");
+        Play(game, "B16");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = sun.Id });
+        Check(sun.Slot == null && sun.PassiveUses == 5, "return current removes the dancer before its spell trigger");
+        NextRound();
+        before = game.Entities[2].Damage;
+        Play(game, "B02");
+        Check(sun.PassiveUses == 6 && game.Entities[2].Damage == before + 6,
+            "bouncing a hero also preserves the match counter");
     }
 
     private static void MirrorAndRecruitment()

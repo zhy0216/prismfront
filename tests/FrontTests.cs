@@ -60,6 +60,11 @@ public partial class Front
         Check(cards.Heroes.Count == 30 && cards.Heroes.Values.All(h =>
             h.Cards.All(c => c.HeroId == h.Hero.Id) && (h.Active == null || h.Active.Cooldown >= 1)),
             "gallery groups cards by owner and shows a cooldown per active skill");
+        var dancer = cards.Heroes["PF1_HERO_SUN"];
+        Check(dancer.Hero.Faction == "blue" && dancer.Cards.All(c => c.Faction == "blue") &&
+            cards.Get("PF1_R35").Support?.Faction == "red", "the dancer's entire pool is blue, regardless of legacy IDs");
+        Check(ThemeOf(dancer.Hero) == Motif.Flame && dancer.Cards.All(c => ThemeOf(c) == Motif.Flame),
+            "the dancer and her blue spells share the flame effect");
         foreach (var card in cards.All.Values)
         {
             var (atlas, crop) = card.Thumbnail;
@@ -1006,10 +1011,18 @@ public partial class Front
             (int)View["players"]![Seat]!["crystals"]! == 5 && _history[^1].Title.Contains("冰泉"), "preview the capped refill and resulting balance");
         Capture("crystal-preview");
         Click(tide.X, tide.Y);
+        yield return 0;
+        Check(_handover && Seat == 1 && (int)View["players"]![0]!["crystals"]! == 5 &&
+            _history[^1].Title.Contains("回1魔力"), "tide restores mana, records the refund and passes priority");
+        Click(800, 575);
         while (Busy) yield return 0;
         yield return 0;
-        Check(Seat == 0 && CanPass && (int)View["players"]![0]!["crystals"]! == 5 &&
-            _history[^1].Title.Contains("回1魔力"), "quick refill restores mana and appears in public history");
+        PrimaryAction();
+        yield return 0;
+        Click(800, 575);
+        while (Busy) yield return 0;
+        yield return 0;
+        Check(Seat == 0 && CanPass, "the opponent passes back to the blue player");
         var starlight = _hits.Single(hit => hit.Skill && hit.Card?.Id == "PF1_HERO_STAR").Box.GetCenter();
         _GuiInput(new InputEventMouseMotion { Position = starlight });
         yield return 0;
@@ -1232,7 +1245,7 @@ public partial class Front
         {
             Click(220 + color * 344, 160);
             yield return 0;
-            for (int i = 0; i < GameMatch.HeroesPerColor; i++)
+            for (int i = 0; i < _factionHeroes.Length; i++)
             {
                 if (i >= VisibleHeroes)
                 {
@@ -1446,12 +1459,22 @@ public partial class Front
                         "the hero lesson shows the castellan's skill in read-only mode");
                     Capture($"signature-{_index}");
                 }
-                if (replay.Name == "shadowfire" && _index is 3 or 7 or 13 or 16)
+                if (replay.Name == "shadowfire" && _index is 3 or 8 or 14 or 17)
                 {
                     yield return 0;
-                    Check(Hint() == LessonCaption && (_index != 13 || (bool)Entity(65)["flags"]!["quickstrike"]!),
+                    Check(Hint() == LessonCaption && (_index != 14 || (bool)Entity(65)["flags"]!["quickstrike"]!),
                         "shadowfire shows the spell sequence and the assassin's quickstrike");
                     Capture($"shadowfire-{_index + 1}");
+                    if (_index == 17)
+                    {
+                        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 4).Position + new Vector2(67, 98) });
+                        for (int i = 0; i < 10; i++) yield return 0;
+                        Check(_hoveredStatus == Glyph.Flame && _popover != null &&
+                            PassiveStatus("连焰", Entity(64)).Contains("已触发 4 次    下次 5 伤"),
+                            "flame counter explains the next hit after crossing a round boundary");
+                        Capture("shadowfire-counter");
+                        _GuiInput(new InputEventMouseMotion { Position = Vector2.Zero });
+                    }
                 }
                 if (replay.Name == "breakthrough" && (_index == 6 || _index == 12 || _index == replay.Frames.Count - 2))
                 {
@@ -1489,7 +1512,7 @@ public partial class Front
                 Click(play.X, play.Y);
                 yield return 0;
                 string[] hand = replay.Name == "shadowfire"
-                    ? ["PF1_R34", "PF1_R69", "PF1_R25", "PF1_B25", "PF1_R70"]
+                    ? ["PF1_R34", "PF1_R69", "PF1_R25", "PF1_B25", "PF1_R08"]
                     : ["PF1_G29", "PF1_B28", "PF1_G11", "PF1_G28", "PF1_G11"];
                 Check(_mode == "pve" && !Watching && Deploying && _practice == replay.Opening &&
                     Zone(Seat, "hand").Select(id => Face(id).Id).SequenceEqual(hand),

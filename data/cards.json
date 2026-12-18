@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@eeaaa8cb6294d1ef",
+  "bundleId": "pf1@472df01127006494",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -2076,7 +2076,7 @@
         "kind": "spell",
         "cost": 2,
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "rare",
         "art": "pf1/r08-worldfire",
@@ -2125,7 +2125,7 @@
         "kind": "spell",
         "cost": 3,
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "common",
         "art": "pf1/r09-fireball",
@@ -2764,7 +2764,7 @@
         },
         "kind": "hero",
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "legendary",
         "art": "pf1/hero-sun-ember-dancer",
@@ -2778,7 +2778,7 @@
       "script": {
         "passive": {
           "name": "连焰",
-          "text": "每轮前三次施法后，依次对自身战斗目标造成1、2、3伤。",
+          "text": "己方施法后，连焰+1，对战斗目标造成等量伤害。整场累计。",
           "triggers": [
             {
               "on": "spell_resolved",
@@ -2788,7 +2788,7 @@
                   "op": "sel.controller"
                 }
               },
-              "limit": 3,
+              "counter": "match",
               "do": [
                 {
                   "op": "act.hit",
@@ -3777,7 +3777,7 @@
         "kind": "minion",
         "cost": 3,
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "common",
         "art": "pf1/r23-cinder-raven",
@@ -3821,7 +3821,7 @@
         "kind": "minion",
         "cost": 6,
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "rare",
         "art": "pf1/r24-sun-keeper",
@@ -3866,7 +3866,7 @@
         "kind": "spell",
         "cost": 3,
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "rare",
         "art": "pf1/r25-solar-brand",
@@ -5285,7 +5285,7 @@
         "kind": "minion",
         "cost": 4,
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "common",
         "art": "pf1/r34-sunfire-fox",
@@ -5345,12 +5345,12 @@
           "en": "Shatter the Sun"
         },
         "text": {
-          "zh": "敌军受3伤。蓝援先沉默目标。"
+          "zh": "敌军受3伤。红援先沉默目标。"
         },
         "kind": "spell",
         "cost": 3,
         "colors": [
-          "red"
+          "blue"
         ],
         "rarity": "common",
         "art": "pf1/r35-shatter-the-sun",
@@ -5366,7 +5366,7 @@
         "play": [
           {
             "op": "act.support",
-            "color": "blue",
+            "color": "red",
             "do": [
               {
                 "op": "act.silence",
