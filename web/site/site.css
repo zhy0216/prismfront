@@ -690,7 +690,8 @@ dialog a { text-decoration: underline; }
 
 @media (max-aspect-ratio: 11/10), (max-width: 740px) and (min-height: 550px) {
   .hero { --art-height: max(calc(100svh - var(--bar)), 600px); }
-  .scene { height: 66%; --pan: 75%; }
+  /* Keep the prism and the frost elf's ear in the same portrait crop. */
+  .scene { height: min(66%, 94vw); --pan: 98%; }
   .scene::after {
     background: linear-gradient(0deg, #060e19 0%, #060e19cc 12%, transparent 44%),
       linear-gradient(90deg, #060e194d, transparent 45%);

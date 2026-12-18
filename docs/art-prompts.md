@@ -600,7 +600,7 @@ Correct the blue merman's outstretched blue hand as he reaches forward toward th
 
 ## 九位英雄换将
 
-当前版本见[小尺寸重绘](#小尺寸重绘)。初版卡面和场景使用内置 imagegen 生成。每组按左上、右上、左下、右下排列。头像参考提交 `b60a34c` 中的 `assets/cards/khanate.png`，再以新头像图集为参考生成同组的场景。以下为各组初版的完整提示词。
+后续版本见[小尺寸重绘](#小尺寸重绘)和[霜泉灵女的霜精灵造型](#霜泉灵女的霜精灵造型)。初版卡面和场景使用内置 imagegen 生成。每组按左上、右上、左下、右下排列。头像参考提交 `b60a34c` 中的 `assets/cards/khanate.png`，再以新头像图集为参考生成同组的场景。以下为各组初版的完整提示词。
 
 - 头像在 [游戏图集](../assets/cards) 中保留原卡所在的格子，原图集中的其他格子保持不变。新衍生小兵在 [echoes.png](../assets/cards/echoes.png) 中从左到右为残影、树卫。绯契使用 [pact.png](../assets/cards/pact.png) 第四行第三格。
 - 九幅[英雄场景](../assets/heroes)按卡牌 ID 保存为 WebP，每边内缩 4 像素取景。衍生小兵和法术只使用头像图集中的画面。
@@ -773,7 +773,7 @@ Do not change the lower two paintings. No added detail. No noise, scattered spec
 
 ### 英雄场景
 
-参考图依次为 `41f1042` 中的赤焰舞者原画和[霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp)。当时的场景用于英雄大卡、详情和官网。
+参考图依次为赤焰舞者原画和当时的霜泉灵女场景，均可在提交 `a33a9b6` 的 `assets/heroes` 中找到。当时的场景用于英雄大卡、详情和官网。
 
 ```text
 Use case: identity-preserve. Single square full-bleed hero illustration for Prismfront, our original fantasy card game. Repaint image 1, Ember Dancer, as the blue faction's fire sorceress in a new action scene. Image 2 only for the game’s classical oil brushwork and cool blues, do not borrow her features. Keep the very same adult woman from image 1, with deep warm brown skin, short black curls, joyful confident expression, fan-shaped gold earrings, gold cuffs and a sweeping asymmetric crest of golden phoenix feathers. Now in windblown rich lapis blue silk with a high gold collar and an indigo sash. Make her magical and unmistakable.
@@ -815,4 +815,37 @@ UPPER LEFT — Solar Coronation. A quiet, luminous side view. The blue-robed Emb
 UPPER RIGHT — Solar Assault. Rushing towards the RIGHT through a blue storm, the blue-clad Ember Dancer in profile, gold feathers streaming behind, sweeps an arm forward. Her long twisting bright flame courses along a charging allied knight’s raised sword as he lunges diagonally out of the foreground. Emphasize motion and the sword's bright diagonal. Strong blue shadows.
 LOWER LEFT — Solar Brand. Intense close-quarters duel. The fierce Ember Dancer in blue at the LEFT slams her glowing open palm against the chest of an opposing black iron knight on the RIGHT, leaving one searing red-orange solar mark on the dark breastplate. He reels back from the impact. Clear silhouettes and dramatic ember light on their two faces against a dark sapphire background.
 LOWER RIGHT — Shatter the Sun. Wide mystical view from BEHIND the Ember Dancer. Her swept golden feather crest and billowing blue sash unmistakable in the lower middle. She raises both arms in a dancer's gesture to break a huge eclipsed black sun into a FEW monumental angular pieces along blazing golden cracks, in a deep blue sky above two distant spires. Bold black disk, bright corona, sublime scale.
+```
+
+## 霜泉灵女的霜精灵造型
+
+[英雄场景](../assets/heroes/PF1_HERO_FROST.webp)和[头像图集](../assets/cards/academy.png)右下角都用铜红短发、长尖耳、淡紫肤色和眼下的一笔冰蓝来辨认她。场景里的泉水在掌边化成一条冰鱼，头像则转向玩家，露出双眼。沿用 `PF1_HERO_FROST` 和原技能。另见[官网横幅](官网美术.md#霜精灵横幅)。
+
+### 冰泉与游鱼
+
+用内置 imagegen 重绘。两张参考图依次是提交 `64231a8` 的霜泉灵女和星图馆长场景。初稿还用作头像和官网横幅的人物参考。
+
+```text
+Use case: stylized-concept. Recast the hero of image 1 for our own game Prismfront. Use its deep blue colors, magical spring and traditional painterly realism. Image 2 with the astronomer is the exact reference for oil brushwork, chiaroscuro and intimate framing. Replace the queen entirely with an unmistakably nonhuman winter elf. ONE full bleed SQUARE painting, no text.
+
+A striking adult female frost elf, the spirit who calls life back into the frozen spring. Her exposed, dramatically elongated and sharply pointed elven ear sweeps diagonally up toward the RIGHT, pale luminous lilac against midnight blue. A single plain thin gold hoop at its base. Pearlescent pale lavender skin with violet shadow, high angular cheekbones, keen luminous glacial turquoise irises, long sweeping dark eyebrows. A single pale turquoise tapering stroke painted vertically below her near eye. A striking silhouette of SHORT, tousled, swept-back burnished copper-red hair, lifted in windswept russet locks above her forehead, short at the nape, nothing covering her ear. No headgear. Deep ultramarine mantle with broad sculptural folds, slim antique gold edging. She dips her chin and leans forward, a knowing, almost playful half-smile, turned three-quarters toward the left. The gaze is alive with magic.
+
+The elf is guiding ONE marvelous translucent ice-blue fish made entirely of luminous spring water. It leaps UP from the pool, curving towards her face. Its flowing tail is one elegant continuous ribbon of pale blue water rising out of dark concentric ripples. Clearly readable graceful fish profile and sweeping fins, simplified like blown glass, silvery light from within. She holds one graceful lavender hand palm up just beneath it, as if buoying it upward. Natural hand anatomy, five fingers. Beautifully lit face high in the center-right, face large in frame, fish to her left at cheek level. Close waist-up full-bleed composition, a clear visual dialogue between her eyes and the little spirit. Dark glacial cavern in broad blue shadow with one shaft of pearl daylight. Intense reflected blue light plays on her cheekbones, ear and fingertips, a note of warm light on the copper. Rich cobalt and deep indigo dominate.
+
+Old master fantasy oil on linen. Strong raking light, sculpted believable anatomy, tactile confident brush strokes and deep luminous paint, edges melting into grouped shadows. Strong simple silhouettes legible at 95 pixels, restraint in everything except the expressions and magic. No silver or long hair, braid, crown, headband, fur, floating jewel, fin ears, scales on skin, sparkles, confetti, extra fish, flying debris, decorative noise, typography, frames, panels, logo, or UI. No CGI, anime, photograph or digital effects.
+```
+
+以初稿为输入，修正手势。成图缩至 619 × 619，以质量 94 编码为 WebP。游戏图鉴、战场、官网英雄详情和[专属卡手册](英雄与专属卡.pdf#page=3)都使用这幅场景。
+
+```text
+Use case: precise-object-edit. Image 1 is our finished square oil painting. Make exactly ONE local correction to the hand at lower left under the fish. Four fingertips are currently showing including the thumb. Repaint her graceful open lavender palm with FIVE clearly visible and separate digits, one thumb on the right and FOUR naturally splayed slender fingers reaching up toward the left, distinct from each other with small gaps between the fingertips. Anatomically correct, relaxed, elegant. Same wrist and light. Keep absolutely everything else unchanged, especially the face, pointed ear, expression, position of the head and fish, painterly brushwork, values, glacial light, dark shadows, rich colors, plain cloak and exact crop. No new elements, text or borders. One square.
+```
+
+### 霜精灵头像
+
+用场景初稿单独绘制近景，缩至 627 × 627，替换 `academy.png` 的右下角，再同步[官网头像图集](../web/site/images/academy.webp)。
+
+```text
+Use case: identity-preserve. Reframe our own square fantasy oil painting as one tight, striking icon portrait for the bottom right cell of a card game portrait atlas. Output only ONE square head and shoulders painting, full-bleed, no grid. The exact same adult female frost elf and the same brushwork as in the input. Now she turns slightly toward the viewer, both turquoise eyes visible, calm and shrewd, with that hint of a mischievous half-smile. Three quarter view still turned a little to the left. Keep her face VERY LARGE, centered, with the eyes at 44 percent down, head from just above the top edge to chin at 80 percent. Her dramatic long straight pointed elven ear sweeps up to the right, clearly silhouetted against plain midnight blue. Keep the point of the ear inside the picture. Maintain the windblown SHORT burnished copper-red hair, plain thin gold hoop on her near ear, elegant pale lavender skin, dark arched brows, icy turquoise irises, a single tapering turquoise stroke under her near eye, dark ultramarine upturned velvet collar edged with gold. No fish, hand or water. No jewelry other than that hoop, no crown or headgear.
+Exactly match the classical oil on linen, beautiful luminous skin, dramatic raking pearly light across her cheekbones from the left, vivid reflections of ice blue, warm light on the copper hair, tactile brushwork and deep broad pools of chiaroscuro in the reference image. Precious clear large forms for a tiny game icon. No text, frame, multiple scenes, symbols, signatures, sparkles, flecks, noise, CGI, photography or anime.
 ```
