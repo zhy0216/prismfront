@@ -13,13 +13,11 @@ public partial class Front
     private static float HandOffset(int index, int count) =>
         (index - (count - 1) * .5f) * Math.Min(1, 5f / Math.Max(1, count - 1));
 
-    private float Tilt(int index, int count) => Mathf.DegToRad((DeploymentStage ? 1.2f : 3.2f) * HandOffset(index, count));
+    private static float Tilt(int index, int count) => Mathf.DegToRad(3.2f * HandOffset(index, count));
 
-    private Rect2 HandBox(int index, int count)
+    private static Rect2 HandBox(int index, int count)
     {
         float offset = HandOffset(index, count);
-        if (DeploymentStage)
-            return Center(new(800 + offset * 126, 790 + offset * offset * 1.5f), PalmSize * .79f);
         var pivot = new Vector2(800 + offset * 150, 787.5f + offset * offset * 5);
         return Center(pivot + (Vector2.Up * 58.5f).Rotated(Tilt(index, count)), PalmSize);
     }
@@ -27,7 +25,8 @@ public partial class Front
     private Rect2 LiftedHand(int i, int count, int id)
     {
         float offset = HandOffset(i, count);
-        if (DeploymentStage) return Center(new(800 + 126 * offset, 787), PalmSize * .86f);
+        // Leave the floating heroes and all nine drop targets reachable while inspecting a hand card.
+        if (DeploymentStage) return Center(new(800 + 150 * offset, 738), PalmSize * 1.07f);
         // Don't cover the recipient's stats while previewing a whole row.
         bool instant = GameMatch.Definitions.TryGetValue(Face(id).Id, out var card) && card is { Kind: "spell", Play.RequiresChoice: false };
         return Center(new(800 + 150 * offset, instant ? 718 : 668), PalmSize * 1.22f);
@@ -47,7 +46,7 @@ public partial class Front
             {
                 var box = HandBox(i, hand.Length);
                 if (RotatedHit(box, Tilt(i, hand.Length), _pointer) ||
-                    (_hoveredCard == hand[i] && _pointer.Y < (DeploymentStage ? box.Position.Y : 612) && !Choosing &&
+                    (_hoveredCard == hand[i] && _pointer.Y < 612 && !Choosing &&
                     LiftedHand(i, hand.Length, hand[i]).HasPoint(_pointer)))
                 {
                     hovered = i;

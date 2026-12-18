@@ -148,10 +148,31 @@ public partial class Front
         if (hit.Hand && ShowPrediction && _forecast!.GroupTargets.Any(id =>
             ForecastSlot(id) is Rect2 slot && slot.Intersects(new(x, y, width, height))))
             y = Lane(false, 0).End.Y - height;
-        // A tooltip over either battle line must leave the floating heroes
-        // and the confirmation button reachable from the hovered card.
-        if (_page == Page.Match && DeploymentStage && y < DeploymentConfirm.End.Y && y + height > 280)
-            x = anchor.GetCenter().X < 800 ? Math.Min(x, 40) : Math.Max(x, 1600 - width - 40);
+        if (_page == Page.Match && DeploymentStage)
+        {
+            // Leave a clear path from the hand to the floating heroes.
+            if (hit.Hand) y = Lane(true, 0).End.Y - height - gap;
+            var offers = FloatingHeroHits.ToArray();
+            if (offers.Length > 0)
+            {
+                var row = offers[0].Box.Merge(offers[^1].Box);
+                bool overHero = row.HasPoint(anchor.GetCenter());
+                bool coversHeroes = row.Grow(gap).Intersects(new(x, y, width, height));
+                float beside = anchor.GetCenter().X < 800 ? row.Position.X - width - gap : row.End.X + gap;
+                if (row.Position.X >= 14 + width + gap && (coversHeroes || overHero && row.End.Y < AxisY) &&
+                    !anchor.Intersects(new(beside, y, width, height)))
+                {
+                    x = beside;
+                    if (overHero) y = row.GetCenter().Y - height / 2;
+                }
+                else if (coversHeroes)
+                {
+                    // Three returning heroes can span nearly the whole screen.
+                    y = row.End.Y < AxisY ? row.End.Y + gap : row.Position.Y - height - gap;
+                    x = anchor.GetCenter().X < 800 ? anchor.End.X + gap : anchor.Position.X - width - gap;
+                }
+            }
+        }
         return new(x, Math.Clamp(y, 14, ScreenRect.End.Y - 14 - height), width, height);
     }
 

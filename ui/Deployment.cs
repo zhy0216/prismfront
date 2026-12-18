@@ -30,12 +30,11 @@ public partial class Front
         _previewOrigin = _pointer;
     }
 
-    // Sides meet halfway across the gap between cards, with a little extra
-    // room above and below. Clicking and dragging share this same hit area.
-    private Rect2 DeploymentHit(int lane)
+    // Include the half-gaps between cards but stop above the floating heroes.
+    private static Rect2 DeploymentHit(int lane)
     {
         var box = Lane(true, lane);
-        return Center(box.GetCenter(), new(LaneStep, box.Size.Y + 20));
+        return Center(box.GetCenter(), new(LaneStep, box.Size.Y)).GrowSide(Side.Top, 10);
     }
     private int LaneUnderPointer()
     {

@@ -614,9 +614,6 @@ public partial class Front
 
     private Vector2 Held(string key) => _hits.Single(h => h.Source > 0 && h.Card?.Id == key).Box.GetCenter();
 
-    private IEnumerable<Hit> FloatingHeroHits => _hits.Where(h => h.Source > 0 && h.Card is { Hero: true } &&
-        h.Box.GetCenter().Y < DeploymentConfirm.Position.Y);
-
     private IEnumerable<int> ExerciseDeployment()
     {
         int[] heroes = Zone(Seat, "fountain");
@@ -625,12 +622,16 @@ public partial class Front
         Rect2 Offer(int index) => FloatingHeroHits.Single(h => h.Source == heroes[index]).Box;
         Check(DeploymentStage && _draft.Count == 0 && _projected.Count == 0 && heroes.Length == 2 &&
             Zone(1 - Seat, "fountain").Length == 2, "opening stays empty under the menu cursor with two heroes per side");
-        float line = Lane(true, 0).End.Y;
-        Check(_hits.All(h => h.Card?.Hero != true || h.Box.GetCenter().Y < line) &&
-            _hits.Count(h => h.Box.GetCenter().Y > line && h.Hand && h.Card != null) == Zone(Seat, "hand").Length,
-            "only hand cards appear below the battle line");
-        Check(DeploymentConfirm.HasPoint(ScreenRect.GetCenter()) && !DeploymentConfirm.Intersects(DeploymentHit(4)),
-            "centered confirmation leaves the fifth lane free");
+        var hand = _hits.Where(h => h.Hand).ToArray();
+        Check(hand.Length == Zone(Seat, "hand").Length && FloatingHeroHits.All(h => h.Box.End.Y < AxisY),
+            "opening heroes float over the empty upper row");
+        Check(Enumerable.Range(0, 9).All(i => At(Lane(true, i).GetCenter())?.Slot == i &&
+            FloatingHeroHits.All(h => !h.Box.Intersects(DeploymentHit(i))) &&
+            !TowerButton.Intersects(DeploymentHit(i)) && !PassButton.Intersects(DeploymentHit(i))),
+            "every deployment target stays clear of the heroes and commands");
+        Check(Enumerable.Range(0, 2).Select(i => At(PortraitBox(false, i, 2).GetCenter())?.Unit ?? 0)
+            .SequenceEqual(Zone(1 - Seat, "fountain")),
+            "both public starters can be inspected beside the opponent's row");
         Check(_popover == null && _hoveredCard == 0, "the menu cursor does not open a tooltip over deployment slots");
         Check(NextHero == heroes[0] && Offer(0).End.X <= Offer(1).Position.X &&
             heroes.All(hero => CanStage(hero, 4)) && DeploymentColors().SetEquals(["red", "green"]),
@@ -640,9 +641,13 @@ public partial class Front
             "unavailable color is marked on the hand");
         _GuiInput(new InputEventMouseMotion { Position = locked[0].Box.GetCenter() });
         for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && FloatingHeroHits.All(h => !_popover.Box.Intersects(h.Box) &&
+            At(h.Box.GetCenter()) == h), "inspecting a hand card leaves both floating heroes accessible");
         Capture("deploy-locked");
         _GuiInput(new InputEventMouseMotion { Position = Offer(1).GetCenter() });
         for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && FloatingHeroHits.All(h => !_popover.Box.Intersects(h.Box)) &&
+            _popover.Box.End.Y < DeploymentHit(4).Position.Y, "hero help keeps heroes and landing slots clear");
         Capture("deploy-stats");
         Cancel();
         yield return 0;
@@ -665,7 +670,7 @@ public partial class Front
         yield return 0;
         Check(_draft[5] == heroes[0] && NextHero == heroes[1] && FloatingHeroHits.Single().Source == heroes[1] &&
             Offer(1).GetCenter().X == ScreenRect.GetCenter().X, "only the unplaced hero remains in the center");
-        ClickBox(DeploymentConfirm);
+        ClickBox(PassButton);
         PrimaryAction();
         yield return 0;
         Check(Deploying && Required == 2 && _draft.Count == 1, "cannot confirm too early");
@@ -724,12 +729,12 @@ public partial class Front
             "dragging the second hero first keeps the first hero available");
         _GuiInput(new InputEventMouseMotion { Position = Lane(true, 4).GetCenter() + Vector2.Left * 12 });
         for (int i = 0; i < 9; i++) yield return 0;
-        Check(_popover != null && !_popover.Box.Intersects(Offer(0)) && !_popover.Box.Intersects(DeploymentConfirm),
+        Check(_popover != null && !_popover.Box.Intersects(Offer(0)) && !_popover.Box.Intersects(PassButton),
             "a staged hero's tooltip leaves the remaining hero and confirmation reachable");
         ClickBox(Offer(0), Lane(true, 1).GetCenter());
         yield return 0;
         Check(DraftReady && !FloatingHeroHits.Any(), "no floating heroes remain when both are placed");
-        _GuiInput(new InputEventMouseMotion { Position = DeploymentConfirm.GetCenter() });
+        _GuiInput(new InputEventMouseMotion { Position = PassButton.GetCenter() });
         for (int i = 0; i < 12; i++) yield return 0;
         Capture("deploy-ready");
     }
@@ -740,21 +745,52 @@ public partial class Front
         _session.ArrangeUiTest(game =>
         {
             game.DeployHero(game.Entities[63], 4);
+            game.Move(game.Create(1, "PF1_G13", "hand").Id, "board", 4);
             for (int i = 0; i < 9; i++)
                 if (i != 4) game.Move(game.Create(0, "PF1_G13", "hand").Id, "board", i);
         });
         yield return 0;
         Check(Required == 0 && CanConfirmDeployment && FloatingHeroHits.Single().Source == NextHero,
             "a full board offers both deferral and replacement");
-        BeginDrag(FloatingHeroHits.Single().Box.GetCenter(), DeploymentConfirm.GetCenter());
+        var offer = FloatingHeroHits.Single().Box;
+        Check(At(Lane(false, 4).GetCenter()) is { Unit: > 0 } && offer.Position.Y >= Lane(true, 4).End.Y &&
+            _hits.Where(h => h.Hand).All(h => h.Box.Position.Y >= offer.End.Y),
+            "a central opponent stays visible while the hero floats above the hand");
+        BeginDrag(offer.GetCenter(), PassButton.GetCenter());
         yield return 0;
-        Check(!CanConfirmDeployment && At(DeploymentConfirm.GetCenter()) == null, "cannot confirm while dragging");
+        Check(!CanConfirmDeployment && At(PassButton.GetCenter()) == null, "cannot confirm while dragging");
         Release();
         yield return 0;
         Check(CanConfirmDeployment && _draft.Count == 0 && !_handover, "dropping over confirm cancels the drag");
-        ClickBox(DeploymentConfirm);
+        ClickBox(PassButton);
         yield return 0;
-        Check(_handover && Seat == 1, "central button submits an empty deployment on a full board");
+        Check(_handover && Seat == 1, "confirm button submits an empty deployment on a full board");
+        Go(Page.Home);
+    }
+
+    private IEnumerable<int> ExerciseReturningHeroes()
+    {
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            game.Entities[65].RespawnAt = game.Round;
+            // An enemy at the edge of the three-hero offer must stay visible.
+            game.Move(game.Create(1, "PF1_R01", "hand").Id, "board", 1);
+        });
+        while (Age < .8f) yield return 0;
+        var offers = FloatingHeroHits.ToArray();
+        Check(offers.Length == 3 && offers.All(h => !h.Box.Intersects(Lane(false, 1)) &&
+            At(h.Box.GetCenter()) == h), "all three returning heroes are clear of the opponent");
+        _GuiInput(new InputEventMouseMotion { Position = offers[1].Box.GetCenter() });
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && offers.All(h => !_popover.Box.Grow(10).Intersects(h.Box)),
+            "the middle hero's tooltip leaves both neighbors available");
+        ClickBox(offers[2].Box, Lane(true, 4).GetCenter());
+        yield return 0;
+        Check(_draft[4] == offers[2].Source && FloatingHeroHits.Count() == 2 &&
+            FloatingHeroHits.All(h => h.Box.Position.Y == offers[0].Box.Position.Y),
+            "placing a hero keeps the others on the same row");
+        Capture("deploy-returning");
         Go(Page.Home);
     }
 
@@ -1179,14 +1215,23 @@ public partial class Front
         Check(_page == Page.Match && Required == 2, "initial deployment");
         Check(GetNode<AudioStreamPlayer>("Arena").Playing && !GetNode<AudioStreamPlayer>("Citadel").Playing,
             "match music after crossfade");
+        var lanes = Enumerable.Range(0, 9).Select(i => (Lane(false, i), Lane(true, i))).ToArray();
+        var fan = _hits.Where(h => h.Hand).Select(h => (h.Box, h.Rotation)).ToArray();
         Capture("deploy");
         foreach (int step in ExerciseDeployment()) yield return step;
-        ClickBox(DeploymentConfirm);
+        ClickBox(PassButton);
         Check(!Deploying && _draft.Count == 2 && DeploymentStage, "keep own committed plan until reveal");
+        while (DeploymentStage) yield return 0;
+        Check(_cues.Count(RevealingOwnHero) == 2, "both staged heroes reveal in place");
+        yield return 0;
+        Capture("deploy-reveal");
         while (Busy || !CanPass) yield return 0;
         yield return 0;
         Check(_draft.Count == 0 && !DeploymentStage && Zone(Seat, "fountain").Length == 0 &&
             _hits.All(h => h.Card?.Hero != true || h.Box.End.Y < 600), "no third hero or hero cards after reveal");
+        Check(lanes.SequenceEqual(Enumerable.Range(0, 9).Select(i => (Lane(false, i), Lane(true, i)))) &&
+            fan.SequenceEqual(_hits.Where(h => h.Hand).Select(h => (h.Box, h.Rotation))),
+            "revealing positions preserves both battle lines and the hand fan");
         Capture("match");
         Check(_forecast != null && _forecast.Attacks.Count == 4, "preview deployed heroes");
         var firstPlay = _hits.FirstOrDefault(h => h.Hand && h.Source > 0 && h.Card is { Spell: false });
@@ -1299,6 +1344,7 @@ public partial class Front
         foreach (int step in ExerciseReplacementDeployment()) yield return step;
         Go(Page.Home);
         foreach (int step in ExerciseDeferredDeployment()) yield return step;
+        foreach (int step in ExerciseReturningHeroes()) yield return step;
         foreach (int step in ExerciseSpellEffects()) yield return step;
         foreach (int step in ExerciseBreakthrough()) yield return step;
         foreach (int step in ExerciseFrostfire()) yield return step;

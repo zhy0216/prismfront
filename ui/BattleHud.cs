@@ -7,11 +7,9 @@ public partial class Front
     private static readonly Rect2 PreviewButton = new(1258, 36, 176, 46), LogButton = new(1446, 36, 46, 46),
         MenuButton = new(1504, 36, 46, 46), TowerButton = new(1302, 668, 248, 52), PassButton = new(1302, 735, 248, 70);
 
-    private float MiddleLine => DeploymentStage ? Lane(true, 0).Position.Y - 23 : AxisY;
-
     private void Axis()
     {
-        float y = MiddleLine;
+        const float y = AxisY;
         foreach (int sign in new[] { -1, 1 })
         {
             float start = sign < 0 ? 81 : 800;

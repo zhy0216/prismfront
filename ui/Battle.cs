@@ -202,18 +202,10 @@ public partial class Front
         else if (CanPass && !Choosing) Send(new() { ["t"] = "pass" });
     }
 
-    // Full-screen layout of the 1600 x 900 "暮光战术" stage. All hit tests and
-    // flight paths use the same two rows, including the half-gaps for deployment.
+    // Deployment, combat and all flight paths share the same two rows.
     private const float AxisY = 345, LaneHeight = 181, LaneStep = (1356f + 19) / 9, LaneWidth = LaneStep - 19;
-    private Rect2 Lane(bool mine, int slot) => LaneBox(mine, slot, DeploymentStage);
-    private static Rect2 LaneBox(bool mine, int slot, bool deployment)
-    {
-        float x = Mathf.Round(122 + LaneStep * slot);
-        // Separate the two rows during deployment so the floating heroes and
-        // the confirm button never cover a destination, including lane five.
-        if (deployment) return new(x + 11, mine ? 520 : 131, 112, 148);
-        return new(x, mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
-    }
+    private static Rect2 Lane(bool mine, int slot) =>
+        new(Mathf.Round(122 + LaneStep * slot), mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
     private static Rect2 Nexus(bool mine) => new(50, mine ? 669 : 30, 260, 58);
     private static Rect2 SkillBox(Rect2 card) => new(card.Position.X, card.End.Y + 5, card.Size.X, 35);
 
@@ -233,23 +225,24 @@ public partial class Front
             return;
         }
 
-        if (DeploymentStage) PreviewDeployment();
-        bool opening = DeploymentStage && (int)View["round"]! == 1;
-        Axis();
-        Reserve(true);
-        if (opening) OpponentLineup();
-        else Reserve(false);
-        for (int i = 0; i < 9; i++)
-        {
-            if (!opening) Slot(false, i);
-            Slot(true, i);
-        }
+        bool deployment = DeploymentStage;
+        if (deployment) PreviewDeployment();
+        else Axis();
+        BattleLine(false);
+        if (!deployment) BattleLine(true);
         // Register the hand and skill buttons before predicting the hovered action.
         Rack();
         UpdateForecast();
         ForecastLayer();
         StatusRow(false);
         StatusRow(true);
+        if (deployment)
+        {
+            // Keep the targets, floating heroes and commands above the dimmed board.
+            DrawRect(ScreenRect, Alpha(Colors.Black, .28f));
+            Axis();
+            BattleLine(true);
+        }
         Controls();
         EffectsLayer();
         // Moving units and the outer edge of a spell can overlap the top
@@ -277,6 +270,12 @@ public partial class Front
         else if (_battlePanel == BattlePanel.Decks) DeckTracker();
         else if (_battlePanel == BattlePanel.History) HistoryDialog();
         else if (_confirm || (!Watching && View["winner"] != null && !Busy)) EndDialog();
+    }
+
+    private void BattleLine(bool mine)
+    {
+        Reserve(mine);
+        for (int i = 0; i < 9; i++) Slot(mine, i);
     }
 
     private string PhaseLabel()

@@ -419,6 +419,9 @@ public partial class Front
     private bool Animating(int id) => Busy && _cues.Any(c => c.Id == id && c.End > _elapsed &&
         c.Kind is "unit_summoned" or "hero_deployed" or "unit_moved");
 
+    private bool RevealingOwnHero(Cue cue) => cue.Kind == "hero_deployed" && !Watching &&
+        (string?)_previous?.View["phase"] == "deploy" && (int?)Entity(cue.Id)?["owner"] == Seat;
+
     private Vector2 Site(int id)
     {
         if (_cues.Find(c => c.Id == id && c.Kind == "unit_moved") is { } move)
@@ -465,6 +468,10 @@ public partial class Front
                 case "unit_summoned":
                     if (t > 0 && !_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_moved" && c.Begin <= _elapsed))
                         Arrival(cue, t);
+                    // Stagger the effects without blanking later picks. A replacement
+                    // still waits for the old occupant to bounce out of its slot.
+                    else if (t == 0 && RevealingOwnHero(cue) && _previous!.View["slots"]![Seat]![cue.Lane] == null)
+                        UnitCard(Face(cue.Id), Lane(true, cue.Lane));
                     break;
                 case "unit_moved":
                     if (_elapsed >= cue.Begin || !_cues.Any(c => c.Id == cue.Id && c.Kind == "unit_summoned"))
@@ -571,6 +578,11 @@ public partial class Front
             at = path.At;
             MovementWake(cue, path);
         }
+        else if (RevealingOwnHero(cue))
+        {
+            // Reveal the staged hero in place.
+            at = dest;
+        }
         else
         {
             // Never infer an opponent's old hand position from hidden identifiers.
@@ -581,12 +593,6 @@ public partial class Front
                 // Tokens materialize inside their own circle, even on the far side.
                 start = dest + Vector2.Down * 66;
                 scale = .14f;
-            }
-            else if (mine && face.Hero && !Watching && (string?)_previous?.View["phase"] == "deploy")
-            {
-                var staged = LaneBox(true, cue.Lane, deployment: true);
-                start = staged.GetCenter();
-                scale = staged.Size.X / slot.Size.X;
             }
             else if (mine && _previous?.Seat == Seat)
             {
@@ -681,7 +687,7 @@ public partial class Front
         float light = Envelope(t, .22f, .35f);
         bool first = (int?)View["initiative"] == Seat;
         Color hue = first ? Cyan : Coral;
-        float y = MiddleLine;
+        const float y = AxisY;
         var center = new Vector2(800, y);
         for (int side = -1; side <= 1; side += 2)
         {
