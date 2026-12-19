@@ -281,4 +281,4 @@ godot --headless --export-release Windows
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 
-界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 14 版和相同的卡包指纹。
+界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 15 版和相同的卡包指纹。
