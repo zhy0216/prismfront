@@ -25,13 +25,24 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<MatchAuthority> _matches = [];
-    private sealed record Entry(Player Player, string[] Deck, string TowerSkill);
-    private Entry? _waiting;
+    private sealed record Entry(Player Player, string[]? Deck = null, string TowerSkill = GameMatch.DefaultTowerSkill)
+    {
+        public bool Draft => Deck == null;
+    }
+
+    // At most one waiting player per format, and one format per player.
+    private readonly List<Entry> _waiting = [];
+    private Entry? Waiting(Player player) => _waiting.Find(entry => entry.Player == player);
+    private void Cancel(Player player) => _waiting.RemoveAll(entry => entry.Player == player);
 
     private void Board(Player player)
     {
-        var board = ladder.Read(player.Name, _waiting?.Player == player);
-        player.Send?.Invoke(new() { ["lobby"] = RankedProtocol.Node(board with { EmailBound = player.SessionHash != null }) });
+        var entry = Waiting(player);
+        var board = ladder.Read(player.Name, entry != null) with
+        {
+            EmailBound = player.SessionHash != null, Draft = entry?.Draft == true
+        };
+        player.Send?.Invoke(new() { ["lobby"] = RankedProtocol.Node(board) });
     }
 
     public JsonObject VerifyEmail(JsonObject hello, EmailCodes codes)
@@ -163,7 +174,7 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
         lock (_gate)
         {
             player.Send = null;
-            if (_waiting?.Player == player) _waiting = null;
+            Cancel(player);
             if (player.Match != null) player.Match.Lost(player.Seat);
             else _players.Remove(player.Name);
         }
@@ -186,7 +197,7 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
             }
             switch (RankedProtocol.Text(message["cmd"]))
             {
-                case "logout" when player.SessionHash != null && _waiting?.Player != player:
+                case "logout" when player.SessionHash != null && Waiting(player) == null:
                     ladder.Logout(player.Name, player.SessionHash);
                     player.LoggedOut = true;
                     player.Send?.Invoke(new() { ["loggedOut"] = true });
@@ -195,15 +206,16 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                     Board(player);
                     break;
                 case "cancel":
-                    if (_waiting?.Player == player) _waiting = null;
+                    Cancel(player);
                     Board(player);
                     break;
+                case "queue" or "queueDraft" when Waiting(player) != null:
+                    Board(player);
+                    break;
+                case "queueDraft":
+                    Queue(new(player));
+                    break;
                 case "queue":
-                    if (_waiting?.Player == player)
-                    {
-                        Board(player);
-                        return;
-                    }
                     Entry entry;
                     try
                     {
@@ -216,21 +228,26 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                         player.Notify("牌组不符合构筑规则，请重新选择");
                         return;
                     }
-                    if (_waiting is { } first)
-                    {
-                        _waiting = null;
-                        Start(first, entry);
-                    }
-                    else
-                    {
-                        _waiting = entry;
-                        Board(player);
-                    }
+                    Queue(entry);
                     break;
                 default:
                     player.Notify("无效操作");
                     break;
             }
+        }
+    }
+
+    private void Queue(Entry entry)
+    {
+        if (_waiting.Find(other => other.Draft == entry.Draft) is { } first)
+        {
+            _waiting.Remove(first);
+            Start(first, entry);
+        }
+        else
+        {
+            _waiting.Add(entry);
+            Board(entry.Player);
         }
     }
 
@@ -243,7 +260,8 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
         int? change = null;
         string? ending = null;
         var game = new GameMatch(seedValue: BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))),
-            firstPlayer: -1, deck: deckA, opponentDeck: deckB, towerSkill: skillA, opponentTowerSkill: skillB);
+            firstPlayer: -1, deck: deckA, opponentDeck: deckB, towerSkill: skillA, opponentTowerSkill: skillB,
+            draft: first.Draft);
         var match = new MatchAuthority(game, "server");
         _matches.Add(match);
         for (int i = 0; i < 2; i++)

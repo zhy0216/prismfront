@@ -31,8 +31,11 @@ internal static partial class SessionTests
                 string hand = $"p{1 - seat}:hand";
                 foreach (var card in view["zones"]![hand]!.AsArray())
                     Check(view["entities"]![card!.ToString()]!["cardId"] == null, "opponent hand exposed");
-                Check(view["deckLists"]![1 - seat]!["cards"]!.AsObject().All(pair => pair.Value!.AsObject().Count == 2 &&
-                    pair.Value["total"] != null && pair.Value["remaining"] != null), "opponent deck breakdown exposed");
+                if (view["draft"] != null)
+                    Check(view["deckLists"]!.AsArray().Count == 0, "decks dealt before draft finished");
+                else
+                    Check(view["deckLists"]![1 - seat]!["cards"]!.AsObject().All(pair => pair.Value!.AsObject().Count == 2 &&
+                        pair.Value["total"] != null && pair.Value["remaining"] != null), "opponent deck breakdown exposed");
                 Check(!view.ContainsKey("seed"), "seed exposed");
                 foreach (var entry in events.OfType<JsonObject>())
                     if (entry["name"]!.ToString() == "card_drawn"
@@ -56,12 +59,13 @@ internal static partial class SessionTests
         }
     }
 
-    private static void Local(string mode, string preset = "mixed", string[]? deck = null, string[]? opponent = null)
+    private static void Local(string mode, string preset = "mixed", string[]? deck = null, string[]? opponent = null,
+        bool draft = false)
     {
         using var peer = new Peer();
         var bot = new MatchBot();
-        peer.Session.Start(mode, preset, 7001, deck: deck, opponentDeck: opponent);
-        var opening = new GameMatch(preset, 7001, deck: deck, opponentDeck: opponent);
+        peer.Session.Start(mode, preset, 7001, deck: deck, opponentDeck: opponent, draft: draft);
+        var opening = new GameMatch(preset, 7001, deck: deck, opponentDeck: opponent, draft: draft);
         Check(JsonNode.DeepEquals(peer.View, opening.View(0)), "local match uses both selected decks");
         if (opponent != null) Array.Clear(opponent);
         Check(peer.Seat == 0 && peer.MyTurn, "initial seat");
@@ -78,6 +82,15 @@ internal static partial class SessionTests
         }
         Check(peer.Record != null, $"{mode} stalled · {peer.Status}");
         Simulation.Replay(peer.Record!, false);
+        if (draft)
+        {
+            var record = JsonNode.Parse(peer.Record!.ToJsonString())!.AsObject();
+            var replay = Recording.FromMatch(record, peer.Seat);
+            Check(record["preset"] == null && record["deck"] == null && record["opponentDeck"] == null &&
+                replay.Frames.Take(6).All(f => f.View["draft"] != null) &&
+                (string?)replay.Frames[6].View["phase"] == "deploy" &&
+                JsonNode.DeepEquals(replay.Frames[^1].View, peer.View), "replay all six picks and the resulting game");
+        }
         if (opponent != null)
         {
             var record = JsonNode.Parse(peer.Record!.ToJsonString())!.AsObject();
@@ -189,6 +202,30 @@ internal static partial class SessionTests
         try { Recording.Replay(record); }
         catch (InvalidDataException) { return; }
         throw new InvalidOperationException("accepted invalid deck in recording");
+    }
+
+    private static void HostedDraft(int port)
+    {
+        using var host = new Peer();
+        using var guest = new Peer();
+        string address = $"127.0.0.1:{port}";
+        host.Session.Start("host", "", 73, address, draft: true);
+        guest.Session.Start("join", "mixed", 0, address);
+        PumpUntil(() => guest.Count > 0, host, guest);
+        var choice = MatchBot.Fallback(host.View, host.Legal);
+        guest.Session.Submit(choice);
+        PumpUntil(() => guest.Status.Contains("wrong_player"), host, guest);
+        Check(host.Count == 1 && guest.Count == 1, "rejected out-of-turn pick");
+        host.Session.Tick(long.MaxValue);
+        PumpUntil(() => guest.MyTurn, host, guest);
+        Check(JsonNode.DeepEquals(host.View["draft"], guest.View["draft"]) &&
+            JsonNode.DeepEquals(guest.View["draft"]!["picks"]![0]![0], choice["hero"]),
+            "host timeout auto-picks and broadcasts the same offer");
+        guest.Session.Submit(new() { ["t"] = "draft", ["hero"] = 2 });
+        PumpUntil(() => guest.Status == "无效操作", host, guest);
+        guest.Session.Submit(new() { ["t"] = "concede" });
+        PumpUntil(() => guest.View["winner"] != null, host, guest);
+        Check(Recording.Replay(host.Record!).Winner is 0, "early concession after timed draft pick replays");
     }
 
     private static void Reconnect(int port)
@@ -311,6 +348,8 @@ internal static partial class SessionTests
         RoundRobinScores();
         Local("pve");
         Local("hotseat");
+        Local("pve", draft: true);
+        Local("hotseat", draft: true);
         Local("pve", "breakthrough");
         Local("hotseat", "breakthrough");
         Local("hotseat", "dawn");
@@ -323,6 +362,7 @@ internal static partial class SessionTests
         foreach (string preset in GameMatch.ColorPresets) Local("pve", preset);
         int port = Random.Shared.Next(22000, 48000);
         Hosted(port);
+        HostedDraft(port + 5);
         Online("spread", 7401, port + 1);
         Online("breakthrough", 7001, port + 4);
         Reconnect(port + 2);

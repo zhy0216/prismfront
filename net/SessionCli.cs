@@ -35,7 +35,8 @@ public partial class SessionCli : Node
         try
         {
             string preset = Option("preset", "concentrated");
-            int seed = Number("seed", 1, 0);
+            bool draftServer = _args.Contains("--draft") && (_args[0] == "server" || _args.Contains("--server"));
+            int seed = Number("seed", draftServer ? Random.Shared.Next(1, int.MaxValue) : 1, 0);
             if (!GameMatch.Presets.TryGetProperty(preset, out _))
                 throw new ArgumentException($"未知预构筑 {preset}");
             switch (_args[0])
@@ -101,7 +102,7 @@ public partial class SessionCli : Node
             // Let ENet send the terminal projection before the process exits.
             GetTree().CreateTimer(1).Timeout += () => GetTree().Quit();
         };
-        server.Start("server", preset, seed, $"127.0.0.1:{port}");
+        server.Start("server", preset, seed, $"127.0.0.1:{port}", draft: _args.Contains("--draft"));
         if (!server.IsListening) GetTree().Quit(1);
     }
 }

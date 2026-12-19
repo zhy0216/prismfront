@@ -23,7 +23,7 @@ internal sealed class RoomTransport : IDisposable
     public event Action<string>? Status;
 
     private ENetMultiplayerPeer? _peer;
-    private bool _server, _started;
+    private bool _server, _started, _draft;
     private readonly int[] _peers = [0, 0];
     private readonly string[] _tokens = ["", ""];
     private readonly Dictionary<int, long> _pending = [];
@@ -36,9 +36,10 @@ internal sealed class RoomTransport : IDisposable
     public RoomSeat? GuestSeat => _token == "" || !Active ? null :
         new(_address, _port, _token, _expiresAt != 0 ? _expiresAt : Now + ReconnectSeconds * 1000);
 
-    public Error Listen(int port, bool dedicated)
+    public Error Listen(int port, bool dedicated, bool draft = false)
     {
         _server = true;
+        _draft = draft;
         if (!dedicated)
         {
             _peers[0] = 1;
@@ -110,7 +111,10 @@ internal sealed class RoomTransport : IDisposable
     private void Connected(long id)
     {
         if (_server) _pending[(int)id] = Now + HandshakeMs;
-        else if (id == 1) Write(1, new() { ["version"] = Protocol, ["hello"] = _token, ["bundle"] = GameMatch.BundleId });
+        else if (id == 1) Write(1, new()
+        {
+            ["version"] = Protocol, ["hello"] = _token, ["bundle"] = GameMatch.BundleId, ["supportsDraft"] = true
+        });
     }
 
     private void Disconnected(long id)
@@ -195,6 +199,11 @@ internal sealed class RoomTransport : IDisposable
             || message["hello"]?.GetValueKind() != JsonValueKind.String)
         {
             Reject(id, "协议或卡组版本不匹配");
+            return;
+        }
+        if (_draft && message["supportsDraft"]?.GetValueKind() != JsonValueKind.True)
+        {
+            Reject(id, "此房间使用英雄轮抽，请更新游戏后加入");
             return;
         }
         seat = Array.IndexOf(_tokens, message["hello"]!.GetValue<string>());

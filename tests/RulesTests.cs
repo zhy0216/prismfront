@@ -8,6 +8,7 @@ public static partial class RulesTests
     {
         LegacyRandomStream();
         DeckConstruction();
+        HeroDraft();
         HeroRosters();
         SharedColorUnlocks();
         StunLocksHandColors();

@@ -44,7 +44,7 @@ internal sealed class MatchRandom
         return (int)(value % bound);
     }
 
-    public void Shuffle(List<int> ids)
+    public void Shuffle<T>(List<T> ids)
     {
         for (int i = ids.Count - 1; i > 0; i--)
         {

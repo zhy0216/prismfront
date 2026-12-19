@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b8m5jg3r43ora"
+
+[deps]
+
+files=["res://docs/专属卡逐牌评审.英雄.translation", "res://docs/专属卡逐牌评审.ID.translation", "res://docs/专属卡逐牌评审.专属卡.translation", "res://docs/专属卡逐牌评审.魔力.translation", "res://docs/专属卡逐牌评审.类别.translation", "res://docs/专属卡逐牌评审.与技能的关系.translation", "res://docs/专属卡逐牌评审.配合条件与取舍.translation", "res://docs/专属卡逐牌评审.预构筑张数.translation", "res://docs/专属卡逐牌评审.攻 / 甲 / 血.translation", "res://docs/专属卡逐牌评审.现版牌文.translation", "res://docs/专属卡逐牌评审.处理建议.translation"]
+
+source_file="res://docs/专属卡逐牌评审.csv"
+dest_files=["res://docs/专属卡逐牌评审.英雄.translation", "res://docs/专属卡逐牌评审.ID.translation", "res://docs/专属卡逐牌评审.专属卡.translation", "res://docs/专属卡逐牌评审.魔力.translation", "res://docs/专属卡逐牌评审.类别.translation", "res://docs/专属卡逐牌评审.与技能的关系.translation", "res://docs/专属卡逐牌评审.配合条件与取舍.translation", "res://docs/专属卡逐牌评审.预构筑张数.translation", "res://docs/专属卡逐牌评审.攻 / 甲 / 血.translation", "res://docs/专属卡逐牌评审.现版牌文.translation", "res://docs/专属卡逐牌评审.处理建议.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

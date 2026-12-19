@@ -47,7 +47,7 @@ public sealed partial class GameMatch
             for (int i = 0; i < options.Count; i++)
                 if (Number(options[i]) == null) options[i] = null;
         }
-        return new()
+        var view = new JsonObject
         {
             ["bundleId"] = BundleId,
             ["rules"] = Json(Rules),
@@ -68,6 +68,8 @@ public sealed partial class GameMatch
             ["pendingInput"] = input,
             ["winner"] = Json(Winner)
         };
+        if (_draft != null) view["draft"] = Json(_draft);
+        return view;
     }
 
     private static JsonObject DeckList(StartingDeck original, int side, int viewer)
@@ -212,7 +214,7 @@ public sealed partial class GameMatch
         var shifts = new JsonArray();
         var towerSkill = LegalTowerSkill(seat, gate, shifts, actions);
         var deploy = Phase == "deploy" && !Deployed[seat] ? Deployment(seat) : new DeploymentOptions([], [], 0);
-        return new()
+        var legal = new JsonObject
         {
             ["player"] = seat,
             ["playCard"] = plays,
@@ -226,6 +228,9 @@ public sealed partial class GameMatch
                 ["required"] = deploy.Required, ["heroes"] = Json(deploy.Heroes), ["slots"] = Json(deploy.Slots)
             }
         };
+        if (_draft != null)
+            legal["draft"] = Winner == null && seat == Priority ? Json(_draft.Available) : new JsonArray();
+        return legal;
     }
 
     private JsonObject LegalTowerSkill(int seat, string? gate, JsonArray shifts, JsonArray actions)

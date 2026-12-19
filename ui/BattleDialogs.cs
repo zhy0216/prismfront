@@ -135,12 +135,13 @@ public partial class Front
             return;
         }
         if (HasDeckLists) CommandButton(new(450, 273, 146, 42), "记牌器", OpenDeckTracker, size: 17);
-        CommandButton(new(1004, 273, 146, 42), "行动记录", OpenHistory, size: 17);
+        if (View["draft"] == null) CommandButton(new(1004, 273, 146, 42), "行动记录", OpenHistory, size: 17);
         var winner = View["winner"]!.ToString();
         string result = winner == "draw" ? "平局" : _mode == "hotseat" ? $"玩家 {int.Parse(winner) + 1} 获胜" :
             winner == Seat.ToString() ? "胜 利" : "落 败";
         ResultCrest(result, winner == "draw" ? Cyan : _mode == "hotseat" || winner == Seat.ToString() ? Gold : Coral);
         DrawLine(new(602, 425), new(998, 425), SlateEdge);
+        string stage = View["draft"] == null ? $"第 {View["round"]} 回合" : "轮抽选将";
         if (_rankedInfo is { } ranked)
         {
             string reason = ranked.Reason switch
@@ -149,7 +150,7 @@ public partial class Front
                 "disconnect_timeout" => "掉线超时",
                 _ => "对局结束"
             };
-            Hud($"第 {View["round"]} 回合   ·   {reason}", 800, 454, 19, Muted);
+            Hud($"{stage}   ·   {reason}", 800, 454, 19, Muted);
             string score = ranked.Reason == "storage_error" ? "积分更新异常，请稍后查看战绩" :
                 $"积分  {ranked.Me.Rating}  ({ranked.Change:+0;-0;0})     ·     {RankText(ranked.Me)}";
             Hud(score, 800, 496, 25, ranked.Change < 0 ? Coral : Aqua);
@@ -157,7 +158,7 @@ public partial class Front
             CommandButton(new(822, 548, 258, 60), "返回主菜单", () => Go(Page.Home));
             return;
         }
-        Hud($"第 {View["round"]} 回合   ·   对局结束", 800, 476, 22, Muted);
+        Hud($"{stage}   ·   对局结束", 800, 476, 22, Muted);
         if (_mode is "hotseat" or "pve")
         {
             CommandButton(new(520, 536, 258, 64), _practice == null ? "再来一局" : "再练一次", () => Start(_mode, _practice), true);

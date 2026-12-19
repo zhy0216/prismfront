@@ -19,6 +19,9 @@ public sealed partial class GameMatch
 
         switch (type)
         {
+            case "draft":
+                if (DraftHero(seat, intent["hero"]) is string draftError) return Fail(draftError);
+                break;
             case "deploy":
                 var picks = (intent["picks"] ?? intent["placements"]) as JsonArray;
                 if (Deploy(seat, picks) is string deployError) return Fail(deployError);

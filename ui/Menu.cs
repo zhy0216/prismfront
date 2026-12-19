@@ -28,13 +28,31 @@ public partial class Front
 
         if (_page == Page.Modes)
         {
-            Text("选择对战模式", MenuX, 362, 28, Ivory);
-            ModeButton(449, "人机对战", "离线练习 · 不限时", MenuIcon.Bot, PrepareMatch);
-            ModeButton(571, "网络对战", OperatingSystem.IsBrowser() ? "在线排位匹配" : "排位匹配或局域网房间",
+            FormatButtons(MenuX, 362);
+            ModeButton(465, "人机对战", _draftMode ? "直接选英雄 · 自动组牌" : "自选牌组 · 离线练习",
+                MenuIcon.Bot, _draftMode ? () => Start("pve") : PrepareMatch);
+            ModeButton(581, "网络对战", OperatingSystem.IsBrowser() ? "在线排位匹配" : "排位匹配或局域网房间",
                 MenuIcon.Globe, EnterRanked);
+            if (_draftMode)
+            {
+                ModeButton(697, "同屏对战", "两人共用设备 · 轮流选将", MenuIcon.Shuffle, () => Start("hotseat"));
+                MenuLink(MenuX, 805, "‹  返回", null, Back);
+                return;
+            }
         }
         else Settings();
         MenuLink(MenuX, 698, "‹  返回", null, Back);
+    }
+
+    private void FormatButtons(int x, int y)
+    {
+        void Select(bool draft)
+        {
+            _draftMode = draft;
+            _hits.Clear();
+        }
+        MenuButtonFace(new(x - 222, y - 28, 215, 56), "构筑", MenuIcon.Cards, () => Select(false), !_draftMode);
+        MenuButtonFace(new(x + 7, y - 28, 215, 56), "轮抽", MenuIcon.Shuffle, () => Select(true), _draftMode);
     }
 
     private void Home()
@@ -195,20 +213,26 @@ public partial class Front
 
     private void Online()
     {
-        Panel(new(399, 211, 802, 485), Alpha(Ink, .95f), Gold, 23);
-        Text("局域网对战", 800, 281, 41, Ivory);
-        Rule(800, 343, 340);
+        Panel(new(399, 149, 802, 547), Alpha(Ink, .95f), Gold, 23);
+        Text("局域网对战", 800, 211, 39, Ivory);
         bool waiting = _page == Page.Waiting;
         if (!waiting)
         {
-            Text("双方使用房主的牌组", 624, 375, 19, Mist, false);
-            Button(new(750, 353, 339, 44), $"{CurrentDeck.Name}   ·   更换牌组", () => PickDeck(), size: 20);
-            Text("默认端口 27355   ·   可填写 IP:端口", 800, 491, 18, Mist, false);
+            FormatButtons(800, 295);
+            if (_draftMode)
+                Text("房主先选，双方轮流选满 3 位英雄后自动组牌", 800, 371, 20, Ivory, false);
+            else
+            {
+                Text("双方使用房主的牌组", 624, 375, 19, Mist, false);
+                Button(new(750, 353, 339, 44), $"{CurrentDeck.Name}   ·   更换牌组", () => PickDeck(), size: 20);
+            }
+            Text("加入时跟随房主模式   ·   可填写 IP:端口   ·   默认端口 27355", 800, 491, 18, Mist, false);
             Button(new(531, 529, 253, 58), "创建房间", () => Start("host"));
             Button(new(816, 529, 253, 58), "加入房间", () => Start("join"), true);
         }
         else
         {
+            Text(_mode == "join" ? "加入房间" : _draftMode ? "英雄轮抽" : "构筑对战", 800, 305, 23, Gold);
             Spark(new(800, 411), 15 + 8 * Mathf.Sin(Age * 4), Aqua);
             Text(_notice, 800, 505, 23, Ivory, false, 735);
         }

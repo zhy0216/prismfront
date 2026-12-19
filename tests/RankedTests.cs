@@ -62,6 +62,16 @@ internal static partial class SessionTests
         b.Client.Queue(deckB, "recall");
         Wait(() => b.Client.Board?.Queued == true);
         Check(a.Count == 0, "cancel must leave the queue");
+        c.Client.QueueDraft();
+        Wait(() => c.Client.Board is { Queued: true, Draft: true });
+        c.Client.Queue(deckA);
+        Wait(() => !c.Client.Pending);
+        Check(c.Client.Board is { Queued: true, Draft: true } && b.Client.Board is { Queued: true, Draft: false },
+            "a player cannot enter both queues");
+        c.Client.Cancel();
+        Wait(() => c.Client.Board is { Queued: false, Draft: false });
+        d.Client.QueueDraft();
+        Wait(() => d.Client.Board is { Queued: true, Draft: true });
         a.Client.Queue(deckA, "draw");
         Wait(() => a.Count == 1 && b.Count == 1);
         Check(a.Seat == 1 && b.Seat == 0, "queue order");
@@ -78,9 +88,7 @@ internal static partial class SessionTests
             Check(!peer.View.ContainsKey("deck") && !peer.View.ContainsKey("key"), "private data");
         }
 
-        c.Client.Queue(deckA);
-        Wait(() => c.Client.Board?.Queued == true);
-        d.Client.Queue(deckB);
+        c.Client.QueueDraft();
         Wait(() => c.Count == 1 && d.Count == 1);
         a.Session.Submit(MatchBot.Fallback(a.View, a.Legal));
         Wait(() => a.Count == 2);
@@ -92,6 +100,7 @@ internal static partial class SessionTests
         d.Client.Send(new() { ["seq"] = -1, ["intent"] = new JsonObject { ["t"] = "concede" } });
         Wait(() => d.Count == 2);
         Check(d.View["winner"] == null && (int)d.View["seq"]! == 0, "stale sequence");
+        RankedDraft(c, d, third, directory);
         d.Session.Submit(new() { ["t"] = "concede", ["player"] = c.Seat });
         Wait(() => c.Client.Board != null && d.Client.Board != null);
         Check(c.Client.Board!.Me is { Rank: 1, Rating: 1016, Wins: 1 } &&
@@ -139,6 +148,39 @@ internal static partial class SessionTests
         Check(a.Client.Board!.Top.Sum(s => s.Rating) == 4000 &&
             a.Client.Board.Top.All(s => s.Wins + s.Losses + s.Draws == 1), "one settlement per match");
         GD.Print($"RANKED_TESTS_OK winner={a.View["winner"]} round={a.View["round"]} seq={a.View["seq"]}");
+    }
+
+    private static void RankedDraft(Peer c, Peer d, RankedProfile third, string directory)
+    {
+        void Wait(Func<bool> condition) => PumpUntil(condition, c, d);
+        Check(c.Seat == 1 && d.Seat == 0 && (string?)c.View["phase"] == "draft", "independent draft queue");
+        var (a, b) = c.MyTurn ? (c, d) : (d, c);
+        List<string>[] picked = [[], []];
+        foreach (var actor in new[] { a, b, b, a, b, a })
+        {
+            int seq = (int)c.View["seq"]!;
+            Check(actor.MyTurn && JsonNode.DeepEquals(c.View["draft"], d.View["draft"]) &&
+                actor.Legal["draft"]!.AsArray().Count == 3 - seq % 2, "shared offers and draft priority");
+            string hero = (string)actor.Legal["draft"]![0]!;
+            picked[actor.Seat].Add(hero);
+            actor.Session.Submit(new() { ["t"] = "draft", ["hero"] = hero });
+            Wait(() => (int)c.View["seq"]! == seq + 1 && (int)d.View["seq"]! == seq + 1);
+            if (seq != 0) continue;
+            var before = c.View["draft"];
+            c.Session.Close();
+            Wait(() => !d.Session.CanSubmit);
+            c.Session.ConnectRanked(third, directory);
+            Wait(() => c.Session.CanSubmit && d.Session.CanSubmit);
+            Check(JsonNode.DeepEquals(before, c.View["draft"]), "draft offers and picks survive reconnection");
+        }
+        foreach (var peer in new[] { c, d })
+        {
+            var deck = peer.View["deckLists"]![peer.Seat]!;
+            Check((string?)peer.View["phase"] == "deploy" && (int)peer.View["initiative"]! == a.Seat &&
+                deck["heroes"]!.AsArray().Select(id => (string)id!).SequenceEqual(picked[peer.Seat]) &&
+                deck["cards"]!.AsObject().Sum(card => (int)card.Value!["total"]!) == GameMatch.DeckSize,
+                "ranked draft builds both decks and gives first picker initiative");
+        }
     }
 
     // Account requests use a separate socket even when a match is queued.

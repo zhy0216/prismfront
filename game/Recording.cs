@@ -122,11 +122,12 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         var opponent = record.TryGetPropertyValue("opponentDeck", out var other) ? CardValidator.ReadDeck(other) : null;
         var deck = record.TryGetPropertyValue("deck", out var cards) ? CardValidator.ReadDeck(cards) : null;
         string preset = (string?)record["preset"] ?? "";
-        if (deck == null && !GameMatch.Presets.TryGetProperty(preset, out _))
+        bool draft = (bool?)record["draft"] == true;
+        if (!draft && deck == null && !GameMatch.Presets.TryGetProperty(preset, out _))
             throw new InvalidDataException($"战报包含未知预构筑 {preset}");
         var game = new GameMatch(preset, seed, deck: deck, opponentDeck: opponent,
             towerSkill: CardValidator.ReadTowerSkill(record["towerSkill"]),
-            opponentTowerSkill: CardValidator.ReadTowerSkill(record["opponentTowerSkill"]));
+            opponentTowerSkill: CardValidator.ReadTowerSkill(record["opponentTowerSkill"]), draft: draft);
         onStep?.Invoke(game, null, []);
         foreach (var step in record["intents"]!.AsArray())
         {

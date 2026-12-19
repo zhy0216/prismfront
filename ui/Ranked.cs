@@ -241,6 +241,10 @@ public partial class Front
         _email.Visible = _otp.Visible = email && _registration == "" && _deckDialog == DeckDialog.None;
         _registrationName.Visible = _registration != "" && _deckDialog == DeckDialog.None;
         Header("网络对战");
+        if (board?.Queued == true)
+            Text(board.Draft ? "轮抽匹配中" : "构筑匹配中", 451, 73, 22, Aqua);
+        else if (!email && client?.Pending != true)
+            FormatButtons(451, 73);
         // ENet needs UDP sockets, which the browser cannot open.
         if (!OperatingSystem.IsBrowser() && !email)
             Button(new(1342, 48, 194, 51), "局域网房间   ›", () =>
@@ -270,10 +274,19 @@ public partial class Front
                     : $"本机默认端口 {RankedProtocol.Port}   ·   公网请填写 wss:// 地址", ProfileX, 757, 18, Mist, false);
             }
 
-            Text("出战牌组", LadderX, 211, 33, Ivory);
+            Text(_draftMode ? "英雄轮抽" : "出战牌组", LadderX, 211, 33, Ivory);
             Rule(LadderX, 250, 305);
-            RankedDeck(LadderX, 431, 176, 622, !connecting);
-            Text("双方各用自己的牌组，随机决定首轮先手", LadderX, 702, 20, Ivory, false);
+            if (_draftMode)
+            {
+                DraftIntro(LadderX, 397, 1);
+                Text("随机决定谁先选，第一位选将的玩家先手", LadderX, 648, 20, Ivory, false);
+                Text("前两位英雄首发，第三位次轮登场", LadderX, 697, 19, Mist, false);
+            }
+            else
+            {
+                RankedDeck(LadderX, 431, 176, 622, !connecting);
+                Text("双方各用自己的牌组，随机决定首轮先手", LadderX, 702, 20, Ivory, false);
+            }
             Text("初始积分 1000   ·   完成首场对战即可上榜", LadderX, 750, 19, Gold, false);
         }
         else
@@ -286,8 +299,26 @@ public partial class Front
         else if (_emailProfile != null)
             Text($"仅在可信服务器上输入验证码    ·    {_emailProfile.Address}", 800, 852, 18, Mist, false, 1350);
         else if (board != null)
-            Text($"已连接   ·   {_rankedAddress.Text}      /      双方使用自己的牌组   ·   每次行动限时 30 秒",
+            Text($"已连接   ·   {_rankedAddress.Text}      /      {(_draftMode ? "轮抽选将" : "自选牌组")}   ·   每次行动限时 30 秒",
                 800, 852, 18, Mist, false, 1350);
+    }
+
+    private void DraftIntro(int x, int y, float scale)
+    {
+        for (int i = 0; i < Factions.Length; i++)
+        {
+            var hue = Card.FactionTint(Factions[i]);
+            var p = new Vector2(x + (i - 1) * 168 * scale, y);
+            var box = Center(p, new Vector2(135, 178) * scale);
+            Glow(p, 245 * scale, 236 * scale, Alpha(hue, .18f));
+            Panel(box, hue.Darkened(.85f), hue, 12);
+            Panel(box.Grow(-5), default, Alpha(hue, .32f), 9);
+            Diamond(p - Vector2.Down * 19 * scale, 38 * scale, Ink, hue, 1.18f, .1f);
+            Text("?", p.X, p.Y - 19 * scale, (int)(42 * scale), hue);
+            Text(FactionNames[i], p.X, p.Y + 54 * scale, 19, hue);
+        }
+        Text("每轮三色各 1 位，双方依次各选 1 位", x, y + 128 * scale, 21, Ivory, false);
+        Text("共 3 轮，每位英雄随机带入 10 张专属卡", x, y + 128 * scale + 39, 19, Mist, false);
     }
 
     private void EmailFields(int x, bool busy)
@@ -359,15 +390,17 @@ public partial class Front
         Rule(ProfileX, 255, 308);
         Text($"积分  {me.Rating}     ·     {RankText(me)}", ProfileX, 300, 25, Gold);
         Text(Stats(me), ProfileX, 343, 20, Mist, false);
-        RankedDeck(ProfileX, 470, 123, 598, !queued && !client.Pending);
-        Button(new(230, 650, 396, 68), queued ? "取消匹配" : "开始匹配", () =>
+        if (_draftMode) DraftIntro(ProfileX, 451, .77f);
+        else RankedDeck(ProfileX, 470, 123, 598, !queued && !client.Pending);
+        Button(new(230, 650, 396, 68), queued ? "取消匹配" : _draftMode ? "开始轮抽匹配" : "开始匹配", () =>
         {
             _notice = "";
             if (queued) client.Cancel();
             else
             {
                 _queuedAt = _clock;
-                client.Queue(CurrentDeck.Cards, CurrentDeck.TowerSkill);
+                if (_draftMode) client.QueueDraft();
+                else client.Queue(CurrentDeck.Cards, CurrentDeck.TowerSkill);
             }
         }, !queued, !client.Pending, 25);
         if (queued)

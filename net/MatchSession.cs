@@ -40,14 +40,14 @@ public partial class MatchSession : Node
 
     public void Start(string mode, string preset, int seed, string address = "127.0.0.1",
         string[]? deck = null, string[]? opponentDeck = null,
-        string towerSkill = GameMatch.DefaultTowerSkill, string? opponentTowerSkill = null)
+        string towerSkill = GameMatch.DefaultTowerSkill, string? opponentTowerSkill = null, bool draft = false)
     {
         Close();
         _mode = mode;
         if (mode != "join")
         {
             var game = new GameMatch(preset, seed, deck: deck, opponentDeck: opponentDeck,
-                towerSkill: towerSkill, opponentTowerSkill: opponentTowerSkill);
+                towerSkill: towerSkill, opponentTowerSkill: opponentTowerSkill, draft: draft);
             _authority = new(game, mode,
                 mode == "pve" ? new MatchBot(seed: seed ^ 0x5a5a5a5a) : null) { BotDelayMs = BotDelayMs };
             _authority.Output += (seat, packet) =>
@@ -66,10 +66,14 @@ public partial class MatchSession : Node
                 ["opponentTowerSkill"] = game.Players[1].TowerSkill,
                 ["intents"] = new JsonArray()
             };
-            // Save the exact pre-shuffle order so replays survive edits and deleted saves.
-            if (deck == null) _record["preset"] = preset;
-            else _record["deck"] = JsonSerializer.SerializeToNode(deck);
-            if (opponentDeck != null) _record["opponentDeck"] = JsonSerializer.SerializeToNode(opponentDeck);
+            // Draft decks come from the seed and six accepted choices, independently of local saves.
+            if (draft) _record["draft"] = true;
+            else
+            {
+                if (deck == null) _record["preset"] = preset;
+                else _record["deck"] = JsonSerializer.SerializeToNode(deck);
+                if (opponentDeck != null) _record["opponentDeck"] = JsonSerializer.SerializeToNode(opponentDeck);
+            }
         }
         if (mode is "pve" or "hotseat")
         {
@@ -111,7 +115,8 @@ public partial class MatchSession : Node
             _link.Received += _authority.Receive;
         }
         else _link.Received += (_, message) => Receive(message);
-        var error = _mode == "join" ? _link.Join(address, port, resume) : _link.Listen(port, _mode == "server");
+        var error = _mode == "join" ? _link.Join(address, port, resume)
+            : _link.Listen(port, _mode == "server", _authority!.Game.Phase == "draft");
         if (error != Error.Ok)
         {
             Close();

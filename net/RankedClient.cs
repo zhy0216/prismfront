@@ -144,6 +144,7 @@ internal sealed class RankedClient : IDisposable
 
     public void Queue(string[] deck, string towerSkill = GameMatch.DefaultTowerSkill) =>
         Request(new() { ["cmd"] = "queue", ["deck"] = RankedProtocol.Node(deck), ["towerSkill"] = towerSkill });
+    public void QueueDraft() => Request(new() { ["cmd"] = "queueDraft" });
     public void Cancel() => Request(new() { ["cmd"] = "cancel" });
     public void Refresh() => Request(new() { ["cmd"] = "board" });
     public void Logout() => Request(new() { ["cmd"] = "logout" });

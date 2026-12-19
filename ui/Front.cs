@@ -12,6 +12,7 @@ public partial class Front : Control
     private MatchSession _session = null!;
     private LineEdit _address = null!;
     private string _mode = "", _notice = "";
+    private bool _draftMode;
     private int _deckIndex, _seed;
     private (string Preset, int Seed)? _practice;
     private static readonly string[] Factions = GameMatch.ColorPresets;
@@ -88,6 +89,7 @@ public partial class Front : Control
             GetTree().AutoAcceptQuit = false;
             GetWindow().CloseRequested += QuitGame;
             int.TryParse(Arg("seed"), out _seed);
+            _draftMode = _args.Contains("--draft");
             switch (command)
             {
                 case "pve":
@@ -179,12 +181,15 @@ public partial class Front : Control
         _mode = mode;
         Go(Page.Waiting);
         _practice = practice;
+        int seed = practice?.Seed ?? (_seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed);
         if (practice is { } opening)
-            _session.Start(mode, opening.Preset, opening.Seed);
+            _session.Start(mode, opening.Preset, seed);
+        else if (_draftMode || mode == "join")
+            _session.Start(mode, "", seed, _address.Text, draft: _draftMode);
         else
         {
             var opponent = OpponentDeck();
-            _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", _seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed,
+            _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", seed,
                 _address.Text, deck: IsPreset ? null : CurrentDeck.Cards, opponentDeck: opponent?.Cards,
                 towerSkill: CurrentDeck.TowerSkill, opponentTowerSkill: opponent?.TowerSkill);
         }

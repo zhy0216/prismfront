@@ -18,6 +18,8 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
 
     public static JsonObject Fallback(JsonObject view, JsonObject legal)
     {
+        if (legal["draft"] is JsonArray { Count: > 0 } heroes)
+            return new() { ["t"] = "draft", ["hero"] = heroes[0]!.DeepClone() };
         if (view["pendingInput"] is JsonObject prompt)
         {
             var options = prompt["options"]!.AsArray();
@@ -38,6 +40,8 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
 
     public JsonObject Choose(JsonObject view, JsonObject legal)
     {
+        if (legal["draft"] is JsonArray { Count: > 0 } heroes)
+            return new() { ["t"] = "draft", ["hero"] = heroes[_random.Next(heroes.Count)]!.DeepClone() };
         if (strategy == "random")
         {
             if (view["phase"]!.ToString() == "deploy") return Fallback(view, legal);

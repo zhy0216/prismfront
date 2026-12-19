@@ -84,6 +84,9 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
         switch (kind)
         {
             case "pass" or "concede": break;
+            case "draft" when intent["hero"] is JsonValue pickId && pickId.TryGetValue<string>(out var hero):
+                action["hero"] = hero;
+                break;
             case "shift" when IsInt(intent["unit"]) && IsInt(intent["slot"]):
                 action["unit"] = intent["unit"]!.DeepClone();
                 action["slot"] = intent["slot"]!.DeepClone();

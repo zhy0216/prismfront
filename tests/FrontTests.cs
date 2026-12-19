@@ -108,7 +108,8 @@ public partial class Front
     {
         _seed = 7001;
         _session.SaveResults = false;
-        _session.BotDelayMs = 200;
+        // Fixed-fps runs advance the UI clock much faster than the real-time bot timer.
+        _session.BotDelayMs = 0;
         _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
@@ -1191,7 +1192,8 @@ public partial class Front
     {
         Click(352, 400);
         yield return 0;
-        Check(_page == Page.Modes && _lineup == null && _hits.Count == 3, "start offers two modes and a back button");
+        Check(_page == Page.Modes && _lineup == null && !_draftMode && _hits.Count == 5,
+            "start offers constructed and draft formats, local and network play, and back");
         Click(352, 449);
         yield return 0;
         Check(_page == Page.Lineup && _lineup!.Opponent == null && !_session.CanSubmit, "choose decks before playing");
@@ -1233,6 +1235,91 @@ public partial class Front
         Check(_page == Page.Home, "return from mode selection");
     }
 
+    private IEnumerable<int> ExerciseHeroDraft()
+    {
+        int selected = _deckIndex;
+        Click(352, 400);
+        yield return 0;
+        Click(466, 362);
+        yield return 0;
+        while (Age < .9f) yield return 0;
+        Check(_draftMode && _lineup == null, "choose draft without a deck");
+        Capture("draft-modes");
+        Click(352, 697);
+        while (Age < .5f) yield return 0;
+        Check(_mode == "hotseat" && View["draft"] != null && !HasDeckLists, "both players begin in the public draft");
+        Capture("draft-opening");
+        Click(800, 390);
+        yield return 0;
+        Check(_detail?.Id == (string)View["draft"]!["offers"]![1]!, "read the hero without making a pick");
+        Back();
+        yield return 0;
+        Click(800, 599);
+        yield return 0;
+        Check(_detail?.HeroId == (string)View["draft"]!["offers"]![1]!, "inspect an exclusive card before picking");
+        Back();
+        yield return 0;
+        int[] order = [0, 1, 1, 0, 1, 0];
+        int[] columns = [1, 0, 0, 2, 1, 2];
+        List<string>[] teams = [[], []];
+        for (int i = 0; i < order.Length; i++)
+        {
+            Check(Seat == order[i] && !_handover && (int)View["seq"]! == i, "public picks follow AB BA BA");
+            if (i % 2 == 1)
+            {
+                Click(510 + columns[i - 1] * 290, 705);
+                Check((int)View["seq"]! == i, "cannot pick the taken hero");
+            }
+            if (i == 5) Capture("draft-last");
+            teams[Seat].Add((string)View["draft"]!["offers"]![columns[i]]!);
+            Click(510 + columns[i] * 290, 705);
+            yield return 0;
+        }
+        Check(_handover && _hits.Count == 1, "hide opening hands after public picks");
+        Click(800, 575);
+        yield return 0;
+        Check(Deploying && HasDeckLists && Seat == 0 && Required == 2 && (int)View["initiative"]! == 0,
+            "last pick opens first player's deployment");
+        for (int seat = 0; seat < 2; seat++)
+            Check(View["deckLists"]![seat]!["heroes"]!.AsArray().Select(id => (string)id!).SequenceEqual(teams[seat]),
+                "deck tracks picked heroes in order");
+        Capture("draft-deploy");
+        Back();
+        yield return 0;
+        Click(950, 548);
+        yield return 0;
+        Click(649, 568);
+        yield return 0;
+        Check(View["draft"] != null && (int)View["seq"]! == 0, "rematch returns to draft");
+        Go(Page.Home);
+        yield return 0;
+        Click(352, 400);
+        yield return 0;
+        Click(352, 465);
+        yield return 0;
+        Check(_mode == "pve" && View["draft"] != null, "AI draft bypasses deck selection");
+        Click(510, 705);
+        while ((int)View["seq"]! < 3) yield return 0;
+        Check(Seat == 0 && Legal["draft"]!.AsArray().Count == 2 && (int)View["draft"]!["round"]! == 2,
+            "bot chooses twice across the refresh");
+        while (Age < .5f) yield return 0;
+        Capture("draft-ai");
+        Back();
+        yield return 0;
+        Click(950, 548);
+        yield return 0;
+        Check(View["winner"] != null && !HasDeckLists, "can concede before dealing any cards");
+        Back();
+        yield return 0;
+        Click(352, 400);
+        yield return 0;
+        Click(238, 362);
+        yield return 0;
+        Check(_page == Page.Modes && !_draftMode && _deckIndex == selected, "draft preserves the constructed selection");
+        Back();
+        yield return 0;
+    }
+
     // Step on rendered frames so input is tested against the actual visible hit regions.
     private IEnumerable<int> ExerciseUi()
     {
@@ -1243,6 +1330,7 @@ public partial class Front
         Capture("home");
         foreach (int step in ExerciseAudio()) yield return step;
         foreach (int step in ExerciseMatchSetup()) yield return step;
+        foreach (int step in ExerciseHeroDraft()) yield return step;
         foreach (int step in ExerciseRanked()) yield return step;
         foreach (int step in ExerciseRoomResume()) yield return step;
         Click(257, 698);

@@ -176,7 +176,15 @@ public partial class Front
         Click(460, 250);
         yield return 0;
         Check(_deckIndex == 0 && _address.Visible, "host can select a deck before opening the room");
+        Click(912, 295);
+        yield return 0;
+        Check(_draftMode && At(new(920, 375)) == null, "draft room does not require a host deck");
+        while (Age < .5f) yield return 0;
+        Capture("draft-lan");
         Back();
+        yield return 0;
+        Check(_draftMode && At(new(1122, 622)) == null, "draft lobby skips deck selection");
+        Click(337, 73);
         yield return 0;
         _nickname.Text = "bad name";
         Click(427, 681);
@@ -216,6 +224,21 @@ public partial class Front
             while (client.Pending) yield return 0;
             yield return 0;
             Check(!client.Board!.Queued, "cancel queue");
+            Click(565, 73);
+            yield return 0;
+            Check(_draftMode && At(new(428, 598)) == null, "switch to draft in the connected lobby");
+            Capture("draft-lobby");
+            Click(427, 681);
+            while (client.Pending) yield return 0;
+            yield return 0;
+            Click(337, 73);
+            Check(client.Board is { Queued: true, Draft: true } && _draftMode, "lock the format while queued");
+            Click(427, 681);
+            while (client.Pending) yield return 0;
+            yield return 0;
+            Click(337, 73);
+            yield return 0;
+            Check(!_draftMode && !client.Board!.Queued && selected == _deckIndex, "switch back after draft cancellation");
             var other = new MatchSession();
             AddChild(other);
             try

@@ -92,7 +92,11 @@ public partial class Front
         _popover = null;
         _rankedInfo = _mode == "ranked" ? View["ranked"]?.Deserialize<RankedMatchInfo>(JsonSerializerOptions.Web) : null;
         ResetPlanning();
-        _handover = _mode == "hotseat" && _previous != null && _previous.Seat != Seat && View["winner"] == null;
+        // Both players can watch the draft. Hide even the last picker's own opening hand until ready.
+        bool dealt = _previous?.View["draft"] != null && View["draft"] == null;
+        _handover = _mode == "hotseat" && _previous != null && (dealt || _previous.Seat != Seat)
+            && View["draft"] == null && View["winner"] == null;
+        if (dealt) _detail = null;
         if (_handover || View["winner"] != null)
         {
             _battlePanel = BattlePanel.None;
@@ -222,6 +226,13 @@ public partial class Front
                 _previewOrigin = _pointer;
             }, true, size: 24);
             if (_confirm) EndDialog();
+            return;
+        }
+
+        if (View["draft"] != null)
+        {
+            DrawHeroDraft();
+            if (_confirm || !Watching && View["winner"] != null) EndDialog();
             return;
         }
 
