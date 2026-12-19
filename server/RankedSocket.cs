@@ -69,6 +69,8 @@ internal static class RankedSocket
             }
             else if (RankedProtocol.Text(hello["cmd"]) == "emailVerify")
                 Send(lobby.VerifyEmail(hello, codes));
+            else if (RankedProtocol.Text(hello["cmd"]) == "deckSync")
+                Send(lobby.SyncDecks(hello));
             else player = lobby.Login(hello, Send);
             if (player == null)
             {

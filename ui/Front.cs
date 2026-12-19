@@ -115,6 +115,7 @@ public partial class Front : Control
                     }
                     break;
                 case "ui-test": StartUiTest(); break;
+                default: OfferMenuLogin(); break;
             }
         }
         catch (Exception ex)
@@ -202,6 +203,7 @@ public partial class Front : Control
         _clock += dt;
         _hoverTime += dt;
         UpdateReconnect();
+        PollDeckSync();
         if (_page == Page.Match) Advance(dt);
         if (_page is Page.DeckEditor or Page.Gallery) SettleHeroes(dt);
         _audio.Update(dt, _page == Page.Match, _page == Page.Match && !Busy && View["winner"] != null);
@@ -338,6 +340,7 @@ public partial class Front : Control
         else if (_battlePanel != BattlePanel.None) _battlePanel = BattlePanel.None;
         else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
+        else if (_lobbyBeforeSettings != null) CloseLoginSettings();
         else if (_emailProfile != null) EndEmail();
         else if (_drag || Choosing)
         {

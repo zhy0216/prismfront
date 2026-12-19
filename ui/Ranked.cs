@@ -23,7 +23,11 @@ public partial class Front
         _rankedAddress.Text = profile.Address;
         _nickname.Text = profile.Name;
         _rankedAddress.TextSubmitted += _ => _nickname.GrabFocus();
-        _nickname.TextSubmitted += _ => ConnectRanked();
+        _nickname.TextSubmitted += _ =>
+        {
+            if (_lobbyBeforeSettings != null) SaveLoginSettings();
+            else ConnectRanked();
+        };
         _nickname.TextChanged += _ => _notice = "";
         _rankedAddress.TextChanged += _ => _notice = "";
         _email = TextField(new(195, 315, 466, 55), "邮箱地址", 254);
@@ -45,6 +49,7 @@ public partial class Front
     private void UpdateAccountLabel()
     {
         var last = RankedProfile.Last(_profiles);
+        UseDeckAccount(last);
         _accountLabel = last == null ? "游客模式    ·    邮箱登录 / 注册" :
             last.HasSession(_profiles) ? $"账号    ·    {last.Name}" : $"游客    ·    {last.Name}    ·    绑定邮箱";
     }
@@ -62,28 +67,55 @@ public partial class Front
         }
     }
 
+    private RankedProfile EnteredProfile => new(_rankedAddress.Text.Trim(), _nickname.Text.Trim());
+
+    private bool ValidEmailProfile(RankedProfile profile)
+    {
+        if (!RankedProtocol.ValidName(profile.Name)) { Notify(RankedProtocol.NameHint); return false; }
+        try { profile.EmailEndpoint(); }
+        catch (InvalidDataException error) { Notify(error.Message, 6); return false; }
+        return true;
+    }
+
     private void BeginEmail()
     {
-        var profile = new RankedProfile(_rankedAddress.Text.Trim(), _nickname.Text.Trim());
-        if (!RankedProtocol.ValidName(profile.Name)) { Notify(RankedProtocol.NameHint); return; }
-        try { profile.EmailEndpoint(); }
-        catch (InvalidDataException error) { Notify(error.Message, 6); return; }
+        var profile = EnteredProfile;
+        if (ValidEmailProfile(profile)) ShowEmail(profile);
+    }
+
+    private void PositionLoginFields(int center)
+    {
+        foreach (var field in new[] { _email, _otp, _nickname, _rankedAddress })
+            field.Position = new(center - _email.Size.X / 2, field.Position.Y);
+    }
+
+    private void ShowEmail(RankedProfile profile)
+    {
         _session.Close();
         _hits.Clear();
+        _pressed = null;
         _notice = "";
         _emailProfile = profile;
+        if (MenuLoginVisible) PositionLoginFields(800);
         _nickname.Visible = _rankedAddress.Visible = false;
-        _email.Visible = true;
+        _email.Visible = _otp.Visible = true;
         _email.GrabFocus();
+    }
+
+    private void ClearEmail()
+    {
+        _challenge = _notice = _otp.Text = _email.Text = "";
+        _resendAt = 0;
     }
 
     private void EndEmail()
     {
         _session.Close();
+        if (MenuLoginVisible) PositionLoginFields(ProfileX);
         _emailProfile = null;
-        _challenge = _notice = _otp.Text = _email.Text = "";
-        _resendAt = 0;
+        ClearEmail();
         _otp.Visible = _email.Visible = false;
+        _pressed = null;
         _hits.Clear();
     }
 
@@ -92,6 +124,7 @@ public partial class Front
     private void RequestCode()
     {
         if (_emailProfile == null || _session.Ranked?.Connecting == true || ResendSeconds > 0) return;
+        if (!ValidEmailProfile(_emailProfile)) return;
         string email = _email.Text.Trim();
         if (email.Length == 0) { Notify("请填写邮箱地址"); return; }
         _notice = "";
@@ -115,8 +148,10 @@ public partial class Front
             _session.NewRankedClient().VerifyCode(_emailProfile, _profiles, _challenge, _otp.Text, (account, created) =>
             {
                 EndEmail();
+                _rankedAddress.Text = account.Address;
                 _nickname.Text = account.Name;
-                ConnectRanked();
+                UpdateAccountLabel();
+                if (_page != Page.Home) ConnectRanked();
                 Notify(created ? $"已为 {account.Name} 绑定邮箱" : $"已登录 {account.Name}", 5);
             });
         }
@@ -133,10 +168,11 @@ public partial class Front
         _mode = "ranked";
         _notice = "";
         _hits.Clear();
-        var profile = new RankedProfile(_rankedAddress.Text.Trim(), _nickname.Text.Trim());
+        var profile = EnteredProfile;
         var resumeFor = _rankedResume?.Profile == profile ? _rankedResume.Until - DateTimeOffset.UtcNow : TimeSpan.Zero;
         _session.ConnectRanked(profile, _profiles, resumeFor);
-        _session.Ranked!.MatchExpired += () =>
+        _session.Ranked!.SignedIn += UseDeckAccount;
+        _session.Ranked.MatchExpired += () =>
         {
             SaveRankedResume(null);
             ReturnToLobby();
@@ -146,6 +182,7 @@ public partial class Front
         {
             _session.Close();
             _nickname.Text = guest.Name;
+            UpdateAccountLabel();
             Notify("已退出此设备上的邮箱账号", 5);
         };
     }
@@ -212,17 +249,22 @@ public partial class Front
                 800, 852, 18, Mist, false, 1350);
     }
 
-    private void EmailPanel(RankedProfile profile, bool busy)
+    private void EmailFields(int x, bool busy)
     {
         _email.Editable = !busy;
         _otp.Editable = !busy && _challenge != "";
+        Text("邮箱地址", x, 287, 20, Gold);
+        Text("一次性验证码", x, 405, 20, Gold);
+        int left = ResendSeconds;
+        Button(new(x + 31, 431, 202, 55), left > 0 ? $"{left} 秒后重发" : _challenge == "" ? "获取验证码" : "重新发送",
+            RequestCode, primary: _challenge == "", enabled: !busy && left == 0, size: 20);
+    }
+
+    private void EmailPanel(RankedProfile profile, bool busy)
+    {
         Text("邮箱登录 / 注册", ProfileX, 211, 33, Ivory);
         Rule(ProfileX, 250, 305);
-        Text("邮箱地址", ProfileX, 287, 20, Gold);
-        Text("一次性验证码", ProfileX, 405, 20, Gold);
-        int left = ResendSeconds;
-        Button(new(459, 431, 202, 55), left > 0 ? $"{left} 秒后重发" : _challenge == "" ? "获取验证码" : "重新发送",
-            RequestCode, enabled: !busy && left == 0, size: 20);
+        EmailFields(ProfileX, busy);
         if (_challenge != "") Text("验证码已发送，5 分钟内有效", ProfileX, 520, 18, Aqua, false);
         Text($"新邮箱将绑定「{profile.Name}」并保留战绩", ProfileX, 564, 20, Ivory, false, 556);
         Text("已有账号会直接登录，游客战绩单独保留", ProfileX, 602, 19, Mist, false);

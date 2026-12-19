@@ -10,6 +10,7 @@ internal sealed class RankedClient : IDisposable
 {
     public event Action<JsonObject>? Received;
     public event Action? MatchExpired;
+    public event Action<RankedProfile>? SignedIn;
     public event Action<RankedProfile>? LoggedOut;
     public Ranking? Board { get; private set; }
     public bool Connected { get; private set; }
@@ -21,7 +22,7 @@ internal sealed class RankedClient : IDisposable
 
     private WebSocketPeer? _socket;
     private string _endpoint = "", _hello = "", _directory = "";
-    private Action<JsonObject>? _emailReply;
+    private Action<JsonObject>? _reply;
     private bool _sentHello, _playing;
     private int _grace = 90;
     private long _attemptUntil, _retryAt, _reconnectUntil, _lastPacket, _nextPing;
@@ -54,20 +55,20 @@ internal sealed class RankedClient : IDisposable
         }
     }
 
-    // Email requests use one short-lived /pvp socket each. Never retain the
-    // code for a match reconnect or pass replies into the match event stream.
-    private void EmailRequest(RankedProfile profile, JsonObject request, Action<JsonObject> reply)
+    // Each account request uses its own short-lived /pvp socket, separate
+    // from the match event stream and any reconnect attempts.
+    private void AccountRequest(RankedProfile profile, JsonObject request, Action<JsonObject> reply)
     {
         _endpoint = profile.EmailEndpoint();
         request["version"] = RankedProtocol.Version;
         request["bundle"] = GameMatch.BundleId;
         _hello = request.ToJsonString();
-        _emailReply = reply;
+        _reply = reply;
         Open();
     }
 
     public void SendCode(RankedProfile profile, string email, Action<string> sent) =>
-        EmailRequest(profile, new() { ["cmd"] = "emailCode", ["email"] = email }, packet =>
+        AccountRequest(profile, new() { ["cmd"] = "emailCode", ["email"] = email }, packet =>
         {
             if (RankedProtocol.Text(packet["challenge"]) is not { Length: 32 } challenge) throw new JsonException();
             sent(challenge);
@@ -81,7 +82,7 @@ internal sealed class RankedClient : IDisposable
             ["cmd"] = "emailVerify", ["challenge"] = challenge, ["code"] = code,
             ["name"] = profile.Name, ["key"] = profile.BindingKey(directory)
         };
-        EmailRequest(profile, request, packet =>
+        AccountRequest(profile, request, packet =>
         {
             string? key = RankedProtocol.Text(packet["key"]);
             if (RankedProtocol.Text(packet["name"]) is not { } name || !RankedProtocol.ValidName(name)
@@ -93,11 +94,37 @@ internal sealed class RankedClient : IDisposable
         });
     }
 
+    public void SyncDecks(RankedProfile profile, string directory, long after, DeckRevision? revision, Action<DeckSyncPage> synced)
+    {
+        try
+        {
+            var request = new JsonObject
+            {
+                ["cmd"] = "deckSync", ["account"] = profile.Name,
+                ["session"] = profile.Key(directory, sessionOnly: true), ["after"] = after
+            };
+            if (revision != null) request["revision"] = RankedProtocol.Node(revision);
+            AccountRequest(profile, request, packet =>
+            {
+                var page = packet["sync"]?.Deserialize<DeckSyncPage>(RankedProtocol.SyncJson) ?? throw new JsonException();
+                if (page.Revisions.Any(r => r == null) ||
+                    (page.Revisions.Length == 0 ? page.More || page.Cursor != after : page.Cursor <= after))
+                    throw new JsonException();
+                synced(page);
+            });
+        }
+        catch (InvalidDataException error) { Fail(error.Message); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Fail("无法读取本机登录凭据，请检查文件权限");
+        }
+    }
+
     private void Open()
     {
         _retryAt = 0;
         _sentHello = false;
-        _attemptUntil = Now + (_emailReply == null ? 8000 : 16000);
+        _attemptUntil = Now + (_reply == null ? 8000 : 16000);
         _socket = new WebSocketPeer { InboundBufferSize = 1048576 };
         if (_socket.ConnectToUrl(_endpoint) != Error.Ok) Dropped();
     }
@@ -138,7 +165,7 @@ internal sealed class RankedClient : IDisposable
         _retryAt = _reconnectUntil = 0;
         _playing = false;
         _hello = "";
-        _emailReply = null;
+        _reply = null;
     }
 
     private void Fail(string text)
@@ -179,7 +206,7 @@ internal sealed class RankedClient : IDisposable
             _sentHello = true;
             if (socket.SendText(_hello) != Error.Ok) { Dropped(); return; }
         }
-        while (_socket != null && socket.GetAvailablePacketCount() > 0)
+        while (_socket == socket && socket.GetAvailablePacketCount() > 0)
         {
             _lastPacket = now;
             _nextPing = now + 8000;
@@ -193,7 +220,7 @@ internal sealed class RankedClient : IDisposable
                 Fail("服务器响应无效，请检查游戏版本");
             }
         }
-        if (_socket == null) return;
+        if (_socket != socket) return;
         if (socket.GetReadyState() == WebSocketPeer.State.Closed ||
             (Connected ? now - _lastPacket > 20000 : now >= _attemptUntil)) Dropped();
         else if (Connected && now >= _nextPing)
@@ -201,6 +228,16 @@ internal sealed class RankedClient : IDisposable
             _nextPing = now + 8000;
             Send(new() { ["cmd"] = "ping" });
         }
+    }
+
+    private void AcceptLogin(Ranking? board)
+    {
+        bool first = !Connected;
+        if (first) Profile.Remember(_directory);
+        Board = board;
+        Connected = true;
+        _reconnectUntil = 0;
+        if (first) SignedIn?.Invoke(Profile);
     }
 
     private void Read(JsonObject packet)
@@ -211,7 +248,7 @@ internal sealed class RankedClient : IDisposable
             else Fail(error);
             return;
         }
-        if (_emailReply is { } reply)
+        if (_reply is { } reply)
         {
             Dispose();
             reply(packet);
@@ -230,10 +267,7 @@ internal sealed class RankedClient : IDisposable
             var board = lobby.Deserialize<Ranking>(JsonSerializerOptions.Web);
             if (board?.Me?.Name == null || board.Top == null || board.Top.Any(row => row?.Name == null))
                 throw new JsonException();
-            if (!Connected) Profile.Remember(_directory);
-            Board = board;
-            Connected = true;
-            _reconnectUntil = 0;
+            AcceptLogin(board);
             if (_playing)
             {
                 _playing = false;
@@ -246,10 +280,7 @@ internal sealed class RankedClient : IDisposable
             if (RankedProtocol.Text(view["bundleId"]) != GameMatch.BundleId || view["ranked"] is not JsonObject
                 || view["rules"]?["reconnectSeconds"] is not JsonValue grace || !grace.TryGetValue<int>(out _grace))
                 throw new JsonException();
-            if (!Connected) Profile.Remember(_directory);
-            Board = null;
-            Connected = true;
-            _reconnectUntil = 0;
+            AcceptLogin(null);
             _playing = view["winner"] == null;
             if (!_playing) Refresh();
         }

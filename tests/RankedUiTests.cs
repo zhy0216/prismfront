@@ -4,14 +4,119 @@ namespace Prismfront;
 
 public partial class Front
 {
+    private IEnumerable<int> ExerciseMenuLogin()
+    {
+        var guest = EnteredProfile;
+        OfferMenuLogin();
+        while (Age < 1.1f) yield return 0;
+        Check(MenuLoginVisible && _email.Visible && _otp.Visible && !_otp.Editable &&
+            _emailProfile?.Address == RankedProfile.PublicServer && _session.Ranked == null, "offer email login offline");
+        Capture("home-login");
+        Click(352, 400);
+        yield return 0;
+        Check(MenuLoginVisible && At(new(352, 400)) == null, "menu is blocked until the player chooses");
+        Click(932, 458);
+        yield return 0;
+        Check(_notice.Contains("邮箱") && _session.Ranked == null, "empty email feedback on menu");
+        _email.Text = "private@example.org";
+        Click(990, 710);
+        yield return 0;
+        Check(_nickname.Visible && _rankedAddress.Visible && !_email.Visible, "menu login settings");
+        Capture("home-login-settings");
+        _rankedAddress.Text = "ws://cards.example";
+        Click(915, 613);
+        yield return 0;
+        Check(_rankedAddress.Visible && _notice.Contains("wss://"), "reject insecure email endpoint");
+        Back();
+        yield return 0;
+        Check(_email.Visible && _email.Text != "" && EnteredProfile == guest, "cancel login settings");
+        Click(675, 592);
+        yield return 0;
+        Check(!MenuLoginVisible && !_email.Visible && !_otp.Visible && _email.Text == "" &&
+            _session.Ranked == null && RankedProfile.Last(_profiles) == null, "guest continues offline");
+        if (Arg("mailbox") is not { Length: > 0 } mailbox) yield break;
+
+        Click(352, 788);
+        yield return 0;
+        Click(990, 710);
+        yield return 0;
+        var account = new RankedProfile($"127.0.0.1:{Arg("ranked-port")}", "星光");
+        _rankedAddress.Text = account.Address;
+        _nickname.Text = account.Name;
+        Click(915, 613);
+        yield return 0;
+        Check(_emailProfile == account && EnteredProfile == guest, "custom menu login profile");
+        _email.Text = "menu@example.org";
+        Click(932, 458);
+        while (_session.Ranked?.Connecting == true) yield return 0;
+        yield return 0;
+        Check(_challenge.Length == 32 && ResendSeconds > 0 && _otp.Editable, "menu code sent " + _notice);
+        _otp.Text = File.ReadAllText(mailbox);
+        Click(915, 592);
+        while (_session.Ranked?.Connecting == true) yield return 0;
+        yield return 0;
+        Check(!MenuLoginVisible && _page == Page.Home && _session.Ranked == null &&
+            _email.Text == "" && _otp.Text == "" && RankedProfile.Last(_profiles) == account &&
+            account.HasSession(_profiles) && _accountLabel.Contains(account.Name) && _deckProfile == account,
+            "sign in and sync decks from home " + _notice);
+        OfferMenuLogin();
+        Check(!MenuLoginVisible, "saved account skips login");
+        foreach (int step in ExerciseAccountDeck()) yield return step;
+        Click(352, 788);
+        while (_session.Ranked?.Connecting == true) yield return 0;
+        yield return 0;
+        Check(_page == Page.Ranked && _session.Ranked?.Board?.EmailBound == true, "open account in lobby");
+        Click(320, 760);
+        while (_session.Ranked?.Pending == true) yield return 0;
+        yield return 0;
+        Check(!account.HasSession(_profiles) && _deckProfile == null, "logout menu account");
+        Check(_deckIndex == 0 && _decks.Count == Presets.Length && _deckStore.History.Length == 0,
+            "guest cannot see the account's custom deck or history");
+        Back();
+        while (Age < 1.1f) yield return 0;
+    }
+
+    private IEnumerable<int> ExerciseAccountDeck()
+    {
+        const string name = "星光计划";
+        var preset = CurrentDeck;
+        Click(352, 504);
+        yield return 0;
+        ClickBox(EditorTowerButton);
+        yield return 0;
+        ClickBox(DeckTowerRow(5));
+        yield return 0;
+        Click(1390, 833);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Name, "name an account deck");
+        _deckName.Text = name;
+        Click(940, 570);
+        yield return 0;
+        Check(_page == Page.Home && !IsPreset && CurrentDeck.Name == name, "save and select an account deck");
+        while ((_deckSync != null || _syncRequested) && _deckSyncError == "" && Age < 10) yield return 0;
+        Check(_deckSync == null && !_syncRequested && _deckSyncError == "" &&
+            _deckStore.Pending() == null && _deckStore.Cursor > 0, "server accepted the deck " + _deckSyncError);
+        foreach (int step in OpenEditorDecks()) yield return step;
+        while (Age < .5f) yield return 0;
+        Check(_deckStore.History.Length == 1 && _deckStore.History[0].Deck == CurrentDeck &&
+            CurrentDeck.Name == name && CurrentDeck.TowerSkill == "draw" && CurrentDeck.Cards.SequenceEqual(preset.Cards),
+            "account listing loads the saved version and complete card order");
+        Capture("deck-account");
+        Click(810, 406);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && _sourceDeck == CurrentDeck, "reload the account deck");
+        Back();
+        yield return 0;
+    }
+
     private IEnumerable<int> ExerciseRanked()
     {
         Click(352, 788);
         yield return 0;
-        Check(_page == Page.Ranked && _nickname.Visible, "account shortcut");
+        Check(MenuLoginVisible && _email.Visible, "account shortcut reopens menu login");
         Back();
         yield return 0;
-        Check(_page == Page.Home, "account shortcut returns home");
+        Check(_page == Page.Home && !_email.Visible, "escape hides menu login");
         Click(352, 400);
         yield return 0;
         Click(352, 571);
@@ -161,6 +266,8 @@ public partial class Front
         var profile = new RankedProfile(_rankedAddress.Text, _nickname.Text);
         string key = profile.Key(_profiles);
         SaveRankedResume(new(profile, DateTimeOffset.UtcNow.AddSeconds(60)));
+        OfferMenuLogin();
+        Check(!MenuLoginVisible, "login never covers the resume button");
         yield return 0;
         Click(352, 525);
         yield return 0;

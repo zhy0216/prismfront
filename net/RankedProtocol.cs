@@ -13,6 +13,13 @@ internal static class RankedProtocol
     public const string Path = "/pvp";
     public const string NameHint = "昵称限 1 至 12 个汉字、英文字母、数字、短横线或下划线";
 
+    internal static readonly JsonSerializerOptions SyncJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true
+    };
+
     public static bool ValidName(string name) => name.Length is >= 1 and <= MaxName
         && name.All(c => char.IsAsciiLetterOrDigit(c) || c is >= '\u4e00' and <= '\u9fff' or '-' or '_');
 

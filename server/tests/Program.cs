@@ -4,6 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 var clock = new TestClock();
@@ -22,6 +23,7 @@ if (args.Length == 0)
     await CheckWorker();
     await CheckCodes();
     CheckAccounts();
+    CheckDeckSync();
     Console.WriteLine("ACCOUNT_TESTS_OK");
     return;
 }
@@ -267,6 +269,93 @@ void CheckAccounts()
             "Registration without a previous guest login");
         Check(reopened.LoginByEmail("new@example.com", "Star", other) is { Created: false, Name: "Fresh" },
             "The same email cannot be used to register a second nickname");
+    }
+    finally { File.Delete(db); }
+}
+
+static void CheckDeckSync()
+{
+    var clock = new TestClock();
+    string db = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    byte[] guest = RandomNumberGenerator.GetBytes(32), other = RandomNumberGenerator.GetBytes(32);
+    string[] cards = GameMatch.Presets.GetProperty("mixed").Deserialize<string[]>()!;
+    var original = new DeckRevision(Guid.NewGuid().ToString("N"), 2000, new("疾袭", cards));
+    var edited = new DeckRevision(Guid.NewGuid().ToString("N"), 1000, new("疾袭", [.. cards.Reverse()], "draw"));
+    JsonObject Request(string account, byte[] key, long after = 0, DeckRevision? upload = null) =>
+        new() { ["account"] = account, ["session"] = Convert.ToHexString(key), ["after"] = after,
+            ["revision"] = upload == null ? null : RankedProtocol.Node(upload) };
+    static DeckSyncPage Page(JsonObject response) =>
+        response["sync"]!.Deserialize<DeckSyncPage>(JsonSerializerOptions.Web)!;
+    try
+    {
+        byte[] key;
+        using (var ladder = new Ladder(db, clock))
+        {
+            var lobby = new RankedLobby(ladder, NullLogger<RankedLobby>.Instance);
+            Check(lobby.SyncDecks(Request("Sun", other, upload: original))["error"] != null
+                && ladder.Login("Sun", guest) == "Sun", "Sync cannot reserve a nickname");
+            Check(lobby.SyncDecks(Request("Sun", guest))["error"] != null, "Guests cannot sync");
+            key = ladder.LoginByEmail("sun@example.com", "Sun", guest)!.Value.Key;
+            var moon = ladder.LoginByEmail("moon@example.com", "Moon", other)!.Value;
+            Check(lobby.SyncDecks(Request("Sun", moon.Key))["error"] != null &&
+                lobby.SyncDecks(Request("Sun", guest))["error"] != null, "Require an active session for this player");
+
+            JsonObject? latest = null;
+            var player = lobby.Login(new() { ["name"] = "Sun", ["key"] = Convert.ToHexString(key) }, m => latest = m)!;
+            lobby.Receive(player, new() { ["cmd"] = "queue", ["deck"] = RankedProtocol.Node(cards) });
+            Check(lobby.SyncDecks(Request("Sun", key, -1, original))["error"] != null, "Reject invalid cursor");
+            var malformed = Request("Sun", key);
+            malformed["revision"] = JsonNode.Parse("""{"id":"\ud800"}""");
+            Check(lobby.SyncDecks(malformed)["error"] != null, "Reject malformed Unicode before storage");
+            malformed = Request("Sun", key, upload: original);
+            malformed["revision"]!["savedAt"] = "1000";
+            Check(lobby.SyncDecks(malformed)["error"] != null, "Require integer milliseconds");
+            foreach (var invalid in new[]
+            {
+                original with { Id = "invalid" }, original with { SavedAt = 0 }, original with { Deck = null! },
+                original with { Deck = new(" ", cards) }, original with { Deck = new("疾袭", cards[1..]) },
+                original with { Deck = new("疾袭", cards, "invalid") }
+            })
+                Check(lobby.SyncDecks(Request("Sun", key, upload: invalid))["error"] != null, "Reject invalid save");
+            Check(Page(lobby.SyncDecks(Request("Sun", key))) is { Cursor: 0, Revisions.Length: 0, More: false },
+                "Failed uploads leave no history");
+            var first = Page(lobby.SyncDecks(Request("SUN", key, upload: original)));
+            Check(first.Revisions.Single().Id == original.Id && first.Cursor > 0, "First save");
+            var retry = Page(lobby.SyncDecks(Request("Sun", key, first.Cursor, original)));
+            Check(retry.Cursor == first.Cursor && retry.Revisions.Length == 0 && !retry.More, "Retry after lost reply");
+            Check(lobby.SyncDecks(Request("Sun", key, upload: edited with { Id = original.Id }))["error"] != null,
+                "Cannot replace an existing revision");
+            Check(Page(lobby.SyncDecks(Request("Moon", moon.Key))).Revisions.Length == 0
+                && Page(lobby.SyncDecks(Request("Moon", moon.Key, upload: edited with { Id = original.Id })))
+                    .Revisions.Single().Deck.TowerSkill == "draw", "History and revision IDs are per account");
+            var next = Page(lobby.SyncDecks(Request("Sun", key, first.Cursor, edited)));
+            Check(next.Cursor > first.Cursor && next.Revisions.Single().Id == edited.Id, "Late offline save");
+            lobby.Receive(player, new() { ["cmd"] = "board" });
+            Check((bool?)latest?["lobby"]?["queued"] == true, "Sync leaves the lobby and queue intact");
+            ladder.Logout("Sun", SHA256.HashData(key));
+            Check(lobby.SyncDecks(Request("Sun", key))["error"] != null, "Revoked session cannot sync");
+        }
+
+        using var reopened = new Ladder(db, clock);
+        var restored = new RankedLobby(reopened, NullLogger<RankedLobby>.Instance);
+        key = reopened.LoginByEmail("sun@example.com", "", [])!.Value.Key;
+        var page = Page(restored.SyncDecks(Request("Sun", key)));
+        Check(page.Revisions is [var a, var b] && a.Id == original.Id && b.Id == edited.Id
+            && a.Deck.Cards.SequenceEqual(cards) && b.Deck.Cards.SequenceEqual(edited.Deck.Cards)
+            && b.Deck.TowerSkill == "draw", "Another device recovers both same-name saves after restart");
+        var expected = new List<string> { original.Id, edited.Id };
+        for (int i = 0; i < 40; i++)
+        {
+            var copy = original with { Id = Guid.NewGuid().ToString("N") };
+            expected.Add(copy.Id);
+            page = Page(restored.SyncDecks(Request("Sun", key, page.Cursor, copy)));
+        }
+        var start = Page(restored.SyncDecks(Request("Sun", key)));
+        var end = Page(restored.SyncDecks(Request("Sun", key, start.Cursor)));
+        Check(start.More && !end.More && end.Cursor == page.Cursor &&
+            start.Revisions.Concat(end.Revisions).Select(r => r.Id).SequenceEqual(expected), "Page without gaps or duplicates");
+        clock.Advance(TimeSpan.FromDays(90));
+        Check(restored.SyncDecks(Request("Sun", key))["error"] != null, "Expired session cannot sync");
     }
     finally { File.Delete(db); }
 }

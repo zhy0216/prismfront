@@ -7,7 +7,8 @@ public partial class Front
     private enum MenuIcon { Bot, Globe, Quill, Cards, Shuffle, Book, Settings }
     private Texture2D _menuArt = null!, _prism = null!, _wordmark = null!;
 
-    private bool MenuHover(Rect2 box) => box.HasPoint(_pointer) && _deckDialog == DeckDialog.None && _detail == null;
+    private bool MenuHover(Rect2 box) => box.HasPoint(_pointer) && _deckDialog == DeckDialog.None
+        && _detail == null && !MenuLoginVisible;
 
     private void PrismCrest(Vector2 center, float size)
     {

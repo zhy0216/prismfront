@@ -15,58 +15,102 @@ internal static class DeckStoreTests
                 "G01", "G01", "G02", "G02", "G04", "G04", "G18", "G09", "G18", "G18",
                 "B01", "B01", "B04", "B04", "B06", "B06", "B01", "B08", "B16", "B16"];
             var classic = new SavedDeck("旧版疾袭", original.Select(id => "PF1_" + id).ToArray());
-            store.Save(classic, false);
+            store.Save(classic);
             var restored = new DeckDraft(store.Load(out skipped).Single().Cards);
             Check(skipped == 0 && restored.Ready && !restored.Changed && restored.Build().SequenceEqual(classic.Cards) &&
                 restored.Copies("PF1_R26") == 0, "five-kind decks keep their counts and order without automatic upgrades");
-            store.Delete(classic.Name);
+            store.Hide(classic.Name);
             string[] cards = GameMatch.Presets.GetProperty("mixed").EnumerateArray().Select(c => c.GetString()!).ToArray();
             var first = new SavedDeck("../烈火:1", cards);
             var second = new SavedDeck("星光", cards.Reverse().ToArray(), "draw");
-            Reject<InvalidDataException>(() => store.Save(second with { TowerSkill = "unknown" }, false));
-            Reject<InvalidDataException>(() => store.Save(first with { Name = " " }, false));
-            Reject<InvalidDataException>(() => store.Save(first with { Name = new('x', DeckStore.MaxNameLength + 1) }, false));
-            store.Save(first, false);
-            string path = Directory.GetFiles(folder).Single();
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-1));
-            store.Save(second, false);
+            Reject<InvalidDataException>(() => store.Save(second with { TowerSkill = "unknown" }));
+            Reject<InvalidDataException>(() => store.Save(first with { Name = " " }));
+            Reject<InvalidDataException>(() => store.Save(first with { Name = new('x', DeckStore.MaxNameLength + 1) }));
+            var v1 = store.Save(first);
+            store.Save(second);
             var loaded = new DeckStore(folder).Load(out skipped);
             Check(loaded.Count == 2 && skipped == 0 && loaded[0].Name == second.Name && loaded[1].Name == first.Name
                 && loaded[1].Cards.SequenceEqual(cards) && loaded[0].TowerSkill == "draw" && loaded[1].TowerSkill == "shift",
                 "newest first, names, tower skills and card order preserved");
 
-            var edited = first with { Cards = second.Cards };
-            Reject<IOException>(() => store.Save(edited, false));
-            Reject<InvalidDataException>(() => store.Save(first with { Cards = cards[1..] }, true));
+            var edited = first with { Cards = second.Cards, TowerSkill = second.TowerSkill };
+            Reject<InvalidDataException>(() => store.Save(first with { Cards = cards[1..] }));
             Check(store.Load(out _).Single(d => d.Name == first.Name).Cards.SequenceEqual(cards), "failed save kept original");
-            store.Save(edited, true);
-            Check(store.Load(out _).Single(d => d.Name == first.Name).Cards.SequenceEqual(edited.Cards), "overwrite");
+            var v2 = store.Save(edited);
+            store = new DeckStore(folder);
+            Check(store.Load(out skipped).Count == 2 && skipped == 0 && v1.Id != v2.Id &&
+                store.History.Where(r => r.Deck.Name == first.Name).Select(r => r.Id).SequenceEqual([v2.Id, v1.Id]),
+                "one current deck and both immutable revisions after restart");
+            var restoredVersion = store.Save(store.History.Single(r => r.Id == v1.Id).Deck);
+            Check(store.Load(out _)[0].Cards.SequenceEqual(cards) && store.History[0].Id == restoredVersion.Id
+                && restoredVersion.Id != v1.Id && store.History[1].SameContents(v2), "restore appends a third version");
+            store.Hide(first.Name);
+            Check(store.Load(out _).Single().Name == second.Name && store.History.Count(r => r.Deck.Name == first.Name) == 3,
+                "hiding a deck leaves every revision accessible");
+            store.Save(first);
+            Check(store.Load(out _).Count == 2, "a new revision brings a hidden deck back");
 
-            // A 3/1 split is legal even in files from an older release. Four is not.
-            var legacy = (string[])cards.Clone();
-            legacy[2] = "PF1_R54";
-            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy }));
-            var legacyDeck = store.Load(out skipped).Single(d => d.Name == first.Name);
-            Check(legacyDeck.Cards.SequenceEqual(legacy) && skipped == 0 && legacyDeck.TowerSkill == "shift",
-                "missing skill defaults to shift without redistributing the existing split");
-            legacy[3] = "PF1_R54";
-            string legacyFile = System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy });
-            File.WriteAllText(path, legacyFile);
-            Check(store.Load(out skipped).Single().Name == second.Name && skipped == 1, "skip incompatible deck");
-            Reject<InvalidDataException>(() => store.Save(first, true));
-            Check(File.ReadAllText(path) == legacyFile, "preserve the old file even on name collision");
-
-            var other = Directory.GetFiles(folder).Single(p => p != path);
-            File.Copy(other, path, true);
-            Reject<InvalidDataException>(() => store.Save(first, true));
-            Reject<InvalidDataException>(() => store.Delete(first.Name));
-            File.WriteAllText(path, "{");
-            Reject<InvalidDataException>(() => store.Save(first, true));
-            Check(store.Load(out skipped).Single().Name == second.Name && skipped == 1, "damaged file isolated");
-            store.Delete(second.Name);
-            Check(Directory.GetFiles(folder).Single() == path && File.ReadAllText(path) == "{", "delete and temp cleanup");
+            CloudHistory(root.FullName, store, v1, v2);
+            LegacyFiles(Path.Combine(root.FullName, "legacy"), first);
         }
         finally { root.Delete(true); }
+    }
+
+    private static void CloudHistory(string root, DeckStore guest, DeckRevision v1, DeckRevision v2)
+    {
+        string path = Path.Combine(root, "account");
+        var account = new DeckStore(path, cloud: true);
+        var saved = account.Save(v1.Deck);
+        account = new(path, cloud: true);
+        Check(account.Pending()?.Id == saved.Id && account.Load(out _).Single().Name == saved.Deck.Name && account.Cursor == 0,
+            "pending account saves survive offline restart");
+        var page = new DeckSyncPage(12, [v1, saved], true);
+        string file = Directory.GetFiles(path, "*.json", SearchOption.AllDirectories).Single();
+        byte[] bytes = File.ReadAllBytes(file);
+        Check(account.Apply(page, saved) && !account.Apply(page, saved) && account.Pending() == null, "merged once after retry");
+        Check(File.ReadAllBytes(file).SequenceEqual(bytes), "upload acknowledgement never moves or rewrites an in-flight save");
+        account = new(path, cloud: true);
+        Check(account.Cursor == 12 && account.Load(out _).Count == 1 && account.History.Length == 2 && account.Pending() == null,
+            "cursor advances after durable download");
+        var other = account.Save(v2.Deck);
+        Check(account.Apply(new(19, [v2], true), other) && account.Pending() == null &&
+            !account.Apply(new(20, [other], false), null), "upload acknowledged before its download page");
+        Check(account.Load(out _).Count == 1 && account.History.Length == 4, "all versions merge across devices");
+        Check(account.Import(guest) == 3 && account.Import(guest) == 0 && account.Pending() != null &&
+            account.Load(out _).Count == 2 && account.History.Length == 7, "import visible guest history once");
+        Reject<InvalidDataException>(() => account.Apply(new(21, [v1 with { Id = "../invalid" }], false), null));
+        Check(account.Cursor == 20, "do not checkpoint failed downloads");
+        Check(new DeckStore(Path.Combine(root, "other"), cloud: true).Load(out _).Count == 0 &&
+            guest.Load(out _).Count == 2 && guest.History.Length == 6, "guest and account directories stay separate");
+    }
+
+    private static void LegacyFiles(string folder, SavedDeck first)
+    {
+        Directory.CreateDirectory(folder);
+        var store = new DeckStore(folder);
+        string path = Path.Combine(folder, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(first.Name))) + ".json");
+        // A 3/1 split is legal even in files from an older release. Four is not.
+        var legacy = (string[])first.Cards.Clone();
+        legacy[2] = "PF1_R54";
+        string saved = System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy });
+        File.WriteAllText(path, saved);
+        var legacyDeck = store.Load(out int skipped).Single();
+        Check(legacyDeck.Cards.SequenceEqual(legacy) && skipped == 0 && legacyDeck.TowerSkill == "shift",
+            "missing skill defaults to shift without redistributing the existing split");
+        string id = store.History.Single().Id;
+        var next = store.Save(first);
+        Check(store.Load(out skipped).Single().Cards.SequenceEqual(first.Cards) && store.History[1].Id == id &&
+            File.ReadAllText(path) == saved, "saving over a legacy name retains the original file");
+        legacy[3] = "PF1_R54";
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { name = first.Name, cards = legacy }));
+        Check(store.Load(out skipped).Count == 1 && skipped == 1, "skip incompatible deck");
+        File.Copy(Path.Combine(folder, next.Id + ".json"), path, true);
+        Check(store.Load(out skipped).Count == 1 && skipped == 1, "mismatched legacy file isolated");
+        File.WriteAllText(path, "{");
+        store.Save(first);
+        Check(store.Load(out skipped).Count == 1 && skipped == 1 && File.ReadAllText(path) == "{" &&
+            Directory.GetFiles(folder).Length == 3, "damaged file isolated, no overwrites or temp files");
     }
 
     private static void EditCopies()

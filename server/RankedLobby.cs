@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Prismfront;
@@ -49,6 +50,47 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                 return new() { ["error"] = "无法绑定此昵称，请使用本机游客或新昵称，重新获取验证码" };
             return new() { ["name"] = account.Value.Name, ["key"] = Convert.ToHexString(account.Value.Key),
                 ["created"] = account.Value.Created };
+        }
+    }
+
+    public JsonObject SyncDecks(JsonObject hello)
+    {
+        string account;
+        byte[] key;
+        long after;
+        DeckRevision? upload;
+        try
+        {
+            account = RankedProtocol.Text(hello["account"]) ?? "";
+            string? session = RankedProtocol.Text(hello["session"]);
+            if (!RankedProtocol.ValidName(account) || !RankedProtocol.ValidKey(session))
+                return new() { ["error"] = "无效的登录凭据" };
+            key = Convert.FromHexString(session!);
+            if (hello["after"] is not JsonValue value || !value.TryGetValue<long>(out after) || after < 0)
+                return new() { ["error"] = "牌组同步位置无效" };
+            upload = hello["revision"]?.Deserialize<DeckRevision>(RankedProtocol.SyncJson)?.Validated();
+        }
+        catch (Exception error) when (error is JsonException or InvalidDataException or InvalidOperationException)
+        {
+            return new() { ["error"] = "牌组版本无效，请检查名称和构筑规则" };
+        }
+        try
+        {
+            DeckSyncPage? page;
+            lock (_gate)
+            {
+                // A sync must never create a guest, take a seat or reconnect a match.
+                var name = ladder.Login(account, key, sessionOnly: true);
+                if (name == null) return new() { ["error"] = "请重新登录邮箱账号后同步牌组" };
+                page = ladder.SyncDecks(name, after, upload);
+            }
+            if (page == null) return new() { ["error"] = "牌组版本编号冲突，原版本已保留" };
+            return new() { ["sync"] = RankedProtocol.Node(page) };
+        }
+        catch (Exception error) when (error is SqliteException or JsonException)
+        {
+            log.LogError(error, "Failed to sync deck history");
+            return new() { ["error"] = "同步牌组失败，请稍后重试" };
         }
     }
 

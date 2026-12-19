@@ -38,10 +38,11 @@ godot --headless -- test-ranked --port="$port" --profiles="$work/keys"
 stop_server
 start_server "$ranked"
 godot --headless -- test-ranked --port="$port" --profiles="$work/keys" --restart
+stop_server
+start_server server/tests/bin/Debug/net10.0/AccountTests.dll --mailbox="$work/otp"
+godot --headless -- test-ranked --port="$port" --profiles="$work/deck-keys" --mailbox="$work/otp"
 if [[ "${1:-}" == "--ui" ]]; then
     shift
-    stop_server
-    start_server server/tests/bin/Debug/net10.0/AccountTests.dll --mailbox="$work/otp"
     godot --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 -- ui-test --ranked-port="$port" --mailbox="$work/otp" "$@"
 fi
 ! grep -q '^fail:' "$work/server.log"

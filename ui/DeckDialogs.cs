@@ -5,15 +5,15 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private enum DeckDialog { None, List, Pick, PickOpponent, Tower, Name, Confirm }
+    private enum DeckDialog { None, List, History, Pick, PickOpponent, Tower, Name, Confirm }
     private DeckDialog _deckDialog, _previousDialog;
-    private (string Prompt, string Label, Action Accept) _deckConfirmation;
+    private (string Prompt, string Label, Action Accept, string Hint) _deckConfirmation;
     private LineEdit _deckName = null!;
     private DeckStore _deckStore = null!;
     private readonly List<SavedDeck> _decks = [];
     private const int DecksPerPage = 5;
     private int _deckPage;
-    private string _deckError = "";
+    private string _deckError = "", _importStatus = "";
     private SavedDeck CurrentDeck => _decks[_deckIndex];
     private bool IsPreset => _deckIndex < Presets.Length;
     // A saved deck can predate a preset with the same display name.
@@ -51,6 +51,7 @@ public partial class Front
         _deckName.TextChanged += _ => _deckError = "";
         for (int i = 0; i < Presets.Length; i++)
             _decks.Add(new(DeckNames[i], GameMatch.Presets.GetProperty(Presets[i]).Deserialize<string[]>()!));
+        _deckDirectory = directory;
         _deckStore = new(directory);
         ReadDecks();
     }
@@ -63,6 +64,7 @@ public partial class Front
             string? active = IsPreset ? null : CurrentDeck.Name;
             _decks.RemoveRange(Presets.Length, _decks.Count - Presets.Length);
             _decks.AddRange(saved);
+            _deckPage = Math.Clamp(_deckPage, 0, Math.Max(0, saved.Count - 1) / DecksPerPage);
             if (active != null)
                 _deckIndex = Math.Max(0, _decks.FindIndex(Presets.Length, deck => deck.Name == active));
             if (skipped > 0) _deckError = $"已跳过 {skipped} 份损坏或不兼容的牌组";
@@ -78,7 +80,7 @@ public partial class Front
         _hits.Clear();
         _pressed = null;
         _deckDialog = dialog;
-        _deckError = "";
+        _deckError = _importStatus = "";
         _deckName.Visible = dialog == DeckDialog.Name;
         if (_page == Page.Online) _address.Visible = dialog == DeckDialog.None;
         if (_deckName.Visible)
@@ -88,20 +90,26 @@ public partial class Front
         }
     }
 
-    private void ConfirmDeckAction(string prompt, string label, Action accept)
+    private void ConfirmDeckAction(string prompt, string label, Action accept, string hint = "")
     {
         _previousDialog = _deckDialog;
-        _deckConfirmation = (prompt, label, accept);
+        _deckConfirmation = (prompt, label, accept, hint);
         ShowDeckDialog(DeckDialog.Confirm);
     }
 
     private void CancelDeckDialog() =>
-        ShowDeckDialog(_deckDialog == DeckDialog.Confirm ? _previousDialog : DeckDialog.None);
+        ShowDeckDialog(_deckDialog switch
+        {
+            DeckDialog.Confirm => _previousDialog,
+            DeckDialog.History => DeckDialog.List,
+            _ => DeckDialog.None
+        });
 
     private void OpenDeckList()
     {
         ShowDeckDialog(DeckDialog.List);
         ReadDecks();
+        RequestDeckSync();
         _deckPage = IsPreset ? 0 : (_deckIndex - Presets.Length) / DecksPerPage;
     }
 
@@ -116,7 +124,11 @@ public partial class Front
     {
         ShowDeckDialog(opponent ? DeckDialog.PickOpponent : DeckDialog.Pick);
         // Both sides use the same deck list, even if saves change on disk.
-        if (_lineup == null) ReadDecks();
+        if (_lineup == null)
+        {
+            ReadDecks();
+            RequestDeckSync();
+        }
         _deckPage = Math.Max(0, (HighlightedDeck ?? 0) - Presets.Length) / DecksPerPage;
     }
 
@@ -167,28 +179,28 @@ public partial class Front
         if (_deckDialog != DeckDialog.Name) return;
         string name = _deckName.Text.Trim();
         int existing = _decks.FindIndex(Presets.Length, d => d.Name == name);
-        if (name.Length == 0 || (DeckNames.Contains(name) && (existing < 0 || SavedSourceName != name)))
+        if (name.Length == 0 || (DeckNames.Contains(name) && SavedSourceName != name))
         {
             _deckError = name.Length == 0 ? "请输入牌组名称" : "此名称已用于预构筑，请换一个名称";
             return;
         }
         var deck = new SavedDeck(name, _composition.Build(), _composition.TowerSkill);
-        if (existing >= 0) ConfirmDeckAction($"覆盖牌组「{name}」？", "确认覆盖", Save);
+        if (existing >= 0 && SavedSourceName != name) ConfirmDeckAction($"为「{name}」保存新版本？", "保存新版本", Save);
         else Save();
 
         void Save()
         {
             try
             {
-                _deckStore.Save(deck, existing >= 0);
-                // System.IO bypasses Godot's FileAccess notifications for IndexedDB.
-                if (OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
+                _deckStore.Save(deck);
+                FlushDecks();
+                RequestDeckSync();
                 if (existing >= 0) _decks.RemoveAt(existing);
                 _deckIndex = Presets.Length;
                 _decks.Insert(_deckIndex, deck);
                 ShowDeckDialog(DeckDialog.None);
                 Go(Page.Home);
-                Notify($"已保存并选用「{name}」");
+                Notify($"已保存并选用「{name}」" + (_deckProfile != null ? "，正在同步" : ""));
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
@@ -197,32 +209,36 @@ public partial class Front
         }
     }
 
-    private void DeleteDeck(int index)
+    private void HideDeck(int index)
     {
         string name = _decks[index].Name;
-        ConfirmDeckAction($"删除牌组「{name}」？", "确认删除", () =>
+        ConfirmDeckAction($"在本机隐藏「{name}」？", "确认隐藏", () =>
         {
             try
             {
-                _deckStore.Delete(name);
-                if (OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
+                _deckStore.Hide(name);
+                FlushDecks();
                 if (_deckIndex == index) _deckIndex = 0;
                 else if (_deckIndex > index) _deckIndex--;
                 _decks.RemoveAt(index);
-                if (SavedSourceName == name) _sourceDeck = null;
                 if (_deckPage > 0 && _deckPage * DecksPerPage >= _decks.Count - Presets.Length) _deckPage--;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                _deckError = "删除失败，请检查存档和文件权限";
+                _deckError = "隐藏失败，请检查存档和文件权限";
             }
-        });
+        }, "所有版本都会保留，可在「全部版本」中找回");
     }
 
     private void DrawDeckDialog()
     {
         _hits.Clear();
         DrawRect(ScreenRect, Alpha(Shadow, .84f));
+        if (_deckDialog == DeckDialog.History)
+        {
+            DrawVersions();
+            return;
+        }
         if (_deckDialog == DeckDialog.Tower)
         {
             DeckTowerPicker();
@@ -239,9 +255,10 @@ public partial class Front
         Rule(800, save ? 370 : 455, 360);
         if (save)
         {
-            string hint = $"最多 {DeckStore.MaxNameLength} 个字符   ·   使用新名称可另存一份";
+            string hint = $"最多 {DeckStore.MaxNameLength} 个字符   ·   同名保存为新版本，旧版可随时载入";
             Text(_deckError == "" ? hint : _deckError, 800, 495, 19, _deckError == "" ? Mist : Coral, false);
         }
+        else Text(_deckConfirmation.Hint, 800, 495, 19, Mist, false);
         Button(new(538, 540, 247, 58), "取消", CancelDeckDialog);
         Button(new(815, 540, 247, 58), save ? "保存并使用" : _deckConfirmation.Label, () =>
         {
@@ -262,6 +279,11 @@ public partial class Front
             LineupTitle(_deckDialog == DeckDialog.PickOpponent);
         Panel(new(348, 52, 904, 768), Ink, Gold, 24, 2);
         Text(title, 800, 103, 36, Ivory);
+        if (manage)
+        {
+            if (_deckProfile != null) Button(new(380, 81, 182, 45), "导入游客牌组", ImportGuestDecks, size: 19);
+            Button(new(1038, 81, 182, 45), "全部版本", () => OpenVersions(), enabled: _deckStore.History.Length > 0, size: 19);
+        }
         for (int i = 0; i < Presets.Length - GameMatch.MixedPresets.Length; i++)
         {
             int index = GameMatch.MixedPresets.Length + i;
@@ -289,14 +311,30 @@ public partial class Front
             int y = 381 + row * 61;
             var deck = _decks[index];
             string lineup = string.Join(" · ", DeckPortraits(deck).Select(hero => hero.Name));
-            var box = new Rect2(407, y, manage ? 649 : 786, 52);
+            var box = new Rect2(387, y, manage ? 624 : 826, 52);
             Button(box, "", () => ChooseDeck(index), selected == index);
-            Text(deck.Name, manage ? 529 : 572, y + 25, 22, Ivory, width: manage ? 208 : 294);
-            Text(TowerInfo(deck.TowerSkill).Name, manage ? 664 : 750, y + 25, 18, Aqua);
-            Text(lineup, manage ? 868 : 978, y + 25, 18, Mist, false, manage ? 338 : 390);
-            if (manage) Button(new(1074, y, 119, 52), "删除", () => DeleteDeck(index), size: 19);
+            Text(deck.Name, manage ? 499 : 572, y + 25, 22, Ivory, width: manage ? 208 : 294);
+            Text(TowerInfo(deck.TowerSkill).Name, manage ? 645 : 750, y + 25, 18, Aqua);
+            Text(lineup, manage ? 842 : 978, y + 25, 18, Mist, false, manage ? 304 : 390);
+            if (manage)
+            {
+                Button(new(1021, y, 91, 52), "版本", () => OpenVersions(deck.Name), size: 19);
+                Button(new(1122, y, 91, 52), "隐藏", () => HideDeck(index), size: 19);
+            }
         }
         if (_deckError != "") Text(_deckError, 800, 703, 19, Coral, false);
+        else if (_deckProfile == null)
+            Text("游客牌组保存在本机，邮箱登录后可导入并同步", 800, 703, 18, Mist, false);
+        else if (_deckSyncError != "")
+        {
+            Text(_deckSyncError, 729, 703, 18, Coral, false, 628);
+            Button(new(1061, 683, 132, 40), "重试同步", RequestDeckSync, size: 18);
+        }
+        else
+        {
+            string status = _deckSync != null || _syncRequested ? "正在同步牌组…" : "牌组已同步至云端";
+            Text(_importStatus + status, 800, 703, 18, Aqua, false);
+        }
         if (count > DecksPerPage)
         {
             Button(new(407, 735, 132, 53), "上一页", () => _deckPage--, enabled: _deckPage > 0, size: 19);

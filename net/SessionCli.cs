@@ -68,6 +68,9 @@ public partial class SessionCli : Node
                 case "online":
                     SessionTests.Online(preset, seed, Number("port", RoomTransport.DefaultPort));
                     break;
+                case "test-ranked" when Option("mailbox", "") is { Length: > 0 } mailbox:
+                    SessionTests.DeckSync(Number("port", RankedProtocol.Port), Option("profiles", ""), mailbox);
+                    break;
                 case "test-ranked":
                     SessionTests.Ranked(Number("port", RankedProtocol.Port), Option("profiles", ""), _args.Contains("--restart"));
                     break;

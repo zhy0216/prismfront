@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Prismfront;
 
@@ -38,6 +39,14 @@ internal sealed class Ladder : IDisposable
                 expires_at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS session_expiry ON email_sessions(expires_at);
+            CREATE TABLE IF NOT EXISTS deck_revisions (
+                seq INTEGER PRIMARY KEY,
+                name TEXT NOT NULL COLLATE NOCASE REFERENCES email_bindings(name),
+                revision_id TEXT NOT NULL,
+                revision TEXT NOT NULL,
+                UNIQUE(name, revision_id)
+            );
+            CREATE INDEX IF NOT EXISTS deck_history ON deck_revisions(name, seq);
             """;
         create.ExecuteNonQuery();
     }
@@ -52,10 +61,10 @@ internal sealed class Ladder : IDisposable
         return cmd.ExecuteScalar() != null;
     }
 
-    public string? Login(string name, byte[] key)
+    public string? Login(string name, byte[] key, bool sessionOnly = false)
     {
         if (!RankedProtocol.ValidName(name) || key.Length != 32) return null;
-        if (!IsBound(name)) return LoginGuest(name, key);
+        if (!sessionOnly && !IsBound(name)) return LoginGuest(name, key);
 
         long now = _clock.GetUtcNow().ToUnixTimeSeconds();
         using var cmd = _db.CreateCommand();
@@ -143,6 +152,49 @@ internal sealed class Ladder : IDisposable
         cmd.Parameters.AddWithValue("$hash", keyHash);
         cmd.Parameters.AddWithValue("$name", name);
         cmd.ExecuteNonQuery();
+    }
+
+    // A dropped reply can cause a retry. Only acknowledge the same immutable
+    // revision, and page by arrival order even for old saves from offline devices.
+    public DeckSyncPage? SyncDecks(string name, long after, DeckRevision? upload)
+    {
+        if (upload != null)
+        {
+            using var append = _db.CreateCommand();
+            append.CommandText = """
+                INSERT INTO deck_revisions(name, revision_id, revision) VALUES ($name, $id, $revision)
+                ON CONFLICT(name, revision_id) DO NOTHING;
+                """;
+            append.Parameters.AddWithValue("$name", name);
+            append.Parameters.AddWithValue("$id", upload.Id);
+            append.Parameters.AddWithValue("$revision", JsonSerializer.Serialize(upload, JsonSerializerOptions.Web));
+            if (append.ExecuteNonQuery() == 0)
+            {
+                append.CommandText = "SELECT revision FROM deck_revisions WHERE name = $name AND revision_id = $id";
+                if (append.ExecuteScalar() is not string saved ||
+                    JsonSerializer.Deserialize<DeckRevision>(saved, JsonSerializerOptions.Web)?.SameContents(upload) != true)
+                    return null;
+            }
+        }
+
+        const int pageSize = 32;
+        using var query = _db.CreateCommand();
+        query.CommandText = """
+            SELECT seq, revision FROM deck_revisions
+            WHERE name = $name AND seq > $after ORDER BY seq LIMIT $limit;
+            """;
+        query.Parameters.AddWithValue("$name", name);
+        query.Parameters.AddWithValue("$after", after);
+        query.Parameters.AddWithValue("$limit", pageSize + 1);
+        using var reader = query.ExecuteReader();
+        var revisions = new List<DeckRevision>();
+        while (reader.Read())
+        {
+            if (revisions.Count == pageSize) return new(after, [.. revisions], true);
+            after = reader.GetInt64(0);
+            revisions.Add(JsonSerializer.Deserialize<DeckRevision>(reader.GetString(1), JsonSerializerOptions.Web)!);
+        }
+        return new(after, [.. revisions], false);
     }
 
     public Ranking Read(string name, bool queued = false)

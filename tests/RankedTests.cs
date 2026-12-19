@@ -141,6 +141,71 @@ internal static partial class SessionTests
         GD.Print($"RANKED_TESTS_OK winner={a.View["winner"]} round={a.View["round"]} seq={a.View["seq"]}");
     }
 
+    // Account requests use a separate socket even when a match is queued.
+    public static void DeckSync(int port, string directory, string mailbox)
+    {
+        if (directory == "") throw new ArgumentException("请运行 tests/ranked.sh");
+        var account = new RankedProfile($"127.0.0.1:{port}", "云上");
+        string other = Path.Combine(directory, "device2");
+        using var lobby = new Peer();
+        using var request = new Peer();
+        void Wait() => PumpUntil(() => !request.Client.Connecting, request, lobby);
+        void Login(string folder, bool register)
+        {
+            string challenge = "";
+            request.Session.NewRankedClient().SendCode(account, "decks@example.org", value => challenge = value);
+            Wait();
+            Check(challenge.Length == 32, "request email login " + request.Status);
+            bool signedIn = false;
+            request.Session.NewRankedClient().VerifyCode(account, folder, challenge, File.ReadAllText(mailbox),
+                (profile, created) => signedIn = profile == account && created == register);
+            Wait();
+            Check(signedIn && account.HasSession(folder), "email login " + request.Status);
+        }
+
+        DeckSyncPage Sync(string folder, long after, DeckRevision? revision = null)
+        {
+            DeckSyncPage? result = null;
+            request.Session.NewRankedClient().SyncDecks(account, folder, after, revision, page => result = page);
+            Wait();
+            return result ?? throw new InvalidDataException("deck sync " + request.Status);
+        }
+
+        request.Session.NewRankedClient().SyncDecks(account, directory, 0, null, _ => throw new InvalidDataException());
+        Check(!request.Client.Connecting && request.Status.Contains("邮箱") && !account.Saved(directory),
+            "sync never registers a guest");
+        Login(directory, true);
+        var deck = new SavedDeck("星辰", GameMatch.Presets.GetProperty("mixed").Deserialize<string[]>()!, "draw");
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var first = new DeckRevision(Guid.NewGuid().ToString("N"), now, deck);
+        var edited = new DeckRevision(Guid.NewGuid().ToString("N"), now + 1, deck with { TowerSkill = "recall" });
+        int logins = 0;
+        lobby.Session.ConnectRanked(account, directory);
+        lobby.Client.SignedIn += profile => { if (profile == RankedProfile.Last(directory)) logins++; };
+        PumpUntil(() => lobby.Client.Board?.EmailBound == true, lobby);
+        lobby.Client.Queue(deck.Cards);
+        PumpUntil(() => lobby.Client.Board!.Queued, lobby);
+
+        var saved = Sync(directory, 0, first);
+        Check(saved.Revisions.Single().Id == first.Id && !saved.More, "append from a queued player");
+        var retry = Sync(directory, 0, first);
+        Check(retry.Cursor == saved.Cursor && retry.Revisions.Single().Id == first.Id, "lost acknowledgement retry");
+        Check(Sync(directory, saved.Cursor).Revisions.Length == 0, "nothing new since last sync");
+        Login(other, false);
+        Check(account.Key(other) != account.Key(directory), "different sessions on two devices");
+        var restored = Sync(other, 0, edited);
+        Check(restored.Revisions.Select(r => r.Id).SequenceEqual([first.Id, edited.Id]) &&
+            restored.Revisions[0].Deck.TowerSkill == "draw" && restored.Revisions[0].Deck.Cards.SequenceEqual(deck.Cards),
+            "both saves can be retrieved on a new device");
+        var update = Sync(directory, saved.Cursor);
+        Check(update.Cursor == restored.Cursor && update.Revisions.Single().Deck.TowerSkill == "recall",
+            "incremental pull includes the edit made elsewhere");
+        lobby.Client.Refresh();
+        PumpUntil(() => !lobby.Client.Pending, lobby);
+        Check(logins == 1 && lobby.Client.Board?.Queued == true, "sync preserves the queue and login");
+        GD.Print("DECK_SYNC_OK");
+    }
+
     private static void FullLadder(Peer winner, Peer loser, string address, string directory)
     {
         string[] deck = GameMatch.Presets.GetProperty("mixed").Deserialize<string[]>()!;

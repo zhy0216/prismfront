@@ -269,16 +269,13 @@ public partial class Front
     private IEnumerable<int> ExerciseLegacyDeckName(string[] cards)
     {
         var red = _decks[Array.IndexOf(Presets, "red")];
-        _deckStore.Save(new(red.Name, cards), false);
+        _deckStore.Save(new(red.Name, cards));
         EditDeck(red);
         OpenDeckList();
         ChooseDeck(Presets.Length);
         OpenDeckName();
         Check(!IsPreset && _deckName.Text == red.Name, "keep a saved name that predates the pure red preset");
         SaveDeck();
-        yield return 0;
-        Check(_deckDialog == DeckDialog.Confirm, "overwriting the saved copy still needs confirmation");
-        Click(940, 570);
         yield return 0;
         Check(!IsPreset && _deckStore.Load(out _).Single().Cards.SequenceEqual(cards) &&
             _decks.Count == Presets.Length + 1 && _decks.Take(Presets.Length).Contains(red),
@@ -292,11 +289,11 @@ public partial class Front
         Check(_deckDialog == DeckDialog.Name && _deckError != "", "a new deck cannot claim a reserved name");
         CancelDeckDialog();
         OpenDeckList();
-        DeleteDeck(Presets.Length);
+        HideDeck(Presets.Length);
         yield return 0;
         Click(940, 570);
         yield return 0;
-        Check(_sourceDeck == red && _deckStore.Load(out _).Count == 0, "deleting the save keeps the preset open");
+        Check(_sourceDeck == red && _deckStore.Load(out _).Count == 0, "hiding the save keeps the preset open");
         CancelDeckDialog();
         Go(Page.Home);
         yield return 0;
@@ -583,18 +580,41 @@ public partial class Front
         yield return 0;
         Click(940, 570);
         yield return 0;
-        Check(_deckDialog == DeckDialog.Confirm && !_deckName.Visible, "overwrite confirmation");
-        Click(940, 570);
-        yield return 0;
         Check(_page == Page.Home && _decks.Count == Presets.Length + 1 &&
             _deckStore.Load(out _).Single().Cards.SequenceEqual(_composition.Build()),
-            "overwrite with the corrected quantities and no duplicate");
+            "only the newest version appears in the picker");
+        foreach (int step in OpenEditorDecks()) yield return step;
+        Click(1067, 403);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.History && _versions.Length == 2 &&
+            _versions[1].Revision.Deck.Cards.SequenceEqual(saved) && _versions[0].Revision.Deck.Cards.SequenceEqual(_composition.Build()),
+            "both versions remain in history");
+        while (Age < .5f) yield return 0;
+        Capture("deck-history");
+        Click(754, 468);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && _composition.Build().SequenceEqual(saved) && _composition.TowerSkill == "draw",
+            "load an older version into the editor");
+        Click(1390, 833);
+        yield return 0;
+        Check(_deckName.Text == "烈焰前线", "restoring retains the original name");
+        Click(940, 570);
+        yield return 0;
+        Check(_page == Page.Home && CurrentDeck.Cards.SequenceEqual(saved) &&
+            _deckStore.Load(out _).Count == 1 && _deckStore.History.Length == 3,
+            "restoring an older version appends without losing intermediate edits");
         foreach (int step in OpenEditorDecks()) yield return step;
         Click(1134, 392);
         yield return 0;
         Click(940, 570);
         yield return 0;
-        Check(IsPreset && _deckStore.Load(out _).Count == 0, "delete returns to preset");
+        Check(IsPreset && _deckStore.Load(out _).Count == 0, "hide returns to preset");
+        Click(1128, 104);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.History && _versions.Length == 3, "hidden versions remain accessible");
+        Back();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.List, "return to list from history");
         Back();
         yield return 0;
         foreach (int step in ExerciseLegacyDeckName(saved)) yield return step;
@@ -1216,6 +1236,7 @@ public partial class Front
     // Step on rendered frames so input is tested against the actual visible hit regions.
     private IEnumerable<int> ExerciseUi()
     {
+        foreach (int step in ExerciseMenuLogin()) yield return step;
         while (Age < 1.1f) yield return 0;
         Check(_page == Page.Home && _hits.Count == 6 && _hits.All(h => h.Card == null),
             "home offers start, deck editor, gallery, guide, settings and account");

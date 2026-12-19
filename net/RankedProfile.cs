@@ -53,7 +53,7 @@ internal sealed record RankedProfile(string Address, string Name)
     }
 
     private static string Id(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-    private string BasePath(string directory) => Path.Combine(directory, Id(Endpoint() + "\n" + Name.ToUpperInvariant()));
+    public string BasePath(string directory) => Path.Combine(directory, Id(Endpoint() + "\n" + Name.ToUpperInvariant()));
     private string LastGuestPath(string directory) => Path.Combine(directory, Id(Endpoint()) + ".guest.json");
 
     public bool Saved(string directory) =>
@@ -85,15 +85,16 @@ internal sealed record RankedProfile(string Address, string Name)
 
     // Keep the old guest path. Write before registration so a dropped first
     // connection cannot strand the player.
-    public string Key(string directory)
+    public string Key(string directory, bool sessionOnly = false)
     {
         if (!RankedProtocol.ValidName(Name)) throw new InvalidDataException(RankedProtocol.NameHint);
-        Directory.CreateDirectory(directory);
         string prefix = BasePath(directory);
         string path = prefix + ".session";
         if (File.Exists(path)) EmailEndpoint();
         else
         {
+            if (sessionOnly) throw new InvalidDataException("请先登录邮箱账号再同步牌组");
+            Directory.CreateDirectory(directory);
             path = prefix + ".key";
             if (!File.Exists(path))
             {
