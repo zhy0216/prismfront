@@ -52,13 +52,6 @@ internal static class ForecastTests
                         !planned.BaseDamage.SequenceEqual(preview.BaseDamage) || !planned.Resources.SequenceEqual(preview.Resources) ||
                         !planned.GroupTargets.SequenceEqual(preview.GroupTargets)))
                         throw new InvalidDataException($"Local choice mismatch {step}");
-                    // Declining a transfer leaves the minion in play without changing the board.
-                    if (action["chosen"] == null && (bool?)prompt["optional"] == true)
-                    {
-                        var skipped = view.DeepClone().AsObject();
-                        skipped["pendingInput"] = null;
-                        preview = GameMatch.Predict(skipped);
-                    }
                 }
                 if (!JsonNode.DeepEquals(view, game.View(seat))) throw new InvalidDataException($"Forecast mutated {step}");
                 var result = game.Submit(seat, action);
@@ -71,7 +64,8 @@ internal static class ForecastTests
                     view["seq"] = (int)view["seq"]! + 1;
                     if (preview != null || result.Events.Count != 0 || !JsonNode.DeepEquals(view, game.View(seat)))
                         throw new InvalidDataException($"Unexpected effect of declined choice {step}");
-                    continue;
+                    // With the prompt closed, forecast combat with the minion still in play.
+                    preview = GameMatch.Predict(view);
                 }
                 if (game.PendingInput != null)
                 {
