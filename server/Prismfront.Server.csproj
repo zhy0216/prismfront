@@ -4,8 +4,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Prismfront</RootNamespace>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AccountTests" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
     <Compile Include="../game/Cards/*.cs;../game/State/*.cs;../game/Rules/*.cs;../game/Effects/*.cs;../game/Projection/*.cs" />
     <Compile Include="../game/MatchRandom.cs;../game/DeckValidation.cs" />

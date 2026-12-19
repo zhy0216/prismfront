@@ -11,6 +11,9 @@ builder.WebHost.ConfigureKestrel(options =>
 string path = builder.Configuration["db"] ?? builder.Configuration["PRISMFRONT_DB"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "storage", "rankings.db");
 builder.Services.AddSingleton(_ => new Ladder(path));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<CloudflareMail>();
+builder.Services.AddSingleton<EmailCodes>();
 builder.Services.AddSingleton<RankedLobby>();
 builder.Services.AddHostedService<MatchClock>();
 

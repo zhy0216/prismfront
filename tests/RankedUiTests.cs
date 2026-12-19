@@ -6,6 +6,12 @@ public partial class Front
 {
     private IEnumerable<int> ExerciseRanked()
     {
+        Click(352, 788);
+        yield return 0;
+        Check(_page == Page.Ranked && _nickname.Visible, "account shortcut");
+        Back();
+        yield return 0;
+        Check(_page == Page.Home, "account shortcut returns home");
         Click(352, 400);
         yield return 0;
         Click(352, 571);
@@ -14,6 +20,20 @@ public partial class Front
         _nickname.Text = "星河";
         yield return 0;
         Capture("ranked-login");
+        string initialAddress = _rankedAddress.Text;
+        _rankedAddress.Text = "ws://cards.example";
+        Click(428, 603);
+        yield return 0;
+        Check(!_email.Visible && _notice.Contains("wss://"), "no cleartext email login outside loopback");
+        _rankedAddress.Text = "wss://cards.example";
+        Click(428, 603);
+        yield return 0;
+        Check(_email.Visible && !_nickname.Visible, "email form from login");
+        _email.Text = "someone@example.com";
+        Back();
+        yield return 0;
+        Check(!_email.Visible && _email.Text == "" && _nickname.Visible, "clear private fields after leaving");
+        _rankedAddress.Text = initialAddress;
         Click(1122, 622);
         yield return 0;
         Check(_deckDialog == DeckDialog.Pick && !_nickname.Visible && !_rankedAddress.Visible, "ranked deck list");
@@ -120,7 +140,9 @@ public partial class Front
                 yield return 0;
                 Check(_page == Page.Ranked && client.Board!.Me.Rating == 984, "return with updated score");
                 Capture("ranked-updated");
-                Click(427, 760);
+                if (Arg("mailbox") is { Length: > 0 } mailbox)
+                    foreach (int step in ExerciseEmail(mailbox)) yield return step;
+                Click(530, 760);
                 yield return 0;
                 Check(_nickname.Visible && _session.Ranked == null, "explicit disconnect");
             }
@@ -166,6 +188,69 @@ public partial class Front
             yield return 0;
             Back();
             yield return 0;
+        }
+    }
+
+    private IEnumerable<int> ExerciseEmail(string mailbox)
+    {
+        var original = _session.Ranked!.Profile;
+        string originalKey = original.Key(_profiles);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool register = pass == 0;
+            var guest = _session.Ranked!.Profile;
+            string key = guest.Key(_profiles);
+            Click(320, 760);
+            yield return 0;
+            Check(_email.Visible && _otp.Visible && !_rankedAddress.Visible && _emailProfile == guest, "offer guest binding");
+            _email.Text = register ? "Player@example.com" : "player@example.com";
+            Click(550, 453);
+            while (_session.Ranked?.Connecting == true) yield return 0;
+            yield return 0;
+            Check(_challenge.Length == 32 && ResendSeconds > 0, "email sent with cooldown " + _notice);
+            string code = File.ReadAllText(mailbox);
+            if (register)
+            {
+                Capture("ranked-email");
+                _otp.Text = code == "000000" ? "111111" : "000000";
+                Click(427, 681);
+                while (_session.Ranked?.Connecting == true) yield return 0;
+                yield return 0;
+                Check(_notice.Contains("错误") && _otp.Text == "" && original.Key(_profiles) == originalKey, "reject wrong code");
+            }
+            _otp.Text = code;
+            Click(427, 681);
+            while (_session.Ranked?.Connecting == true) yield return 0;
+            yield return 0;
+            Check(_session.Ranked?.Board is { EmailBound: true, Me: { Name: "星河", Losses: 1, Rating: 984 } }
+                && _email.Text == "" && !_otp.Visible && original.HasSession(_profiles) && original.Key(_profiles) != originalKey,
+                "bound email restores original rating " + _notice);
+            if (register)
+            {
+                Capture("ranked-account");
+                Back();
+                yield return 0;
+                Back();
+                yield return 0;
+                Check(_page == Page.Home && RankedProfile.Last(_profiles) == original, "remember successful account");
+                Click(352, 400);
+                yield return 0;
+                Click(352, 571);
+                while (_session.Ranked?.Connecting == true) yield return 0;
+                yield return 0;
+                Check(_session.Ranked?.Board is { EmailBound: true, Me.Name: "星河" }, "automatic email session resume");
+            }
+            Click(320, 760);
+            while (_session.Ranked?.Pending == true) yield return 0;
+            yield return 0;
+            Check(_nickname.Visible && !original.HasSession(_profiles), "logout clears device session");
+            if (register) _nickname.Text = "浮云";
+            else Check(_nickname.Text == guest.Name && guest.Key(_profiles) == key, "return to the same local guest");
+            Click(427, 681);
+            while (_session.Ranked?.Connecting == true) yield return 0;
+            yield return 0;
+            Check(_session.Ranked?.Board is { EmailBound: false, Me: { Name: "浮云", Rating: 1000 } },
+                "guest retained separately " + _notice);
         }
     }
 

@@ -21,8 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 start_server() {
-    dotnet server/bin/Debug/net10.0/Prismfront.Server.dll --urls="http://127.0.0.1:$port" \
-        --db="$work/ladder.db" >>"$work/server.log" 2>&1 &
+    dotnet "$1" --urls="http://127.0.0.1:$port" --db="$work/ladder.db" "${@:2}" >>"$work/server.log" 2>&1 &
     server=$!
     for attempt in {1..100}; do
         if ! kill -0 "$server" 2>/dev/null; then break; fi
@@ -32,14 +31,17 @@ start_server() {
     cat "$work/server.log" >&2
     exit 1
 }
-dotnet build server --nologo
-start_server
+dotnet run --project server/tests/AccountTests.csproj
+ranked=server/bin/Debug/net10.0/Prismfront.Server.dll
+start_server "$ranked"
 godot --headless -- test-ranked --port="$port" --profiles="$work/keys"
 stop_server
-start_server
+start_server "$ranked"
 godot --headless -- test-ranked --port="$port" --profiles="$work/keys" --restart
 if [[ "${1:-}" == "--ui" ]]; then
     shift
-    godot --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 -- ui-test --ranked-port="$port" "$@"
+    stop_server
+    start_server server/tests/bin/Debug/net10.0/AccountTests.dll --mailbox="$work/otp"
+    godot --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 -- ui-test --ranked-port="$port" --mailbox="$work/otp" "$@"
 fi
 ! grep -q '^fail:' "$work/server.log"

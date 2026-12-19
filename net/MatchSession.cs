@@ -20,14 +20,17 @@ public partial class MatchSession : Node
 
     internal RankedClient? Ranked { get; private set; }
 
-    internal void ConnectRanked(RankedProfile profile, string directory, TimeSpan resumeFor = default)
+    internal RankedClient NewRankedClient()
     {
         Close();
         _mode = "ranked";
         Ranked = new();
         Ranked.Received += Receive;
-        Ranked.Connect(profile, directory, resumeFor);
+        return Ranked;
     }
+
+    internal void ConnectRanked(RankedProfile profile, string directory, TimeSpan resumeFor = default) =>
+        NewRankedClient().Connect(profile, directory, resumeFor);
 
     private string _mode = "";
     private MatchAuthority? _authority;

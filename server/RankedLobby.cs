@@ -13,6 +13,8 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
     internal sealed class Player(string name)
     {
         public string Name { get; } = name;
+        public byte[]? SessionHash;
+        public bool LoggedOut;
         public Action<JsonObject>? Send;
         public MatchAuthority? Match;
         public int Seat;
@@ -28,7 +30,26 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
     private void Board(Player player)
     {
         var board = ladder.Read(player.Name, _waiting?.Player == player);
-        player.Send?.Invoke(new() { ["lobby"] = RankedProtocol.Node(board) });
+        player.Send?.Invoke(new() { ["lobby"] = RankedProtocol.Node(board with { EmailBound = player.SessionHash != null }) });
+    }
+
+    public JsonObject VerifyEmail(JsonObject hello, EmailCodes codes)
+    {
+        string? email = codes.Redeem(RankedProtocol.Text(hello["challenge"]) ?? "", RankedProtocol.Text(hello["code"]) ?? "");
+        if (email == null) return new() { ["error"] = "验证码错误或已失效，请检查后重试" };
+        string name = RankedProtocol.Text(hello["name"]) ?? "";
+        string? key = RankedProtocol.Text(hello["key"]);
+        lock (_gate)
+        {
+            // Never upgrade a guest while a socket or a resumable game still owns it.
+            // A registered email can log in even if the supplied guest is unavailable.
+            bool canBind = !_players.ContainsKey(name) && RankedProtocol.ValidKey(key);
+            var account = ladder.LoginByEmail(email, canBind ? name : "", canBind ? Convert.FromHexString(key!) : []);
+            if (account == null)
+                return new() { ["error"] = "无法绑定此昵称，请使用本机游客或新昵称，重新获取验证码" };
+            return new() { ["name"] = account.Value.Name, ["key"] = Convert.ToHexString(account.Value.Key),
+                ["created"] = account.Value.Created };
+        }
     }
 
     public Player? Login(JsonObject hello, Action<JsonObject> send)
@@ -38,12 +59,10 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
             send(new() { ["error"] = message, ["retry"] = retry });
             return null;
         }
-        if (hello["version"] is not JsonValue v || !v.TryGetValue<int>(out var version)
-            || version != RankedProtocol.Version || RankedProtocol.Text(hello["bundle"]) != GameMatch.BundleId)
-            return Reject("协议或卡组版本不匹配，请更新游戏");
         string name = RankedProtocol.Text(hello["name"]) ?? "";
         if (!RankedProtocol.ValidName(name)) return Reject(RankedProtocol.NameHint);
-        if (RankedProtocol.Text(hello["key"]) is not { Length: 64 } key || !key.All(char.IsAsciiHexDigit))
+        string? key = RankedProtocol.Text(hello["key"]);
+        if (!RankedProtocol.ValidKey(key))
             return Reject("无效的登录凭据");
 
         lock (_gate)
@@ -51,8 +70,10 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
             // Disconnected seats still occupy a slot until the grace period ends.
             if (_players.Count >= MaxPlayers && !_players.ContainsKey(name))
                 return Reject("服务器已满，请稍后再试");
-            var canonical = ladder.Login(name, Convert.FromHexString(key));
-            if (canonical == null) return Reject("昵称已被使用，请换一个昵称");
+            byte[] credential = Convert.FromHexString(key!);
+            var canonical = ladder.Login(name, credential);
+            if (canonical == null) return Reject("昵称已被使用或登录已过期，请用邮箱登录或更换昵称");
+            var sessionHash = ladder.IsBound(canonical) ? SHA256.HashData(credential) : null;
             if (_players.TryGetValue(canonical, out var existing))
             {
                 if (existing.Send != null) return Reject("该玩家已在线，请先断开原连接", retry: true);
@@ -61,12 +82,13 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                 if (match.Game.Winner == null)
                 {
                     existing.Send = send;
+                    existing.SessionHash = sessionHash;
                     match.Resumed(existing.Seat);
                     match.Begin();
                     return existing;
                 }
             }
-            var player = new Player(canonical) { Send = send };
+            var player = new Player(canonical) { Send = send, SessionHash = sessionHash };
             Board(player);
             _players.Add(canonical, player);
             return player;
@@ -101,6 +123,11 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
             }
             switch (RankedProtocol.Text(message["cmd"]))
             {
+                case "logout" when player.SessionHash != null && _waiting?.Player != player:
+                    ladder.Logout(player.Name, player.SessionHash);
+                    player.LoggedOut = true;
+                    player.Send?.Invoke(new() { ["loggedOut"] = true });
+                    break;
                 case "board":
                     Board(player);
                     break;

@@ -31,7 +31,7 @@ public partial class Front
             Text("选择对战模式", MenuX, 362, 28, Ivory);
             ModeButton(449, "人机对战", "离线练习 · 不限时", MenuIcon.Bot, PrepareMatch);
             ModeButton(571, "网络对战", OperatingSystem.IsBrowser() ? "在线排位匹配" : "排位匹配或局域网房间",
-                MenuIcon.Globe, () => Go(Page.Ranked));
+                MenuIcon.Globe, EnterRanked);
         }
         else Settings();
         MenuLink(MenuX, 698, "‹  返回", null, Back);
@@ -59,6 +59,12 @@ public partial class Front
             MenuLink(257, y, "玩法指引", MenuIcon.Book, () => Go(Page.Guide));
             Diamond(new(MenuX, y), 4, Ink, Gold, 1.6f);
             MenuLink(447, y, "设置", MenuIcon.Settings, () => Go(Page.Settings));
+            if (!CanReconnect)
+            {
+                var account = Center(new(MenuX, 788), new(474, 54));
+                Text(_accountLabel + "   ›", MenuX, 788, 20, MenuHover(account) ? Ivory : Aqua, false, 460);
+                _hits.Add(new(account, EnterRanked));
+            }
         }
         if (_clock < _noticeUntil && _notice != "") Text(_notice, MenuX, 854, 19, Aqua, false, 510);
     }

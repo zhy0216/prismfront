@@ -1217,8 +1217,8 @@ public partial class Front
     private IEnumerable<int> ExerciseUi()
     {
         while (Age < 1.1f) yield return 0;
-        Check(_page == Page.Home && _hits.Count == 5 && _hits.All(h => h.Card == null),
-            "home has only start, deck editor, gallery, guide and settings");
+        Check(_page == Page.Home && _hits.Count == 6 && _hits.All(h => h.Card == null),
+            "home offers start, deck editor, gallery, guide, settings and account");
         Capture("home");
         foreach (int step in ExerciseAudio()) yield return step;
         foreach (int step in ExerciseMatchSetup()) yield return step;

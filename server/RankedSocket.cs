@@ -1,4 +1,7 @@
+using System.Net;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
@@ -7,7 +10,8 @@ namespace Prismfront;
 
 internal static class RankedSocket
 {
-    public static async Task Handle(HttpContext context, RankedLobby lobby, IHostApplicationLifetime lifetime)
+    public static async Task Handle(HttpContext context, RankedLobby lobby, EmailCodes codes,
+        IConfiguration config, IHostApplicationLifetime lifetime)
     {
         if (!context.WebSockets.IsWebSocketRequest)
         {
@@ -17,6 +21,13 @@ internal static class RankedSocket
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
         var outbox = Channel.CreateBounded<byte[]>(16);
+        byte[] buffer = new byte[4096];
+        async Task WaitForClose()
+        {
+            // Godot discards queued frames on close. Let it read the final packet first.
+            stop.CancelAfter(TimeSpan.FromSeconds(2));
+            await socket.ReceiveAsync(buffer.AsMemory(), stop.Token);
+        }
         void Send(JsonObject packet)
         {
             if (!outbox.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(packet))) stop.Cancel();
@@ -41,15 +52,27 @@ internal static class RankedSocket
         try
         {
             stop.CancelAfter(TimeSpan.FromSeconds(8));
-            byte[] buffer = new byte[4096];
             if (await Read(socket, buffer, stop.Token) is not { } hello) return;
-            player = lobby.Login(hello, Send);
+            if (hello["version"] is not JsonValue v || !v.TryGetValue<int>(out var version)
+                || version != RankedProtocol.Version || RankedProtocol.Text(hello["bundle"]) != GameMatch.BundleId)
+                Send(new() { ["error"] = "协议或卡组版本不匹配，请更新游戏" });
+            else if (RankedProtocol.Text(hello["cmd"]) == "emailCode")
+            {
+                stop.CancelAfter(TimeSpan.FromSeconds(12));
+                string? source = EmailSource(context, config["PRISMFRONT_PROXY_SECRET"]);
+                if (source == null) Send(new() { ["error"] = "请通过指定的服务器地址获取验证码" });
+                else
+                {
+                    var result = await codes.IssueAsync(RankedProtocol.Text(hello["email"]) ?? "", source, stop.Token);
+                    Send(new() { ["challenge"] = result.Challenge, ["error"] = result.Error });
+                }
+            }
+            else if (RankedProtocol.Text(hello["cmd"]) == "emailVerify")
+                Send(lobby.VerifyEmail(hello, codes));
+            else player = lobby.Login(hello, Send);
             if (player == null)
             {
-                // Godot discards queued frames on close. Let it read the rejection
-                // and hang up before closing our end of the socket.
-                stop.CancelAfter(TimeSpan.FromSeconds(2));
-                await socket.ReceiveAsync(buffer.AsMemory(), stop.Token);
+                await WaitForClose();
                 return;
             }
             stop.CancelAfter(Timeout.Infinite);
@@ -64,6 +87,11 @@ internal static class RankedSocket
                 }
                 if (++count > 32) break;
                 lobby.Receive(player, message);
+                if (player.LoggedOut)
+                {
+                    await WaitForClose();
+                    break;
+                }
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or JsonException)
@@ -77,6 +105,17 @@ internal static class RankedSocket
             stop.CancelAfter(TimeSpan.FromSeconds(2));
             await writer;
         }
+    }
+
+    // Direct installations rate-limit the peer. Only trust forwarded client IPs
+    // when the Worker authenticates itself to the public origin.
+    private static string? EmailSource(HttpContext context, string? secret)
+    {
+        if (string.IsNullOrWhiteSpace(secret)) return context.Connection.RemoteIpAddress?.ToString();
+        var headers = context.Request.Headers;
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(secret),
+                Encoding.UTF8.GetBytes(headers["X-Prismfront-Proxy"].ToString()))) return null;
+        return IPAddress.TryParse(headers["X-Prismfront-IP"].ToString(), out var address) ? address.ToString() : null;
     }
 
     private static async Task<JsonObject?> Read(WebSocket socket, byte[] buffer, CancellationToken token)

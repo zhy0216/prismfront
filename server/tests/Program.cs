@@ -1,0 +1,179 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Prismfront;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+var clock = new TestClock();
+var inbox = new TestMailbox();
+using var http = new HttpClient(inbox);
+var mail = new CloudflareMail(new ConfigurationManager
+{
+    ["PRISMFRONT_CF_ACCOUNT_ID"] = "test",
+    ["PRISMFRONT_CF_EMAIL_TOKEN"] = "offline",
+    ["PRISMFRONT_EMAIL_FROM"] = "test@example.org"
+}, NullLogger<CloudflareMail>.Instance, http);
+if (args.Length == 0)
+{
+    await CheckCodes();
+    CheckAccounts();
+    Console.WriteLine("ACCOUNT_TESTS_OK");
+    return;
+}
+
+// Optional loopback fixture for Godot. Only this test executable can capture codes.
+var options = new ConfigurationBuilder().AddCommandLine(args).Build();
+if (!Uri.TryCreate(options["urls"], UriKind.Absolute, out var uri) || uri.Host != "127.0.0.1"
+    || uri.Scheme != "http" || options["db"] is not { Length: > 0 } path || options["mailbox"] is not { Length: > 0 } file)
+    throw new ArgumentException("Expected --urls=http://127.0.0.1:PORT --db=PATH --mailbox=PATH");
+inbox.Deliver = code =>
+{
+    File.WriteAllText(file, code);
+    clock.Advance(TimeSpan.FromMinutes(1)); // Allow the UI to test a second login without pausing.
+};
+var builder = WebApplication.CreateSlimBuilder();
+builder.Configuration.Sources.Clear();
+builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, uri.Port));
+builder.Services.AddSingleton<TimeProvider>(clock);
+builder.Services.AddSingleton(mail);
+builder.Services.AddSingleton<EmailCodes>();
+builder.Services.AddSingleton(_ => new Ladder(path, clock));
+builder.Services.AddSingleton<RankedLobby>();
+builder.Services.AddHostedService<MatchClock>();
+var app = builder.Build();
+app.Logger.LogWarning("Loopback test server with simulated email delivery");
+app.UseWebSockets();
+app.MapGet("/health", () => new { status = "ok", version = RankedProtocol.Version, bundle = GameMatch.BundleId });
+app.Map(RankedProtocol.Path, RankedSocket.Handle);
+await app.RunAsync();
+
+static void Check(bool value, string label)
+{
+    if (!value) throw new InvalidOperationException(label);
+}
+
+async Task CheckCodes()
+{
+    var disabled = new EmailCodes(new CloudflareMail(new ConfigurationManager(), NullLogger<CloudflareMail>.Instance, http), clock);
+    Check((await disabled.IssueAsync("a@example.org", "local", default)).Challenge == null && inbox.Code == "",
+        "Missing delivery credentials disable email without contacting the provider");
+    var codes = new EmailCodes(mail, clock);
+    Task<(string? Challenge, string? Error)> Issue(string email = "me+game@example.com", string source = "local") =>
+        codes.IssueAsync(email, source, default);
+
+    foreach (string email in new[] { "a@b", "a@foo.co,b@bar.co", "A <a@foo.co>", "a@foo.co\r\nBcc:x@y.co" })
+        Check((await Issue(email)).Error != null && inbox.Code == "", "Reject invalid recipients before sending");
+    inbox.Suppressed = true;
+    Check((await Issue("blocked@example.com")).Challenge == null, "HTTP 200 can still mean suppression");
+    inbox.Suppressed = false;
+    var first = (await Issue(" Me+Game@EXAMPLE.com ")).Challenge!;
+    string firstCode = inbox.Code;
+    Check(inbox.Recipient == "me+game@example.com" && first.Length == 32, "Normalize a single address");
+    clock.Advance(TimeSpan.FromSeconds(59));
+    Check((await Issue()).Error != null, "Resend cooldown");
+    clock.Advance(TimeSpan.FromSeconds(1));
+    var second = (await Issue()).Challenge!;
+    Check(codes.Redeem(first, firstCode) == null, "Resend invalidates previous challenge");
+    int successes = 0;
+    Parallel.For(0, 16, _ =>
+    {
+        if (codes.Redeem(second, inbox.Code) == inbox.Recipient) Interlocked.Increment(ref successes);
+    });
+    Check(successes == 1, "Atomically consume the code once");
+    clock.Advance(TimeSpan.FromMinutes(1));
+    var locked = (await Issue()).Challenge!;
+    string wrong = inbox.Code == "000000" ? "000001" : "000000";
+    for (int i = 0; i < 5; i++) Check(codes.Redeem(locked, wrong) == null, "Reject incorrect codes");
+    Check(codes.Redeem(locked, inbox.Code) == null, "Exhausted challenge");
+    clock.Advance(TimeSpan.FromMinutes(1));
+    var expired = (await Issue()).Challenge!;
+    clock.Advance(TimeSpan.FromMinutes(5));
+    Check(codes.Redeem(expired, inbox.Code) == null, "Five-minute expiry");
+    Check((await Issue()).Challenge != null, "Fifth send");
+    clock.Advance(TimeSpan.FromMinutes(1));
+    Check((await Issue(source: "elsewhere")).Error != null, "Hourly quota across sources");
+    clock.Advance(TimeSpan.FromHours(1));
+    Check((await Issue()).Challenge != null, "Quota resets");
+    for (int i = 1; i < 20; i++) Check((await Issue($"p{i}@example.com")).Challenge != null, "Different addresses");
+    Check((await Issue("limit@example.com")).Error != null, "Source quota across addresses");
+    Check((await Issue("limit@example.com", "elsewhere")).Challenge != null, "Independent source");
+    for (int i = 21; i < 300; i++)
+        Check((await Issue($"p{i}@example.com", $"peer{i}")).Challenge != null, "Within global quota");
+    Check((await Issue("last@example.com", "new-peer")).Error != null, "Global quota across sources");
+}
+
+void CheckAccounts()
+{
+    string db = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    byte[] guest = RandomNumberGenerator.GetBytes(32), other = RandomNumberGenerator.GetBytes(32);
+    try
+    {
+        byte[] key;
+        using (var ladder = new Ladder(db, clock))
+        {
+            Check(ladder.Login("Sun", guest) == "Sun" && ladder.Login("Moon", other) == "Moon", "Guests");
+            ladder.Settle(new("Sun"), new("Moon"), 0);
+            Check(ladder.LoginByEmail("me@example.com", "Sun", other) == null, "Cannot claim a guest by name");
+            var account = ladder.LoginByEmail("me@example.com", "sun", guest)!.Value;
+            Check(account.Created && account.Name == "Sun" && ladder.Login("Sun", guest) == null, "Retire guest key");
+            key = account.Key;
+        }
+        using var reopened = new Ladder(db, clock);
+        Check(reopened.Login("SUN", key) == "Sun" && reopened.Read("Sun").Me is { Rating: 1016, Wins: 1 },
+            "Session and record survive restart");
+        Check(reopened.LoginByEmail("another@example.com", "Sun", key) == null, "Prevent rebinding");
+        var login = reopened.LoginByEmail("ME@example.com", "Moon", other)!.Value;
+        Check(!login.Created && login.Name == "Sun" && reopened.Login("Moon", other) == "Moon"
+            && reopened.Read("Moon").Me.Losses == 1, "Existing email leaves the current guest untouched");
+        reopened.Logout("Sun", SHA256.HashData(key));
+        Check(reopened.Login("Sun", key) == null && reopened.Login("Sun", login.Key) == "Sun", "Per-device logout");
+        clock.Advance(TimeSpan.FromDays(89));
+        Check(reopened.Login("Sun", login.Key) == "Sun", "Renew the session");
+        clock.Advance(TimeSpan.FromDays(89));
+        Check(reopened.Login("Sun", login.Key) == "Sun", "Sliding expiry");
+        clock.Advance(TimeSpan.FromDays(90));
+        Check(reopened.Login("Sun", login.Key) == null && reopened.Login("Sun", guest) == null, "Idle expiry");
+        Check(reopened.LoginByEmail("me@example.com", "", []) is { Created: false, Name: "Sun" }, "Email recovery");
+        var fresh = reopened.LoginByEmail("new@example.com", "Fresh", guest)!.Value;
+        Check(fresh.Created && reopened.Login("Fresh", fresh.Key) == "Fresh" && reopened.Login("Fresh", guest) == null,
+            "Registration without a previous guest login");
+        Check(reopened.LoginByEmail("new@example.com", "Star", other) is { Created: false, Name: "Fresh" },
+            "The same email cannot be used to register a second nickname");
+    }
+    finally { File.Delete(db); }
+}
+
+internal sealed class TestClock : TimeProvider
+{
+    private long _ticks;
+    public void Advance(TimeSpan delta) => Interlocked.Add(ref _ticks, delta.Ticks);
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(Interlocked.Read(ref _ticks));
+}
+
+internal sealed class TestMailbox : HttpMessageHandler
+{
+    public string Recipient = "", Code = "";
+    public bool Suppressed;
+    public Action<string>? Deliver;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
+        var data = body.RootElement;
+        string code = Regex.Match(data.GetProperty("text").GetString()!, @"\b[0-9]{6}\b").Value;
+        if (request.Method != HttpMethod.Post || request.Headers.Authorization?.ToString() != "Bearer offline"
+            || request.RequestUri?.AbsoluteUri != "https://api.cloudflare.com/client/v4/accounts/test/email/sending/send"
+            || data.GetProperty("from").GetString() != "test@example.org" || code.Length != 6)
+            throw new InvalidOperationException("Invalid Cloudflare request");
+        string email = data.GetProperty("to").GetString()!;
+        if (!Suppressed)
+        {
+            Recipient = email;
+            Code = code;
+            Deliver?.Invoke(code);
+        }
+        object result = Suppressed ? new { suppressed_recipients = new[] { email } } : new { queued = new[] { email } };
+        return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { success = true, result }) };
+    }
+}

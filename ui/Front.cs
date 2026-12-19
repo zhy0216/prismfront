@@ -153,6 +153,7 @@ public partial class Front : Control
         // The three menu views share a backdrop and crest. Only animate their entrance once.
         if (!IsMenu(_page) || !IsMenu(page)) _entered = _clock;
         _page = page;
+        if (page == Page.Home) UpdateAccountLabel();
         _arena.Visible = page == Page.Match;
         _detail = null;
         _notice = "";
@@ -337,6 +338,7 @@ public partial class Front : Control
         else if (_battlePanel != BattlePanel.None) _battlePanel = BattlePanel.None;
         else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
+        else if (_emailProfile != null) EndEmail();
         else if (_drag || Choosing)
         {
             ResetPlanning();
@@ -346,7 +348,8 @@ public partial class Front : Control
             _pressed = null;
         }
         else if (_page == Page.Ranked && _session.Ranked?.Board?.Queued == true) _session.Ranked.Cancel();
-        else if (_page is Page.Lineup or Page.Ranked) Go(Page.Modes);
+        else if (_page == Page.Ranked) Go(_rankedReturn);
+        else if (_page == Page.Lineup) Go(Page.Modes);
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));

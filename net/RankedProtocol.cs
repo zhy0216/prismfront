@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Prismfront;
 
 internal sealed record Standing(string Name, int Rating = 1000, int Wins = 0, int Losses = 0, int Draws = 0, int Rank = 0);
-internal sealed record Ranking(Standing Me, Standing[] Top, bool Queued);
+internal sealed record Ranking(Standing Me, Standing[] Top, bool Queued, bool EmailBound = false);
 internal sealed record RankedMatchInfo(Standing Me, Standing Opponent, int? Change = null, string? Reason = null);
 
 internal static class RankedProtocol
@@ -18,6 +18,8 @@ internal static class RankedProtocol
 
     public static string? Text(JsonNode? value) =>
         value is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
+
+    public static bool ValidKey(string? key) => key is { Length: 64 } && key.All(char.IsAsciiHexDigit);
 
     public static JsonObject Parse(ReadOnlySpan<byte> bytes) =>
         JsonNode.Parse(bytes, documentOptions: new() { AllowDuplicateProperties = false, MaxDepth = 32 }) as JsonObject

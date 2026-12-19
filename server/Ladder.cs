@@ -6,12 +6,15 @@ namespace Prismfront;
 /// <summary>The lobby lock serializes access to this connection.</summary>
 internal sealed class Ladder : IDisposable
 {
+    private const long SessionSeconds = 90L * 24 * 60 * 60;
     private readonly SqliteConnection _db;
+    private readonly TimeProvider _clock;
 
-    public Ladder(string path)
+    public Ladder(string path, TimeProvider? clock = null)
     {
+        _clock = clock ?? TimeProvider.System;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        _db = new(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        _db = new(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false, ForeignKeys = true }.ToString());
         _db.Open();
         using var create = _db.CreateCommand();
         create.CommandText = """
@@ -25,26 +28,121 @@ internal sealed class Ladder : IDisposable
             );
             CREATE INDEX IF NOT EXISTS standings ON players (rating DESC, wins DESC, name)
                 WHERE wins + losses + draws > 0;
+            CREATE TABLE IF NOT EXISTS email_bindings (
+                name TEXT PRIMARY KEY COLLATE NOCASE REFERENCES players(name),
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE
+            );
+            CREATE TABLE IF NOT EXISTS email_sessions (
+                key_hash BLOB PRIMARY KEY,
+                name TEXT NOT NULL COLLATE NOCASE REFERENCES email_bindings(name),
+                expires_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS session_expiry ON email_sessions(expires_at);
             """;
         create.ExecuteNonQuery();
     }
 
     public void Dispose() => _db.Dispose();
 
-    // A first login reserves the name. Never replace a key when a name is taken.
+    public bool IsBound(string name)
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM email_bindings WHERE name = $name";
+        cmd.Parameters.AddWithValue("$name", name);
+        return cmd.ExecuteScalar() != null;
+    }
+
     public string? Login(string name, byte[] key)
+    {
+        if (!RankedProtocol.ValidName(name) || key.Length != 32) return null;
+        if (!IsBound(name)) return LoginGuest(name, key);
+
+        long now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = """
+            UPDATE email_sessions SET expires_at = $expires
+            WHERE key_hash = $hash AND name = $name AND expires_at > $now
+            RETURNING name;
+            """;
+        cmd.Parameters.AddWithValue("$name", name);
+        cmd.Parameters.AddWithValue("$hash", SHA256.HashData(key));
+        cmd.Parameters.AddWithValue("$now", now);
+        cmd.Parameters.AddWithValue("$expires", now + SessionSeconds);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    // A first login reserves the name. Never replace a key when a name is taken.
+    private string? LoginGuest(string name, byte[] key, SqliteTransaction? transaction = null)
     {
         var hash = SHA256.HashData(key);
         using var cmd = _db.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = """
             INSERT INTO players(name, key_hash) VALUES ($name, $hash) ON CONFLICT(name) DO NOTHING;
-            SELECT name, key_hash FROM players WHERE name = $name;
+            SELECT name, key_hash FROM players WHERE name = $name
+                AND NOT EXISTS (SELECT 1 FROM email_bindings WHERE name = $name);
             """;
         cmd.Parameters.AddWithValue("$name", name);
         cmd.Parameters.AddWithValue("$hash", hash);
         using var reader = cmd.ExecuteReader();
         return reader.Read() && CryptographicOperations.FixedTimeEquals(hash, (byte[])reader[1])
             ? reader.GetString(0) : null;
+    }
+
+    // Only called after verifying the email. A returning user keeps their original
+    // player, even if this device currently has a different guest profile.
+    public (string Name, byte[] Key, bool Created)? LoginByEmail(string email, string name, byte[] guestKey)
+    {
+        using var transaction = _db.BeginTransaction();
+        using var find = _db.CreateCommand();
+        find.Transaction = transaction;
+        find.CommandText = "SELECT name FROM email_bindings WHERE email = $email";
+        find.Parameters.AddWithValue("$email", email);
+        string? canonical = find.ExecuteScalar() as string;
+        bool created = canonical == null;
+        if (canonical == null)
+        {
+            if (!RankedProtocol.ValidName(name) || guestKey.Length != 32) return null;
+            canonical = LoginGuest(name, guestKey, transaction);
+            if (canonical == null) return null;
+
+            // Rotate the old guest digest even if this DB is later opened by a legacy server.
+            using var bind = _db.CreateCommand();
+            bind.Transaction = transaction;
+            bind.CommandText = """
+                INSERT INTO email_bindings(name, email) VALUES ($name, $email);
+                UPDATE players SET key_hash = $retired WHERE name = $name;
+                """;
+            bind.Parameters.AddWithValue("$name", canonical);
+            bind.Parameters.AddWithValue("$email", email);
+            bind.Parameters.AddWithValue("$retired", RandomNumberGenerator.GetBytes(32));
+            bind.ExecuteNonQuery();
+        }
+
+        long now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        byte[] key = RandomNumberGenerator.GetBytes(32);
+        using var issue = _db.CreateCommand();
+        issue.Transaction = transaction;
+        issue.CommandText = """
+            DELETE FROM email_sessions WHERE expires_at <= $now;
+            INSERT INTO email_sessions(key_hash, name, expires_at) VALUES ($hash, $name, $expires);
+            """;
+        issue.Parameters.AddWithValue("$now", now);
+        issue.Parameters.AddWithValue("$hash", SHA256.HashData(key));
+        issue.Parameters.AddWithValue("$name", canonical);
+        issue.Parameters.AddWithValue("$expires", now + SessionSeconds);
+        issue.ExecuteNonQuery();
+        transaction.Commit();
+        return (canonical, key, created);
+    }
+
+    public void Logout(string name, byte[] keyHash)
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "DELETE FROM email_sessions WHERE key_hash = $hash AND name = $name";
+        cmd.Parameters.AddWithValue("$hash", keyHash);
+        cmd.Parameters.AddWithValue("$name", name);
+        cmd.ExecuteNonQuery();
     }
 
     public Ranking Read(string name, bool queued = false)
