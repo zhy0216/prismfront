@@ -60,11 +60,15 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         foreach (var (id, _) in enchantments)
         {
             var enchantment = Object(enchantments, id);
-            Only(enchantment, "id", "duration", "attachesTo", "mods", "flags");
+            Only(enchantment, "id", "duration", "attachesTo", "mods", "flags", "inheritOnTransform");
             Require(Text(enchantment, "id") == id && !cards.ContainsKey(id), enchantment, "魔咒 ID 不匹配或与卡牌重名");
             Require(Text(enchantment, "attachesTo") is "minion" or "hero", enchantment, "魔咒对象无效");
             Require(Text(enchantment, "duration") is "permanent" or "end_of_round" or "end_of_combat",
                 enchantment, "不支持该持续时间");
+            if (enchantment.ContainsKey("inheritOnTransform"))
+                Require(enchantment["inheritOnTransform"] is JsonValue inherit && inherit.TryGetValue<bool>(out _) &&
+                    Text(enchantment, "duration") == "permanent" && Text(enchantment, "attachesTo") == "minion",
+                    enchantment, "转化继承仅适用于永久小兵魔咒");
             Grants(enchantment);
         }
         foreach (var (id, _) in cards)
@@ -329,14 +333,14 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     scope.HasFlag(Scope.EventTarget) && field == "target", node, "事件引用无效");
                 return;
             case "sel.filter":
-                Only(node, "op", "of", "kind", "card", "maxCost", "damaged", "diagonal", "blocked", "hasFlag", "withoutFlag");
+                Only(node, "op", "of", "kind", "card", "maxCost", "damaged", "diagonal", "blocked", "copy", "hasFlag", "withoutFlag");
                 Selector(Object(node, "of"), scope);
                 Require(node.Count > 2, node, "缺少筛选条件");
                 if (node.ContainsKey("kind")) Require(Text(node, "kind") is "minion" or "hero", node, "未知单位类型");
                 if (node.ContainsKey("card"))
                     Require((string?)cards[Text(node, "card")]?["data"]?["kind"] is "minion" or "hero", node, "未知单位");
                 if (node.ContainsKey("maxCost")) Require(Int(node, "maxCost") >= 0, node, "费用不能为负");
-                foreach (var key in new[] { "damaged", "diagonal", "blocked" })
+                foreach (var key in new[] { "damaged", "diagonal", "blocked", "copy" })
                     if (node.ContainsKey(key))
                         Require(node[key] is JsonValue v && v.TryGetValue<bool>(out _), node, $"{key} 须为布尔字段");
                 foreach (var key in new[] { "hasFlag", "withoutFlag" })
@@ -349,7 +353,14 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     : [Text(node, "zone")];
                 Require(zones.All(z => z is "board" or "base"), node, "仅可选择战线与基地");
                 return;
-            case "sel.minus" or "sel.adjacent" or "sel.opposite":
+            case "sel.opposite":
+                Only(node, "op", "of", "fallbackBase");
+                if (node.ContainsKey("fallbackBase"))
+                    Require(node["fallbackBase"] is JsonValue fallback && fallback.TryGetValue<bool>(out _),
+                        node, "正面空位打基地须为布尔字段");
+                Selector(Object(node, "of"), scope);
+                return;
+            case "sel.minus" or "sel.adjacent":
                 Selector(Object(node, "of"), scope);
                 if (op == "sel.minus") Selector(Object(node, "exclude"), scope);
                 return;
@@ -385,6 +396,11 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
 
     private void Actions(JsonArray actions, Scope scope, string? cardColor = null)
     {
+        bool CardPlay(string kind) => scope.HasFlag(Scope.Play) && actions.Parent?.Parent is JsonObject card &&
+            (string?)card["data"]?["kind"] == kind;
+        static bool FriendlyBoard(JsonObject filter) => filter["of"] is JsonObject zone &&
+            (string?)zone["op"] == "sel.zone" && (string?)zone["side"] == "friendly" &&
+            JsonNode.DeepEquals(zone["zone"], "board");
         bool hasSupport = false;
         foreach (var entry in actions)
         {
@@ -404,6 +420,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                         {
                             "nearest" => scope.HasFlag(Scope.Passive),
                             "vacated" => scope.HasFlag(Scope.Vacated) && Int(node, "count") == 1,
+                            "chosen" => CardPlay("spell") && scope == Scope.Play && node == actions[0] && Int(node, "count") == 1,
                             _ => false
                         }, node, "不支持的召唤位置");
                     continue;
@@ -438,7 +455,29 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                         Only(node, "op", "target", "card");
                         Token(node);
                     }
-                    else Only(node, "op", "target");
+                    else
+                    {
+                        Only(node, "op", "target", "from");
+                        Require(scope.HasFlag(Scope.Chosen) && Text(Object(node, "from"), "op") == "sel.chosen",
+                            node, "收编须先选择牺牲的小兵和敌方小兵");
+                        Selector(Object(node, "from"), scope);
+                    }
+                    break;
+                case "act.remove_copy":
+                    Only(node, "op", "target");
+                    Require(CardPlay("spell") && scope.HasFlag(Scope.Target) && node == actions[0] &&
+                        Text(Object(node, "target"), "op") == "sel.target" &&
+                        actions.Parent?["target"] is JsonObject copy && FriendlyBoard(copy) &&
+                        (string?)copy["op"] == "sel.filter" && JsonNode.DeepEquals(copy["copy"], true),
+                        node, "移除分身须指定己方英雄分身");
+                    break;
+                case "act.transfer_damage":
+                    Only(node, "op", "target", "amount");
+                    var hero = Object(actions.Parent!, "target");
+                    Require(CardPlay("minion") && actions.Count == 1 && Int(node, "amount") is >= 1 and <= 3 &&
+                        Text(Object(node, "target"), "op") == "sel.target" && Text(hero, "op") == "sel.filter" &&
+                        (string?)hero["kind"] == "hero" && JsonNode.DeepEquals(hero["damaged"], true) && FriendlyBoard(hero),
+                        node, "转移伤势须选择受伤的友方英雄，至多 3 点");
                     break;
                 case "act.draw":
                     Selector(Object(node, "player"), scope);
@@ -525,7 +564,16 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Require(Text(node, "tag") == "direction" && Int(node, "value") is -1 or 0 or 1, node, "出手方向无效");
                     break;
                 case "act.buff":
+                    Only(node, "op", "target", "ench", "includeEntering");
                     Require(enchantments.ContainsKey(Text(node, "ench")), node, "引用了不存在的魔咒");
+                    if (node.ContainsKey("includeEntering"))
+                    {
+                        var targets = Object(node, "target");
+                        Require(CardPlay("spell") && scope == Scope.Play && JsonNode.DeepEquals(node["includeEntering"], true) &&
+                            (string?)enchantments[Text(node, "ench")]?["duration"] == "end_of_round" &&
+                            Text(targets, "op") == "sel.filter" && targets.Count == 3 && Text(targets, "kind") == "minion" &&
+                            FriendlyBoard(targets), node, "后续入场加成须为全体己方小兵的本轮魔咒");
+                    }
                     break;
                 default: throw new InvalidDataException($"{node.GetPath()} 未知动作 {op}");
             }

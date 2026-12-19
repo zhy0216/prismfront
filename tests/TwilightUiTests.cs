@@ -246,7 +246,9 @@ public partial class Front
             "an unaffordable card explains how much more mana is needed");
         Capture("hand-low-mana");
         var skill = SkillBox(Lane(true, 3)).GetCenter();
-        Hover(Held("PF1_R39"));
+        var claw = _hits.Single(h => h.Hand && h.Card?.Id == "PF1_R39");
+        Check(claw.Source == 0, "no wounded enemy for claw");
+        Hover(claw.Box.GetCenter());
         for (int i = 0; i < 7; i++) yield return 0;
         Check(_hoveredCard != 0 && At(skill) is { Skill: true }, "raised art never steals a hero skill click");
         Hover(skill);
@@ -495,10 +497,16 @@ public partial class Front
         var enemy = Lane(false, 2).GetCenter();
         var ally = Lane(true, 8).GetCenter();
         int hero = (int)View["slots"]![0]![8]!;
-        Hover(Held("PF1_G18"));
+        Tap(Held("PF1_G18"));
         yield return 0;
-        Check(ShowPrediction && _forecast!.GroupTargets.Length == 3 && _forecast.GroupTargets.Contains(_forecast.Summons.Single().Key),
-            "a group buff includes the sprout summoned by the same spell");
+        int empty = (int)Prompt!["options"]!.AsArray().Last()!;
+        Hover(Lane(true, empty).GetCenter());
+        yield return 0;
+        Check(SelectingSlot && ShowPrediction && _completePrediction && _forecast!.GroupTargets.Length == 0 &&
+            _forecast.Summons.Single().Value.Slot == empty, "preview the chosen sprout lane without a group buff");
+        Back();
+        yield return 0;
+        Check(!Choosing && JsonNode.DeepEquals(before, View), "cancel the sprout without paying");
         Hover(Held("PF1_B54"));
         yield return 0;
         Check(ShowPrediction && _forecast!.Resources[Seat].Drawn == 2 && _forecast.GroupTargets.ToHashSet().SetEquals(Zone(1, "board")),
@@ -616,6 +624,86 @@ public partial class Front
             _history.Count(h => h.Card?.Id == "PF1_R17") == 1, "correcting the target casts a friendly buff immediately");
         Go(Page.Home);
         yield return 0;
+    }
+
+    private IEnumerable<int> ExerciseSynergyChoices()
+    {
+        void Tap(Vector2 point) => Click(point.X, point.Y);
+        void Hover(Vector2 point) => _GuiInput(new InputEventMouseMotion { Position = point });
+        int AtLane(int i) => (int)View["slots"]![0]![i]!;
+        void Arrange(GameMatch game)
+        {
+            TwilightPosition(game);
+            game.Players[0].Crystals = 8;
+            game.Move(game.Slots[0][4]!.Value, "graveyard");
+            game.Move(game.Create(0, "PF1_HERO_BLUE", "hand").Id, "board", 4);
+            foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "deck");
+            foreach (string key in new[] { "G18", "B06", "R37" }) game.Create(0, "PF1_" + key, "hand");
+            game.Effects.RefreshStats();
+        }
+        Start("hotseat");
+        _session.ArrangeUiTest(Arrange);
+        while (Age < .7f) yield return 0;
+        Tap(Held("PF1_G18"));
+        yield return 0;
+        Tap(Lane(true, 5).GetCenter());
+        while (Busy || _pending.Count > 0) yield return 0;
+        yield return 0;
+        Check(CanPass && Face(AtLane(5)).Id == "PF1_BUD" && (int)View["players"]![0]!["crystals"]! == 6 &&
+            _history.Last(h => h.Card?.Id == "PF1_G18").Detail.Contains("第 6 格"),
+            "the chosen slot is submitted and the quick spell retains priority");
+        var apprentice = Held("PF1_B06");
+        Click(apprentice.X, apprentice.Y, Lane(true, 7).GetCenter());
+        while (Busy || _pending.Count > 0) yield return 0;
+        yield return 0;
+        int walker = AtLane(4);
+        Check(MyPrompt && Target(walker) && Target(AtLane(7)) && !Target((int)View["slots"]![1]![4]!),
+            "the apprentice may move a hero or itself");
+        Hover(Lane(true, 4).GetCenter());
+        yield return 0;
+        Check(ShowPrediction && (int)_forecast!.PreviewUnits[walker]["slot"]! == 0 &&
+            _forecast.Summons.Single().Value.Slot == 4, "preview the jump and the echo together");
+        Capture("apprentice");
+        Tap(Lane(true, 4).GetCenter());
+        while (Busy && !_handover) yield return 0;
+        Check(_handover && AtLane(0) == walker && Face(AtLane(4)).Id == "PF1_ECHO", "jump leaves an echo");
+        Go(Page.Home);
+        yield return 0;
+
+        foreach (bool skip in new[] { false, true })
+        {
+            Start("hotseat");
+            _session.ArrangeUiTest(Arrange);
+            while (Age < .7f) yield return 0;
+            int hero = AtLane(3);
+            var fighter = Held("PF1_R37");
+            Click(fighter.X, fighter.Y, Lane(true, 5).GetCenter());
+            while (Busy || _pending.Count > 0) yield return 0;
+            yield return 0;
+            Check(MyPrompt && (bool)Prompt!["optional"]! && Target(hero) && !Target(AtLane(4)),
+                "offer an optional transfer from a wounded hero");
+            if (skip) ClickBox(PassButton);
+            else
+            {
+                Tap(Lane(true, 3).GetCenter());
+                while (Busy || _pending.Count > 0) yield return 0;
+                yield return 0;
+                Check((string?)Prompt?["kind"] == "select_amount" && PhaseLabel() == "选择点数" &&
+                    AmountChoices().Select(c => c.Amount).SequenceEqual([1, 2]), "amount controls respect current damage");
+                var first = AmountChoices().First().Box;
+                Hover(first.GetCenter());
+                yield return 0;
+                Check(ShowPrediction && _forecast!.BeforeCombat.Any(e => (string?)e["name"] == "healed" &&
+                    (int?)e["amount"] == 1), "preview one point of healing");
+                Capture("fighter");
+                ClickBox(first);
+            }
+            while (Busy && !_handover) yield return 0;
+            Check(_handover && !MyPrompt && (int)Entity(hero)["damage"]! == (skip ? 2 : 1) &&
+                (int)Entity(AtLane(5))["damage"]! == (skip ? 0 : 1), "commit or skip transfers only once");
+            Go(Page.Home);
+            yield return 0;
+        }
     }
 
     private IEnumerable<int> ExerciseHistory()

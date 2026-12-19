@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 18,
+        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 19,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -78,7 +78,8 @@ public static class CardToolsTests
         Reject("布尔字段", (b, _, _) => Skills(b, "RED")["active"]!["target"]!["blocked"] = "yes");
         Reject("未知动作", (b, _, _) => Skills(b, "FROST")["active"]!["play"]![0]!["else"]![0]!["op"] = "bad");
         Reject("未知条件", (b, _, _) =>
-            b["cards"]!["PF1_R39"]!["script"]!["play"]![0]!["cond"]!["op"] = "bad");
+            b["cards"]!["PF1_B16"]!["script"]!["play"]![2]!["cond"]!["op"] = "bad");
+        Reject("正面空位打基地", (b, _, _) => b["cards"]!["PF1_B33"]!["script"]!["target"]!["fallbackBase"] = 2);
         Reject("主动技能缺少动作", (b, _, _) => Skills(b, "MOON")["active"]!.AsObject().Remove("play"));
         Reject("被动技能", (b, _, _) => Skills(b, "RED")["passive"]!["triggers"]!.AsArray().Add(
             Skills(b, "RED")["passive"]!["triggers"]![0]!.DeepClone()));
@@ -129,7 +130,15 @@ public static class CardToolsTests
         Reject("PF1_G07", (b, _, _) => b["enchantments"]!.AsObject().Remove("PF1_G07_ENCH"));
         Reject("递归命中", (b, _, _) =>
             b["cards"]!["PF1_G07"]!["script"]!["intercepts"]![0]!["then"]![0]!["op"] = "act.hit");
-        Reject("PF1_B15", (b, _, _) => b["cards"]!["PF1_B15"]!["script"]!["chooseOne"]![1]!["id"] = "draw");
+        Reject("PF1_B53", (b, _, _) => b["cards"]!["PF1_B53"]!["script"]!["chooseOne"]![1]!["id"] = "pages");
+        Reject("移除分身", (b, _, _) => b["cards"]!["PF1_B15"]!["script"]!["target"]!["copy"] = false);
+        Reject("移除分身", (b, _, _) => b["cards"]!["PF1_B15"]!["script"]!["target"]!["of"]!["side"] = "enemy");
+        Reject("后续入场", (b, _, _) => b["cards"]!["PF1_G33"]!["script"]!["play"]![0]!["includeEntering"] = 1);
+        Reject("收编", (b, _, _) => Skills(b, "GREEN")["active"]!["play"]![1]!["from"]!["op"] = "sel.target");
+        Reject("召唤位置", (b, _, _) => b["cards"]!["PF1_G18"]!["script"]!["play"]![0]!["count"] = 2);
+        Reject("转移伤势", (b, _, _) => b["cards"]!["PF1_R37"]!["script"]!["target"]!["damaged"] = false);
+        Reject("后续入场", (b, _, _) => b["cards"]!["PF1_G33"]!["script"]!["play"]![0]!["target"]!["kind"] = "hero");
+        Reject("转化继承", (b, _, _) => b["enchantments"]!["PF1_JADE_ENCH"]!["duration"] = "end_of_round");
         Reject("未知动作", (b, _, _) => b["cards"]!["PF1_B02"]!["script"]!["play"]![0]!["op"] = "act.missing");
         Reject("opsUsed", (b, _, _) => b["opsUsed"]!.AsArray().RemoveAt(0));
         Reject("PF1_G01", (_, _, d) => d.Remove("PF1_G01"));

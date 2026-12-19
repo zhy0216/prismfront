@@ -27,7 +27,8 @@ public partial class Front
     // its one row only once the effects reveal the actual target in public.
     private void RecordSpellTarget(JsonArray batch)
     {
-        if (_previous?.View["pendingInput"] is not JsonObject prompt || (string?)prompt["kind"] != "select_target" ||
+        if (_previous?.View["pendingInput"] is not JsonObject prompt ||
+            (string?)prompt["kind"] is not ("select_target" or "select_slot") ||
             View["pendingInput"] != null || _history.LastOrDefault() is not { Card.Spell: true } play) return;
         int source = (int)prompt["source"]!;
         if (play.Card != Face(source)) return;
@@ -40,6 +41,7 @@ public partial class Front
             if (first != null) detail = $"{HistoryTarget(first.Value)}  →  {detail}";
             if ((string?)effect["name"] == "unit_bounced")
                 detail += $" · {BounceLabel((string)effect["destination"]!)}";
+            if ((string?)effect["name"] == "unit_removed") detail = "移除" + detail;
             _history[^1] = play with { Detail = detail };
             return;
         }

@@ -26,12 +26,14 @@ internal abstract record EffectAction
     internal sealed record RefreshSkill(Selector Target, int? Rounds) : Targeted(Target);
     internal sealed record Hit(Selector Target, int? Amount, bool Piercing) : Targeted(Target);
     internal sealed record ChainHit(Selector Target, int Amount) : Targeted(Target);
-    internal sealed record Recruit(Selector Target) : Targeted(Target);
+    internal sealed record Recruit(Selector Target, Selector From) : Targeted(Target);
+    internal sealed record RemoveCopy(Selector Target) : Targeted(Target);
+    internal sealed record TransferDamage(Selector Target, int Amount) : Targeted(Target);
     internal sealed record Transform(Selector Target, string Card) : Targeted(Target);
     internal sealed record Heal(Selector Target, int Amount) : Targeted(Target);
     internal sealed record Destroy(Selector Target) : Targeted(Target);
     internal sealed record Bounce(Selector Target) : Targeted(Target);
-    internal sealed record Buff(Selector Target, string Enchantment) : Targeted(Target);
+    internal sealed record Buff(Selector Target, string Enchantment, bool IncludeEntering) : Targeted(Target);
     internal sealed record Silence(Selector Target) : Targeted(Target);
     internal sealed record SetFlag(Selector Target, UnitFlag Flag, bool Value) : Targeted(Target);
     internal sealed record SetDirection(Selector Target, int Direction) : Targeted(Target);

@@ -1,4 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace Prismfront;
+
+public sealed record RoundBuff(int Source, string Enchantment, HashSet<int> Recipients);
 
 public sealed class Player(int baseId, string towerSkill = GameMatch.DefaultTowerSkill)
 {
@@ -9,4 +13,6 @@ public sealed class Player(int baseId, string towerSkill = GameMatch.DefaultTowe
     public string TowerSkill { get; } = GameMatch.DeckTowerSkill(towerSkill);
     public int TowerUses { get; set; }
     public bool QuickReady { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<RoundBuff>? RoundBuffs { get; internal set; }
 }

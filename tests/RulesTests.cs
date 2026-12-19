@@ -421,7 +421,7 @@ public static partial class RulesTests
         Check(Scouts(0) == 1 && Scouts(1) == 2, "a public play changes only the original deck");
         var sacrifice = game.Create(1, "PF1_R01", "hand");
         game.Move(sacrifice.Id, "board", 2);
-        game.Recruit(game.Entities[67], sacrifice);
+        game.Recruit(game.Entities[67], sacrifice, game.Entities[4]);
         game.Bounce(67, game.Entities[4]);
         Check(game.Entities[4].Zone == "p1:hand" && Scouts(0) == 1 && Scouts(1) == 2,
             "generated and stolen cards never change the recipient's deck list");
@@ -639,14 +639,14 @@ public static partial class RulesTests
     {
         var game = new GameMatch("breakthrough");
         Start(game);
-        var spell = game.Create(0, "PF1_B15", "hand");
+        var spell = game.Create(0, "PF1_B53", "hand");
         Apply(game, 0, Play(spell.Id));
         Reject(game, 1, new() { ["t"] = "pass" }, "awaiting_input");
-        Reject(game, 1, Respond("draw"), "wrong_player");
+        Reject(game, 1, Respond("pages"), "wrong_player");
         Reject(game, 0, Respond("unknown"), "invalid_choice");
         Check(game.View(1)["pendingInput"]!["options"]!.AsArray().All(o => o == null), "private branch options");
         int before = game.Zones["p0:hand"].Count;
-        Apply(game, 0, Respond("draw"));
+        Apply(game, 0, Respond("pages"));
         Check(game.Zones["p0:hand"].Count == before + 2, "the chosen branch resolves");
         Pass(game);
         Pass(game);

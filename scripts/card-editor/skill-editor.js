@@ -6,10 +6,11 @@ import {
 const json = JSON.stringify;
 const $ = selector => document.querySelector(selector);
 const durations = { permanent: '永久', end_of_combat: '本次战斗', end_of_round: '本轮' };
-function enchantmentName({ duration, mods, flags: granted = [] }) {
+function enchantmentName({ duration, mods, flags: granted = [], inheritOnTransform }) {
   const values = Object.entries(mods ?? {}).map(([key, value]) => key === 'direction'
     ? (value === -1 ? '左斜攻' : '右斜攻') : stats[key] + (value > 0 ? '+' : '') + value);
-  return durations[duration] + ' · ' + values.concat(granted.map(f => flags[f])).join(' ');
+  return durations[duration] + ' · ' + values.concat(granted.map(f => flags[f])).join(' ') +
+    (inheritOnTransform ? '（扎根继承一层）' : '');
 }
 
 function confirmRemove(title, detail, remove) {
@@ -134,7 +135,12 @@ export function renderSkills(panel, card, bundle, ui) {
           box.append(options('原位召唤一名衍生小兵', action, 'card', tokens));
           break;
         }
-        box.append(row(options('衍生小兵', action, 'card', tokens), number('召唤数量', action, 'count', 1)));
+        box.append(row(options('衍生小兵', action, 'card', tokens),
+          number('召唤数量', action, 'count', 1, null, action.placement === 'chosen' ? 1 : null)));
+        if (context.pickSummonSlot) box.append(dropdown('召唤位置', action.placement ?? '',
+          { '': '最左空格', chosen: '选择己方空格' }, key => {
+            if (key) { action.placement = key; action.count = 1; } else delete action.placement;
+          }));
         if (context.hero && context.on) box.append(dropdown('召唤位置', action.placement ?? '',
           { '': '最左空格', nearest: '离自己最近的空格' }, key => {
             if (key) action.placement = key; else delete action.placement;
@@ -148,7 +154,12 @@ export function renderSkills(panel, card, bundle, ui) {
           Object.fromEntries(Object.entries(enchantments).filter(([id]) => bundle.enchantments[id].attachesTo === 'hero'))));
         break;
       case 'act.transform': box.append(options('变为衍生小兵', action, 'card', tokens)); break;
-      case 'act.recruit': box.append(el('p', 'hint', '牺牲所选己方小兵，收编它正面的敌方小兵，费用由可选范围限定。')); break;
+      case 'act.recruit': box.append(el('p', 'hint', '牺牲第一目标，将第二目标收编到牺牲小兵的原格。')); break;
+      case 'act.remove_copy': box.append(el('p', 'hint', '移除所选友方分身。分身不会阵亡或返回泉水。')); break;
+      case 'act.transfer_damage':
+        box.append(number('接过伤势的上限', action, 'amount', 1, null, 3),
+          el('p', 'hint', '可跳过。选择受伤的友方英雄，再选择接过的伤势点数。'));
+        break;
       case 'act.charge': box.append(number('雷能上限', action, 'max', 1)); break;
       case 'act.chain_hit': box.append(amount('每格伤害'), el('p', 'hint', '雷能决定额外格数。选定方向后耗尽雷能，空格阻断。')); break;
       case 'act.move_to': {
@@ -183,7 +194,20 @@ export function renderSkills(panel, card, bundle, ui) {
           })));
         if ('amount' in action) box.append(amount('加速轮数'));
         break;
-      case 'act.buff': box.append(target(), options('魔咒', action, 'ench', enchantments)); break;
+      case 'act.buff': {
+        if (!context.roundBuff) {
+          box.append(target(), options('魔咒', action, 'ench', enchantments));
+          break;
+        }
+        const allMinions = () => json(action.target) === json({ op: 'sel.filter', of: zone('friendly'), kind: 'minion' }) &&
+          bundle.enchantments[action.ench].duration === 'end_of_round';
+        const reset = () => { if (!allMinions()) delete action.includeEntering; };
+        box.append(selector('作用目标', action, 'target', context, { change: reset }),
+          dropdown('魔咒', action.ench, enchantments, key => { action.ench = key; reset(); }));
+        if (allMinions()) box.append(toggle('包括本轮后续入场的小兵', !!action.includeEntering,
+          on => { if (on) action.includeEntering = true; else delete action.includeEntering; }));
+        break;
+      }
       case 'act.set_flag':
         box.append(row(target(), options('状态', action, 'flag', { stunned: flags.stunned, divine_shield: flags.divine_shield })),
           toggle('赋予状态（关闭则移除）', action.value, value => { action.value = value; }));
@@ -225,7 +249,8 @@ export function renderSkills(panel, card, bundle, ui) {
     const allowed = allowedActions({ ...context, first: false,
       support: context.support && !list.some(a => a.op === 'act.support') });
     const heading = el('h4', '', title);
-    const single = context.on === 'self_died' || list[0]?.placement === 'vacated' || list[0]?.op === 'act.copy_hero';
+    const single = context.on === 'self_died' || list[0]?.placement === 'vacated' ||
+      ['act.copy_hero', 'act.transfer_damage'].includes(list[0]?.op);
     if (!single) heading.append(button('添加效果', 'add', 'add', () =>
       pick('添加效果', Object.fromEntries(allowed.map(op => [op, actions[op]])), op => {
         const action = newAction(op, context, bundle);
@@ -243,15 +268,21 @@ export function renderSkills(panel, card, bundle, ui) {
         support: context.support && !list.some(a => a.op === 'act.support') }) : allowed;
       type.setAttribute('aria-label', '效果类型 ' + (i + 1 - first));
       for (const [op, name] of Object.entries(actions))
-        if (op === action.op || choices.includes(op) && !(context.on === 'unit_moved' && op === 'act.summon' && list.length > 1))
+        if (op === action.op || choices.includes(op) &&
+            !(list.length > 1 && (context.on === 'unit_moved' && op === 'act.summon' || op === 'act.transfer_damage')))
           type.add(new Option(name, op));
       type.value = action.op;
       const grouped = key === 'play' && i === 0 && groupPlay(owner);
       type.onchange = () => {
         const next = newAction(type.value, context, bundle);
         const replace = () => {
-          if (action.target && next.target && !next.attacker && !['act.chain_hit', 'act.transform', 'act.recruit'].includes(next.op))
+          if (action.target && next.target && !next.attacker &&
+              !['act.chain_hit', 'act.transform', 'act.recruit', 'act.remove_copy', 'act.transfer_damage'].includes(next.op))
             next.target = action.target;
+          if (next.op === 'act.remove_copy')
+            owner.target = { op: 'sel.filter', of: zone('friendly'), card: 'PF1_HERO_MIRROR', copy: true };
+          if (next.op === 'act.transfer_damage')
+            owner.target = { op: 'sel.filter', of: zone('friendly'), kind: 'hero', damaged: true };
           if (next.placement === 'vacated') owner.filter = { target: { op: 'sel.self' } };
           if (grouped && (!next.target || next.attacker)) delete owner.target;
           list[i] = next;
@@ -273,6 +304,8 @@ export function renderSkills(panel, card, bundle, ui) {
       }
       box.append(bar);
       actionFields(box, action, { ...context,
+        roundBuff: scope.spell && key === 'play' && owner === script && !owner.target,
+        pickSummonSlot: scope.spell && key === 'play' && owner === script && !owner.target && i === 0,
         pickSlot: scope.hero && key === 'play' && owner === script.active && !owner.target && i === 0 });
       if (grouped) {
         const target = box.querySelector('[aria-label="作用目标"]');
@@ -297,7 +330,7 @@ export function renderSkills(panel, card, bundle, ui) {
     }
     const first = skill.play[0];
     const group = groupPlay(skill);
-    const modes = { auto: first.to?.op === 'slot.chosen' ? '选择己方空格' : '自动结算',
+    const modes = { auto: first.to?.op === 'slot.chosen' || first.placement === 'chosen' ? '选择己方空格' : '自动结算',
       single: '选择单个目标', double: '选择两个目标' };
     if (first.target && first.op !== 'act.strike' && first.op !== 'act.duel') modes.group = '作用于整组';
     if (first.op === 'act.select_target') delete modes.auto;

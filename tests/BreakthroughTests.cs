@@ -20,7 +20,7 @@ public static partial class EffectsTests
         TauntExpiresAfterCombat();
         PackDeployment();
         BeforeAndAfterCombat();
-        DividedTidesBranches();
+        DividedTides();
         Lesson();
     }
 
@@ -84,7 +84,7 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var guard = Place(game, "R13", 1, 3);
-        Cast(game, "R39", guard.Id);
+        Cast(game, "B61", guard.Id);
         Check(guard.ArmorLeft == 0 && guard.Damage == 1, "first hit uses the two points of armor");
         game.Move(guard.Id, "board", 4);
         game.Effects.RefreshStats();
@@ -100,8 +100,8 @@ public static partial class EffectsTests
             "silence removes effects and grants but keeps spent printed armor");
 
         var tortoise = Place(game, "G13", 1, 5);
-        Cast(game, "B33", tortoise.Id);
-        Cast(game, "B33", tortoise.Id);
+        Cast(game, "B38", tortoise.Id);
+        Cast(game, "B38", tortoise.Id);
         Check(tortoise.ArmorLeft == 3 && tortoise.Damage == 4, "piercing bypasses but does not spend armor");
         Cast(game, "B14", tortoise.Id);
         Check(tortoise.Slot == null && tortoise.IsStunned && tortoise.ArmorLeft == 3,
@@ -116,7 +116,7 @@ public static partial class EffectsTests
 
         var ally = Place(game, "G07", 0, 2);
         Cast(game, "G16", ally.Id);
-        var pierce = game.Create(1, "PF1_B33", "graveyard");
+        var pierce = game.Create(1, "PF1_B38", "graveyard");
         game.Effects.Play(pierce.Id);
         game.Effects.Respond(ally.Id);
         Check(ally.ArmorLeft == 3 && ally.HasTaunt && !ally.HasDivineShield,
@@ -398,26 +398,37 @@ public static partial class EffectsTests
             "a combat-start trigger cannot fire if its source died to an earlier trigger");
     }
 
-    private static void DividedTidesBranches()
+    private static void DividedTides()
     {
-        foreach (string branch in new[] { "draw", "wave" })
-        {
-            var game = Field();
-            int before = game.Zones["p0:hand"].Count;
-            var blocker = Place(game, "R01", 1, 3);
-            Play(game, "B15");
-            Check(game.View(1)["pendingInput"]!["options"]!.AsArray().All(o => o == null), "branch list stays private");
-            Check(game.Submit(0, new() { ["t"] = "respond", ["chosen"] = "right" }).Reason == "invalid_choice",
-                "cannot submit another card's branch");
-            var preview = GameMatch.Predict(game.View(0), choice: branch)!;
-            Step(game, 0, new() { ["t"] = "respond", ["chosen"] = branch });
-            Check(game.Zones["p0:hand"].Count == before + (branch == "draw" ? 2 : 0) &&
-                (blocker.Slot == null) == (branch == "wave") && game.Entities[63].Damage == 0,
-                "resolve only the chosen spell branch");
-            var remaining = GameMatch.Predict(game.View(0))!;
-            Check(preview.Fallen.Contains(blocker.Id) == (branch == "wave") &&
-                preview.Fallen.Where(id => id != blocker.Id).ToHashSet().SetEquals(remaining.Fallen) &&
-                preview.Attacks.SequenceEqual(remaining.Attacks), "branch predicts both spell and combat casualties");
-        }
+        var game = Field();
+        var spell = game.Create(0, "PF1_B15", "hand");
+        var cast = new JsonObject { ["t"] = "play_card", ["card"] = spell.Id };
+        Check(game.Submit(0, cast).Reason == "no_target", "the envoy alone cannot pay for Divided Tides");
+        var one = game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(3, 4, 0, 0)));
+        var two = game.Create(0, "PF1_HERO_MIRROR", "hand", new(2, new(3, 4, 0, 0)));
+        game.Move(one.Id, "board", 1);
+        game.Move(two.Id, "board", 2);
+        var blocker = Place(game, "R01", 1, 3);
+        var shield = Place(game, "G07", 1, 4);
+        int hand = game.Zones["p0:hand"].Count;
+        var before = game.View(0);
+        var forecast = GameMatch.Predict(before, spell.Id, choice: one.Id)!;
+        Step(game, 0, cast);
+        Check(Options(game).SequenceEqual([one.Id, two.Id]) &&
+            game.Submit(0, new() { ["t"] = "respond", ["chosen"] = 64 }).Reason == "invalid_choice",
+            "only friendly copies, never the original");
+        var preview = GameMatch.Predict(game.View(0), choice: one.Id)!;
+        var result = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = one.Id });
+        Check(one.Zone == "p0:graveyard" && one.RespawnAt == null && two.Slot == 2 &&
+            game.Zones["p0:hand"].Count == hand - 1 && result[0]!["name"]!.ToString() == "unit_removed" &&
+            !result.Any(e => (string?)e!["name"] == "hero_died"), "one removal, no death, return or draw");
+        Check(blocker.Slot == null && shield.Damage == 0 && !shield.HasDivineShield &&
+            game.Entities[66].Damage == 3 && game.Entities[66].ArmorLeft == 1 && game.Entities[67].Damage == 3 &&
+            game.Entities[63].Damage == 0 && game.Entities[2].Damage == 0, "pierce all enemies but respect shields");
+        var remaining = GameMatch.Predict(game.View(0))!;
+        Check(preview.Fallen.Contains(blocker.Id) && !preview.Fallen.Contains(one.Id) &&
+            preview.Fallen.Where(id => id != blocker.Id).ToHashSet().SetEquals(remaining.Fallen) &&
+            preview.Attacks.SequenceEqual(remaining.Attacks) && preview.Attacks.SequenceEqual(forecast.Attacks),
+            "planned and pending casts predict both spell and combat casualties");
     }
 }

@@ -4,7 +4,7 @@ namespace Prismfront;
 
 internal readonly record struct EffectContext(int Source, int? Target = null, int? Chosen = null,
     Strike? Hit = null, int? HitSlot = null, int? EventTarget = null, int? FromSlot = null,
-    int? Slot = null, int Direction = 0);
+    int? Slot = null, int Direction = 0, int? TargetSlot = null, int Amount = 0);
 
 /// <summary>Runs compiled card actions against one authoritative match or planning copy.</summary>
 public sealed partial class EffectExecutor(GameMatch game)
@@ -84,6 +84,16 @@ public sealed partial class EffectExecutor(GameMatch game)
                 if (Select(context, attack.Attacker) is [var from] && Select(context, attack.Defender) is [var to])
                     Attack(game.Entities[from], game.Entities[to], attack.Duel);
                 break;
+            case EffectAction.Buff { IncludeEntering: true } buff:
+                int seat = game.Entities[context.Source].Owner;
+                var grant = new RoundBuff(context.Source, buff.Enchantment, []);
+                (game.Players[seat].RoundBuffs ??= []).Add(grant);
+                foreach (int id in Select(context, buff.Target))
+                {
+                    grant.Recipients.Add(id);
+                    ApplyToUnit(context, game.Entities[id], buff);
+                }
+                break;
             case EffectAction.Targeted targeted:
                 foreach (int id in Select(context, targeted.Target))
                     ApplyToUnit(context, game.Entities[id], targeted);
@@ -113,8 +123,22 @@ public sealed partial class EffectExecutor(GameMatch game)
             case EffectAction.ChainHit chain:
                 ChainHit(game.Entities[source], unit, context.Direction, chain.Amount);
                 break;
-            case EffectAction.Recruit:
-                game.Recruit(game.Entities[source], unit);
+            case EffectAction.Recruit recruit:
+                if (Select(context, recruit.From) is [var enemy])
+                    game.Recruit(game.Entities[source], unit, game.Entities[enemy]);
+                break;
+            case EffectAction.RemoveCopy:
+                if (unit.Copy == null || unit.Owner != game.Entities[source].Owner) break;
+                game.EventLog.Add(new JsonObject
+                {
+                    ["name"] = "unit_removed", ["source"] = source, ["target"] = unit.Id, ["slot"] = unit.Slot
+                });
+                game.Move(unit.Id, "graveyard");
+                break;
+            case EffectAction.TransferDamage transfer:
+                int amount = Math.Min(unit.Damage, Math.Min(context.Amount, transfer.Amount));
+                Heal(source, unit, amount);
+                game.DealDamage(source, source, amount);
                 break;
             case EffectAction.Transform transform:
                 if (unit.Slot is not int at || unit.IsHero || unit.Owner != game.Entities[source].Owner) break;
@@ -124,7 +148,9 @@ public sealed partial class EffectExecutor(GameMatch game)
                     ["name"] = "unit_transformed", ["source"] = source, ["target"] = unit.Id,
                     ["slot"] = at, ["cardId"] = transform.Card
                 });
-                Spawn(unit.Owner, source, transform.Card, at);
+                var inherited = unit.Enchantments.Where(a => a.Definition.InheritOnTransform)
+                    .DistinctBy(a => a.Definition.Id);
+                Spawn(unit.Owner, source, transform.Card, at, inherited);
                 break;
             case EffectAction.Heal heal:
                 Heal(source, unit, heal.Amount);

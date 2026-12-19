@@ -1317,6 +1317,7 @@ public partial class Front
         if (_args.Contains("--menu-only")) yield break;
         foreach (int step in ExerciseTwilight()) yield return step;
         foreach (int step in ExerciseSpellWarnings()) yield return step;
+        foreach (int step in ExerciseSynergyChoices()) yield return step;
         foreach (int step in ExerciseTowerSkills()) yield return step;
         foreach (int step in OpenAiLineup()) yield return step;
         Click(1106, 647);

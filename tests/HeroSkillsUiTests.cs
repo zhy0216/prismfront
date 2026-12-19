@@ -176,7 +176,7 @@ public partial class Front
                 }
                 caster = Place(0, "HERO_" + code, 4);
                 minion = Place(0, "G02", 3);
-                enemy = Place(1, code == "LIONESS" ? "HERO_STAR" : code == "GREEN" ? "G02" : "G03", code == "GREEN" ? 3 : 6);
+                enemy = Place(1, code == "LIONESS" ? "HERO_STAR" : code == "GREEN" ? "G51" : "G03", 6);
                 game.Effects.RefreshStats();
             });
             Hover(Vector2.Zero);
@@ -194,10 +194,17 @@ public partial class Front
             ClickBox(_hits.Single(h => h.Skill && h.Unit == caster).Box);
             yield return 0;
             Check(MyPrompt && !CanPass && !Target(1) && !Target(2), "aim skills locally without targeting bases");
+            if (code == "GREEN")
+            {
+                Check(Target(minion) && !Target(enemy), "pick the sacrifice first");
+                ClickBox(Lane(true, 3));
+                yield return 0;
+                Check(!Target(minion) && Target(enemy) && JsonNode.DeepEquals(View, before),
+                    "recruit across lanes, without paying for an unfinished choice");
+            }
             var finish = code switch
             {
                 "BLUE" or "MIRROR" => Lane(true, 6),
-                "GREEN" => Lane(true, 3),
                 _ => Lane(false, 6)
             };
             Hover(finish.GetCenter());

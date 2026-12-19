@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@cdf9cf039d05e024",
+  "bundleId": "pf1@a6663346a00da327",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -15,6 +15,7 @@
     "act.rapid_deploy",
     "act.recruit",
     "act.refresh_skill",
+    "act.remove_copy",
     "act.restore_crystals",
     "act.select_target",
     "act.set_flag",
@@ -24,6 +25,7 @@
     "act.summon",
     "act.support",
     "act.swap",
+    "act.transfer_damage",
     "act.transform",
     "act.when",
     "cond.and",
@@ -277,7 +279,7 @@
           "en": "Warp Apprentice"
         },
         "text": {
-          "zh": "出牌效果，跃迁至己方最左空格。"
+          "zh": "出牌时，移一名友军至己方最左空格。"
         },
         "kind": "minion",
         "cost": 2,
@@ -290,15 +292,20 @@
         "hero": "PF1_HERO_BLUE",
         "tags": {
           "atk": 2,
-          "health": 4
+          "health": 2
         }
       },
       "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
         "play": [
           {
             "op": "act.move_to",
             "target": {
-              "op": "sel.self"
+              "op": "sel.target"
             },
             "to": {
               "op": "slot.first_empty",
@@ -666,7 +673,7 @@
           "en": "Divided Tides"
         },
         "text": {
-          "zh": "抽2张牌或对全体敌军各造成2伤。"
+          "zh": "移除一个分身，敌军各受3点透甲。"
         },
         "kind": "spell",
         "cost": 3,
@@ -679,38 +686,32 @@
         "hero": "PF1_HERO_MIRROR"
       },
       "script": {
-        "chooseOne": [
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "card": "PF1_HERO_MIRROR",
+          "copy": true
+        },
+        "play": [
           {
-            "id": "draw",
-            "text": {
-              "zh": "抽2张牌"
-            },
-            "play": [
-              {
-                "op": "act.draw",
-                "player": {
-                  "op": "sel.controller"
-                },
-                "count": 2
-              }
-            ]
+            "op": "act.remove_copy",
+            "target": {
+              "op": "sel.target"
+            }
           },
           {
-            "id": "wave",
-            "text": {
-              "zh": "全体敌军各受2伤"
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
             },
-            "play": [
-              {
-                "op": "act.hit",
-                "target": {
-                  "op": "sel.zone",
-                  "side": "enemy",
-                  "zone": "board"
-                },
-                "amount": 2
-              }
-            ]
+            "amount": 3,
+            "piercing": true
           }
         ]
       }
@@ -1234,7 +1235,7 @@
           "en": "Mossback Tortoise"
         },
         "text": {
-          "zh": "护甲3。每次战斗后恢复2点生命。"
+          "zh": "战前近邻有幼狼则嘲讽。战后回2血。"
         },
         "kind": "minion",
         "cost": 5,
@@ -1253,6 +1254,32 @@
       },
       "script": {
         "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "card": "PF1_WOLF"
+              }
+            },
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_TAUNT_ENCH"
+              }
+            ]
+          },
           {
             "on": "combat_ended",
             "zone": "board",
@@ -1560,35 +1587,39 @@
         },
         "active": {
           "name": "归林",
-          "text": "牺牲一名近邻小兵，收编其正面费用不超过3的敌方小兵至原位。",
-          "cost": 2,
+          "text": "牺牲近邻小兵，将任意一名敌方小兵收编至空出的格。",
+          "cost": 3,
           "cooldown": 3,
           "target": {
-            "op": "sel.opposite",
+            "op": "sel.filter",
             "of": {
-              "op": "sel.filter",
+              "op": "sel.adjacent",
               "of": {
-                "op": "sel.opposite",
-                "of": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.adjacent",
-                    "of": {
-                      "op": "sel.self"
-                    }
-                  },
-                  "kind": "minion"
-                }
-              },
-              "kind": "minion",
-              "maxCost": 3
-            }
+                "op": "sel.self"
+              }
+            },
+            "kind": "minion"
           },
           "play": [
+            {
+              "op": "act.select_target",
+              "from": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                },
+                "kind": "minion"
+              }
+            },
             {
               "op": "act.recruit",
               "target": {
                 "op": "sel.target"
+              },
+              "from": {
+                "op": "sel.chosen"
               }
             }
           ]
@@ -2814,10 +2845,10 @@
           "en": "Interwoven Boughs"
         },
         "text": {
-          "zh": "快速施法。召唤灵芽，己方小兵+1血。"
+          "zh": "快速施法。在己方空格召唤1/2灵芽。"
         },
         "kind": "spell",
-        "cost": 1,
+        "cost": 2,
         "colors": [
           "green"
         ],
@@ -2835,20 +2866,8 @@
               "op": "sel.controller"
             },
             "card": "PF1_BUD",
-            "count": 1
-          },
-          {
-            "op": "act.buff",
-            "target": {
-              "op": "sel.filter",
-              "of": {
-                "op": "sel.zone",
-                "side": "friendly",
-                "zone": "board"
-              },
-              "kind": "minion"
-            },
-            "ench": "PF1_G34_ENCH"
+            "count": 1,
+            "placement": "chosen"
           }
         ]
       }
@@ -3226,7 +3245,7 @@
           "en": "Return Current"
         },
         "text": {
-          "zh": "快速施法。弹开一名友军，抽1张。"
+          "zh": "快速施法。弹开抽1，残影打正面2伤。"
         },
         "kind": "spell",
         "cost": 1,
@@ -3258,6 +3277,31 @@
               "op": "sel.controller"
             },
             "count": 1
+          },
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.target"
+                },
+                "card": "PF1_ECHO"
+              }
+            },
+            "then": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.target"
+                  }
+                },
+                "amount": 2
+              }
+            ]
           }
         ]
       }
@@ -4351,7 +4395,7 @@
           "en": "Moonwood Vigil"
         },
         "text": {
-          "zh": "己方小兵本轮+2甲。蓝援抽1张。"
+          "zh": "本轮小兵+2甲，含新入场。蓝援抽1。"
         },
         "kind": "spell",
         "cost": 3,
@@ -4364,15 +4408,6 @@
         "hero": "PF1_HERO_MOON"
       },
       "script": {
-        "target": {
-          "op": "sel.filter",
-          "of": {
-            "op": "sel.zone",
-            "side": "friendly",
-            "zone": "board"
-          },
-          "kind": "minion"
-        },
         "play": [
           {
             "op": "act.buff",
@@ -4385,7 +4420,8 @@
               },
               "kind": "minion"
             },
-            "ench": "PF1_B15_ENCH"
+            "ench": "PF1_B15_ENCH",
+            "includeEntering": true
           },
           {
             "op": "act.support",
@@ -4928,7 +4964,7 @@
           "en": "Shattertide"
         },
         "text": {
-          "zh": "敌军受2点透甲。红援本轮虚弱。"
+          "zh": "使者与分身正面2，空打基地。红援虚弱"
         },
         "kind": "spell",
         "cost": 2,
@@ -4942,11 +4978,36 @@
       },
       "script": {
         "target": {
-          "op": "sel.zone",
-          "side": "enemy",
-          "zone": "board"
+          "op": "sel.opposite",
+          "of": {
+            "op": "sel.filter",
+            "of": {
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
+            },
+            "card": "PF1_HERO_MIRROR"
+          },
+          "fallbackBase": true
         },
         "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "card": "PF1_HERO_MIRROR"
+              },
+              "fallbackBase": true
+            },
+            "amount": 2
+          },
           {
             "op": "act.support",
             "color": "red",
@@ -4954,19 +5015,20 @@
               {
                 "op": "act.buff",
                 "target": {
-                  "op": "sel.target"
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.zone",
+                      "side": "friendly",
+                      "zone": "board"
+                    },
+                    "card": "PF1_HERO_MIRROR"
+                  }
                 },
                 "ench": "PF1_FEEBLE_ENCH"
               }
             ]
-          },
-          {
-            "op": "act.hit",
-            "target": {
-              "op": "sel.target"
-            },
-            "amount": 2,
-            "piercing": true
           }
         ]
       }
@@ -5176,7 +5238,7 @@
           "en": "Cinder Pit Fighter"
         },
         "text": {
-          "zh": "灵气。自身受伤时攻击+3。"
+          "zh": "可接过友方英雄至多3伤，受伤+3攻。"
         },
         "kind": "minion",
         "cost": 8,
@@ -5193,6 +5255,25 @@
         "art": "pf1/r37-cinder-pit-fighter"
       },
       "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero",
+          "damaged": true
+        },
+        "play": [
+          {
+            "op": "act.transfer_damage",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 3
+          }
+        ],
         "auras": [
           {
             "zone": "board",
@@ -5275,10 +5356,10 @@
           "en": "Rending Claw"
         },
         "text": {
-          "zh": "敌军受3伤，已受伤则改为5伤。"
+          "zh": "对一名已受伤的敌军造成5伤。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 2,
         "colors": [
           "red"
         ],
@@ -5289,41 +5370,21 @@
       },
       "script": {
         "target": {
-          "op": "sel.zone",
-          "side": "enemy",
-          "zone": "board"
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "damaged": true
         },
         "play": [
           {
-            "op": "act.when",
-            "cond": {
-              "op": "cond.exists",
-              "of": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.target"
-                },
-                "damaged": true
-              }
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
             },
-            "then": [
-              {
-                "op": "act.hit",
-                "target": {
-                  "op": "sel.target"
-                },
-                "amount": 5
-              }
-            ],
-            "else": [
-              {
-                "op": "act.hit",
-                "target": {
-                  "op": "sel.target"
-                },
-                "amount": 3
-              }
-            ]
+            "amount": 5
           }
         ]
       }
@@ -6767,7 +6828,7 @@
           "en": "First Light"
         },
         "text": {
-          "zh": "敌方基地受2伤。蓝援回复1魔力。"
+          "zh": "快速施法。弹开友军。蓝援回1魔力。"
         },
         "kind": "spell",
         "cost": 2,
@@ -6777,18 +6838,21 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_LIONESS",
-        "art": "pf1/r70-first-light"
+        "art": "pf1/r70-first-light",
+        "quick": true
       },
       "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
         "play": [
           {
-            "op": "act.hit",
+            "op": "act.bounce",
             "target": {
-              "op": "sel.zone",
-              "side": "enemy",
-              "zone": "base"
-            },
-            "amount": 2
+              "op": "sel.target"
+            }
           },
           {
             "op": "act.support",
@@ -8392,7 +8456,7 @@
           "en": "Jade Bough"
         },
         "text": {
-          "zh": "全体己方灵芽永久+1/+1。"
+          "zh": "灵芽永久+1/+1，扎根继承一层。"
         },
         "kind": "spell",
         "cost": 2,
@@ -8426,7 +8490,7 @@
               },
               "card": "PF1_BUD"
             },
-            "ench": "PF1_G08_ENCH"
+            "ench": "PF1_JADE_ENCH"
           }
         ]
       }
@@ -10006,6 +10070,16 @@
         "quickstrike"
       ],
       "duration": "end_of_round"
+    },
+    "PF1_JADE_ENCH": {
+      "id": "PF1_JADE_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "atk": 1,
+        "health": 1
+      },
+      "duration": "permanent",
+      "inheritOnTransform": true
     }
   }
 }

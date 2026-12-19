@@ -53,14 +53,16 @@ public sealed partial class GameMatch
             ["slot"] = slot
         };
         if (!hero || source != null) entry["source"] = source;
+        EventLog.Add(entry);
+        if (!hero) Effects.OnMinionEntered(unit);
         if (source != null)
         {
             // A token may die and lose its auras before the next visible frame.
             Effects.RefreshStats();
             entry["attack"] = unit.Attack;
             entry["armor"] = unit.ArmorLeft;
+            entry["health"] = unit.CurrentHealth;
         }
-        EventLog.Add(entry);
         return true;
     }
 
@@ -103,21 +105,21 @@ public sealed partial class GameMatch
         Effects.TriggerEvent("unit_moved", unit.Id, from);
     }
 
-    internal void Recruit(Entity hero, Entity sacrifice)
+    internal void Recruit(Entity hero, Entity sacrifice, Entity recruit)
     {
         if (sacrifice.IsHero || sacrifice.Owner != hero.Owner || sacrifice.Slot is not int slot ||
-            Slots[1 - hero.Owner][slot] is not int id) return;
-        var recruit = Entities[id];
-        if (recruit.IsHero || recruit.Definition?.Cost == null) return;
+            recruit.IsHero || recruit.Owner == hero.Owner || recruit.Slot is not int from) return;
+        int id = recruit.Id;
         // The two departures and the change of control are one operation. Keep
         // injuries, spent armor and attached effects without replaying entry effects.
         sacrifice.Damage = sacrifice.MaxHealth;
         Move(sacrifice.Id, "graveyard");
         EventLog.Add(new JsonObject { ["name"] = "unit_died", ["target"] = sacrifice.Id, ["slot"] = slot });
-        LeaveSlot(recruit, slot);
-        Slots[recruit.Owner][slot] = null;
+        LeaveSlot(recruit, from);
+        Slots[recruit.Owner][from] = null;
         Zones[recruit.Zone].Remove(id);
         recruit.Owner = hero.Owner;
+        recruit.Slot = slot;
         recruit.Zone = hero.Zone;
         recruit.PlayOrder = _nextOrder++;
         Zones[recruit.Zone].Add(id);
@@ -125,8 +127,9 @@ public sealed partial class GameMatch
         EventLog.Add(new JsonObject
         {
             ["name"] = "unit_recruited", ["source"] = hero.Id, ["target"] = id, ["slot"] = slot,
-            ["player"] = Players[hero.Owner].BaseId, ["sacrifice"] = sacrifice.Id
+            ["player"] = Players[hero.Owner].BaseId, ["sacrifice"] = sacrifice.Id, ["fromSlot"] = from
         });
+        Effects.OnMinionEntered(recruit);
     }
 
     internal bool Draw(int seat)

@@ -13,6 +13,7 @@ public sealed partial class EffectExecutor
         var card = game.Entities[id];
         if (card.IsSilenced || card.Definition?.Play is not { } play) return true;
         if (SummonBlocked(card, play.Actions)) return false;
+        if (play.Actions is [EffectAction.TransferDamage]) return true;
         return play.Target == null || Targets(id, play).Length > 0;
     }
 
@@ -39,10 +40,8 @@ public sealed partial class EffectExecutor
         if (play.Actions.Any(action => action is EffectAction.Transform or EffectAction.Recruit))
         {
             int owner = game.Entities[source].Owner;
-            bool recruit = play.Actions.Any(action => action is EffectAction.Recruit);
-            options = options.Where(id => game.Entities[id] is { IsHero: false, Slot: int slot } unit &&
-                unit.Owner == owner && (!recruit || game.Slots[1 - owner][slot] is int enemy &&
-                    game.Entities[enemy].Definition?.Cost != null)).ToArray();
+            options = options.Where(id => game.Entities[id] is { IsHero: false, Slot: not null } unit &&
+                unit.Owner == owner).ToArray();
         }
         if (play.Actions is [EffectAction.ChainHit, ..])
             options = options.Where(id => game.Entities[id].Slot != null).ToArray();
@@ -122,21 +121,42 @@ public sealed partial class EffectExecutor
             return;
         }
         if (play.Actions.Length == 0) return;
+        if (play.SelectsSlot)
+        {
+            var row = game.Slots[card.Owner];
+            var slots = Enumerable.Range(0, row.Length).Where(i => row[i] == null).ToArray();
+            if (slots.Length > 0)
+                Ask(context, "select_slot", Choices(slots),
+                    slot => ResolvePlay(context with { Slot = (int)slot }, play.Actions));
+            return;
+        }
+        // A minion can fill the last vacancy. It still enters, without a pointless move prompt.
+        if (play.Actions is [EffectAction.MoveToFirstEmpty] && !game.Slots[card.Owner].Contains(null)) return;
         if (play.Target != null)
         {
             var choices = Targets(id, play);
             if (choices.Length == 0) return;
             if (!play.IsGroup)
             {
-                Ask(context, "select_target", Choices(choices),
-                    target => ResolvePlay(context with { Target = (int)target }, play.Actions));
+                if (play.Actions is [EffectAction.TransferDamage transfer])
+                {
+                    Ask(context, "select_target", Choices(choices), target =>
+                    {
+                        int max = Math.Min(transfer.Amount, game.Entities[(int)target].Damage);
+                        var selected = context with { Target = (int)target };
+                        Ask(selected, "select_amount", Choices(Enumerable.Range(1, max).ToArray()),
+                            amount => ResolvePlay(selected with { Amount = (int)amount }, play.Actions));
+                    }, optional: true);
+                }
+                else Ask(context, "select_target", Choices(choices),
+                    target => ResolvePlay(context with { Target = (int)target, TargetSlot = game.Entities[(int)target].Slot }, play.Actions));
                 return;
             }
         }
         ResolvePlay(context, play.Actions);
     }
 
-    private void Ask(EffectContext context, string kind, JsonArray options, Action<JsonNode> resume)
+    private void Ask(EffectContext context, string kind, JsonArray options, Action<JsonNode> resume, bool optional = false)
     {
         _resume = resume;
         game.PendingInput = new JsonObject
@@ -146,7 +166,7 @@ public sealed partial class EffectExecutor
             ["firstTarget"] = context.Target,
             ["kind"] = kind,
             ["options"] = options,
-            ["optional"] = false,
+            ["optional"] = optional,
             ["deadline"] = null
         };
     }
@@ -158,7 +178,7 @@ public sealed partial class EffectExecutor
         var resume = _resume ?? throw new InvalidOperationException("No suspended script");
         _resume = null;
         game.PendingInput = null;
-        resume(chosen!);
+        if (chosen != null) resume(chosen);
     }
 
     private void ResolvePlay(EffectContext context, EffectAction[] actions, int start = 0)

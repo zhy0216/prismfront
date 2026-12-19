@@ -162,7 +162,7 @@ public partial class Front
         return prompt;
     }
 
-    private bool SelectingSlot => (string?)_skillPrompt?["kind"] == "select_slot";
+    private bool SelectingSlot => (string?)Prompt?["kind"] == "select_slot";
     private bool SelectingDirection => (string?)_skillPrompt?["kind"] == "choose_one" &&
         _skillPrompt["firstTarget"] != null;
 

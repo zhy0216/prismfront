@@ -70,11 +70,14 @@ internal static class BotTests
         Check(partial.Count == 2 && partial.Any(p => (int)p!["hero"]! == 64 && (int)p["slot"]! == 5) &&
             partial.Any(p => (int)p!["hero"]! == 63 && (int)p["slot"]! != 5), "fill around a retained second hero");
 
-        game = Position("R70", "G04");
+        game = Position("B33", "G04");
+        var envoy = game.Create(0, "PF1_HERO_MIRROR", "hand");
+        game.Move(envoy.Id, "board", 4);
         int enemyBase = game.Players[1].BaseId;
         game.Entities[enemyBase].Damage = game.Entities[enemyBase].MaxHealth - 1;
         var cast = Choose(game);
-        Check((string?)cast["t"] == "play_card" && game.Submit(0, cast).Ok && game.Winner is 0,
+        Check((string?)cast["t"] == "play_card" && game.Submit(0, cast).Ok &&
+            game.PendingInput == null && game.Winner is 0,
             "prefer immediate lethal");
 
         game = Position();
@@ -146,7 +149,7 @@ internal static class BotTests
             && game.Entities[enemy].Slot == null && game.Entities[attacker].Damage == 0,
             "duel removes a stunned threat without taking a return hit");
 
-        game = Position("B33");
+        game = Position("B38");
         game.Move(65, "board", 4);
         foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");
         var tortoise = game.Create(1, "PF1_G13", "hand");
@@ -185,12 +188,18 @@ internal static class BotTests
         game = Position("B15");
         foreach (int id in game.Zones["p1:board"]) game.Entities[id].Damage = game.Entities[id].MaxHealth - 2;
         game.Entities[63].SkillCooldown = 1;
+        var copy = game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(1, 1, 0, 0)));
+        game.Move(copy.Id, "board", 4);
+        Check(game.Submit(0, Choose(game)).Ok && (int?)Choose(game)["chosen"] == copy.Id &&
+            game.Submit(0, Choose(game)).Ok && game.Zones["p1:board"].Count == 0, "trade a copy to clear two wounded opponents");
+
+        game = Position("B53");
         game.Move(65, "board", 4);
-        Check(game.Submit(0, Choose(game)).Ok && (string?)game.PendingInput?["kind"] == "choose_one" &&
-            (string?)Choose(game)["chosen"] == "wave", "clear two wounded opponents");
+        Check(game.Submit(0, new() { ["t"] = "play_card", ["card"] = game.Zones["p0:hand"].Single() }).Ok &&
+            (string?)game.PendingInput?["kind"] == "choose_one", "pendulum offers two branches");
         var branches = Enumerable.Range(1, 12).Select(seed =>
             (string)new MatchBot("random", seed).Choose(game.View(0), game.Legal(0))["chosen"]!).ToHashSet();
-        Check(branches.SetEquals(["draw", "wave"]), "random games exercise both spell branches");
+        Check(branches.SetEquals(["pages", "time"]), "random games exercise both spell branches");
 
         game = RefreshPosition("STAR");
         game.Create(0, "PF1_B18", "hand");

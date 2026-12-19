@@ -90,29 +90,30 @@ public partial class Front
         yield return 0;
         Check(_quick && !_handover && Seat == 0 && CanPass, "quick retains the same hotseat");
         Capture("quick");
+        Check(_hits.Single(h => h.Hand && h.Card?.Id == "PF1_B15").Source == 0,
+            "Divided Tides requires a copy even with three mana and the envoy on board");
+        int copy = 0;
+        _session.ArrangeUiTest(game =>
+        {
+            copy = game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(3, 4, 0, 0))).Id;
+            game.Move(copy, "board", 2);
+        });
+        yield return 0;
         var spell = Held("PF1_B15");
         Click(spell.X, spell.Y);
-        while (Busy) yield return 0;
         yield return 0;
-        Check(MyPrompt && BranchChoices().Select(c => c.Key).SequenceEqual(["draw", "wave"]), "spell branch buttons");
-        var draw = BranchChoices().First().Box.GetCenter();
-        var wave = BranchChoices().Last().Box.GetCenter();
-        int hero = (int)View["slots"]![0]![0]!;
-        _GuiInput(new InputEventMouseMotion { Position = draw });
+        Check(AimingSpell && Target(copy) && !Target(64), "only a copy can be removed");
+        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 2).GetCenter() });
         yield return 0;
-        Check(!_forecast!.Fallen.Contains(hero) && _forecast.GroupTargets.Length == 0 &&
-            _forecast.BeforeCombat.All(e => (string?)e["name"] != "damaged"), "draw branch leaves the enemy line untouched");
-        _GuiInput(new InputEventMouseMotion { Position = wave });
-        yield return 0;
-        Check(!_forecast!.Fallen.Contains(hero) && _forecast.GroupTargets.ToHashSet().SetEquals(Zone(1, "board")) &&
-            _forecast.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2,
-            "wave hits both enemy heroes before combat");
-        Capture("branch");
-        Click(wave.X, wave.Y);
+        Check(_completePrediction && _forecast!.BeforeCombat.Any(e => (string?)e["name"] == "unit_removed") &&
+            _forecast.BeforeCombat.Count(e => (string?)e["name"] == "damaged" && (bool?)e["piercing"] == true) == 2,
+            "the wave removes the selected copy and pierces both opposing heroes");
+        Capture("divided-tides");
+        ClickBox(Lane(true, 2));
         while (Busy && !_handover) yield return 0;
         yield return 0;
-        Check(_handover && Seat == 1 && (int)Entity(66)["damage"]! == 1 && (int)Entity(67)["damage"]! == 2,
-            "apply the wave through printed armor and hand over");
+        Check(_handover && Seat == 1 && (int)Entity(66)["damage"]! == 3 && (int)Entity(67)["damage"]! == 3 &&
+            (string?)Entity(copy)["zone"] == "p0:graveyard", "resolve the wave and hand over");
         Click(800, 575);
         while (Busy) yield return 0;
         yield return 0;

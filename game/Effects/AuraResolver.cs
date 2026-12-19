@@ -4,6 +4,15 @@ namespace Prismfront;
 
 public sealed partial class EffectExecutor
 {
+    // A round spell applies once per entity, even if it changes control or returns to play.
+    internal void OnMinionEntered(Entity unit)
+    {
+        if (game.Players[unit.Owner].RoundBuffs is not { } grants) return;
+        foreach (var grant in grants)
+            if (grant.Recipients.Add(unit.Id))
+                Attach(grant.Source, unit, GameMatch.EnchantmentDefinitions[grant.Enchantment]);
+    }
+
     private void Attach(int source, Entity unit, Enchantment enchantment)
     {
         // A queued reaction cannot grant a fallen attacker a growth bonus.
@@ -71,6 +80,8 @@ public sealed partial class EffectExecutor
 
     public void Expire(string duration)
     {
+        if (duration == "end_of_round")
+            foreach (var player in game.Players) player.RoundBuffs = null;
         foreach (var unit in game.Entities.Values)
         {
             if (duration == "end_of_combat")

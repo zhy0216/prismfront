@@ -268,9 +268,10 @@ public static partial class EffectsTests
         var seahorse = Place(game, "B32", 0, 4);
         Check(center.IsFeeble && seahorse.ArmorLeft == bonus &&
             game.Entities[game.Slots[0][3]!.Value].ArmorLeft == bonus, "seahorse weakens opposite and protects with green");
-        Cast(game, "B33", right.Id);
-        Check(right.Damage == 2 && right.ArmorLeft == 3 && right.IsFeeble == supported,
-            "shattertide pierces armor with or without red weakness");
+        Place(game, "HERO_MIRROR", 0, 5);
+        Cast(game, "B33");
+        Check(right.Damage == 0 && right.ArmorLeft == 1 && right.IsFeeble == supported,
+            "shattertide deals normal damage to each envoy's lane with optional red weakness");
         game.Effects.Expire("end_of_round");
         Check(!center.IsFeeble && !right.IsFeeble && seahorse.ArmorLeft == 0,
             "seahorse and shattertide effects last one round");

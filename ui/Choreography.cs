@@ -133,7 +133,7 @@ public partial class Front
             {
                 var grant = kind == "buffed" && (string?)e["ench"] is string ench
                     ? GameMatch.EnchantmentDefinitions.GetValueOrDefault(ench) : null;
-                string label = kind == "unit_bounced" ? (string)e["destination"]! :
+                string label = kind == "unit_removed" ? "graveyard" : kind == "unit_bounced" ? (string)e["destination"]! :
                     kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
                     e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
                     grant != null ? BuffLabel(grant.Id) : "";
@@ -141,7 +141,7 @@ public partial class Front
                     ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
                     (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? (int?)e["slot"] ?? 0,
-                    (int?)e["slot"] ?? (int?)e["fromSlot"] ?? -1, label, summon, via, grant);
+                    (int?)e["fromSlot"] ?? (int?)e["slot"] ?? -1, label, summon, via, grant);
                 _cues.Add(cue);
                 if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
                 _duration = Math.Max(_duration, cue.End);
@@ -250,6 +250,9 @@ public partial class Front
                     break;
                 case "unit_bounced":
                     Add(Math.Max(impact, reveal), .56f);
+                    break;
+                case "unit_removed":
+                    reveal = Add(Math.Max(impact, reveal), .4f, "unit_bounced").End;
                     break;
                 case "unit_transformed":
                     reveal = Add(Math.Max(impact, reveal), .31f).Begin + .16f;

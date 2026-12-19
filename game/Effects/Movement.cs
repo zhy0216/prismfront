@@ -16,9 +16,10 @@ public sealed partial class EffectExecutor
         TriggerEvent("hero_deployed");
     }
 
-    private void Spawn(int seat, int source, string card, int slot)
+    private void Spawn(int seat, int source, string card, int slot, IEnumerable<Attached>? inherited = null)
     {
         var token = game.Create(seat, card, "board");
+        if (inherited != null) token.Enchantments.AddRange(inherited);
         game.Move(token.Id, "board", slot, source);
     }
 
@@ -30,6 +31,7 @@ public sealed partial class EffectExecutor
             int slot = summon.Placement switch
             {
                 "vacated" => context.FromSlot ?? -1,
+                "chosen" => context.Slot ?? -1,
                 "nearest" when game.Entities[context.Source].Slot is int at =>
                     Enumerable.Range(0, row.Length).Where(p => row[p] == null)
                         .OrderBy(p => Math.Abs(p - at)).FirstOrDefault(-1),

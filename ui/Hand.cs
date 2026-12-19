@@ -218,7 +218,14 @@ public partial class Front
                 Hud("拖回手牌取消", x, 832, 16, Muted);
                 return;
             }
-            if (Choosing) CommandButton(PassButton, "取消选择", Back, true, true, 24);
+            if ((string?)Prompt?["kind"] == "select_amount")
+            {
+                foreach (var choice in AmountChoices())
+                    CommandButton(choice.Box, $"{choice.Amount} 点", () => Respond(choice.Amount), enabled: Active, size: 20);
+            }
+            else if ((bool?)Prompt?["optional"] == true)
+                CommandButton(PassButton, "不转移", () => Send(new() { ["t"] = "respond", ["chosen"] = null }), enabled: Active);
+            else if (Choosing) CommandButton(PassButton, "取消选择", Back, true, true, 24);
             else Hud("选择目标", x, 769, 24, Muted);
             Hud(Hint(), x, 832, 16, Muted, 255);
             return;

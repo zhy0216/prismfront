@@ -19,7 +19,8 @@ export const actions = {
   'act.set_flag': '改变状态', 'act.silence': '沉默', 'act.destroy': '杀戮', 'act.bounce': '弹开',
   'act.shift': '移动', 'act.move_to': '移至指定位置', 'act.set_tag': '调整攻击方向',
   'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署', 'act.copy_hero': '复制英雄自身',
-  'act.recruit': '收编正面敌兵', 'act.transform': '变为衍生小兵',
+  'act.recruit': '收编敌方小兵', 'act.transform': '变为衍生小兵',
+  'act.remove_copy': '移除分身', 'act.transfer_damage': '接过伤势',
   'act.swap': '换位', 'act.strike': '发动攻击', 'act.duel': '战斗',
   'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
 };
@@ -132,7 +133,10 @@ export function allowedActions({ on, intercept, play, support, spell, target, ch
     if (op === 'act.copy_hero') return copyHero && first;
     if (op === 'act.charge') return hero && on === 'spell_resolved';
     if (op === 'act.chain_hit') return hero && play && target && first && !chosen;
-    if (op === 'act.recruit' || op === 'act.transform') return hero && play && target;
+    if (op === 'act.recruit') return hero && play && target && chosen;
+    if (op === 'act.transform') return hero && play && target;
+    if (op === 'act.remove_copy') return spell && play && target && first && !chosen;
+    if (op === 'act.transfer_damage') return !spell && !hero && play && target && first && !chosen;
     if (op === 'act.swap') return chosen || (!spell && target);
     if (op === 'act.strike' || op === 'act.duel') return play && (!spell || target);
     // This binding is handled separately, before any effects.
@@ -155,7 +159,9 @@ export function newAction(op, { target, chosen, spell, color, on }, bundle) {
     case 'act.chain_hit': return { op, target: selected(), amount: 2 };
     case 'act.rapid_deploy': return { op, ench: 'PF1_KINDLE_ENCH' };
     case 'act.copy_hero': return { op, to: { op: 'slot.chosen' } };
-    case 'act.recruit': return { op, target: selected() };
+    case 'act.recruit': return { op, target: selected(), from: { op: 'sel.chosen' } };
+    case 'act.remove_copy': return { op, target: selected() };
+    case 'act.transfer_damage': return { op, target: selected(), amount: 3 };
     case 'act.buff': return { op, target: friend, ench: Object.keys(bundle.enchantments)[0] };
     case 'act.heal': case 'act.refresh_skill': return { op, target: friend, amount: 1 };
     case 'act.set_flag': return { op, target: enemy, flag: 'stunned', value: true };
@@ -216,6 +222,11 @@ export function selectorChoices({ target, chosen, on, spell, player, hero }, tok
     choices.push({ op: 'sel.filter', of: zone(side), damaged: true }, zone(side, 'base'));
   }
   choices.push(zone('both'), zone('enemy', ['board', 'base']));
+  choices.push({ op: 'sel.filter', of: zone('friendly'), kind: 'hero', damaged: true });
+  if (spell) {
+    const envoys = { op: 'sel.filter', of: zone('friendly'), card: 'PF1_HERO_MIRROR' };
+    choices.push(envoys, { ...envoys, copy: true }, opposite(envoys), { ...opposite(envoys), fallbackBase: true });
+  }
   if (!spell) {
     for (const kind of ['hero', 'minion']) choices.push({ op: 'sel.filter', of: adjacent(self()), kind });
     choices.push({ op: 'sel.minus', of: zone('friendly'), exclude: self() });
@@ -224,7 +235,7 @@ export function selectorChoices({ target, chosen, on, spell, player, hero }, tok
   return choices;
 }
 
-export function selectorName(sel, tokens) {
+export function selectorName(sel, tokens = {}) {
   const of = () => selectorName(sel.of, tokens);
   switch (sel?.op) {
     case 'sel.self': return '自身';
@@ -234,7 +245,7 @@ export function selectorName(sel, tokens) {
     case 'sel.combat_target': return '自身的战斗目标';
     case 'sel.event': return sel.field === 'source' ? '事件来源' : '事件目标';
     case 'sel.adjacent': return of() + '的近邻';
-    case 'sel.opposite': return of() + '正面';
+    case 'sel.opposite': return of() + '正面' + (sel.fallbackBase ? '（空位各打基地）' : '');
     case 'sel.minus': return of() + '（除' + selectorName(sel.exclude, tokens) + '）';
     case 'sel.zone': {
       const side = { friendly: '友方', enemy: '敌方', both: '双方' }[sel.side];
@@ -242,7 +253,9 @@ export function selectorName(sel, tokens) {
     }
     case 'sel.filter': {
       let label = of();
-      if (sel.kind || sel.card) label = label.replace(/单位$/, '') +
+      if (sel.card === 'PF1_HERO_MIRROR') label = label.replace(/单位$/, '') +
+        (sel.copy ? '镜海使者分身' : sel.copy === false ? '镜海使者本体' : '镜海使者与分身');
+      else if (sel.kind || sel.card) label = label.replace(/单位$/, '') +
         (sel.card ? tokens[sel.card] ?? sel.card : sel.kind === 'hero' ? '英雄' : '小兵');
       if ('damaged' in sel) label += sel.damaged ? '（受伤）' : '（未受伤）';
       if ('diagonal' in sel) label += sel.diagonal ? '（斜攻）' : '（直攻）';
@@ -260,7 +273,11 @@ export function changeTargetMode(rule, mode) {
   // PF1 infers a group from equality with the first action's selector.
   // Keep nested references bound when switching from a single target to a group.
   const first = rule.play[0];
-  if (mode !== 'auto' && usesSelector(rule.play, 'slot.chosen')) return '请先更改选空格的效果。';
+  if (mode !== 'auto' && (usesSelector(rule.play, 'slot.chosen') || first.placement === 'chosen'))
+    return '请先更改选空格的效果。';
+  if (mode !== 'auto' && rule.play.some(a => a.includeEntering)) return '请先关闭后续入场加成。';
+  if (mode !== 'single' && ['act.remove_copy', 'act.transfer_damage'].includes(first.op))
+    return '该效果需要选择单个目标。';
   if (mode !== 'single' && first.op === 'act.chain_hit') return '传导伤害需要先选择一个目标。';
   if ((mode === 'auto' || mode === 'group') &&
       ['act.recruit', 'act.transform', 'slot.opposite'].some(op => usesSelector(rule.play, op)))

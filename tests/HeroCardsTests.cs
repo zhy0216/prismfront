@@ -23,13 +23,13 @@ public static partial class EffectsTests
         var hero = Place(game, "HERO_RED", 0, 1);
         var ally = Place(game, "G03", 0, 2);
         Cast(game, "R17", hero.Id);
-        Cast(game, "G18");
-        var sprout = game.Entities[game.Slots[0][0]!.Value];
+        Cast(game, "G18", 3);
+        var sprout = game.Entities[game.Slots[0][3]!.Value];
         Check(hero.Attack == hero.BaseStats.Attack + 2 && hero.MaxHealth == hero.BaseStats.Health + 1 &&
-            ally.Attack == ally.BaseStats.Attack && ally.MaxHealth == ally.BaseStats.Health + 1 &&
-            sprout.CardId == "PF1_BUD" && sprout.MaxHealth == 3, "drum grows the hero, boughs grow even the new sprout");
+            ally.Attack == ally.BaseStats.Attack && ally.MaxHealth == ally.BaseStats.Health &&
+            sprout.CardId == "PF1_BUD" && sprout.MaxHealth == 2, "boughs summons in the chosen lane without a team buff");
         game.Effects.Expire("end_of_round");
-        Check(hero.Attack == hero.BaseStats.Attack + 2 && sprout.MaxHealth == 3, "both investments persist");
+        Check(hero.Attack == hero.BaseStats.Attack + 2 && sprout.MaxHealth == 2, "drum and sprout persist");
         game.Move(sprout.Id, "graveyard");
 
         var enemy = Place(game, "G04", 1, 6);

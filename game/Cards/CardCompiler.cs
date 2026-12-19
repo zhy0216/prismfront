@@ -30,7 +30,8 @@ internal static partial class CardCompiler
 
     internal static Enchantment ReadEnchantment(JsonElement node) =>
         new(Text(node, "id"), Text(node, "duration"), ReadModifier(node),
-            node.TryGetProperty("mods", out var mods) && mods.TryGetProperty("direction", out _));
+            node.TryGetProperty("mods", out var mods) && mods.TryGetProperty("direction", out _),
+            OptionalBool(node, "inheritOnTransform") ?? false);
 
     internal static CardDefinition ReadCard(JsonElement card)
     {
@@ -104,7 +105,9 @@ internal static partial class CardCompiler
             "act.rapid_deploy" => new EffectAction.RapidDeploy(Text(node, "ench")),
             "act.charge" => new EffectAction.Charge(Number("max")),
             "act.chain_hit" => new EffectAction.ChainHit(Subject(), Number("amount")),
-            "act.recruit" => new EffectAction.Recruit(Subject()),
+            "act.recruit" => new EffectAction.Recruit(Subject(), Subject("from")),
+            "act.remove_copy" => new EffectAction.RemoveCopy(Subject()),
+            "act.transfer_damage" => new EffectAction.TransferDamage(Subject(), Number("amount")),
             "act.transform" => new EffectAction.Transform(Subject(), Text(node, "card")),
             "act.draw" => new EffectAction.Draw(Subject("player"), OptionalInt(node, "count") ?? 1),
             "act.restore_crystals" => new EffectAction.RestoreCrystals(Number("amount")),
@@ -119,7 +122,7 @@ internal static partial class CardCompiler
             "act.heal" => new EffectAction.Heal(Subject(), Number("amount")),
             "act.destroy" => new EffectAction.Destroy(Subject()),
             "act.bounce" => new EffectAction.Bounce(Subject()),
-            "act.buff" => new EffectAction.Buff(Subject(), Text(node, "ench")),
+            "act.buff" => new EffectAction.Buff(Subject(), Text(node, "ench"), OptionalBool(node, "includeEntering") ?? false),
             "act.silence" => new EffectAction.Silence(Subject()),
             "act.set_flag" => new EffectAction.SetFlag(Subject(), UnitFlags.Parse(Text(node, "flag")),
                 node.GetProperty("value").GetBoolean()),

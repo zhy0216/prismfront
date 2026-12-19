@@ -3,7 +3,7 @@ import test from 'node:test';
 import { loadCards } from '../scripts/card-editor/storage.mjs';
 import {
   actions, addSkill, allowedActions, availableSkills, cardWords, changeTargetMode, changeTriggerMode, flags, groupPlay, newAction,
-  removeSkill, ruleNames, selectorName, skillList, timing, usesSelector, zone,
+  removeSkill, ruleNames, selectorChoices, selectorName, skillList, timing, usesSelector, zone,
 } from '../scripts/card-editor/skills.mjs';
 
 const { bundle } = loadCards();
@@ -33,7 +33,7 @@ test('蓄雷可在整场累计、累计并冷却和每轮计数间切换，保�
 test('英雄的空格、对位、传导与收编不能切换成会丢失绑定的施放方式', () => {
   for (const [code, modes] of Object.entries({
     BLUE: ['single', 'double', 'group'], MIRROR: ['single', 'double', 'group'], LIONESS: ['auto', 'group'],
-    GREEN: ['auto', 'group'], STAG: ['auto', 'group'],
+    GREEN: ['auto', 'group', 'single'], STAG: ['auto', 'group'],
   })) {
     const card = copy('PF1_HERO_' + code);
     for (const mode of modes) {
@@ -43,6 +43,38 @@ test('英雄的空格、对位、传导与收编不能切换成会丢失绑定�
   }
   const chain = { target: zone('enemy'), play: [newAction('act.chain_hit', { target: true }, bundle)] };
   for (const mode of ['auto', 'double', 'group']) assert.ok(changeTargetMode(chain, mode));
+});
+
+test('分身、选格、转伤与后续入场加成保留各自的目标范围', () => {
+  for (const [code, modes] of Object.entries({
+    G18: ['single', 'group', 'double'], G33: ['single', 'group', 'double'],
+    B15: ['auto', 'group', 'double'], R37: ['auto', 'group', 'double'],
+  })) {
+    const card = copy('PF1_' + code);
+    for (const mode of modes) {
+      assert.ok(changeTargetMode(card.script, mode), code + ' ' + mode);
+      assert.deepEqual(card, bundle.cards[card.id]);
+    }
+  }
+  const spell = { first: true, target: true, spell: true, play: true };
+  const fighter = { ...spell, spell: false };
+  const skill = { ...fighter, hero: true, chosen: true };
+  for (const [context, action] of [
+    [spell, copy('PF1_B15').script.play[0]], [fighter, copy('PF1_R37').script.play[0]],
+    [skill, copy('PF1_HERO_GREEN').script.active.play[1]],
+  ]) {
+    assert.ok(allowedActions(context).includes(action.op));
+    assert.ok(!allowedActions({ ...context, target: false }).includes(action.op));
+    assert.deepEqual(newAction(action.op, context, bundle), action);
+  }
+  const tide = copy('PF1_B33').script;
+  assert.ok(groupPlay(tide));
+  assert.equal(selectorName(tide.target), '友方镜海使者与分身正面（空位各打基地）');
+  assert.equal(selectorName(copy('PF1_B15').script.target), '友方镜海使者分身');
+  for (const [code, context] of [['B33', spell], ['B15', spell], ['R37', fighter]]) {
+    const target = copy('PF1_' + code).script.target;
+    assert.ok(selectorChoices(context, {}).some(s => JSON.stringify(s) === JSON.stringify(target)));
+  }
 });
 
 test('积蓄雷能、复燃、原位留影和传导只在对应的技能位置可用', () => {

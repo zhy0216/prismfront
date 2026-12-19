@@ -4,10 +4,10 @@ using System.Text.Json.Nodes;
 namespace Prismfront;
 
 internal record AttackLine(int Seat, int Slot, int Direction, int Amount, bool Open, int Overflow = 0);
-internal record Reinforcement(int Seat, int Slot, string Card, int Attack, int Armor)
+internal record Reinforcement(int Seat, int Slot, string Card, int Attack, int Armor, int? Health)
 {
     internal static Reinforcement FromSpawn(int owner, JsonObject spawn) => new(owner, (int)spawn["slot"]!,
-        (string)spawn["cardId"]!, (int)spawn["attack"]!, (int)spawn["armor"]!);
+        (string)spawn["cardId"]!, (int)spawn["attack"]!, (int)spawn["armor"]!, (int?)spawn["health"]);
 }
 internal readonly record struct ResourcePreview(int Drawn, int Restored, int Crystals);
 internal record Forecast(List<AttackLine> Attacks, int[] BaseDamage, HashSet<int> Fallen, int? Landing,
@@ -50,7 +50,8 @@ public sealed partial class GameMatch
             {
                 Crystals = (int)player["crystals"]!, CrystalCap = (int)player["crystalCap"]!,
                 TowerUses = (int?)player["towerUses"] ?? 0,
-                QuickReady = (bool?)player["quickReady"] == true
+                QuickReady = (bool?)player["quickReady"] == true,
+                RoundBuffs = player["roundBuffs"]?.Deserialize<List<RoundBuff>>(JsonSerializerOptions.Web)
             };
             CopyVisible(view, nexus);
             foreach (var id in view["zones"]![$"p{side}:board"]!.AsArray())

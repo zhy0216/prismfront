@@ -25,6 +25,7 @@ public static partial class EffectsTests
         HuntAndInitiative();
         MirrorAndRecruitment();
         MirrorCopies();
+        Synergy();
         RapidDeployment();
         Roots();
         CompoundSkillChoices();
@@ -68,13 +69,14 @@ public static partial class EffectsTests
         var second = new GameMatch();
         Place(first, "G03", 1, 0);
         Place(second, "G03", 1, 2);
-        first.Effects.Play(first.Create(0, "PF1_B15", "graveyard").Id);
-        second.Effects.Play(second.Create(0, "PF1_B15", "graveyard").Id);
-        first.Effects.Respond("draw");
+        first.Effects.Play(first.Create(0, "PF1_B53", "graveyard").Id);
+        second.Effects.Play(second.Create(0, "PF1_B53", "graveyard").Id);
+        first.Effects.Respond("pages");
         Check(second.PendingInput != null && second.Zones["p0:hand"].Count == 5, "choice belongs to its own match");
-        second.Effects.Respond("wave");
-        Check(first.Zones["p0:hand"].Count == 7 && first.Entities[first.Slots[1][0]!.Value].Damage == 0 &&
-            second.Entities[second.Slots[1][2]!.Value].Damage == 2, "branches resolve independently");
+        second.Players[0].Crystals = 0;
+        second.Effects.Respond("time");
+        Check(first.Zones["p0:hand"].Count == 7 && second.Zones["p0:hand"].Count == 5 &&
+            second.Players[0].Crystals == 4, "branches resolve independently");
 
         // An innate flag removed by silence must stay gone in public planning copies.
         var guard = Place(first, "G01", 1, 2);
@@ -146,9 +148,7 @@ public static partial class EffectsTests
         game.Effects.RefreshStats();
         Check(shield.Damage == 1 && !shield.HasDivineShield, "shield cannot reappear");
         Check(game.EventLog.Count(e => (string?)e!["name"] == "shield_broken") == 1, "one shield break cue");
-        var tide = game.Create(0, "PF1_B15", "graveyard");
-        game.Effects.Play(tide.Id);
-        game.Effects.Respond("wave");
+        Cast(game, "B09");
         Check(shield.Slot == null && other.Damage == 0, "area hits check shields separately");
         var fresh = Place(game, "G07", 1, 0);
         Cast(game, "B05", fresh.Id);
@@ -213,7 +213,9 @@ public static partial class EffectsTests
         Check(enemy.Slot == 6 && game.Zones["p0:hand"].Count == hand + 1 && game.Players[0].Crystals == 3,
             "pull spell moves the target, draws and restores a crystal");
         var apprentice = Place(game, "B06", 0, 5);
-        Check(apprentice.Cost == 2 && apprentice.Slot == 0, "warp into first empty slot");
+        Check(Options(game).Contains(apprentice.Id), "the apprentice can still move itself");
+        game.Effects.Respond(apprentice.Id);
+        Check(apprentice.Cost == 2 && apprentice.Slot == 0 && apprentice.MaxHealth == 2, "warp into first empty slot");
     }
 
     private static void AurasAndEnchantmentsAreRecomputed()

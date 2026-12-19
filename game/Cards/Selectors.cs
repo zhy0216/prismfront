@@ -16,9 +16,9 @@ internal abstract record Selector
     internal sealed record Zones(TargetSide Side, string[] Names) : Selector;
     internal sealed record Minus(Selector From, Selector Exclude) : Selector;
     internal sealed record Adjacent(Selector From) : Selector;
-    internal sealed record Opposite(Selector From) : Selector;
+    internal sealed record Opposite(Selector From, bool FallbackBase) : Selector;
     internal sealed record Filter(Selector From, string? Kind, string? Card, int? MaxCost,
-        bool? Diagonal, bool? Blocked, bool? Damaged, UnitFlag? HasFlag, UnitFlag? WithoutFlag) : Selector;
+        bool? Diagonal, bool? Blocked, bool? Damaged, bool? Copy, UnitFlag? HasFlag, UnitFlag? WithoutFlag) : Selector;
 }
 
 internal abstract record Condition
@@ -51,11 +51,11 @@ internal static partial class CardCompiler
             "sel.zone" => ReadZones(node),
             "sel.minus" => new Selector.Minus(From(), ReadSelector(node.GetProperty("exclude"))),
             "sel.adjacent" => new Selector.Adjacent(From()),
-            "sel.opposite" => new Selector.Opposite(From()),
+            "sel.opposite" => new Selector.Opposite(From(), OptionalBool(node, "fallbackBase") ?? false),
             "sel.filter" => new Selector.Filter(From(),
                 OptionalText(node, "kind"), OptionalText(node, "card"), OptionalInt(node, "maxCost"),
                 OptionalBool(node, "diagonal"), OptionalBool(node, "blocked"), OptionalBool(node, "damaged"),
-                Flag("hasFlag"), Flag("withoutFlag")),
+                OptionalBool(node, "copy"), Flag("hasFlag"), Flag("withoutFlag")),
             var op => throw new InvalidDataException($"Unknown PF1 selector {op}")
         };
     }

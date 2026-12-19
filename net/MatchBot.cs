@@ -45,7 +45,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
             {
                 int enemy = 1 - (int)legal["player"]!;
                 var options = prompt["options"]!.AsArray();
-                if ((string?)prompt["kind"] == "choose_one")
+                if ((string?)prompt["kind"] is "choose_one" or "select_slot" or "select_amount")
                     return new() { ["t"] = "respond", ["chosen"] = options[_random.Next(options.Count)]!.DeepClone() };
                 var target = options.FirstOrDefault(x => x?.ToString() == view["players"]![enemy]!["baseId"]!.ToString())
                     ?? options.FirstOrDefault(x => x != null && (int?)view["entities"]![x.ToString()]?["owner"] == enemy)
@@ -197,8 +197,14 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                 return new(score, first);
             }
 
+            var options = trial.PendingInput["options"]!.AsArray();
             var best = new Candidate(double.NegativeInfinity);
-            foreach (var option in trial.PendingInput["options"]!.AsArray())
+            if ((bool?)trial.PendingInput["optional"] == true)
+            {
+                trial.Effects.Respond(null);
+                best = new(Score(trial));
+            }
+            foreach (var option in options)
             {
                 var candidate = first == null ? Evaluate(mover, slot, option) : Evaluate(mover, slot, first, option);
                 if (candidate.Score > best.Score) best = candidate;
@@ -236,7 +242,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
         public JsonObject Choose(JsonObject legal)
         {
             if (view["pendingInput"] != null)
-                return new() { ["t"] = "respond", ["chosen"] = Evaluate().Choice!.DeepClone() };
+                return new() { ["t"] = "respond", ["chosen"] = Evaluate().Choice?.DeepClone() };
             if (view["phase"]!.ToString() == "deploy") return Deploy(legal["deploy"]!);
             JsonObject action = new() { ["t"] = "pass" };
             double best = Evaluate().Score;

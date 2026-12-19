@@ -70,20 +70,22 @@ public static partial class EffectsTests
         game = SkillField("GREEN");
         var victim = Place(game, "BUD", 0, 3);
         var costly = Place(game, "G51", 1, 3);
-        Check(game.Submit(0, Skill(63, victim.Id)).Reason == "no_target", "expensive minions stay on the far side");
-        game.Move(costly.Id, "graveyard");
-        var minion = Place(game, "G02", 1, 3);
+        var minion = Place(game, "G02", 1, 5);
+        var pick = new JsonObject { ["target"] = victim.Id, ["second"] = minion.Id };
         minion.Damage = 1;
         game.Entities[63].Damage = 2;
         game.EventLog.Clear();
         int hand = game.Zones["p0:hand"].Count;
         var before = game.View(0);
-        var forecast = GameMatch.Predict(before, skill: 63, choice: victim.Id)!;
+        Check(game.Submit(0, Skill(63, victim.Id)).Reason == "invalid_choice" &&
+            game.Submit(0, Skill(63, new JsonObject { ["target"] = victim.Id, ["second"] = 66 })).Reason == "invalid_choice" &&
+            JsonNode.DeepEquals(before, game.View(0)), "incomplete and hero targets do not consume the sacrifice");
+        var forecast = GameMatch.Predict(before, skill: 63, choice: pick)!;
         Check(forecast.Fallen.Contains(victim.Id) && (int)forecast.PreviewUnits[minion.Id]["owner"]! == 0 &&
-            minion.Owner == 1 && game.Slots[1][3] == minion.Id, "ownership changes in the preview only");
-        var result = Use(game, victim.Id);
+            minion.Owner == 1 && game.Slots[1][5] == minion.Id, "ownership changes in the preview only");
+        var result = Use(game, pick);
         Check(game.Entities[63].Damage == 2 && minion.Damage == 1 && minion.Owner == 0 && minion.Zone == "p0:board" && game.Slots[0][3] == minion.Id &&
-            game.Slots[1][3] == null && victim.Zone == "p0:graveyard" &&
+            game.Slots[1][5] == null && game.Slots[1][3] == costly.Id && victim.Zone == "p0:graveyard" &&
             !result.Any(e => (string?)e!["name"] is "unit_summoned" or "card_played"), "change control without replaying entry effects");
         game.Bounce(63, minion);
         Check(minion.Zone == "p0:hand" && game.Zones["p0:hand"].Count == hand + 1 &&

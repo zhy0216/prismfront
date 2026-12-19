@@ -36,8 +36,8 @@ public partial class Front
         !BattleModal && _plannedSpell == null;
     private int _selected;
     private string _action = "";
-    private bool Target(int id) => Active && MyPrompt && !SelectingSlot &&
-        Prompt!["options"]!.AsArray().Any(v => v?.ToString() == id.ToString());
+    private bool Target(int id) => Active && MyPrompt && (string?)Prompt!["kind"] == "select_target" &&
+        Prompt["options"]!.AsArray().Any(v => (int?)v == id);
     private void Respond(JsonNode chosen)
     {
         if (_skillPrompt != null) ChooseSkillTarget(chosen);
@@ -289,6 +289,8 @@ public partial class Front
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";
         if (InstantSpellSelected) return OverBattlefield ? "松开施放" : "拖到战场";
         if (MyPrompt && (string?)Prompt!["kind"] == "choose_one") return SelectingDirection ? "选择方向" : "选择效果";
+        if (MyPrompt && SelectingSlot) return "选择空格";
+        if (MyPrompt && (string?)Prompt!["kind"] == "select_amount") return "选择点数";
         if (MyPrompt || Choosing) return "选择目标";
         if (CanPass && QuickReady) return "抢先 · 继续行动";
         if (CanPass && _quick) return "快速施法 · 继续行动";
@@ -336,13 +338,13 @@ public partial class Front
         bool hover = box.HasPoint(_pointer) && !BattleModal;
         if (id == 0)
         {
-            bool blink = mine && Active && SelectingSlot && _skillPrompt!["options"]!.AsArray().Any(v => (int)v! == lane);
-            bool accepts = blink || mine && Accepts(lane);
+            bool pickSlot = mine && Active && MyPrompt && SelectingSlot && Prompt!["options"]!.AsArray().Any(v => (int)v! == lane);
+            bool accepts = pickSlot || mine && Accepts(lane);
             EmptySlot(box, accepts, hover);
             // Press, motion and release may arrive before the next draw.
             if (mine) _hits.Add(new(box, () =>
             {
-                if (blink) Respond(lane);
+                if (pickSlot) Respond(lane);
                 else if (Accepts(lane)) Place(lane);
                 else if (Choosing) Back();
             }, Slot: lane));

@@ -566,9 +566,9 @@ public static partial class EffectsTests
             planned.BeforeCombat.Count(e => (string?)e["name"] == "damaged" && (int?)e["target"] == 67 && (int?)e["source"] == 63) == 1 &&
             planned.Attacks.SequenceEqual(pending.Attacks), "one trigger after the swap, from the new position");
         game = SkillField("TEMPEST", "MIRROR");
-        Play(game, "B15");
+        Play(game, "B53");
         Check(game.Entities[63].PassiveUses == 0, "a branch is not a completed spell");
-        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = "wave" });
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = "time" });
         Check(game.Entities[63].PassiveUses == 1, "a completed branch triggers exactly once");
         game = SkillField("TEMPEST");
         game.Effects.Play(game.Create(1, "PF1_B02", "graveyard").Id);

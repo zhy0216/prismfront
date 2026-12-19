@@ -42,6 +42,14 @@ public partial class Front
         }
     }
 
+    private IEnumerable<(Rect2 Box, int Amount)> AmountChoices()
+    {
+        var amounts = Prompt!["options"]!.AsArray();
+        float width = 258f / amounts.Count;
+        for (int i = 0; i < amounts.Count; i++)
+            yield return (new(1302 + i * width, 735, width - 10, 70), (int)amounts[i]!);
+    }
+
     private void ResetPlanning()
     {
         _spellWarning = null;
@@ -61,9 +69,15 @@ public partial class Front
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
-        if (SelectingSlot) return source.CopiesSelf ? "为分身选择己方空格" : "选择折跃的己方空格";
+        if (SelectingSlot) return source.Spell ? "选择召唤的己方空格" :
+            source.CopiesSelf ? "为分身选择己方空格" : "选择折跃的己方空格";
         if (SelectingDirection) return "选择雷暴传导方向";
-        if (source.Id == "PF1_HERO_GREEN") return "牺牲近邻小兵，收编其正面敌兵";
+        if (source.Id == "PF1_HERO_GREEN") return second ? "选择要收编的敌方小兵" : "选择要牺牲的近邻小兵";
+        if (source.Id == "PF1_B15") return "选择要移除的己方分身";
+        if (source.Id == "PF1_B06") return "选择移至最左空格的友军";
+        if (source.Id == "PF1_R39") return "选择已受伤的敌军";
+        if ((string?)prompt["kind"] == "select_amount") return "选择要接过的伤势";
+        if ((bool?)prompt["optional"] == true) return "选择受伤的友方英雄或跳过";
         if (source.Id == "PF1_HERO_STAG") return "选择一株灵芽变为树卫";
         if (source.Id == "PF1_HERO_LIONESS") return "选择正面无守军的敌方英雄";
         if (source.Id == "PF1_R69") return "选择正面有敌方英雄的友方英雄";
@@ -89,6 +103,12 @@ public partial class Front
     private JsonNode? HoveredChoice()
     {
         if (!MyPrompt) return null;
+        if ((string?)Prompt!["kind"] == "select_amount")
+        {
+            foreach (var choice in AmountChoices())
+                if (choice.Box.HasPoint(_pointer)) return choice.Amount;
+            return null;
+        }
         if ((string?)Prompt!["kind"] == "choose_one")
         {
             foreach (var branch in BranchChoices())
@@ -207,7 +227,7 @@ public partial class Front
         if (!ShowPrediction || _forecast == null) return;
         foreach (int id in _forecast.GroupTargets)
             if (ForecastSlot(id) is Rect2 affected) Highlight(affected, false);
-        if (_skillPrompt != null)
+        if (_skillPrompt != null || MyPrompt && (string?)Prompt!["kind"] == "select_target" && !AimingSpell)
         {
             // Clear all origins before drawing destinations, including both
             // halves of an exchange and a change of control across the lane.
@@ -354,6 +374,7 @@ public partial class Front
             "skill_refreshed" => "刷新技能",
             "skill_cooled" => $"加速{effect["amount"]}轮",
             "unit_recruited" => "收编",
+            "unit_removed" => "移除分身",
             "charges_changed" => $"雷能 {effect["amount"]}",
             "stunned" => CardKeywords.Stun,
             "silenced" => "沉默",

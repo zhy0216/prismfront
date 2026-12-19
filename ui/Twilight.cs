@@ -193,7 +193,7 @@ public partial class Front
     {
         int atk = summon?.Attack ?? (int?)unit?["tags"]?["atk"] ?? card.Attack;
         int damage = (int?)unit?["damage"] ?? 0;
-        int hp = Math.Max(0, ((int?)unit?["tags"]?["health"] ?? card.Health) - damage);
+        int hp = summon?.Health ?? Math.Max(0, ((int?)unit?["tags"]?["health"] ?? card.Health) - damage);
         int armor = summon?.Armor ?? (int?)unit?["armorLeft"] ?? card.Armor;
         bool shield = armor > 0 || (int?)unit?["tags"]?["armor"] > 0;
         float k = box.Size.X / (hand ? 158 : LaneWidth);
