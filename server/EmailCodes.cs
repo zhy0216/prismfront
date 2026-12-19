@@ -5,11 +5,12 @@ using System.Text;
 namespace Prismfront;
 
 // Shared across sockets on the single ranked server. A restart invalidates pending codes.
-internal sealed class EmailCodes(CloudflareMail mail, TimeProvider clock)
+internal sealed class EmailCodes(VerificationMail mail, TimeProvider clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
     private readonly Lock _gate = new();
     private readonly List<Dispatch> _dispatches = [];
+    private readonly Queue<DateTimeOffset> _dailyRequests = new();
 
     private sealed class Dispatch(string email, string source, DateTimeOffset started)
     {
@@ -24,25 +25,11 @@ internal sealed class EmailCodes(CloudflareMail mail, TimeProvider clock)
         public int TriesLeft = 5;
     }
 
-    // Accept a single ASCII mailbox. Keep dots and plus tags intact across providers.
-    private static bool ValidAddress(string email)
-    {
-        int at = email.IndexOf('@');
-        if (email.Length > 254 || at is < 1 or > 64) return false;
-        string local = email[..at];
-        if (local[0] == '.' || local[^1] == '.' || local.Contains("..")
-            || !local.All(c => char.IsAsciiLetterOrDigit(c) || ".!#$%&'*+-/=?^_`{|}~".Contains(c))) return false;
-        var labels = email[(at + 1)..].Split('.');
-        return labels.Length >= 2 && labels[^1].Any(char.IsAsciiLetter)
-            && labels.All(label => label.Length is >= 1 and <= 63 && label[0] != '-' && label[^1] != '-'
-                && label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'));
-    }
-
     public async Task<(string? Challenge, string? Error)> IssueAsync(string email, string source, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         email = email.Trim(' ');
-        if (!ValidAddress(email)) return (null, "请填写有效的邮箱地址");
+        if (!VerificationMail.ValidAddress(email)) return (null, "请填写有效的邮箱地址");
         if (!mail.Enabled) return (null, "此服务器尚未启用邮箱登录");
         email = email.ToLowerInvariant();
 
@@ -58,6 +45,15 @@ internal sealed class EmailCodes(CloudflareMail mail, TimeProvider clock)
                 return (null, "验证码请求过多，请稍后再试");
             if (_dispatches.Any(d => d.Email == email && now - d.Started < TimeSpan.FromMinutes(1)))
                 return (null, "请间隔 60 秒再获取验证码");
+            // Avoid queuing expired OTPs with a daily-quota provider. Retain only timestamps.
+            if (mail.DailyLimit > 0)
+            {
+                while (_dailyRequests.TryPeek(out var oldest) && now - oldest >= TimeSpan.FromDays(1))
+                    _dailyRequests.Dequeue();
+                if (_dailyRequests.Count >= mail.DailyLimit)
+                    return (null, "今日验证码发送已达上限，请稍后再试");
+                _dailyRequests.Enqueue(now);
+            }
             dispatch = new(email, source, now);
             _dispatches.Add(dispatch);
         }

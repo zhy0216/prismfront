@@ -2,20 +2,23 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Prismfront;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 var clock = new TestClock();
-var inbox = new TestMailbox();
-using var http = new HttpClient(inbox);
-var mail = new CloudflareMail(new ConfigurationManager
+var brevo = new TestBrevo();
+using var brevoHttp = new HttpClient(brevo);
+var settings = new ConfigurationManager
 {
-    ["PRISMFRONT_CF_ACCOUNT_ID"] = "test",
-    ["PRISMFRONT_CF_EMAIL_TOKEN"] = "offline",
+    ["PRISMFRONT_MAIL_PROVIDER"] = "brevo",
+    ["BREVO_API_KEY"] = TestBrevo.Key,
     ["PRISMFRONT_EMAIL_FROM"] = "test@example.org"
-}, NullLogger<CloudflareMail>.Instance, http);
+};
+VerificationMail Brevo() => new(settings, NullLogger<VerificationMail>.Instance, brevoHttp);
 if (args.Length == 0)
 {
+    await CheckBrevo();
     await CheckWorker();
     await CheckCodes();
     CheckAccounts();
@@ -28,7 +31,7 @@ var options = new ConfigurationBuilder().AddCommandLine(args).Build();
 if (!Uri.TryCreate(options["urls"], UriKind.Absolute, out var uri) || uri.Host != "127.0.0.1"
     || uri.Scheme != "http" || options["db"] is not { Length: > 0 } path || options["mailbox"] is not { Length: > 0 } file)
     throw new ArgumentException("Expected --urls=http://127.0.0.1:PORT --db=PATH --mailbox=PATH");
-inbox.Deliver = code =>
+brevo.Deliver = code =>
 {
     File.WriteAllText(file, code);
     clock.Advance(TimeSpan.FromMinutes(1)); // Allow the UI to test a second login without pausing.
@@ -37,7 +40,7 @@ var builder = WebApplication.CreateSlimBuilder();
 builder.Configuration.Sources.Clear();
 builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, uri.Port));
 builder.Services.AddSingleton<TimeProvider>(clock);
-builder.Services.AddSingleton(mail);
+builder.Services.AddSingleton(Brevo());
 builder.Services.AddSingleton<EmailCodes>();
 builder.Services.AddSingleton(_ => new Ladder(path, clock));
 builder.Services.AddSingleton<RankedLobby>();
@@ -54,6 +57,68 @@ static void Check(bool value, string label)
     if (!value) throw new InvalidOperationException(label);
 }
 
+async Task CheckBrevo()
+{
+    const string recipient = "player@example.org", code = "012345";
+    Check(await Brevo().SendAsync(recipient, code, default) && brevo.Recipient == recipient && brevo.Code == code,
+        "Brevo accepts a 201 with a message ID and preserves the leading zero");
+
+    // Complete Cloudflare settings must not mask Brevo configuration or delivery errors.
+    settings["PRISMFRONT_MAIL_URL"] = "https://example.org/internal/otp";
+    settings["PRISMFRONT_MAIL_SECRET"] = RandomNumberGenerator.GetHexString(64);
+    settings["PRISMFRONT_CF_ACCOUNT_ID"] = "test";
+    settings["PRISMFRONT_CF_EMAIL_TOKEN"] = "offline";
+    foreach (string? key in new[] { null, "", " ", "invalid\r\nheader" })
+    {
+        settings["BREVO_API_KEY"] = key;
+        Check(!Brevo().Enabled, "Explicit Brevo requires a valid API key");
+    }
+    settings["BREVO_API_KEY"] = TestBrevo.Key;
+    foreach (string? from in new[] { null, "", " ", "not-an-email", "a@example.org,b@example.org" })
+    {
+        settings["PRISMFRONT_EMAIL_FROM"] = from;
+        Check(!Brevo().Enabled, "Brevo requires one sender address");
+    }
+    settings["PRISMFRONT_MAIL_PROVIDER"] = null;
+    settings["PRISMFRONT_EMAIL_FROM"] = null;
+    Check(!Brevo().Enabled, "Implicit Brevo also rejects an invalid sender without fallback");
+    settings["PRISMFRONT_EMAIL_FROM"] = "test@example.org";
+    settings["BREVO_API_KEY"] = "";
+    Check(!Brevo().Enabled, "An empty Brevo key cannot silently switch providers");
+    settings["BREVO_API_KEY"] = TestBrevo.Key;
+    var automatic = Brevo();
+    Check(await automatic.SendAsync(recipient, code, default) && brevo.Requests == 2,
+        "With no provider selected, the Brevo key takes precedence");
+
+    settings["PRISMFRONT_MAIL_DAILY_LIMIT"] = "1";
+    var quotaClock = new TestClock();
+    var limited = new EmailCodes(Brevo(), quotaClock);
+    Check((await limited.IssueAsync(recipient, "one", default)).Challenge != null, "First daily request");
+    quotaClock.Advance(TimeSpan.FromHours(23));
+    Check((await limited.IssueAsync("other@example.org", "two", default)).Challenge == null && brevo.Requests == 3,
+        "Global daily limit blocks attempts before reaching Brevo");
+    quotaClock.Advance(TimeSpan.FromHours(1));
+    Check((await limited.IssueAsync(recipient, "one", default)).Challenge != null, "Daily capacity returns after 24 hours");
+
+    foreach (var reply in new[]
+    {
+        (HttpStatusCode.OK, TestBrevo.Accepted),
+        (HttpStatusCode.Unauthorized, TestBrevo.Accepted),
+        (HttpStatusCode.TooManyRequests, "{}"),
+        (HttpStatusCode.Created, "{}"),
+        (HttpStatusCode.Created, """{"messageId":null}"""),
+        (HttpStatusCode.Created, """{"messageId":""}"""),
+        (HttpStatusCode.Created, """{"messageId":" "}"""),
+        (HttpStatusCode.Created, "malformed")
+    })
+    {
+        brevo.Reply = reply;
+        int before = brevo.Requests;
+        Check(!await automatic.SendAsync(recipient, code, default) && brevo.Requests == before + 1,
+            "Brevo must return 201 with a message ID, without retrying another provider");
+    }
+}
+
 static async Task CheckWorker()
 {
     const string url = "https://example.org/internal/otp";
@@ -61,11 +126,11 @@ static async Task CheckWorker()
     var worker = new TestWorker(url, secret);
     using var client = new HttpClient(worker);
     var config = new ConfigurationManager();
-    CloudflareMail Relay(string endpoint, string? key)
+    VerificationMail Relay(string endpoint, string? key)
     {
         config["PRISMFRONT_MAIL_URL"] = endpoint;
         config["PRISMFRONT_MAIL_SECRET"] = key;
-        return new(config, NullLogger<CloudflareMail>.Instance, client);
+        return new(config, NullLogger<VerificationMail>.Instance, client);
     }
 
     var relay = Relay(url, secret);
@@ -82,7 +147,12 @@ static async Task CheckWorker()
         Check(!Relay(invalid, secret).Enabled, "Worker requires an absolute HTTPS endpoint");
     foreach (string? invalid in new[] { null, "", secret[..63], secret + "0", secret[..63] + "x" })
         Check(!Relay(url, invalid).Enabled, "Worker requires its own 64-digit hex secret");
+    config["BREVO_API_KEY"] = TestBrevo.Key;
+    config["PRISMFRONT_MAIL_PROVIDER"] = "unknown";
+    Check(!Relay(url, secret).Enabled, "Unknown provider cannot silently select a transport");
+    config["PRISMFRONT_MAIL_PROVIDER"] = "cloudflare";
     relay = Relay(url, secret);
+    Check(await relay.SendAsync("player@example.org", "012345", default), "Explicit Cloudflare ignores the Brevo key");
     foreach (var status in new[] { HttpStatusCode.OK, HttpStatusCode.Redirect, HttpStatusCode.Unauthorized, HttpStatusCode.BadGateway })
     {
         worker.Status = status;
@@ -94,7 +164,15 @@ static async Task CheckWorker()
 
 async Task CheckCodes()
 {
-    var disabled = new EmailCodes(new CloudflareMail(new ConfigurationManager(), NullLogger<CloudflareMail>.Instance, http), clock);
+    var inbox = new TestMailbox();
+    using var http = new HttpClient(inbox);
+    var mail = new VerificationMail(new ConfigurationManager
+    {
+        ["PRISMFRONT_CF_ACCOUNT_ID"] = "test",
+        ["PRISMFRONT_CF_EMAIL_TOKEN"] = "offline",
+        ["PRISMFRONT_EMAIL_FROM"] = "test@example.org"
+    }, NullLogger<VerificationMail>.Instance, http);
+    var disabled = new EmailCodes(new VerificationMail(new ConfigurationManager(), NullLogger<VerificationMail>.Instance, http), clock);
     Check((await disabled.IssueAsync("a@example.org", "local", default)).Challenge == null && inbox.Code == "",
         "Missing delivery credentials disable email without contacting the provider");
     var codes = new EmailCodes(mail, clock);
@@ -190,6 +268,37 @@ internal sealed class TestClock : TimeProvider
     public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(Interlocked.Read(ref _ticks));
 }
 
+internal sealed class TestBrevo : HttpMessageHandler
+{
+    public const string Key = "xkeysib-test-only";
+    public const string Accepted = """{"messageId":"<test@example.org>"}""";
+    public (HttpStatusCode Status, string Body) Reply = (HttpStatusCode.Created, Accepted);
+    public int Requests;
+    public string Recipient = "", Code = "";
+    public Action<string>? Deliver;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        Requests++;
+        var content = request.Content!;
+        var data = await content.ReadFromJsonAsync<JsonElement>(token);
+        var sender = data.GetProperty("sender");
+        var to = data.GetProperty("to");
+        string text = data.GetProperty("textContent").GetString()!, html = data.GetProperty("htmlContent").GetString()!;
+        Code = Regex.Match(text, @"(?<![0-9])[0-9]{6}(?![0-9])").Value;
+        if (request.Method != HttpMethod.Post || request.RequestUri?.AbsoluteUri != "https://api.brevo.com/v3/smtp/email"
+            || request.Headers.Contains("Authorization") || !request.Headers.TryGetValues("api-key", out var keys)
+            || !keys.SequenceEqual([Key]) || content.Headers.ContentType?.MediaType != "application/json"
+            || sender.GetProperty("email").GetString() != "test@example.org" || sender.GetProperty("name").GetString() != "Prismfront"
+            || to.GetArrayLength() != 1 || Code.Length != 6 || !html.Contains(Code)
+            || new[] { text, html, data.GetProperty("subject").GetString()! }.Any(s => !Regex.IsMatch(s, @"[\u4e00-\u9fff]")))
+            throw new InvalidOperationException("Invalid Brevo request");
+        Recipient = to[0].GetProperty("email").GetString()!;
+        Deliver?.Invoke(Code);
+        return new(Reply.Status) { Content = new StringContent(Reply.Body, Encoding.UTF8, "application/json") };
+    }
+}
+
 internal sealed class TestWorker(string url, string secret) : HttpMessageHandler
 {
     public int Requests;
@@ -201,7 +310,7 @@ internal sealed class TestWorker(string url, string secret) : HttpMessageHandler
         var content = request.Content!;
         var data = await content.ReadFromJsonAsync<JsonElement>(token);
         if (request.Method != HttpMethod.Post || request.RequestUri?.AbsoluteUri != url
-            || request.Headers.Authorization?.ToString() != "Bearer " + secret
+            || request.Headers.Authorization?.ToString() != "Bearer " + secret || request.Headers.Contains("api-key")
             || content.Headers.ContentType?.MediaType != "application/json"
             || content.Headers.ContentLength is not (>= 1 and <= 2048)
             || data.EnumerateObject().Count() != 2 || data.GetProperty("to").GetString() != "player@example.org"
@@ -215,7 +324,6 @@ internal sealed class TestMailbox : HttpMessageHandler
 {
     public string Recipient = "", Code = "";
     public bool Suppressed;
-    public Action<string>? Deliver;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
     {
@@ -231,7 +339,6 @@ internal sealed class TestMailbox : HttpMessageHandler
         {
             Recipient = email;
             Code = code;
-            Deliver?.Invoke(code);
         }
         object result = Suppressed ? new { suppressed_recipients = new[] { email } } : new { queued = new[] { email } };
         return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { success = true, result }) };

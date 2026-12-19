@@ -12,7 +12,7 @@ string path = builder.Configuration["db"] ?? builder.Configuration["PRISMFRONT_D
     ?? Path.Combine(builder.Environment.ContentRootPath, "storage", "rankings.db");
 builder.Services.AddSingleton(_ => new Ladder(path));
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<CloudflareMail>();
+builder.Services.AddSingleton<VerificationMail>();
 builder.Services.AddSingleton<EmailCodes>();
 builder.Services.AddSingleton<RankedLobby>();
 builder.Services.AddHostedService<MatchClock>();
