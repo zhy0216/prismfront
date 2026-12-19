@@ -76,6 +76,7 @@ function showHero(id) {
   const skills = get('.bio dl');
   skills.replaceChildren();
   for (const [label, item] of [['被动', hero.passive], ['主动', hero.active]]) {
+    if (!item) continue;
     const title = document.createElement('dt');
     title.textContent = label + ' · ' + item.name;
     if (item.cost !== undefined) {

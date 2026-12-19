@@ -66,10 +66,6 @@ public partial class Front
                 Check(refund.Source == 63 && refund.Amount == 3 && (int)Entity(refund.Id)["owner"]! == 0 &&
                     refund.ManaArrival < refund.End, "the whole stream flies back to the owner's mana display");
             }
-            if (key == "PF1_HERO_RIDER")
-                Check(_cues.Count(c => c.Kind == "unit_moved") == 2 &&
-                    _cues.First(c => c.Kind == "struck").Begin >= _cues.Last(c => c.Kind == "unit_moved").End,
-                    "the duel waits for both units to swap");
             if (key == "PF1_HERO_HERBALIST")
                 Check(_cues.Single(c => c.Kind == "healed").Amount == 2 && _cues.Count(c => c.Kind == "bolt") == 1,
                     "the healing and permanent buff use one projectile");
@@ -161,8 +157,24 @@ public partial class Front
         Go(Page.Home);
         yield return 0;
 
+        Go(Page.Gallery);
+        SelectHero(_library.Heroes["PF1_HERO_MIRROR"]);
+        while (Age < .6f) yield return 0;
+        Capture("mirror-gallery");
+        foreach (var portrait in _profile.Tokens)
+        {
+            ClickBox(_hits.Single(h => h.Card == portrait).Box);
+            yield return 0;
+            Check(_detail == portrait && portrait.IsCopy, "open the matching skillless hero portrait");
+            Capture(portrait == _profile.Tokens[0] ? "mirror-dawn" : "mirror-dusk");
+            Back();
+            yield return 0;
+        }
+        Go(Page.Home);
+        yield return 0;
+
         void Hover(Vector2 point) => _GuiInput(new InputEventMouseMotion { Position = point });
-        foreach (string code in new[] { "BLUE", "TEMPEST", "GREEN", "LIONESS" })
+        foreach (string code in new[] { "BLUE", "MIRROR", "TEMPEST", "GREEN", "LIONESS" })
         {
             Start("hotseat");
             int caster = 0, minion = 0, enemy = 0;
@@ -210,7 +222,7 @@ public partial class Front
             }
             var finish = code switch
             {
-                "BLUE" => Lane(true, 6),
+                "BLUE" or "MIRROR" => Lane(true, 6),
                 "GREEN" => Lane(true, 3),
                 "TEMPEST" => BranchChoices().Single(b => b.Key == "right").Box,
                 _ => Lane(false, 6)
@@ -220,6 +232,12 @@ public partial class Front
             Check(ShowPrediction && _completePrediction && JsonNode.DeepEquals(View, before), $"{code} complete hover preview");
             if (code == "TEMPEST") Check(_forecast!.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2,
                 "rightward branch previews exactly two targets");
+            else if (code == "MIRROR")
+            {
+                var (id, copy) = _forecast!.PreviewUnits.Single();
+                Check(ForecastSlot(id) == Lane(true, 6) && ForecastSlot(caster) == Lane(true, 4) &&
+                    _library.ForUnit(copy).IsCopy, "preview draws a distinct hero in the chosen slot");
+            }
             else
             {
                 int moved = code == "GREEN" ? enemy : caster;
@@ -235,6 +253,7 @@ public partial class Front
                 "GREEN" => (int)Entity(enemy)["owner"]! == 0 && Entity(minion)["slot"] == null,
                 "TEMPEST" => Entity(caster)["charges"] == null && (int)Entity(enemy)["damage"]! == 2,
                 "BLUE" => Face((int)View["slots"]![0]![4]!).Id == "PF1_ECHO" && (int)Entity(enemy)["damage"]! == 2,
+                "MIRROR" => Face((int)View["slots"]![0]![6]!).IsCopy && (int)Entity(caster)["slot"]! == 4,
                 _ => (bool)Entity(caster)["flags"]!["quickstrike"]!
             }, $"{code} effect on both clients");
             Click(800, 575);
@@ -346,7 +365,8 @@ public partial class Front
         _GuiInput(new InputEventMouseMotion { Position = thorns });
         yield return 0;
         Check((string?)SkillOption(64)!["reason"] == "no_target", "thorn armor needs a friendly minion");
-        Check((string?)SkillOption(63)!["reason"] == "no_target", "the rider also needs a friendly minion");
+        Check(SkillOption(63) == null && !_hits.Any(h => h.Skill && h.Unit == 63),
+            "the rider's passive does not create a skill button");
         Go(Page.Home);
 
         _deckIndex = Array.IndexOf(Presets, "mixed");

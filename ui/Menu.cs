@@ -170,7 +170,7 @@ public partial class Front
         Panel(image.Grow(7), Ink, Gold, 4, 2);
         DrawCardArt(card.Illustration, image);
         _hits.Add(new(image, () => _detail = null, card));
-        if (card.Hero && (_page != Page.Match || !Watching || Legal["useSkill"] != null))
+        if (card.Hero && !card.IsCopy && (_page != Page.Match || !Watching || Legal["useSkill"] != null))
         {
             HeroDetail(_library.Heroes[card.Id]);
             return;
@@ -183,7 +183,7 @@ public partial class Front
         Rule(1139, 441, 391);
         string stats = (card.Collectible ? $"魔力 {card.Cost}    " : "") + (card.Spell ? "" : $"攻击 {card.Attack}    生命 {card.Health}")
             + (card.Armor > 0 ? $"    护甲 {card.Armor}" : "");
-        RulesText(stats.Trim(), 1139, 495, 24, Ivory, 510);
+        RulesText(card.IsCopy ? "攻、甲、血取自施放时的本体，包含加成" : stats.Trim(), 1139, 495, 24, Ivory, 510);
         RulesText(card.Text, 1139, 564, 22, Ivory, 515);
         string note = CardNote(card);
         if (note.Length > 0) RulesText(note, 1139, 616, 18, Mist, 515);

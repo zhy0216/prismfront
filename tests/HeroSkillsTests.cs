@@ -6,7 +6,7 @@ public static partial class EffectsTests
 {
     private static void HeroSkills()
     {
-        EveryHeroCanAct();
+        HeroSkillOffers();
         SkillRestrictions();
         Khan();
         BreachAndPiercing();
@@ -46,7 +46,7 @@ public static partial class EffectsTests
     private static JsonArray Use(GameMatch game, JsonNode? choice = null, int hero = 63) =>
         Step(game, 0, Skill(hero, choice));
 
-    private static void EveryHeroCanAct()
+    private static void HeroSkillOffers()
     {
         var names = new HashSet<string>();
         foreach (var key in GameMatch.HeroColors.Keys)
@@ -54,7 +54,7 @@ public static partial class EffectsTests
             var script = GameMatch.Cards.GetProperty(key).GetProperty("script");
             foreach (var type in new[] { "active", "passive" })
             {
-                var skill = script.GetProperty(type);
+                if (!script.TryGetProperty(type, out var skill)) continue;
                 Check(names.Add(skill.GetProperty("name").GetString()!) && skill.GetProperty("text").GetString()!.Length > 0,
                     $"{key} distinct named {type} with rules text");
             }
@@ -63,8 +63,14 @@ public static partial class EffectsTests
             var legal = game.Legal(0);
             var actions = legal["actions"]!.AsArray().Where(row => (string?)row!["t"] == "use_skill" &&
                 (int)row["intent"]!["hero"]! == 63).Select(row => row!["intent"]!.AsObject()).ToArray();
-            var offer = legal["useSkill"]!.AsArray().Single(r => (int)r!["hero"]! == 63)!;
-            var active = script.GetProperty("active");
+            var offers = legal["useSkill"]!.AsArray().Where(r => (int)r!["hero"]! == 63);
+            if (!script.TryGetProperty("active", out var active))
+            {
+                Check(!offers.Any() && actions.Length == 0 && !game.Submit(0, Skill(63)).Ok,
+                    $"{key} has no active skill to offer or cast");
+                continue;
+            }
+            var offer = offers.Single()!;
             int cost = active.GetProperty("cost").GetInt32();
             bool quick = active.TryGetProperty("quick", out var speed) && speed.GetBoolean();
             Check((bool)offer["legal"]! && (int)offer["cost"]! == cost &&
@@ -83,7 +89,6 @@ public static partial class EffectsTests
                 (int)game.View(1)["entities"]!["63"]!["skillCooldown"]! == active.GetProperty("cooldown").GetInt32() &&
                 new GameMatch(game.View(0)).Entities[63].SkillUsed, $"{key} visible cooldown in both projections");
         }
-        Check(names.Count == GameMatch.HeroCount * 2, "two distinct skills per hero");
     }
 
     private static void SkillRestrictions()
@@ -200,13 +205,22 @@ public static partial class EffectsTests
         left.Damage = 3;
         game.Entities[64].Damage = 2;
         Check(game.Submit(0, Skill(63, left.Id)).Reason == "no_target", "recruitment needs an opposing minion");
+        var enemy = Place(game, "G03", 1, 1);
         game.Effects.TriggerEvent("combat_ended");
-        Check(left.Damage == 1 && game.Entities[64].Damage == 2 && right.Attack == right.BaseStats.Attack + 1 &&
-            game.Entities[63].Attack == game.Entities[63].BaseStats.Attack, "both adjacent abilities only affect minions");
+        Check(left.Damage == 1 && game.Entities[64].Damage == 2, "the keeper heals only adjacent minions");
+        Check(new[] { left, right }.All(m => m.Attack == m.BaseStats.Attack + 1 && m.MaxHealth == m.BaseStats.Health + 1),
+            "spring grows friendly minions both near and far");
+        Check(new[] { enemy, game.Entities[63], game.Entities[64] }.All(u =>
+            u.Attack == u.BaseStats.Attack && u.MaxHealth == u.BaseStats.Health),
+            "spring excludes enemy minions and friendly heroes");
         Check(game.Submit(0, Skill(64, right.Id)).Reason == "invalid_choice", "cannot waste dew on a healthy ally");
         Use(game, left.Id, 64);
         Check(left.Damage == 0 && game.Entities[game.Slots[0][0]!.Value].CardId == "PF1_BUD",
             "dew heals up to maximum and seedlings immediately fill a slot");
+        game.Effects.Expire("end_of_round");
+        game.ResolveRound();
+        Check(left.Attack == left.BaseStats.Attack + 2 && left.MaxHealth == left.BaseStats.Health + 2,
+            "spring's permanent growth stacks after the next combat");
 
         game = SkillField("SPRING");
         for (int i = 0; i < 9; ++i)
@@ -390,18 +404,13 @@ public static partial class EffectsTests
         Check(game.Entities[66].RespawnAt == 3, "a second silence from judgment removes the hero immediately");
 
         game = SkillField("MIRROR");
-        var enemy = game.Entities[66];
-        Place(game, "G15", 1, 5);
-        Use(game, 66);
-        Check(enemy.IsFeeble && enemy.ArmorLeft == 1 && enemy.Damage == 2, "mirror fracture pierces");
-        game.Effects.TriggerEvent("combat_began");
-        Check(enemy.ArmorLeft == 1 && enemy.Damage == 4, "shatter follows the mark before combat and pierces armor");
-        game = SkillField("MIRROR");
         var row = new[] { Place(game, "G05", 1, 3), game.Entities[66], Place(game, "G05", 1, 5) };
         Play(game, "B13");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
         Check(game.Priority == 0 && row.All(unit => unit.IsFeeble) &&
             !game.Entities[67].IsFeeble, "prism marks exactly three lanes and retains priority");
+        game.Effects.TriggerEvent("combat_began");
+        Check(game.Entities[66].Damage == 1, "mirror no longer deals passive damage to a feeble opponent");
         game.Effects.Expire("end_of_round");
         Check(row.All(unit => !unit.IsFeeble), "all three prism marks expire together");
     }

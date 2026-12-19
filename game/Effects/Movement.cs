@@ -4,6 +4,18 @@ namespace Prismfront;
 
 public sealed partial class EffectExecutor
 {
+    private void CopyHero(Entity source, int slot)
+    {
+        // Snapshot numerical bonuses once. Wounds and spent armor are separate
+        // so healing and round-start armor recovery work like any other hero.
+        var stats = new UnitStats(source.Attack, source.MaxHealth, source.Armor, 0);
+        var copy = game.Create(source.Owner, source.CardId, "board", new(++source.CopiesCreated, stats));
+        copy.Damage = source.Damage;
+        copy.ArmorSpent = source.ArmorSpent;
+        game.Move(copy.Id, "board", slot, source.Id);
+        TriggerEvent("hero_deployed");
+    }
+
     private void Spawn(int seat, int source, string card, int slot)
     {
         var token = game.Create(seat, card, "board");

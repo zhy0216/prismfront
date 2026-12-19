@@ -1,7 +1,7 @@
 {
   "preset": "breakthrough",
   "seed": 2902,
-  "title": "破阵  ·  三格集火与战前召唤",
+  "title": "破阵  ·  三格集火与镜海分身",
   "steps": [
     {
       "caption": "首轮各自秘密部署两名英雄。留意第4、5、6格。",
@@ -44,23 +44,23 @@
       "player": 1, "t": "deploy", "picks": [{"hero": 68, "slot": 7}]
     },
     {
-      "caption": "月林狼母将在战前召唤一只幼狼。青色轮廓标出最左空格。",
-      "player": 0, "t": "play_card", "card": 15, "slot": 2
+      "caption": "镜海使者花4魔力施放镜像，在第3格复制自己。分身保留当前攻甲血，算英雄但没有技能。",
+      "player": 0, "t": "use_skill", "hero": 64, "chosen": {"slot": 2}
     },
     {
       "caption": "玩家2把碎镜术士放在第1格。它将在战前对正面敌军造成2点透甲伤害。",
       "player": 1, "t": "play_card", "card": 56, "slot": 0
     },
     {
-      "caption": "第8格的镜海使者施放镜裂。正面敌军变得虚弱，战前还会触发碎镜。",
-      "player": 0, "t": "use_skill", "hero": 64, "chosen": 68
+      "caption": "玩家1用剩下的2魔力施放狼嚎，在第1格召唤幼狼。月铠为它提供1点护甲。",
+      "player": 0, "t": "use_skill", "hero": 65
     },
     {
       "caption": "玩家2施放狼嚎，幼狼占据第2格。被动月铠为己方幼狼提供1点护甲。",
       "player": 1, "t": "use_skill", "hero": 68
     },
     {
-      "caption": "再看第1格。狼母的幼狼也有月铠，但术士的透甲能绕过护甲。",
+      "caption": "再看第1格。碎镜术士的透甲能绕过幼狼的月铠。",
       "player": 0, "t": "pass"
     },
     {

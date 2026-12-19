@@ -70,14 +70,13 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         var legal = seat == 0 ? before.Legal : game.Legal(0);
         var choices = legal["actions"]!.AsArray().Where(a => (string?)a!["t"] == "use_skill")
             .Select(a => a!["intent"]!.AsObject()).Where(a => (int?)a["hero"] == caster);
-        // Pick the target that shows the whole effect, such as a swap
-        // followed by a duel or a lightning chain ending at the first gap.
+        // Pick a target that shows the whole effect, such as a chain ending at the first gap.
         var action = hero switch
         {
-            "PF1_HERO_RIDER" or "PF1_HERO_HERBALIST" or "PF1_HERO_HERON" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL"
+            "PF1_HERO_HERBALIST" or "PF1_HERO_HERON" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL"
                 => choices.First(a => (int?)a["chosen"] == game.Slots[0][3]),
             "PF1_HERO_SPRING" => choices.First(a => (int?)a["chosen"] == partner.Id),
-            "PF1_HERO_BLUE" => choices.First(a => (int?)a["chosen"]?["slot"] == 7),
+            "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" => choices.First(a => (int?)a["chosen"]?["slot"] == 7),
             "PF1_HERO_TEMPEST" => choices.First(a => (int?)a["chosen"]?["target"] == game.Slots[1][4] &&
                 (int?)a["chosen"]?["direction"] == -1),
             _ => choices.First()

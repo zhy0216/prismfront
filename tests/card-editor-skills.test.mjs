@@ -29,7 +29,7 @@ test('触发器可切换整场计数和每轮计数，保留伤害公式且不�
 
 test('英雄的空格、对位、传导与收编不能切换成会丢失绑定的施放方式', () => {
   for (const [code, modes] of Object.entries({
-    BLUE: ['single', 'double', 'group'], LIONESS: ['auto', 'group'],
+    BLUE: ['single', 'double', 'group'], MIRROR: ['single', 'double', 'group'], LIONESS: ['auto', 'group'],
     TEMPEST: ['auto', 'double', 'group'], GREEN: ['auto', 'group'], STAG: ['auto', 'group'],
   })) {
     const card = copy('PF1_HERO_' + code);
@@ -49,6 +49,11 @@ test('蓄雷、复燃、原位留影和传导只在对应的技能位置可用',
   assert.ok(allowedActions(active).includes('act.chain_hit'));
   assert.ok(!allowedActions({ ...active, first: false }).includes('act.chain_hit'));
   assert.ok(!allowedActions({ ...active, chosen: true }).includes('act.chain_hit'));
+  const mirror = { ...hero, play: true, copyHero: true };
+  assert.ok(allowedActions(mirror).includes('act.copy_hero'));
+  assert.ok(!allowedActions(active).includes('act.copy_hero'));
+  assert.ok(!allowedActions({ ...mirror, first: false }).includes('act.copy_hero'));
+  assert.deepEqual(newAction('act.copy_hero', mirror, bundle), bundle.cards.PF1_HERO_MIRROR.script.active.play[0]);
   const death = { ...hero, on: 'self_died' };
   assert.deepEqual(allowedActions(death), ['act.rapid_deploy']);
   const grant = newAction('act.rapid_deploy', death, bundle);

@@ -65,7 +65,7 @@ public sealed partial class EffectExecutor
         if (SummonBlocked(hero, play.Actions)) return [];
         // Compound options are complete legal intents. The client can show the
         // choices in stages without spending mana or exposing an unfinished aim.
-        if (play.Actions.Any(a => a is EffectAction.MoveToSlot))
+        if (play.Actions.Any(a => a is EffectAction.MoveToSlot or EffectAction.CopyHero))
         {
             var slots = new JsonArray();
             var row = game.Slots[hero.Owner];

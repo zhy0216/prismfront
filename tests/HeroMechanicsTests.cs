@@ -90,17 +90,88 @@ public static partial class EffectsTests
             game.View(1)["entities"]![minion.Id.ToString()] == null, "return to the new owner's private hand");
     }
 
+    private static void MirrorCopies()
+    {
+        var game = SkillField("MIRROR", "GREEN");
+        var envoy = game.Entities[63];
+        Cast(game, "R17", envoy.Id);
+        Cast(game, "R16", envoy.Id);
+        envoy.Damage = 2;
+        envoy.ArmorSpent = 1;
+        static JsonObject Slot(int lane) => new() { ["slot"] = lane };
+        var before = game.View(0);
+        Check(!game.Submit(0, Skill(63, 66)).Ok &&
+            !game.Submit(0, Skill(63, Slot(4))).Ok &&
+            JsonNode.DeepEquals(before, game.View(0)), "only empty friendly slots are legal");
+        var preview = GameMatch.Predict(before, skill: 63, choice: Slot(0))!;
+        var (id, projected) = preview.PreviewUnits.Single();
+        Check((int)projected["heroCopy"]!["number"]! == 1 &&
+            preview.Attacks.Any(a => a is { Seat: 0, Slot: 0, Amount: 8 }) &&
+            JsonNode.DeepEquals(before, game.View(0)), "preview copies the boosted attack without spending a cast");
+        Use(game, Slot(0));
+        var copy = game.Entities[id];
+        Check(game.Players[0].Crystals == 1 && envoy.SkillCooldown == 3 && game.Priority == 1 &&
+            copy.IsHero && copy.Slot == 0 && envoy.Slot == 4 && copy.Attack == 8 && copy.MaxHealth == 5 &&
+            copy.CurrentHealth == 3 && copy.Armor == 2 && copy.ArmorLeft == 1 &&
+            JsonNode.DeepEquals(projected, game.View(1)["entities"]![id.ToString()]),
+            "four mana copies health, wounds and armor including spent armor, visible to both seats");
+        var planning = new GameMatch(game.View(1));
+        Check(planning.Entities[id].Attack == 8 && planning.Entities[id].Definition!.Active == null,
+            "public planning copies keep the new hero's stats and lack of skills");
+        Pass(game);
+        Check(!game.Legal(0)["useSkill"]!.AsArray().Any(row => (int)row!["hero"]! == id) &&
+            !game.Submit(0, Skill(id, Slot(1))).Ok, "a copy cannot copy itself");
+        Cast(game, "R17", id);
+        Check(copy.Attack == 10 && envoy.Attack == 8, "the new hero can be buffed independently");
+        var silence = game.Create(1, "PF1_B03", "graveyard");
+        game.Effects.Play(silence.Id);
+        game.Effects.Respond(id);
+        game.Effects.Expire("end_of_round");
+        Check(copy.IsSilenced && copy.Slot == 0 && copy.Attack == 8 && copy.CurrentHealth == 3 &&
+            envoy.Attack == 5, "silence removes later enchantments but leaves the copied stats intact");
+        envoy.Damage = envoy.MaxHealth;
+        game.ResolveDeaths();
+        Check(game.HasHeroColor(0, "blue"), "the copy independently unlocks blue cards");
+        copy.Damage = copy.MaxHealth;
+        game.ResolveDeaths();
+        Check(copy.Zone == "p0:fountain" && copy.RespawnAt == 3, "a fallen copy rests like any hero");
+        void AdvanceTo(int round)
+        {
+            while (game.Round < round || game.Phase == "deploy")
+            {
+                int seat = MatchBot.Actor(game);
+                Step(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
+            }
+            if (game.Priority == 1) Pass(game);
+        }
+        AdvanceTo(3);
+        Check(copy.CurrentHealth == 5 && copy.ArmorLeft == 2 && copy.Attack == 8 && !copy.IsSilenced &&
+            copy.Slot != null && copy.Definition!.Active == null, "redeployment heals the same skillless hero");
+        Check(game.Submit(0, Skill(63, Slot(7))).Reason == "skill_cooldown",
+            "redeployment does not reset the original hero's cooldown");
+        Check(game.Move(envoy.Id, "board", 6), "keep the envoy clear of the next enemy strike");
+        AdvanceTo(4);
+        var next = GameMatch.Predict(game.View(0), skill: 63, choice: Slot(7))!;
+        Check((int)next.PreviewUnits.Single().Value["heroCopy"]!["number"]! == 2, "preview shows the next portrait");
+        Use(game, Slot(7));
+        Check(game.Entities[game.Slots[0][7]!.Value].Copy?.Number == 2 && copy.Slot != null,
+            "a second cast gets the next portrait and does not replace the older hero");
+
+        game = SkillField("MIRROR");
+        for (int i = 0; i < 9; i++)
+            if (game.Slots[0][i] == null) Place(game, "G03", 0, i);
+        Check(game.Submit(0, Skill(63, Slot(0))).Reason == "no_target" && game.Players[0].Crystals == 5 &&
+            game.Entities[63].SkillCooldown == 0, "a full board blocks copying without spending mana or cooldown");
+    }
+
     private static void RapidDeployment()
     {
         var game = SkillField("RIDER");
         var rider = game.Entities[63];
-        var ally = Place(game, "BUD", 0, 1);
-        var enemy = Place(game, "G02", 1, 1);
-        rider.Damage = 1;
-        Use(game, ally.Id);
-        Check(ally.Slot == 4 && enemy.Slot == null && rider.Slot == null && rider.RespawnAt == 2 &&
-            rider.PassiveCooldown == 2 && rider.DeploymentBuff != null && rider.SkillCooldown == 2,
-            "the exchange and duel kill both combatants, starting independent cooldowns");
+        rider.Damage = rider.MaxHealth;
+        game.ResolveDeaths();
+        Check(rider.Slot == null && rider.RespawnAt == 2 && rider.PassiveCooldown == 2 && rider.DeploymentBuff != null,
+            "death queues a rapid return and starts the two-round cooldown");
         Pass(game);
         Pass(game);
         var copy = new GameMatch(game.View(0));
@@ -108,15 +179,22 @@ public static partial class EffectsTests
         copy.DeployHero(arrival, 1);
         copy.ResolveDeaths();
         Check(arrival.Attack == 6 && arrival.PassiveCooldown == 1, "deployment planning sees the same arrival bonus");
+        arrival.Damage = arrival.MaxHealth;
+        copy.ResolveDeaths();
+        Check(arrival.RespawnAt == 4 && arrival.DeploymentBuff == null, "death during cooldown has normal timing");
+
         for (int seat = 0; seat < 2; seat++)
             if (!game.Deployed[seat]) Step(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
-        Check(rider.Attack == 6 && rider.CurrentHealth == 4 && rider.SkillCooldown == 1 && rider.DeploymentBuff == null,
-            "next-round arrival grants the buff once and preserves active cooldown");
-        game.Effects.Expire("end_of_round");
-        Check(rider.Attack == 4, "the arrival grant lasts only one round");
-        rider.Damage = 4;
+        Check(rider.Attack == 6 && rider.CurrentHealth == 4 && rider.PassiveCooldown == 1 && rider.DeploymentBuff == null,
+            "next-round arrival grants two attack once");
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 3 && rider.Slot != null && rider.Attack == 6 && rider.PassiveCooldown == 0,
+            "the attack bonus persists across rounds and the passive is ready again");
+        rider.Damage = rider.MaxHealth;
         game.ResolveDeaths();
-        Check(rider.RespawnAt == 4 && rider.DeploymentBuff == null, "second death during passive cooldown has normal timing");
+        Check(rider.RespawnAt == 4 && rider.DeploymentBuff != null && rider.PassiveCooldown == 2,
+            "a death after two rounds triggers rapid deployment again");
 
         game = SkillField("RIDER");
         game.Entities[63].BaseFlags.Add(UnitFlag.Silenced);

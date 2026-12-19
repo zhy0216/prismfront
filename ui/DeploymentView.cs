@@ -11,6 +11,14 @@ public partial class Front
 
     private static Rect2 PortraitBox(bool mine, int index, int count)
     {
+        if (count > 3)
+        {
+            int rows = (count + 1) / 2;
+            float step = Math.Min(71, 206f / rows);
+            float row = index / 2 - (rows - 1) * .5f;
+            return Center(new(32 + index % 2 * 56, Lane(mine, 0).GetCenter().Y - 8 + row * step),
+                Vector2.One * Math.Min(42, step * .68f));
+        }
         bool compact = count > 2;
         float spacing = compact ? 71 : 104;
         float size = compact ? 44 : 70;
@@ -43,7 +51,9 @@ public partial class Front
             var hero = Face(id);
             var box = PortraitBox(mine, i, heroes.Length);
             var p = box.GetCenter();
-            var hit = box.Grow(7).GrowSide(Side.Bottom, 18);
+            bool grid = heroes.Length > 3;
+            var hit = grid ? box.Grow(2).GrowSide(Side.Bottom, box.Size.Y * .34f)
+                : box.Grow(7).GrowSide(Side.Bottom, 18);
             bool hover = hit.HasPoint(_pointer) && !_drag && _detail == null;
             bool recall = mine && Recalling && Active && TowerIntent("recall", id) != null;
             bool current = recall && _selected == id;
@@ -60,9 +70,12 @@ public partial class Front
             }
             string state = Entity(id)["deploymentBuff"] != null ? "快速部署 +2攻" :
                 resting && !recall ? $"第 {Entity(id)["respawnAt"]} 轮归队" : hero.Name;
-            float y = box.End.Y + 15;
-            DrawRect(Center(new(p.X, y), new(102, 22)), Alpha(Ink, .85f));
-            Hud(state, p.X, y, 15, hue, 101);
+            if (grid && resting && !recall) state = $"第{Entity(id)["respawnAt"]}轮";
+            float height = grid ? Math.Min(17, box.Size.Y * .42f) : 22;
+            float width = grid ? 54 : 102;
+            float y = box.End.Y + (grid ? height / 2 : 15);
+            DrawRect(Center(new(p.X, y), new(width, height)), Alpha(Ink, .85f));
+            Hud(state, p.X, y, grid ? (int)(height * .8f) : 15, hue, width - 1);
             _hits.Add(new(hit, () =>
             {
                 if (recall) _selected = id;
@@ -75,6 +88,7 @@ public partial class Front
     // the whole queue so a placement never moves the others to a different row.
     private bool CompactOffers(int count)
     {
+        if (count >= 4) return true;
         var enemy = View["slots"]![1 - Seat]!;
         for (int i = 4 - count; i <= 4 + count; i++)
             if (enemy[i] != null) return true;
@@ -85,14 +99,15 @@ public partial class Front
     {
         var hero = Face(id);
         float offset = index - (count - 1) * .5f;
-        var center = compact ? new Vector2(800 + offset * 334, (Lane(true, 0).End.Y + HandBox(0, 1).Position.Y) / 2)
+        float step = Math.Min(334, 1336f / count);
+        var center = compact ? new Vector2(800 + offset * step, (Lane(true, 0).End.Y + HandBox(0, 1).Position.Y) / 2)
             : new Vector2(800 + offset * 2 * LaneStep, Lane(false, 0).GetCenter().Y);
         // Keep the hit box still as the portrait bobs, including at its edges.
-        var hit = Center(center, compact ? new(320, 50) : new(282, 126));
+        var hit = Center(center, compact ? new(step - 14, 50) : new(282, 126));
         bool hover = CanArrange && !_drag && hit.HasPoint(_pointer);
         bool selected = _selected == id;
         float lift = hover || selected ? 5 : Mathf.Sin(_clock * 2.6f + index * 1.4f) * 3;
-        var box = Center(center + Vector2.Up * (compact ? .4f * lift : lift), compact ? new(312, 46) : new(274, 110));
+        var box = Center(center + Vector2.Up * (compact ? .4f * lift : lift), compact ? new(step - 22, 46) : new(274, 110));
         var p = box.Position;
         var hue = Tone(hero);
         var edge = selected || hover ? Cyan : hue;
@@ -105,7 +120,15 @@ public partial class Front
         DrawPolyline([.. outline, p], edge, selected || hover ? 3 : 1.5f, true);
         DrawRect(new(p.X, box.End.Y - 3, box.Size.X, 3), hue);
         Vector2 grip;
-        if (compact)
+        if (count > 4)
+        {
+            float width = box.Size.X - 51;
+            float x = p.X + 48 + width / 2;
+            Hud(hero.Name, x, p.Y + 11, 16, Bright, width);
+            Stats(hero, Center(new(x, p.Y + 32), new(Math.Min(90, width), 24)));
+            grip = default;
+        }
+        else if (compact)
         {
             Hud(hero.Name, p.X + 107, p.Y + 22, 20, Bright, 107);
             Stats(hero, Center(p + new Vector2(226, 22), new(122, 35)));
@@ -120,7 +143,7 @@ public partial class Front
             grip = new(x - 44, p.Y + 87);
             Hud(selected ? "选择落点" : "拖动部署", x + 10, grip.Y, 17, Cyan);
         }
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 6 && count <= 4; i++)
             DrawCircle(grip + new Vector2(i % 2 * 6, i / 2 * 5 - 5), 1.7f, Cyan, antialiased: true);
         if (_drag && selected) DrawColoredPolygon(outline, Alpha(Ink, .64f));
         _hits.Add(new(hit, () => ChooseHero(id), hero, CanArrange ? id : 0));

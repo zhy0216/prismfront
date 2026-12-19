@@ -222,7 +222,12 @@ public partial class Front
             Diamond(new(220, 520), 12, new("146571"), Aqua, 1.13f);
             Text(active.Cost.ToString(), 220, 519, 16, Ivory);
             Text($"主动  {active.Name}", 281, 519, 17, Aqua);
-            Text(active.Text, 509, 519, 17, Ivory, false, 359);
+            if (_profile.Passive == null && active.Caption.Length == 2)
+            {
+                Text(active.Caption[0], 509, 490, 17, Ivory, false, 359);
+                Text(active.Caption[1], 509, 519, 17, Ivory, false, 359);
+            }
+            else Text(active.Text, 509, 519, 17, Ivory, false, 359);
             Text(active.Timing, 790, 519, 17, Aqua, false);
         }
         Button(new(893, 484, 165, 46), "英雄详情", () => _detail = hero, size: 20);
@@ -248,7 +253,8 @@ public partial class Front
             var row = new Rect2(1141 + i * 185, 784, single ? 360 : 175, 56);
             Panel(row, Alpha(token.Tint, .09f), row.HasPoint(_pointer) ? Ivory : token.Tint);
             DrawCardArt(token.Thumbnail, new(row.Position.X + 10, 789, 46, 46));
-            Text(single ? $"衍生小兵    ·    {token.Name}    ›" : $"{token.Name}    ›", row.GetCenter().X + 25, 812, 20, Ivory);
+            Text(single ? $"衍生小兵    ·    {token.Name}    ›" : $"{token.Name}    ›", row.GetCenter().X + 25, 812, 20, Ivory,
+                width: row.Size.X - 65);
             _hits.Add(new(row, () => _detail = token, token));
         }
     }

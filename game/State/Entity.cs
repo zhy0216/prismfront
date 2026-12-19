@@ -1,6 +1,7 @@
 namespace Prismfront;
 
 internal sealed record Attached(Enchantment Definition, int Source);
+internal sealed record HeroCopy(int Number, UnitStats Stats);
 internal readonly record struct AttackOrder(int Direction, string Duration, bool Forced = false);
 
 public sealed class Entity
@@ -9,6 +10,8 @@ public sealed class Entity
     public int Owner { get; internal set; }
     public string CardId { get; }
     internal CardDefinition? Definition { get; }
+    internal HeroCopy? Copy { get; }
+    internal int CopiesCreated { get; set; }
     public bool IsBase => Definition == null;
     public bool IsHero => Definition?.Kind == "hero";
     public int Cost => Definition?.Cost ?? 0;
@@ -51,13 +54,21 @@ public sealed class Entity
     internal int StrikePower(Entity target) => target.IsHero && Flags.Contains(UnitFlag.HeroCrit) ? Attack * 2 : Attack;
     internal bool CanStrike => Attack > 0 && !IsStunned;
 
-    internal Entity(int id, string cardId, int owner, string zone, int baseHp)
+    internal Entity(int id, string cardId, int owner, string zone, int baseHp, HeroCopy? copy = null)
     {
         Id = id;
         CardId = cardId;
         Owner = owner;
         Zone = zone;
         Definition = cardId == "__base" ? null : GameMatch.Definitions[cardId];
+        Copy = copy;
+        // The copied numbers are this hero's printed stats, including on redeployment.
+        // Keep the original card ID for color and targeting, without inheriting skills.
+        if (copy != null)
+            Definition = Definition! with
+            {
+                Stats = copy.Stats, Flags = [], Active = null, Triggers = [], Auras = [], Intercepts = []
+            };
         BaseStats = Definition?.Stats ?? new UnitStats(0, baseHp, 0, 0);
         if (Definition != null) BaseFlags.UnionWith(Definition.Flags);
         RestoreBaseStats();

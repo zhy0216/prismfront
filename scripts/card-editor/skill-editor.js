@@ -140,6 +140,9 @@ export function renderSkills(panel, card, bundle, ui) {
             if (key) action.placement = key; else delete action.placement;
           }));
         break;
+      case 'act.copy_hero':
+        box.append(el('p', 'hint', '选择己方空格，复制当前攻、甲、血及数值加成。分身是无技能英雄，沉默后仍在场。'));
+        break;
       case 'act.rapid_deploy':
         box.append(options('重新部署时获得的魔咒', action, 'ench',
           Object.fromEntries(Object.entries(enchantments).filter(([id]) => bundle.enchantments[id].attachesTo === 'hero'))));
@@ -222,7 +225,7 @@ export function renderSkills(panel, card, bundle, ui) {
     const allowed = allowedActions({ ...context, first: false,
       support: context.support && !list.some(a => a.op === 'act.support') });
     const heading = el('h4', '', title);
-    const single = context.on === 'self_died' || list[0]?.placement === 'vacated';
+    const single = context.on === 'self_died' || list[0]?.placement === 'vacated' || list[0]?.op === 'act.copy_hero';
     if (!single) heading.append(button('添加效果', 'add', 'add', () =>
       pick('添加效果', Object.fromEntries(allowed.map(op => [op, actions[op]])), op => {
         const action = newAction(op, context, bundle);
@@ -236,6 +239,7 @@ export function renderSkills(panel, card, bundle, ui) {
       const bar = el('div', 'effect-bar');
       const type = el('select');
       const choices = i === 0 ? allowedActions({ ...context, first: true,
+        copyHero: key === 'play' && owner === script.active && !owner.target && list.length === 1,
         support: context.support && !list.some(a => a.op === 'act.support') }) : allowed;
       type.setAttribute('aria-label', '效果类型 ' + (i + 1 - first));
       for (const [op, name] of Object.entries(actions))

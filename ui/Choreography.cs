@@ -588,7 +588,13 @@ public partial class Front
             // Never infer an opponent's old hand position from hidden identifiers.
             var start = dest + new Vector2(0, mine ? 171 : -171);
             scale = .48f;
-            if (cue.Kind == "unit_summoned" && cue.Source != 0)
+            if (cue.Kind == "hero_deployed" && face.IsCopy && cue.Source != 0 &&
+                Entity(cue.Source)?["slot"] is { } origin)
+            {
+                start = Lane(mine, (int)origin).GetCenter();
+                scale = .4f;
+            }
+            else if (cue.Kind == "unit_summoned" && cue.Source != 0)
             {
                 // Tokens materialize inside their own circle, even on the far side.
                 start = dest + Vector2.Down * 66;
@@ -639,7 +645,7 @@ public partial class Front
         if (t > 0) Trail(origin, dest, arch, Cyan, progress);
         float scale = 1 - progress * (cue.Label == "hand" && mine ? .08f : .80f);
         if (cue.Label != "graveyard" || t < .65f)
-            UnitCard(_library.Get((string)unit["cardId"]!), Center(at, slot.Size * scale), unit);
+            UnitCard(_library.ForUnit(unit), Center(at, slot.Size * scale), unit);
         if (t <= 0) return;
         float alpha = Clamp((1 - t) * 4);
         Plate(Center(origin, new(103, 36)), Alpha(Ink, .93f * alpha), Alpha(Cyan, alpha));
@@ -661,7 +667,7 @@ public partial class Front
             dead = Entity(cue.Id);
         }
         if (dead?["cardId"] == null) return;
-        var card = _library.Get((string)dead["cardId"]!);
+        var card = _library.ForUnit(dead);
         bool mine = (int)dead["owner"]! == Seat;
         var rect = Motion(cue.Id, Lane(mine, cue.Lane));
         float fade = card.Hero ? Clamp(t * 1.5f) : t;

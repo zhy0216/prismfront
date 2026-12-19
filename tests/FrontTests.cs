@@ -33,6 +33,10 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
+        var envoy = cards.Heroes["PF1_HERO_MIRROR"];
+        Check(envoy.Passive == null && envoy.Tokens.Length == 2 &&
+            envoy.Tokens.All(c => c.IsCopy && c.Hero && c.Illustration != envoy.Hero.Illustration) &&
+            envoy.Tokens[0].Illustration != envoy.Tokens[1].Illustration, "two distinct mirror portraits in the gallery");
         var keywords = CardKeywords.Find("快速施法。绿援出牌时获得+1/+1，再抽2张牌。").ToArray();
         Check(keywords.Select(k => k.Word).SequenceEqual(["快速施法", "绿援", "出牌时", "+1/+1", "抽2张牌"]),
             "adjacent keywords and numeric effects have distinct hit regions");
@@ -848,6 +852,26 @@ public partial class Front
             "placing a hero keeps the others on the same row");
         Capture("deploy-returning");
         Go(Page.Home);
+        yield return 0;
+
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            game.Entities[65].RespawnAt = game.Round;
+            for (int side = 0; side < 2; side++)
+                for (int i = 1; i <= 3; i++)
+                    game.Create(side, "PF1_HERO_MIRROR", "fountain", new(i, new(3 + i, 4, 1, 0))).RespawnAt = game.Round;
+        });
+        while (Age < .8f) yield return 0;
+        offers = FloatingHeroHits.ToArray();
+        Check(offers.Length == 6 && offers.All(h => At(h.Box.GetCenter()) == h &&
+            !offers.Any(other => other != h && other.Box.Intersects(h.Box))), "returning copies each have a distinct offer");
+        Capture("deploy-copies");
+        ClickBox(DeploymentFill);
+        yield return 0;
+        Check(DraftReady && _draft.Count == 6 && _draft.Values.Count(id => Face(id).IsCopy) == 3,
+            "auto-fill deploys every copy as a hero");
+        Go(Page.Home);
     }
 
     private IEnumerable<int> ExerciseReplacementDeployment()
@@ -1253,8 +1277,9 @@ public partial class Front
                 ClickBox(StripHero(Math.Min(i, VisibleHeroes - 1)));
                 yield return 0;
                 Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 7, "seven exclusive cards visible");
-                Check(_hits.Where(h => h.Box.Position.X > HeroRow.End.X && h.Card is { Hero: true })
-                    .Select(h => h.Card).SequenceEqual([_profile.Hero]), "gallery sidebar shows only the selected hero");
+                Check(_hits.Where(h => h.Box.Position.X > HeroRow.End.X && h.Card != null)
+                    .Select(h => h.Card).SequenceEqual([_profile.Hero, .. _profile.Tokens]),
+                    "gallery sidebar shows the selected hero and its own tokens");
                 viewed.Add(_profile.Hero.Id);
                 foreach (var hit in _hits.Where(h => h.Card is { Hero: false })) viewed.Add(hit.Card!.Id);
                 Capture("hero-" + _profile.Hero.Id);

@@ -65,7 +65,7 @@ public partial class Front
     private void InspectCard(Card card)
     {
         var unit = _detailUnit > 0 && (string?)Entity(_detailUnit)?["cardId"] == card.Id ? Entity(_detailUnit) : null;
-        var profile = card.Hero && Legal["useSkill"] != null ? _library.Heroes[card.Id] : null;
+        var profile = card.Hero && !card.IsCopy && Legal["useSkill"] != null ? _library.Heroes[card.Id] : null;
         var box = Center(new(800, 450), new(544, profile == null ? 672 : 580 + 79 * profile.SkillCount));
         BattleDialog(box, card.Name, Back);
         var art = Center(new(800, box.Position.Y + 270), new(380, 380));

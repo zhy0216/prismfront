@@ -24,6 +24,7 @@ public static partial class EffectsTests
         Rising();
         HuntAndInitiative();
         MirrorAndRecruitment();
+        MirrorCopies();
         RapidDeployment();
         Roots();
         CompoundSkillChoices();

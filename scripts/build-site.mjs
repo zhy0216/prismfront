@@ -42,13 +42,13 @@ function heroData() {
     ids.forEach((id, cell) => {
       if (id == null) return;
       const { data, script } = cards['PF1_HERO_' + id];
-      const { name, text, cost, cooldown } = script.active;
+      const { active, passive } = script;
       heroes[id] = {
         atlas, cell, columns: ids.length > 4 ? 4 : 2,
         name: data.name.zh, color: data.colors[0], theme: data.theme, stats: data.tags,
         page: ['red', 'green', 'blue'].indexOf(data.colors[0]) + (atlas === 'rising' ? 4 : 1),
-        passive: { name: script.passive.name, text: script.passive.text },
-        active: { name, text, cost, cooldown },
+        passive: passive ? { name: passive.name, text: passive.text } : null,
+        active: active ? { name: active.name, text: active.text, cost: active.cost, cooldown: active.cooldown } : null,
       };
     });
   }

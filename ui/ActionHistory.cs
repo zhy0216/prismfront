@@ -19,7 +19,7 @@ public partial class Front
         var entity = Before(id) ?? Entity(id);
         if ((string?)entity["cardId"] == "__base") return BaseName((int)entity["owner"]!);
         // A bounced opponent is public in the old lane but hidden in the new hand.
-        string name = _library.Get((string)entity["cardId"]!).Name;
+        string name = _library.ForUnit(entity).Name;
         return entity["slot"] is { } slot ? $"{name} · 第 {(int)slot + 1} 格" : name;
     }
 
@@ -90,7 +90,11 @@ public partial class Front
                     var bounce = batch.OfType<JsonObject>().FirstOrDefault(v =>
                         (string?)v["name"] == "unit_bounced" && (int?)v["source"] == id);
                     if (bounce != null)
-                        position += $" · {_library.Get((string)bounce["cardId"]!).Name}{BounceLabel((string)bounce["destination"]!)}";
+                    {
+                        string zone = (string)bounce["destination"]!;
+                        var outgoing = zone == "fountain" ? Face((int)bounce["target"]!) : _library.Get((string)bounce["cardId"]!);
+                        position += $" · {outgoing.Name}{BounceLabel(zone)}";
+                    }
                     if (tower == "recall" && kind == "hero_deployed")
                         _history.Add(new(round, owner, entry, towerTitle, $"{entry.Name} · {position}", Glyph.Recall));
                     else Add(entry, (kind == "hero_deployed" ? "部署" : "召唤") + entry.Name, position);
@@ -133,7 +137,8 @@ public partial class Front
                         ? HistoryTarget(target) : profile.Active?.Text ?? "";
                     if (e["chosen"] is JsonObject pick)
                     {
-                        if (pick["slot"] is { } lane) effect = $"移至第 {(int)lane + 1} 格";
+                        if (pick["slot"] is { } lane) effect = profile.Hero.CopiesSelf
+                            ? $"在第 {(int)lane + 1} 格生成分身" : $"移至第 {(int)lane + 1} 格";
                         else if (pick["target"] is { } first)
                         {
                             string next = pick["second"] is { } otherTarget ? HistoryTarget((int)otherTarget) :

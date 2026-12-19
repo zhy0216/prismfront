@@ -38,13 +38,13 @@ public static partial class EffectsTests
             Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([3, 3]),
                 "demo shows both overflow numbers");
             var casts = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "skill_used")).ToArray();
-            Check(casts.Length == 2 && casts[0].View["entities"]!["68"]!["flags"]!["feeble"] != null &&
-                battles[1].Events.Any(e => (string?)e!["name"] == "skill_triggered" && (int)e["source"]! == 64),
-                "mirror fracture sets up shatter in the demo");
-            int wolf = (int)casts[1].View["slots"]![1]![1]!;
-            Check((int)casts[1].View["entities"]![wolf.ToString()]!["armorLeft"]! == 1, "demo wolf has moon armor");
+            int copy = (int)casts[0].View["slots"]![0]![2]!;
+            Check(casts.Length == 3 && casts[0].View["entities"]![copy.ToString()]!["heroCopy"] != null &&
+                (int)casts[0].View["slots"]![0]![7]! == 64, "mirror and copy occupy different lanes");
+            int wolf = (int)casts[2].View["slots"]![0]![0]!;
+            Check((int)casts[2].View["entities"]![wolf.ToString()]!["armorLeft"]! == 1, "demo wolf has moon armor");
             var pack = GameMatch.Predict(frames[frames.IndexOf(battles[1]) - 1].View)!;
-            Check(pack.Summons.Single().Value.Armor == 1 && pack.Fallen.Contains(pack.Summons.Single().Key) &&
+            Check(pack.Fallen.Contains(wolf) &&
                 pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }),
                 "demo previews an open lane after the wolf is killed");
         }

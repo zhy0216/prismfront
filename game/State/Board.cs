@@ -4,9 +4,9 @@ namespace Prismfront;
 
 public sealed partial class GameMatch
 {
-    internal Entity Create(int seat, string key, string zone)
+    internal Entity Create(int seat, string key, string zone, HeroCopy? copy = null)
     {
-        var unit = new Entity(_nextId++, key, seat, $"p{seat}:{zone}", Rules.BaseHp);
+        var unit = new Entity(_nextId++, key, seat, $"p{seat}:{zone}", Rules.BaseHp, copy);
         Entities.Add(unit.Id, unit);
         Zones[unit.Zone].Add(unit.Id);
         return unit;
@@ -52,7 +52,7 @@ public sealed partial class GameMatch
             ["cardId"] = unit.CardId,
             ["slot"] = slot
         };
-        if (!hero) entry["source"] = source;
+        if (!hero || source != null) entry["source"] = source;
         if (source != null)
         {
             // A token may die and lose its auras before the next visible frame.

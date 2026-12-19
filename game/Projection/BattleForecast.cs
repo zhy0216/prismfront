@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Prismfront;
@@ -63,8 +64,10 @@ public sealed partial class GameMatch
         var visible = view["entities"]![id.ToString()]!;
         string card = (string)visible["cardId"]!;
         string zone = (string)visible["zone"]!;
-        var unit = new Entity(id, card, (int)visible["owner"]!, zone, Rules.BaseHp)
+        var copy = visible["heroCopy"]?.Deserialize<HeroCopy>(JsonSerializerOptions.Web);
+        var unit = new Entity(id, card, (int)visible["owner"]!, zone, Rules.BaseHp, copy)
         {
+            CopiesCreated = (int?)visible["copiesCreated"] ?? 0,
             Damage = (int)visible["damage"]!,
             ArmorSpent = (int)visible["tags"]!["armor"]! - (int)visible["armorLeft"]!,
             SkillCooldown = (int?)visible["skillCooldown"] ?? 0,

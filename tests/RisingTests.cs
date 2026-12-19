@@ -52,7 +52,7 @@ public static partial class EffectsTests
         var game = SkillField("RIDER", "HERON");
         var rider = game.Entities[63];
         var egret = Place(game, "G44", 0, 2);
-        Use(game, egret.Id);
+        Step(game, 0, new() { ["t"] = "shift", ["unit"] = rider.Id, ["slot"] = egret.Slot });
         Check(game.Priority == 1 && rider.Slot == 2 && rider.Attack == 4 && egret.Slot == 4 &&
             egret.Attack == 3 && egret.Armor == 1, "a swap into an empty lane still triggers both minion movement bonuses");
         game.Effects.Expire("end_of_round");

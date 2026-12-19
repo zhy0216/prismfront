@@ -115,6 +115,8 @@ public sealed partial class GameMatch
         };
         if (e.IsHero)
         {
+            if (e.Copy != null) visible["heroCopy"] = Json(e.Copy);
+            if (e.CopiesCreated > 0) visible["copiesCreated"] = e.CopiesCreated;
             visible["skillUsed"] = e.SkillUsed;
             visible["skillCooldown"] = e.SkillCooldown;
             if (e.PassiveCooldown > 0) visible["passiveCooldown"] = e.PassiveCooldown;

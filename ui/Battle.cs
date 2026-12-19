@@ -14,7 +14,7 @@ public partial class Front
     private JsonObject Legal => _current!.Legal;
     private int Seat => _current!.Seat;
     private JsonNode Entity(int id) => View["entities"]![id.ToString()]!;
-    private Card Face(int id) => _library.Get((string)Entity(id)["cardId"]!);
+    private Card Face(int id) => _library.ForUnit(Entity(id));
     private int[] Zone(int seat, string name) => View["zones"]![$"p{seat}:{name}"]!.AsArray().Select(v => (int)v!).ToArray();
     private JsonNode? Option(int id) => Legal["playCard"]!.AsArray().FirstOrDefault(m => (int?)m?["card"] == id);
     private int Required => (int)Legal["deploy"]!["required"]!;

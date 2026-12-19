@@ -408,6 +408,13 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                             _ => false
                         }, node, "不支持的召唤位置");
                     continue;
+                case "act.copy_hero":
+                    Only(node, "op", "to");
+                    var destination = Object(node, "to");
+                    Only(destination, "op");
+                    Require(scope == Scope.Skill && actions.Count == 1 && actions.Parent?["name"] != null &&
+                        Op(destination) == "slot.chosen", node, "复制英雄须为单独的无目标主动技能，选择己方空格");
+                    continue;
                 case "act.rapid_deploy":
                     Only(node, "op", "ench");
                     Require(scope.HasFlag(Scope.Death) && (string?)enchantments[Text(node, "ench")]?["attachesTo"] == "hero",

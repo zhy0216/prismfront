@@ -92,6 +92,10 @@ public static class CardToolsTests
             Skills(b, "BLUE")["active"]!["play"]![0] = b["cards"]!["PF1_B01"]!["script"]!["play"]![0]!.DeepClone());
         Reject("选择空格", (b, _, _) =>
             Skills(b, "BLUE")["active"]!["target"] = Skills(b, "ECLIPSE")["active"]!["target"]!.DeepClone());
+        Reject("复制英雄须", (b, _, _) =>
+            Skills(b, "MIRROR")["active"]!["play"]![0]!["to"]!["op"] = "slot.first_empty");
+        Reject("复制英雄须", (b, _, _) =>
+            Skills(b, "MIRROR")["active"]!["target"] = Skills(b, "ECLIPSE")["active"]!["target"]!.DeepClone());
         Reject("英雄魔咒", (b, _, _) =>
             Skills(b, "RIDER")["passive"]!["triggers"]![0]!["do"]![0]!["ench"] = "PF1_R16_ENCH");
         static JsonObject CountedTrigger(JsonObject b)

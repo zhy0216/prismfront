@@ -18,7 +18,7 @@ export const actions = {
   'act.summon': '召唤小兵', 'act.restore_crystals': '回复魔力', 'act.refresh_skill': '加速或刷新',
   'act.set_flag': '改变状态', 'act.silence': '沉默', 'act.destroy': '杀戮', 'act.bounce': '弹开',
   'act.shift': '移动', 'act.move_to': '移至指定位置', 'act.set_tag': '调整攻击方向',
-  'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署',
+  'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署', 'act.copy_hero': '复制英雄自身',
   'act.recruit': '收编正面敌兵', 'act.transform': '变为衍生小兵',
   'act.swap': '换位', 'act.strike': '发动攻击', 'act.duel': '战斗',
   'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
@@ -121,7 +121,7 @@ export function removeSkill(script, { key, index }) {
 
 export const buffOnly = on => on === 'unit_moved' || on === 'stunned';
 
-export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first }) {
+export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first, copyHero }) {
   if (intercept) return ['act.set_flag'];
   if (on === 'self_died') return ['act.rapid_deploy'];
   if (hero && on === 'unit_moved' && first) return ['act.buff', 'act.summon'];
@@ -129,6 +129,7 @@ export function allowedActions({ on, intercept, play, support, spell, target, ch
   return Object.keys(actions).filter(op => {
     if (op === 'act.support') return support;
     if (op === 'act.rapid_deploy') return false;
+    if (op === 'act.copy_hero') return copyHero && first;
     if (op === 'act.charge') return hero && on === 'spell_resolved';
     if (op === 'act.chain_hit') return hero && play && target && first && !chosen;
     if (op === 'act.recruit' || op === 'act.transform') return hero && play && target;
@@ -153,6 +154,7 @@ export function newAction(op, { target, chosen, spell, color, on }, bundle) {
     case 'act.charge': return { op, max: 3 };
     case 'act.chain_hit': return { op, target: selected(), amount: 2 };
     case 'act.rapid_deploy': return { op, ench: 'PF1_KINDLE_ENCH' };
+    case 'act.copy_hero': return { op, to: { op: 'slot.chosen' } };
     case 'act.recruit': return { op, target: selected() };
     case 'act.buff': return { op, target: friend, ench: Object.keys(bundle.enchantments)[0] };
     case 'act.heal': case 'act.refresh_skill': return { op, target: friend, amount: 1 };
@@ -256,7 +258,7 @@ export function changeTargetMode(rule, mode) {
   // PF1 infers a group from equality with the first action's selector.
   // Keep nested references bound when switching from a single target to a group.
   const first = rule.play[0];
-  if (mode !== 'auto' && usesSelector(rule.play, 'slot.chosen')) return '请先更改选空格的移动效果。';
+  if (mode !== 'auto' && usesSelector(rule.play, 'slot.chosen')) return '请先更改选空格的效果。';
   if (mode !== 'single' && first.op === 'act.chain_hit') return '传导伤害需要先选择一个目标。';
   if ((mode === 'auto' || mode === 'group') &&
       ['act.recruit', 'act.transform', 'slot.opposite'].some(op => usesSelector(rule.play, op)))

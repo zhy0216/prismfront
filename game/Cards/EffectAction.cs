@@ -13,6 +13,7 @@ internal abstract record EffectAction
     internal sealed record When(Condition Condition, EffectAction[] Then, EffectAction[] Else) : EffectAction;
 
     internal sealed record Summon(Selector Player, string Card, int Count, string? Placement) : EffectAction;
+    internal sealed record CopyHero : EffectAction;
     internal sealed record RapidDeploy(string Enchantment) : EffectAction;
     internal sealed record Charge(int Max) : EffectAction;
     internal sealed record Draw(Selector Player, int Count) : EffectAction;

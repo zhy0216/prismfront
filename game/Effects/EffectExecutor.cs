@@ -58,6 +58,9 @@ public sealed partial class EffectExecutor(GameMatch game)
     {
         switch (action)
         {
+            case EffectAction.CopyHero:
+                CopyHero(game.Entities[context.Source], context.Slot!.Value);
+                break;
             case EffectAction.Summon summon:
                 var player = Select(context, summon.Player).Single();
                 Summon(game.Entities[player].Owner, context, summon);

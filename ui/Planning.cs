@@ -61,7 +61,7 @@ public partial class Front
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
-        if (SelectingSlot) return "选择折跃的己方空格";
+        if (SelectingSlot) return source.CopiesSelf ? "为分身选择己方空格" : "选择折跃的己方空格";
         if (SelectingDirection) return "选择雷暴传导方向";
         if (source.Id == "PF1_HERO_GREEN") return "牺牲近邻小兵，收编其正面敌兵";
         if (source.Id == "PF1_HERO_STAG") return "选择一株灵芽变为树卫";
@@ -217,7 +217,7 @@ public partial class Front
             foreach (var (id, unit) in _forecast.PreviewUnits)
                 if (ForecastSlot(id) is Rect2 box)
                 {
-                    UnitCard(Face(id), box, unit, true);
+                    UnitCard(_library.ForUnit(unit), box, unit, true);
                     Plate(box, Alpha(Ally, .09f), Cyan, 2);
                 }
         }

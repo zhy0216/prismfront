@@ -21,10 +21,10 @@ internal readonly record struct CardArt(Texture2D Texture, Rect2 Region);
 
 internal record Card(string Id, string Name, string English, string Kind, string Faction, int Cost,
     int Attack, int Health, int Armor, bool Collectible, bool Quick, string? HeroId,
-    string Text, CardArt Thumbnail, CardSupport? Support)
+    string Text, CardArt Thumbnail, CardSupport? Support, bool IsCopy = false)
 {
     // Only heroes have separate card art. A small portrait never needs to load the scene.
-    private readonly Lazy<CardArt>? _scene = Kind == "hero" ? new(() =>
+    private readonly Lazy<CardArt>? _scene = Kind == "hero" && !IsCopy ? new(() =>
     {
         var texture = GD.Load<Texture2D>($"res://assets/heroes/{Id}.webp") ?? throw new InvalidDataException(Id);
         return new(texture, new(Vector2.Zero, texture.GetSize()));
@@ -75,6 +75,7 @@ internal record Card(string Id, string Name, string English, string Kind, string
     }
 
     public bool Hero => Kind == "hero";
+    public bool CopiesSelf => Hero && !IsCopy && GameMatch.Definitions[Id].Active?.Play.Actions is [EffectAction.CopyHero];
     public bool Spell => Kind == "spell";
     public string Type => Hero ? "英雄" : Spell ? "法术" : Collectible ? "小兵" : "衍生小兵";
     public Color Tint => FactionTint(Faction);
@@ -169,6 +170,34 @@ internal sealed class CardLibrary
 
     public Dictionary<string, Card> All { get; } = new();
     public Dictionary<string, HeroProfile> Heroes { get; } = new();
+    private readonly Dictionary<(string Id, bool Dawn, int Attack, int Health, int Armor), Card> _copies = new();
+
+    // Copies share a roster ID, but keep their own portrait and printed stats in every view.
+    public Card ForUnit(JsonNode unit)
+    {
+        var card = Get((string)unit["cardId"]!);
+        if (unit["heroCopy"] is not JsonObject copy) return card;
+        var stats = copy["stats"]!;
+        return CopyFace(card, (int)copy["number"]!, (int)stats["attack"]!, (int)stats["health"]!, (int)stats["armor"]!);
+    }
+
+    private Card CopyFace(Card card, int number, int attack, int health, int armor)
+    {
+        bool dawn = number % 2 == 1;
+        var key = (card.Id, dawn, attack, health, armor);
+        if (_copies.TryGetValue(key, out var face)) return face;
+        var art = card.Illustration;
+        string name = card.Name + "·分身";
+        if (card.Id == "PF1_HERO_MIRROR")
+        {
+            var variant = dawn ? "DAWN" : "DUSK";
+            var texture = GD.Load<Texture2D>($"res://assets/heroes/{card.Id}_{variant}.webp");
+            art = new(texture, new(Vector2.Zero, texture.GetSize()));
+            name = dawn ? "使者·晓镜" : "使者·暮镜";
+        }
+        return _copies[key] = new(card.Id, name, card.English, card.Kind, card.Faction, 0,
+            attack, health, armor, false, false, null, "无技能英雄分身。沉默不会令其消失。", art, null, IsCopy: true);
+    }
 
     public CardLibrary()
     {
@@ -207,6 +236,9 @@ internal sealed class CardLibrary
                     .GetProperty("script").Deserialize<JsonObject>()))
                 .Where(n => (string?)n["op"] is "act.summon" or "act.transform")
                 .Select(n => Get((string)n["card"]!)).Distinct().ToArray();
+            if (hero.Id == "PF1_HERO_MIRROR" && hero.CopiesSelf)
+                tokens = [CopyFace(hero, 1, hero.Attack, hero.Health, hero.Armor),
+                    CopyFace(hero, 2, hero.Attack, hero.Health, hero.Armor)];
             Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!, pool, tokens,
                 HeroSkill.Read(script, "passive"), HeroSkill.Read(script, "active")));
         }

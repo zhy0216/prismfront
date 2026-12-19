@@ -100,6 +100,7 @@ internal static partial class CardCompiler
                 ReadActions(node, "then"), ReadActions(node, "else")),
             "act.summon" => new EffectAction.Summon(Subject("player"), Text(node, "card"), Number("count"),
                 OptionalText(node, "placement")),
+            "act.copy_hero" => new EffectAction.CopyHero(),
             "act.rapid_deploy" => new EffectAction.RapidDeploy(Text(node, "ench")),
             "act.charge" => new EffectAction.Charge(Number("max")),
             "act.chain_hit" => new EffectAction.ChainHit(Subject(), Number("amount")),

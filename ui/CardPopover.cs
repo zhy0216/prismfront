@@ -194,7 +194,7 @@ public partial class Front
             string shield = unit == null ? $"{armor}" : $"{unit["armorLeft"]} / {armor}";
             Line($"攻击 {attack}      生命 {health}" + (armor > 0 ? $"      护甲 {shield}" : ""), Steel, 16);
         }
-        if (card.Hero && (_page != Page.Match || Legal["useSkill"] != null))
+        if (card.Hero && !card.IsCopy && (_page != Page.Match || Legal["useSkill"] != null))
         {
             var profile = _library.Heroes[card.Id];
             if (profile.Passive is { } passive)
