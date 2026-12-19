@@ -342,7 +342,7 @@ public partial class Front
         _deckIndex = Array.IndexOf(Presets, "spread");
         yield return 0;
         foreach (int step in DeployHotseatCorners()) yield return step;
-        var thorns = ButtonFor("荆棘女爵");
+        var thorns = ButtonFor("棘冠亡后");
         _GuiInput(new InputEventMouseMotion { Position = thorns });
         yield return 0;
         Check((string?)SkillOption(64)!["reason"] == "no_target", "thorn armor needs a friendly minion");

@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@0372ea91f2393fb6",
+  "bundleId": "pf1@945975e667f1866c",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -2243,8 +2243,8 @@
       "set": "pf1",
       "data": {
         "name": {
-          "zh": "荆棘女爵",
-          "en": "Briar Duchess"
+          "zh": "棘冠亡后",
+          "en": "Thorncrown Revenant"
         },
         "kind": "hero",
         "colors": [
@@ -8208,8 +8208,8 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "森林孕育者",
-          "en": "Keeper of Saplings"
+          "zh": "衔春白鹿",
+          "en": "Springbearer Stag"
         },
         "text": {
           "zh": "战斗后召唤灵芽，可育成嘲讽树卫。"

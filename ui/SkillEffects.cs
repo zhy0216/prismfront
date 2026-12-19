@@ -42,11 +42,11 @@ public partial class Front
     {
         "PF1_HERO_SHELL" => .12f,
         "PF1_HERO_VOID" or "PF1_HERO_GREEN" or "PF1_HERO_MOON" => .15f,
-        "PF1_HERO_BLUE" or "PF1_HERO_TEMPEST" => .19f,
-        "PF1_HERO_TIGER" or "PF1_HERO_RED" => .26f,
+        "PF1_HERO_BLUE" or "PF1_HERO_TEMPEST" or "PF1_HERO_BULL" => .19f,
+        "PF1_HERO_TIGER" or "PF1_HERO_RED" or "PF1_HERO_BRIAR" => .26f,
+        "PF1_HERO_STAG" => .28f,
         "PF1_HERO_CLOCK" or "PF1_HERO_ECLIPSE" or "PF1_HERO_STAR" or "PF1_HERO_BREACH" or "PF1_HERO_MIRROR" => .31f,
-        "PF1_HERO_BULL" or "PF1_HERO_LIONESS" => .38f,
-        "PF1_HERO_STAG" => .44f,
+        "PF1_HERO_LIONESS" => .32f,
         _ => .215f
     };
 
@@ -66,9 +66,7 @@ public partial class Front
         Glow(mid, 910, 214, Alpha(hue, light * .6f));
         GradientBar(new(left, right - left), Alpha(hue.Darkened(.7f), light), ink, skew: 29);
         // A moving crop of the painting, sampled at its original aspect ratio.
-        // The duelist is at the far right of the full scene. The alternate
-        // portrait places his face to the left of the title gradient.
-        var art = hero.Id == "PF1_HERO_DUEL" ? hero.Thumbnail : hero.Illustration;
+        var art = hero.Illustration;
         var x = left + Vector2.Right * 30;
         Vector2 slant = new(-58, 130), across = new(348, 0);
         Vector2 uv = new(.214f - .056f * t, EyeHeight(hero.Id) - .12f + .017f * t);

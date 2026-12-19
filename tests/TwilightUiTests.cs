@@ -152,7 +152,7 @@ public partial class Front
         Check(game.Submit(0, new() { ["t"] = "use_skill", ["hero"] = hunter.Id, ["chosen"] = target }).Ok &&
             game.Submit(1, new() { ["t"] = "pass" }).Ok, "gain quickstrike and put the hunter's skill on cooldown");
         Frame("金盾抵挡一次伤害，紫色锁链表示沉默。第 6 格的铁鬃战魁同时嘲讽和虚弱。");
-        Frame("寒星命中荆棘女爵。星环表示晕眩，冰泉也随之触发。",
+        Frame("寒星命中棘冠亡后。星环表示晕眩，冰泉也随之触发。",
             new() { ["t"] = "play_card", ["card"] = cold }, new() { ["t"] = "respond", ["chosen"] = target });
         Frame("净化解除了晕眩。出击时，绯影猎姬的快攻会先结算。",
             new() { ["t"] = "pass" }, new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = target });
@@ -359,7 +359,7 @@ public partial class Front
         Tap(LogButton.GetCenter());
         yield return 0;
         Check(_battlePanel == BattlePanel.History && !Active && _history.Count == 2 && _history[1].Title.Contains("冰泉") && _history[0].Card?.Id == "PF1_B25" &&
-            _history[0].Detail.Contains("荆棘女爵"),
+            _history[0].Detail.Contains("棘冠亡后"),
             "history records one public play and one refund");
         Press(Key.Space);
         Press(Key.Escape);
