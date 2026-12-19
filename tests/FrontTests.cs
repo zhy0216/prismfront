@@ -1284,6 +1284,7 @@ public partial class Front
         Check(_profile.Hero.Faction == "blue", "blue gallery");
         Capture("gallery-blue");
         var viewed = new HashSet<string>();
+        var lastPreview = PreviewHeroes()[^1];
         for (int color = 0; color < Factions.Length; color++)
         {
             Click(220 + color * 344, 160);
@@ -1297,6 +1298,8 @@ public partial class Front
                 }
                 ClickBox(StripHero(Math.Min(i, VisibleHeroes - 1)));
                 yield return 0;
+                Check((At(new(1265, 74)) != null) == (_profile.Active != null),
+                    "only heroes with an active skill offer a preview");
                 Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 7, "seven exclusive cards visible");
                 Check(_hits.Where(h => h.Box.Position.X > HeroRow.End.X && h.Card != null)
                     .Select(h => h.Card).SequenceEqual([_profile.Hero, .. _profile.Tokens]),
@@ -1304,10 +1307,11 @@ public partial class Front
                 viewed.Add(_profile.Hero.Id);
                 foreach (var hit in _hits.Where(h => h.Card is { Hero: false })) viewed.Add(hit.Card!.Id);
                 Capture("hero-" + _profile.Hero.Id);
+                if (_profile == lastPreview)
+                    foreach (int step in ExerciseSkillPreview()) yield return step;
             }
         }
         Check(viewed.SetEquals(_library.All.Keys), "every hero, card and token reachable");
-        foreach (int step in ExerciseSkillPreview()) yield return step;
         Back();
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;

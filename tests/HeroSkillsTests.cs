@@ -197,7 +197,7 @@ public static partial class EffectsTests
         game.EventLog.Clear();
         Check(game.Submit(0, Skill(63, 2)).Reason == "invalid_choice", "piercing ray cannot target a base");
         Use(game, guard.Id);
-        Check(guard.Damage == 1 && guard.ArmorLeft == 1 && game.Entities[64].Charges == 0,
+        Check(guard.Damage == 1 && guard.ArmorLeft == 1 && game.Entities[64].PassiveUses == 0,
             "the active pierces armor and does not count as a spell");
     }
 
@@ -556,27 +556,27 @@ public static partial class EffectsTests
         var view = game.View(0);
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = swap.Id });
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
-        Check(game.Entities[63].Charges == 0 && game.Entities[66].Damage == 0,
+        Check(game.Entities[63].PassiveUses == 0 && game.Entities[66].Damage == 0,
             "neither payment nor the first target charges the storm");
         var planned = GameMatch.Predict(view, swap.Id, choice: 64, firstTarget: 63)!;
         var pending = GameMatch.Predict(game.View(0), choice: 64)!;
         var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 64 });
-        Check(game.Entities[63].Charges == 1 && game.Entities[63].Slot == 8 && game.Entities[67].Damage == 1 &&
+        Check(game.Entities[63].PassiveUses == 1 && game.Entities[63].Slot == 8 && game.Entities[67].Damage == 1 &&
             events.Count(e => (string?)e!["name"] == "skill_triggered" && (int?)e["source"] == 63) == 1 &&
             planned.BeforeCombat.Count(e => (string?)e["name"] == "damaged" && (int?)e["target"] == 67 && (int?)e["source"] == 63) == 1 &&
             planned.Attacks.SequenceEqual(pending.Attacks), "one trigger after the swap, from the new position");
         game = SkillField("TEMPEST", "MIRROR");
         Play(game, "B15");
-        Check(game.Entities[63].Charges == 0, "a branch is not a completed spell");
+        Check(game.Entities[63].PassiveUses == 0, "a branch is not a completed spell");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = "wave" });
-        Check(game.Entities[63].Charges == 1, "a completed branch triggers exactly once");
-        game.Entities[63].PassiveCooldown = 0;
+        Check(game.Entities[63].PassiveUses == 1, "a completed branch triggers exactly once");
+        game = SkillField("TEMPEST");
         game.Effects.Play(game.Create(1, "PF1_B02", "graveyard").Id);
         Place(game, "R01", 0, 0);
-        Check(game.Entities[63].Charges == 1, "enemy spells and friendly minions never trigger charging");
+        Check(game.Entities[63].PassiveUses == 0, "enemy spells and friendly minions never trigger lightning");
         game.Entities[63].BaseFlags.Add(UnitFlag.Silenced);
         game.Effects.RefreshStats();
         Cast(game, "B02");
-        Check(game.Entities[63].Charges == 1, "silence disables charging");
+        Check(game.Entities[63].PassiveUses == 0, "silence disables lightning");
     }
 }

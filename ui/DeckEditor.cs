@@ -210,24 +210,30 @@ public partial class Front
         _hits.Add(new(heroLink, () => _detail = hero, hero));
         Text($"同名最多 {GameMatch.MaxCopies} 张", 134, 520, 16, Mist, false);
         Text(_profile.Theme, 790, 490, 17, hero.Tint, width: 185);
+        void SkillText(HeroSkill skill, int y)
+        {
+            if (_profile.SkillCount == 1 && skill.Caption.Length == 2)
+            {
+                Text(skill.Caption[0], 509, 490, 17, Ivory, false, 359);
+                Text(skill.Caption[1], 509, 519, 17, Ivory, false, 359);
+            }
+            else Text(skill.Text, 509, y, 17, Ivory, false, 359);
+        }
         if (_profile.SkillCount == 0)
             Text(hero.Text, 509, 504, 17, Ivory, false, 359);
         if (_profile.Passive is { } passive)
         {
             Text($"被动  ·  {passive.Name}", 267, 490, 17, Gold);
-            Text(passive.Text, 509, 490, 17, Ivory, false, 359);
+            SkillText(passive, 490);
+            if (_profile.Active == null && GameMatch.Definitions[hero.Id].Triggers is [{ Cooldown: > 0 } trigger])
+                Text($"冷却 {trigger.Cooldown} 轮", 790, 519, 17, Gold, false);
         }
         if (_profile.Active is { } active)
         {
             Diamond(new(220, 520), 12, new("146571"), Aqua, 1.13f);
             Text(active.Cost.ToString(), 220, 519, 16, Ivory);
             Text($"主动  {active.Name}", 281, 519, 17, Aqua);
-            if (_profile.Passive == null && active.Caption.Length == 2)
-            {
-                Text(active.Caption[0], 509, 490, 17, Ivory, false, 359);
-                Text(active.Caption[1], 509, 519, 17, Ivory, false, 359);
-            }
-            else Text(active.Text, 509, 519, 17, Ivory, false, 359);
+            SkillText(active, 519);
             Text(active.Timing, 790, 519, 17, Aqua, false);
         }
         Button(new(893, 484, 165, 46), "英雄详情", () => _detail = hero, size: 20);

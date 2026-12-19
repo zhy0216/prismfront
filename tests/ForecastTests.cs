@@ -64,8 +64,8 @@ internal static class ForecastTests
                 }
                 if (preview == null) throw new InvalidDataException($"Missing forecast {step}");
                 covered.Add(kind);
-                if (kind == "use_skill" && action["chosen"] is JsonObject choice && choice["direction"] != null)
-                    covered.Add("direction");
+                if (preview.BeforeCombat.Any(e => (string?)e["name"] == "skill_triggered" &&
+                    (string?)e["cardId"] == "PF1_HERO_TEMPEST")) covered.Add("lightning");
                 if (view["pendingInput"]?["firstTarget"] != null) covered.Add("second");
                 if ((string?)view["pendingInput"]?["kind"] == "choose_one")
                     covered.Add("spell branch");
@@ -110,7 +110,7 @@ internal static class ForecastTests
             }
             if (game.Winner == null) throw new InvalidDataException($"Unfinished forecast game {deck.Name} seed {seed}");
         }
-        string[] required = ["shift", "tower_skill", "play_card", "use_skill", "pass", "respond", "direction", "second", "spell branch", "summon", "overflow"];
+        string[] required = ["shift", "tower_skill", "play_card", "use_skill", "pass", "respond", "lightning", "second", "spell branch", "summon", "overflow"];
         if (!covered.IsSupersetOf(required))
             throw new InvalidDataException("Missing forecast cases " + string.Join(", ", required.Except(covered)));
     }

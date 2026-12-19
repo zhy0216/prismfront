@@ -28,6 +28,7 @@ public static partial class EffectsTests
         RapidDeployment();
         Roots();
         CompoundSkillChoices();
+        TempestLightning();
     }
 
     private static void Check(bool ok, string reason)

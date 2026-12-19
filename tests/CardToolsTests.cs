@@ -98,26 +98,25 @@ public static class CardToolsTests
             Skills(b, "MIRROR")["active"]!["target"] = Skills(b, "ECLIPSE")["active"]!["target"]!.DeepClone());
         Reject("英雄魔咒", (b, _, _) =>
             Skills(b, "RIDER")["passive"]!["triggers"]![0]!["do"]![0]!["ench"] = "PF1_R16_ENCH");
-        static JsonObject CountedTrigger(JsonObject b)
-        {
-            var trigger = Skills(b, "TEMPEST")["passive"]!["triggers"]![0]!.AsObject();
-            trigger.Remove("cooldown");
-            trigger["counter"] = "match";
-            trigger["do"]![0]!["amount"] = new JsonObject { ["op"] = "num.trigger_count" };
-            return trigger;
-        }
+        static JsonObject CountedTrigger(JsonObject b) => Skills(b, "TEMPEST")["passive"]!["triggers"]![0]!.AsObject();
         Reject("触发次数", (b, _, _) => CountedTrigger(b).Remove("counter"));
         Reject("整场计数", (b, _, _) => CountedTrigger(b)["counter"] = "invalid");
-        Reject("整场计数", (b, _, _) => CountedTrigger(b)["limit"] = 3);
-        Reject("整场计数", (b, _, _) => Skills(b, "FROST")["passive"]!["triggers"]![0]!["counter"] = "match");
+        Reject("被动冷却", (b, _, _) => CountedTrigger(b)["cooldown"] = 0);
+        Reject("整场计数", (b, _, _) =>
+        {
+            CountedTrigger(b).Remove("cooldown");
+            CountedTrigger(b)["limit"] = 3;
+        });
         Reject("每轮上限", (b, _, _) =>
             Skills(b, "FROST")["passive"]!["triggers"]![0]!["limit"] = 2);
         Reject("蓄能", (b, _, _) =>
             Skills(b, "STAG")["passive"]!["triggers"]![0]!["do"]![0] =
-                Skills(b, "TEMPEST")["passive"]!["triggers"]![0]!["do"]![1]!.DeepClone());
+                new JsonObject { ["op"] = "act.charge", ["max"] = 3 });
         Reject("传导", (b, _, _) =>
-            Skills(b, "TEMPEST")["active"]!["play"]!.AsArray().Insert(0,
-                Skills(b, "ECLIPSE")["active"]!["play"]![0]!.DeepClone()));
+            Skills(b, "ECLIPSE")["active"]!["play"]!.AsArray().Add(new JsonObject
+            {
+                ["op"] = "act.chain_hit", ["target"] = new JsonObject { ["op"] = "sel.target" }, ["amount"] = 2
+            }));
         Reject("衍生小兵", (b, _, _) => Skills(b, "STAG")["active"]!["play"]![0]!["card"] = "PF1_R01");
         Reject("23 位英雄", (b, _, d) =>
         {

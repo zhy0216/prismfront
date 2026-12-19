@@ -361,11 +361,14 @@ export function renderSkills(panel, card, bundle, ui) {
       if (on === 'spell_resolved') {
         limits.limit = '每轮限制次数';
         limits.match = '整场累计，不限次数';
+        limits.matchCooldown = '整场累计，触发后冷却';
       }
-      const key = rule.limit ? 'limit' : rule.cooldown ? 'cooldown' : rule.counter ?? '';
+      const key = rule.limit ? 'limit' : rule.counter && rule.cooldown ? 'matchCooldown'
+        : rule.cooldown ? 'cooldown' : rule.counter ?? '';
       const select = dropdown('触发方式', key, limits, value => changeTriggerMode(rule, value));
-      box.append(key === 'limit' || key === 'cooldown'
-        ? row(select, number(key === 'limit' ? '每轮上限' : '冷却轮数', rule, key, 1)) : select);
+      if (rule.cooldown) box.append(row(select, number('冷却轮数', rule, 'cooldown', 1)));
+      else if (rule.limit) box.append(row(select, number('每轮上限', rule, 'limit', 1)));
+      else box.append(select);
     }
     if (vacated) box.append(el('p', 'hint', '只在自身移至空格时触发，换位不消耗次数。'));
     else if (on === 'struck' || buffOnly(on) || on === 'spell_resolved') {

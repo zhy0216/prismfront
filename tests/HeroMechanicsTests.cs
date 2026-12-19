@@ -234,29 +234,54 @@ public static partial class EffectsTests
         var game = SkillField("BLUE");
         Invalid(game, 0, new JsonObject { ["slot"] = -1 }, new JsonObject { ["slot"] = 4 },
             new JsonObject { ["slot"] = "1" }, new JsonObject { ["slot"] = 1, ["target"] = 66 });
-        game = SkillField("TEMPEST");
+    }
+
+    private static void TempestLightning()
+    {
+        var game = SkillField("TEMPEST");
         var sky = game.Entities[63];
-        var neighbor = Place(game, "G03", 1, 3);
-        var isolated = Place(game, "G02", 1, 1);
+        Check(sky.Definition!.Active == null && !game.Submit(0, Skill(sky.Id, 66)).Ok,
+            "the keeper has only a passive");
+        var guard = Place(game, "G51", 1, 5);
+        Cast(game, "B10");
+        Check(guard.ArmorLeft == 0 && game.Entities[66].Damage == 0 && sky.PassiveUses == 1,
+            "lightning hits the taunting combat target through normal armor rules");
+        game.Bounce(sky.Id, sky);
+        game.DeployHero(sky, 4);
+        Cast(game, "B18", sky.Id);
+        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 1 && game.Entities[66].Damage == 0,
+            "recall and an active skill refresh cannot reset lightning");
+
+        game = SkillField("TEMPEST");
+        sky = game.Entities[63];
+        game.Move(66, "board", 2);
+        var nexus = game.Entities[game.Players[1].BaseId];
         for (int round = 1; round <= 4; round++)
         {
-            Cast(game, "B02");
-            Cast(game, "B02");
-            Check(sky.Charges == Math.Min(3, round) && game.Entities[66].Damage == round,
-                "the first spell per round earns a spark even at the storage cap");
-            sky.PassiveCooldown = 0;
+            if (round > 1)
+            {
+                Pass(game);
+                Pass(game);
+                for (int seat = 0; seat < 2; seat++)
+                    if (!game.Deployed[seat]) Step(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
+            }
+            if (game.Priority == 1) Pass(game);
+            Check(game.Round == round && sky.PassiveCooldown == 0 && sky.PassiveUses == round - 1,
+                "only the cooldown resets at the start of a round");
+            int before = nexus.Damage;
+            var spell = game.Create(0, "PF1_B10", "hand");
+            var forecast = GameMatch.Predict(game.View(0), spell.Id)!;
+            var hit = forecast.BeforeCombat.Single(e => (string?)e["name"] == "damaged");
+            Check((int)hit["target"]! == nexus.Id && (int)hit["amount"]! == round && sky.PassiveUses == round - 1,
+                "an open lane previews increasing base damage without spending the trigger");
+            Step(game, 0, new() { ["t"] = "play_card", ["card"] = spell.Id });
+            Pass(game);
+            Play(game, "B10");
+            Check(sky.PassiveCooldown == 1 && sky.PassiveUses == round && nexus.Damage == before + round,
+                "lightning strikes once per round and keeps increasing beyond three");
         }
-        Invalid(game, 66, new JsonObject { ["target"] = 66, ["direction"] = 0 },
-            new JsonObject { ["target"] = 66, ["direction"] = -2 });
-        var left = new JsonObject { ["target"] = 66, ["direction"] = -1 };
-        var forecast = GameMatch.Predict(game.View(0), skill: 63, choice: left)!;
-        Check(forecast.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2 && sky.Charges == 3,
-            "a gap blocks the forecast without spending any charges");
-        Use(game, left);
-        Check(sky.Charges == 0 && game.Entities[66].Slot == null && neighbor.Damage == 2 && isolated.Damage == 0,
-            "a lethal first hit still chains to the adjacent unit, stopping at the gap");
-        game = SkillField("TEMPEST");
-        Use(game, 66);
-        Check(game.Entities[66].Damage == 2, "an uncharged storm needs just one target");
+        sky.Damage = sky.MaxHealth;
+        game.ResolveDeaths();
+        Check(sky.Slot == null && sky.PassiveUses == 4, "death preserves the match counter");
     }
 }

@@ -126,7 +126,8 @@ public partial class Front
         }
         int target = AtSlot(1, 2), shield = AtSlot(1, 7), frost = AtSlot(0, 4);
         var storm = Place(1, "HERO_TEMPEST", 4).Id;
-        game.Entities[storm].Charges = 2;
+        game.Entities[storm].PassiveUses = 2;
+        game.Entities[storm].PassiveCooldown = 1;
         var hunter = Place(0, "HERO_LIONESS", 3);
         Place(0, "B19", 6);
         Place(0, "WOLF", 7);
@@ -156,7 +157,7 @@ public partial class Front
             new() { ["t"] = "play_card", ["card"] = cold }, new() { ["t"] = "respond", ["chosen"] = target });
         Frame("净化解除了晕眩。出击时，绯影猎姬的快攻会先结算。",
             new() { ["t"] = "pass" }, new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = target });
-        Frame("幼狼打破圣盾。新一轮开始，临时效果消失，沉默和雷能保留。",
+        Frame("幼狼打破圣盾。新一轮开始，临时效果消失，沉默和蓄雷次数保留。",
             new() { ["t"] = "pass" }, new() { ["t"] = "pass" });
         Watch(new Recording("statuses", "战场状态", frames), seat);
         _paused = true;
@@ -171,13 +172,14 @@ public partial class Front
         while (Age < (fullSpeed ? 2.8f : .2f)) yield return 0;
         Capture("statuses");
         NextStep();
-        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null && (int)DisplayUnit(storm)!["charges"]! == 2,
+        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null && (int)DisplayUnit(storm)!["passiveUses"]! == 2,
             "status and refund wait for spell contact");
         if (!fullSpeed) Advance(3);
         while (Busy) yield return 0;
         Check(Has(target, Glyph.Stun) && PassiveMark(Entity(frost))?.Symbol == Glyph.Wellspring &&
-            PassiveMark(DisplayUnit(storm))?.Symbol == Glyph.Lightning && (int)DisplayUnit(storm)!["charges"]! == 2,
-            "stun, refund and lightning charges are visible");
+            PassiveMark(DisplayUnit(storm))?.Symbol == Glyph.Lightning &&
+            PassiveStatus("蓄雷", DisplayUnit(storm)).Contains("冷却 1 轮"),
+            "stun, refund and lightning cooldown are visible");
         if (fullSpeed) while (_elapsed < 2.6f) yield return 0;
         yield return 0;
         Capture("statuses-stun");
@@ -207,8 +209,8 @@ public partial class Front
         if (!fullSpeed) Advance(5);
         while (Busy || fullSpeed && _elapsed < _duration + 1.5f) yield return 0;
         Check(!Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt) && PassiveMark(Entity(frost)) == null &&
-            (int)DisplayUnit(storm)!["charges"]! == 2 && JsonNode.DeepEquals(View, game.View(seat)),
-            "new round drops temporary effects but retains the lightning charges");
+            PassiveStatus("蓄雷", DisplayUnit(storm)).Contains("下次 3 伤") && JsonNode.DeepEquals(View, game.View(seat)),
+            "a new round readies lightning with the accumulated damage");
         Go(Page.Home);
     }
 

@@ -274,8 +274,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                             !rule.ContainsKey("cooldown"), rule, "每轮上限须用于英雄施法触发，且不能与冷却并用");
                     if (rule.ContainsKey("counter"))
                         Require(hero && when == "spell_resolved" && Text(rule, "counter") == "match" &&
-                            !rule.ContainsKey("limit") && !rule.ContainsKey("cooldown"), rule,
-                            "整场计数须用于英雄施法触发，且不能与每轮上限或冷却并用");
+                            !rule.ContainsKey("limit"), rule, "整场计数须用于英雄施法触发，且不能与每轮上限并用");
                     if (when == "self_died")
                     {
                         var actions = Items(rule, "do");

@@ -1,12 +1,10 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@38cbd67e1a8ef818",
+  "bundleId": "pf1@cdf9cf039d05e024",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
     "act.buff",
-    "act.chain_hit",
-    "act.charge",
     "act.copy_hero",
     "act.destroy",
     "act.draw",
@@ -34,8 +32,10 @@
     "cond.has_flag",
     "cond.is_kind",
     "num.field",
+    "num.trigger_count",
     "sel.adjacent",
     "sel.chosen",
+    "sel.combat_target",
     "sel.controller",
     "sel.event",
     "sel.filter",
@@ -9399,7 +9399,7 @@
           "en": "Tempest Keeper"
         },
         "text": {
-          "zh": "施法积蓄雷能，让雷暴向一侧传导。"
+          "zh": "每轮首次施法落雷，伤害逐次递增。"
         },
         "kind": "hero",
         "colors": [
@@ -9411,13 +9411,13 @@
           "atk": 2,
           "health": 5
         },
-        "theme": "蓄雷传导",
+        "theme": "施法蓄雷",
         "art": "pf1/hero-tempest-tempest-keeper"
       },
       "script": {
         "passive": {
           "name": "蓄雷",
-          "text": "每轮首次施法后，正面敌军受1伤，自身积蓄1点雷能，最多3点。",
+          "text": "每轮己方首次施法后，蓄雷+1，对战斗目标造成等量伤害。整场累计。",
           "triggers": [
             {
               "on": "spell_resolved",
@@ -9428,42 +9428,18 @@
                 }
               },
               "cooldown": 1,
+              "counter": "match",
               "do": [
                 {
                   "op": "act.hit",
                   "target": {
-                    "op": "sel.opposite",
-                    "of": {
-                      "op": "sel.self"
-                    }
+                    "op": "sel.combat_target"
                   },
-                  "amount": 1
-                },
-                {
-                  "op": "act.charge",
-                  "max": 3
+                  "amount": {
+                    "op": "num.trigger_count"
+                  }
                 }
               ]
-            }
-          ]
-        },
-        "active": {
-          "name": "雷暴",
-          "text": "敌军受2伤。耗尽雷能，向一侧每点多传一格，各受2伤，空格阻断。",
-          "cost": 2,
-          "cooldown": 2,
-          "target": {
-            "op": "sel.zone",
-            "side": "enemy",
-            "zone": "board"
-          },
-          "play": [
-            {
-              "op": "act.chain_hit",
-              "target": {
-                "op": "sel.target"
-              },
-              "amount": 2
             }
           ]
         }

@@ -77,7 +77,7 @@ public partial class Front
 
     private static StatusMark? PassiveMark(JsonNode? unit) => (string?)unit?["cardId"] switch
     {
-        "PF1_HERO_TEMPEST" => new(Glyph.Lightning, new("a5dfff"), ""),
+        "PF1_HERO_TEMPEST" => new(Glyph.Lightning, (int?)unit["passiveCooldown"] > 0 ? Muted : new("a5dfff"), ""),
         "PF1_HERO_FROST" when (int?)unit["passiveCooldown"] > 0 => new(Glyph.Wellspring, Aqua, ""),
         _ => null
     };
@@ -126,22 +126,13 @@ public partial class Front
 
     private void PassiveMeter(StatusMark mark, JsonNode unit, Vector2? pointer)
     {
-        bool spent = mark.Symbol == Glyph.Wellspring;
-        Color hue = mark.Tint;
-        float x = spent ? 67 : 49;
-        var band = Center(new(67, 98), new(spent ? 24 : 62, 21));
-        Panel(band, Alpha(Ink, .91f), Alpha(hue, .6f), 6);
+        bool lightning = mark.Symbol == Glyph.Lightning;
+        var band = Center(new(67, 98), new(lightning ? 56 : 24, 21));
+        Panel(band, Alpha(Ink, .91f), Alpha(mark.Tint, .6f), 6);
         HighlightStatus(mark, band, pointer, 6);
-        StatusIcon(mark, new(x, 98), 18);
-        if (spent) return;
-        int filled = (int?)unit["charges"] ?? 0;
-        for (int i = 0; i < 3; i++)
-        {
-            var p = new Vector2(64 + i * 11, 98);
-            bool active = i < filled;
-            if (active) Glow(p, 22, 21, Alpha(hue, .62f));
-            Diamond(p, 4, active ? hue : Ink, active ? Ivory : hue.Darkened(.35f), 1.38f, active ? .7f : 0);
-        }
+        StatusIcon(mark, new(band.Position.X + 12, 98), 18);
+        if (lightning)
+            Hud(((int?)unit["passiveUses"] ?? 0).ToString(), 77, 98, 18, Ivory, 30, bold: true);
     }
 
     private readonly List<StatusMark> _marks = new(MarkCenters.Length);

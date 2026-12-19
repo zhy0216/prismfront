@@ -30,7 +30,7 @@ public partial class Front
         Check(_profile == hero && PreviewingSkill, "previous hero wraps across factions");
         yield return 0;
         ClickBox(TowerButton);
-        yield return 0;
+        while (Age < .4f) yield return 0;
         Check(_page == Page.Gallery && _profile == hero && _heroScroll == scroll && _recording == null && _current == null,
             "return to the same gallery position with no match in progress");
     }
@@ -46,20 +46,6 @@ public partial class Front
             if (fullSpeed) while (!LastReplayFrame) yield return 0;
             else NextStep();
             Check(_cues.Single(c => c.Kind == "skill_used").Source == 63, $"public caster of {key}");
-            if (key == "PF1_HERO_TEMPEST")
-            {
-                var links = _cues.Where(c => c.Kind == "bolt").ToArray();
-                Check(links.Length == 3 && links[0].Via == 0 && links[0].Id == 66 &&
-                    links[1].Id == (int)View["slots"]![1]![3]! && links[2].Id == (int)View["slots"]![1]![2]! &&
-                    links[1].Via == links[0].Id && links[2].Via == links[1].Id &&
-                    links[1].Begin == links[0].End && links[2].Begin == links[1].End,
-                    "chain travels from the chosen hero to adjacent enemies and stops at the gap");
-                var last = links[^1];
-                var armor = _cues.Single(c => c.Id == last.Id && c.Kind == "armor_absorbed");
-                var damage = _cues.Single(c => c.Id == last.Id && c.Kind == "damaged");
-                Check(armor.Begin == last.End && damage.Begin == last.End && links.All(c => c.Source == 63) &&
-                    (int)DisplayUnit(last.Id)["armorLeft"]! == 1, "a partial block shares one link and waits for contact");
-            }
             if (key == "PF1_HERO_STAR")
             {
                 var refund = _cues.Single(c => c.Kind == "crystal_gained");
@@ -69,7 +55,7 @@ public partial class Front
             if (key == "PF1_HERO_HERBALIST")
                 Check(_cues.Single(c => c.Kind == "healed").Amount == 2 && _cues.Count(c => c.Kind == "bolt") == 1,
                     "the healing and permanent buff use one projectile");
-            // A dash, swap or lightning chain can land later than a direct hit.
+            // A dash or swap can land later than a direct hit.
             float hit = Math.Max(.53f, (_cues.FindLast(c => c.Impact)?.Begin ?? 0) + .08f);
             foreach (float sample in new[] { .32f, hit })
             {
@@ -191,48 +177,33 @@ public partial class Front
                 caster = Place(0, "HERO_" + code, 4);
                 minion = Place(0, "G02", 3);
                 enemy = Place(1, code == "LIONESS" ? "HERO_STAR" : code == "GREEN" ? "G02" : "G03", code == "GREEN" ? 3 : 6);
-                if (code == "TEMPEST")
-                {
-                    game.Entities[caster].Charges = 2;
-                    Place(1, "G02", 7);
-                }
                 game.Effects.RefreshStats();
             });
             Hover(Vector2.Zero);
             while (Age < .5f) yield return 0;
-            var before = View.DeepClone();
-            void Open() => ClickBox(_hits.Single(h => h.Skill && h.Unit == caster).Box);
-            Open();
-            yield return 0;
-            Check(MyPrompt && !CanPass && !Target(1) && !Target(2), "aim skills locally without targeting bases");
             if (code == "TEMPEST")
             {
-                var first = Lane(false, 6);
-                ClickBox(first);
+                Check(SkillOption(caster) == null && !_hits.Any(h => h.Skill && h.Unit == caster) &&
+                    PassiveStatus("蓄雷", Entity(caster)).Contains("下次 1 伤"),
+                    "the keeper starts at one damage without a cast button");
+                Go(Page.Home);
                 yield return 0;
-                Check(_skillPrompt?["firstTarget"] != null && JsonNode.DeepEquals(before, View) &&
-                    SelectingDirection, "first click only refines the legal choices");
-                Back();
-                yield return 0;
-                Check(!MyPrompt && CanPass && JsonNode.DeepEquals(before, View), "cancel a compound skill for free");
-                Open();
-                yield return 0;
-                ClickBox(first);
-                yield return 0;
+                continue;
             }
+            var before = View.DeepClone();
+            ClickBox(_hits.Single(h => h.Skill && h.Unit == caster).Box);
+            yield return 0;
+            Check(MyPrompt && !CanPass && !Target(1) && !Target(2), "aim skills locally without targeting bases");
             var finish = code switch
             {
                 "BLUE" or "MIRROR" => Lane(true, 6),
                 "GREEN" => Lane(true, 3),
-                "TEMPEST" => BranchChoices().Single(b => b.Key == "right").Box,
                 _ => Lane(false, 6)
             };
             Hover(finish.GetCenter());
             yield return 0;
             Check(ShowPrediction && _completePrediction && JsonNode.DeepEquals(View, before), $"{code} complete hover preview");
-            if (code == "TEMPEST") Check(_forecast!.BeforeCombat.Count(e => (string?)e["name"] == "damaged") == 2,
-                "rightward branch previews exactly two targets");
-            else if (code == "MIRROR")
+            if (code == "MIRROR")
             {
                 var (id, copy) = _forecast!.PreviewUnits.Single();
                 Check(ForecastSlot(id) == Lane(true, 6) && ForecastSlot(caster) == Lane(true, 4) &&
@@ -251,7 +222,6 @@ public partial class Front
             Check(code switch
             {
                 "GREEN" => (int)Entity(enemy)["owner"]! == 0 && Entity(minion)["slot"] == null,
-                "TEMPEST" => Entity(caster)["charges"] == null && (int)Entity(enemy)["damage"]! == 2,
                 "BLUE" => Face((int)View["slots"]![0]![4]!).Id == "PF1_ECHO" && (int)Entity(enemy)["damage"]! == 2,
                 "MIRROR" => Face((int)View["slots"]![0]![6]!).IsCopy && (int)Entity(caster)["slot"]! == 4,
                 _ => (bool)Entity(caster)["flags"]!["quickstrike"]!
