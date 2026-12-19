@@ -268,8 +268,14 @@ public partial class Front
     private IEnumerable<int> ExerciseHeroSkills()
     {
         Vector2 ButtonFor(string name) => _hits.Single(h => h.Skill && h.Card!.Name == name).Box.GetCenter();
-        yield return 0;
-        foreach (int step in DeployHotseatCorners()) yield return step;
+        _mode = "hotseat";
+        _session.Start(_mode, "", _seed, deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_FROST", "PF1_HERO_SPRING"));
+        _session.ArrangeUiTest(game =>
+        {
+            for (int seat = 0; seat < 2; seat++)
+                Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy skill lineup");
+        });
+        while (Age < .8f) yield return 0;
         var frost = ButtonFor("霜泉灵女");
         var enemy = Lane(false, 0).GetCenter();
         int before = (int)View["seq"]!;
@@ -288,12 +294,14 @@ public partial class Front
             "hero inspection shows only the hero and spends no action");
         Back();
         yield return 0;
-        var tiger = ButtonFor("赤痕虎侯");
-        Click(tiger.X, tiger.Y);
+        var khan = ButtonFor("燎火汗王");
+        Click(khan.X, khan.Y);
         yield return 0;
-        _GuiInput(new InputEventMouseMotion { Position = enemy });
+        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 0).GetCenter() });
         yield return 0;
-        Check(!Target(2) && !Target(1) && Target(66) && _forecast!.BeforeCombat.Any(e => (string?)e["name"] == "struck"), "preview the duel on a unit");
+        Check(!Target(2) && !Target(1) && !Target(66) && Target(63) && _forecast!.BeforeCombat.Any(e =>
+            (string?)e["name"] == "struck" && (int?)e["source"] == 63 && (int?)e["target"] == 66),
+            "target a friendly hero to preview its strike on the opposing unit");
         _Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
         yield return 0;
         Check(!MyPrompt && CanPass && (int)View["seq"]! == before, "escape cancels unit targeting");
@@ -338,7 +346,7 @@ public partial class Front
         Capture("skill-trigger");
         Advance(2);
         yield return 0;
-        var stunned = ButtonFor("赤痕虎侯");
+        var stunned = ButtonFor("燎火汗王");
         Click(stunned.X, stunned.Y);
         yield return 0;
         Check(!MyPrompt && (int)View["seq"]! == before + 1 && _notice.Contains("晕眩"), "stunned skill disabled");
@@ -346,12 +354,12 @@ public partial class Front
         {
             game.DeployHero(game.Entities[68], 8);
             game.Create(1, "PF1_G23", "hand");
-            game.Create(1, "PF1_R36", "hand");
+            game.Create(1, "PF1_R01", "hand");
         });
         yield return 0;
-        var red = _hits.First(h => h.Hand && h.Card?.Id == "PF1_R36");
+        var red = _hits.First(h => h.Hand && h.Card?.Id == "PF1_R01");
         Check(red.ColorLocked && red.Source == 0 && _hits.Any(h => h.Hand && h.Card?.Id == "PF1_G23" && h.Source > 0),
-            "the stunned tiger cannot unlock red cards while green stays available");
+            "the stunned khan cannot unlock red cards while green stays available");
         ClickBox(red.Box);
         for (int i = 0; i < 9; i++) yield return 0;
         Check(!Choosing && (int)View["seq"]! == before + 1 && _notice.Contains("同色英雄已晕眩"),

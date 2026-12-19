@@ -227,7 +227,7 @@ public static partial class RulesTests
         Apply(game, 0, Respond(63));
         Pass(game);
         Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 63 });
-        Check(game.Priority == 0 && game.Entities[66].Slot == null && game.Entities[63].Attack == 8 &&
+        Check(game.Priority == 1 && game.Entities[66].Slot == null && game.Entities[63].Attack == 8 &&
             game.Players[0].Crystals == 0, "red opens with a permanent buff and a hero strike");
 
         game = Open("green", 35, "G06", "G25", "G21");

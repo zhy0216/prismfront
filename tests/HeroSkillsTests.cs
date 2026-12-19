@@ -158,9 +158,12 @@ public static partial class EffectsTests
         Check(khan.Attack == 6 && scout.Attack == 1, "the scout empowers the hero");
         Cast(game, "R17", khan.Id);
         Use(game, khan.Id);
-        Check(game.Entities[66].Slot == null && khan.Damage == 0 && game.Priority == 0 && !game.Entities[64].SkillUsed &&
-            game.Submit(0, Skill(63, khan.Id)).Reason == "skill_used", "a hero can charge without a return hit");
+        Check(game.Entities[66].Slot == null && khan.Damage == 0 && game.Priority == 1 && khan.SkillCooldown == 3,
+            "the khan strikes without a return hit and passes priority");
         Check(khan.Attack == 9 && khan.MaxHealth == khan.BaseStats.Health + 2, "the surviving attacker grows");
+        Pass(game);
+        Check(game.Submit(0, Skill(63, khan.Id)).Reason == "skill_used" && !game.Entities[64].SkillUsed,
+            "only the khan has spent his skill this round");
         Use(game, hero: 64);
         Check(game.Entities[64].SkillUsed, "another hero can act in the same round");
         game.Effects.Expire("end_of_round");
@@ -176,10 +179,11 @@ public static partial class EffectsTests
         var right = Place(game, "G03", 0, 5);
         Check(game.Entities[66].IsFeeble, "the opposing hero is feeble while facing the rhino");
         Use(game, 66);
+        Check(game.Entities[66].HasTaunt && game.Entities[66].Damage == 0, "encirclement grants taunt without damage");
         var arrows = GameMatch.Predict(game.View(1))!.Attacks.Where(a => a.Seat == 0 && a.Slot is >= 3 and <= 5);
         int attack = left.Attack + game.Entities[63].Attack + right.Attack;
         Check(arrows.Select(a => a.Direction).SequenceEqual([1, 0, -1]) &&
-            arrows.Sum(a => a.Overflow) == attack + 1 - game.Entities[66].MaxHealth,
+            arrows.Sum(a => a.Overflow) == attack - game.Entities[66].MaxHealth,
             "encirclement focuses three lanes on the feeble target");
         game.Move(63, "board", 2);
         game.Effects.RefreshStats();

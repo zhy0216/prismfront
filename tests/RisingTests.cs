@@ -21,9 +21,8 @@ public static partial class EffectsTests
         Cast(game, "R40", tiger.Id);
         Check(tiger.Attack == tiger.BaseStats.Attack + 4 && tiger.Damage == 1 && tiger.MaxHealth == tiger.BaseStats.Health + 1,
             "the pact's piercing wound activates the tiger's aura");
-        Use(game, 66);
+        Cast(game, "R69", tiger.Id);
         Check(game.Entities[66].Slot == null && tiger.Damage == 4, "the lethal duel still gets a reply");
-        Pass(game);
         Use(game, tiger.Id, 64);
         Check(tiger.Damage == 2 && tiger.Attack == tiger.BaseStats.Attack + 4, "partial healing preserves rage");
         Cast(game, "G42", tiger.Id);
