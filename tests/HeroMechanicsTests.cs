@@ -128,8 +128,9 @@ public static partial class EffectsTests
         var silence = game.Create(1, "PF1_B03", "graveyard");
         game.Effects.Play(silence.Id);
         game.Effects.Respond(id);
+        Check(copy.IsSilenced && copy.Attack == 8, "silence immediately dispels the copy's own enchantment");
         game.Effects.Expire("end_of_round");
-        Check(copy.IsSilenced && copy.Slot == 0 && copy.Attack == 8 && copy.CurrentHealth == 3 &&
+        Check(!copy.IsSilenced && copy.Slot == 0 && copy.Attack == 8 && copy.CurrentHealth == 3 &&
             envoy.Attack == 5, "silence removes later enchantments but leaves the copied stats intact");
         envoy.Damage = envoy.MaxHealth;
         game.ResolveDeaths();
@@ -149,6 +150,8 @@ public static partial class EffectsTests
         AdvanceTo(3);
         Check(copy.CurrentHealth == 5 && copy.ArmorLeft == 2 && copy.Attack == 8 && !copy.IsSilenced &&
             copy.Slot != null && copy.Definition!.Active == null, "redeployment heals the same skillless hero");
+        Check(envoy.Attack == 5 && envoy.CurrentHealth == 5 && envoy.Armor == 0,
+            "returning from death keeps the permanent drum and loses the temporary combat buff");
         Check(game.Submit(0, Skill(63, Slot(7))).Reason == "skill_cooldown",
             "redeployment does not reset the original hero's cooldown");
         Check(game.Move(envoy.Id, "board", 6), "keep the envoy clear of the next enemy strike");
@@ -197,6 +200,15 @@ public static partial class EffectsTests
         game.ResolveDeaths();
         Check(rider.RespawnAt == 4 && rider.DeploymentBuff != null && rider.PassiveCooldown == 2,
             "a death after two rounds triggers rapid deployment again");
+        Pass(game);
+        Pass(game);
+        while (game.Phase == "deploy")
+        {
+            int seat = MatchBot.Actor(game);
+            Step(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
+        }
+        Check(rider.Slot != null && rider.Attack == 8 && rider.DeploymentBuff == null,
+            "the second rapid return adds two attack on top of the first grant");
 
         game = SkillField("RIDER");
         game.Entities[63].BaseFlags.Add(UnitFlag.Silenced);

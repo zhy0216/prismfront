@@ -115,6 +115,25 @@ internal static partial class SessionTests
         }
     }
 
+    private static void PassUntilRoundThree(Peer a, Peer b)
+    {
+        // Wait for both views after each public action, including the simultaneous reveal.
+        for (int round = 1; round <= 2; round++)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var actor = a.MyTurn ? a : b;
+                int seq = (int)actor.View["seq"]!;
+                actor.Session.Submit(new() { ["t"] = "pass" });
+                PumpUntil(() => (int)a.View["seq"]! > seq && (int)b.View["seq"]! > seq, a, b);
+            }
+            foreach (var peer in new[] { a, b })
+                if ((string?)peer.View["phase"] == "deploy" && peer.MyTurn)
+                    peer.Session.Submit(MatchBot.Fallback(peer.View, peer.Legal));
+            PumpUntil(() => (string?)a.View["phase"] == "actions" && (string?)b.View["phase"] == "actions", a, b);
+        }
+    }
+
     private static void Hosted(int port)
     {
         using var host = new Peer();
@@ -135,11 +154,16 @@ internal static partial class SessionTests
                 JsonNode.DeepEquals(peer.View["deckLists"], view["deckLists"]) &&
                 !peer.View.ContainsKey("deck"), "both seats get the host's deck counts without its order");
         }
-        guest.Session.Submit(MatchBot.Fallback(guest.View, guest.Legal));
+        var deployment = MatchBot.Fallback(guest.View, guest.Legal);
+        deployment["picks"]![1]!["slot"] = 6; // Keep both blink heroes alive through the opening cooldown.
+        guest.Session.Submit(deployment);
         PumpUntil(() => guest.Count == 2, host, guest);
         Check(host.Count == 1, "secret deploy changed opponent draft");
         host.Session.Tick(long.MaxValue);
         Check(host.View["phase"]!.ToString() == "actions", "deploy timeout");
+        PumpUntil(() => (string?)guest.View["phase"] == "actions", host, guest);
+        Check((int)guest.View["entities"]!["63"]!["skillCooldown"]! == 2, "guest sees the initial cooldown");
+        PassUntilRoundThree(host, guest);
         host.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 66 });
         PumpUntil(() => guest.MyTurn, host, guest);
         Check((bool)guest.View["entities"]!["63"]!["skillUsed"]! &&
@@ -162,27 +186,27 @@ internal static partial class SessionTests
         });
         PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
         var player = host.View["players"]![1]!;
-        Check((int)player["crystals"]! == 4 && (int)player["towerUses"]! == 1 &&
+        Check((int)player["crystals"]! == 6 && (int)player["towerUses"]! == 1 &&
             host.View["entities"]!["66"]!["flags"]!["stunned"] == null,
             "authority binds the guest's tower skill, recomputes its cost and removes the stun");
         int handSize = (int)host.View["zoneCounts"]!["p0:hand"]!;
         var publicList = guest.View["deckLists"]![0];
         host.Session.Submit(new() { ["t"] = "tower_skill", ["skill"] = "draw" });
         PumpUntil(() => guest.MyTurn, host, guest);
-        Check((int)host.View["zones"]!["p0:hand"]![handSize]! == expected.Zones["p0:deck"][0] &&
+        Check((int)host.View["zones"]!["p0:hand"]![handSize]! == expected.Zones["p0:deck"][4] &&
             (int)guest.View["zoneCounts"]!["p0:hand"]! == handSize + 1 &&
             JsonNode.DeepEquals(guest.View["deckLists"]![0], publicList) &&
-            (int)guest.View["players"]![0]!["crystals"]! == 1, "only the host sees the drawn card");
+            (int)guest.View["players"]![0]!["crystals"]! == 3, "only the host sees the drawn card");
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67,
             ["chosen"] = new JsonObject { ["slot"] = 4, ["target"] = 63 }, ["player"] = 0 });
         PumpUntil(() => guest.Status == "无效操作", host, guest);
-        Check(guest.MyTurn && (int)guest.View["players"]![1]!["crystals"]! == 4,
+        Check(guest.MyTurn && (int)guest.View["players"]![1]!["crystals"]! == 6,
             "a malformed composite choice cannot spend mana");
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67,
             ["chosen"] = new JsonObject { ["slot"] = 4 }, ["player"] = 0 });
         PumpUntil(() => host.MyTurn && !guest.MyTurn, host, guest);
         Check((int)host.View["slots"]![1]![4]! == 67 &&
-            (string?)host.View["entities"]![host.View["slots"]![1]![1]!.ToString()]!["cardId"] == "PF1_ECHO",
+            (string?)host.View["entities"]![host.View["slots"]![1]![6]!.ToString()]!["cardId"] == "PF1_ECHO",
             "the guest's blink is bound to its own row and leaves an afterimage");
         guest.Session.Submit(new() { ["t"] = "concede", ["player"] = 0 });
         PumpUntil(() => guest.View["winner"] != null, host, guest);

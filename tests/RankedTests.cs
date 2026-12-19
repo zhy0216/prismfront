@@ -47,7 +47,7 @@ internal static partial class SessionTests
             PumpUntil(() => other.Status != "", other);
             Check(other.Status.Contains("已被使用"), "name alone cannot claim a player: " + other.Status);
         }
-        string[] deckA = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_MIRROR", "PF1_HERO_FROST");
+        string[] deckA = GameMatch.BuildDeck("PF1_HERO_FROST", "PF1_HERO_MIRROR", "PF1_HERO_RED");
         string[] deckB = GameMatch.Presets.GetProperty("breakthrough").Deserialize<string[]>()!;
         a.Client.Queue([.. Enumerable.Repeat(deckA[0], 30)]);
         Wait(() => !a.Client.Pending);
@@ -114,6 +114,7 @@ internal static partial class SessionTests
         Check((bool)a.View["deployed"]![a.Seat]! && a.Session.CanSubmit, "resume by saved identity");
         b.Session.Submit(MatchBot.Fallback(b.View, b.Legal));
         Wait(() => (string?)a.View["phase"] == "actions" && (string?)b.View["phase"] == "actions");
+        PassUntilRoundThree(a, b);
         var first = a.MyTurn ? a : b;
         var skill = first.Legal["actions"]!.AsArray().First(row => (string?)row!["t"] == "use_skill")!["intent"]!;
         string hero = skill["hero"]!.ToString();

@@ -14,6 +14,7 @@ public static partial class EffectsTests
         TauntAndDraw();
         AfterCombatGarden();
         SilenceAndDestroy();
+        SilenceExpires();
         Frost();
     }
 
@@ -97,9 +98,10 @@ public static partial class EffectsTests
         Pass(game);
         for (int side = 0; side < 2; side++) Step(game, side, MatchBot.Fallback(game.View(side), game.Legal(side)));
         Check(game.Round == 2 && hero.Slot != null && hero.RespawnAt == null && hero.Damage == 0 &&
-            hero.Attack == hero.BaseStats.Attack && hero.SkillCooldown == 2 && !hero.SkillUsed &&
+            hero.Attack == hero.BaseStats.Attack + 2 && hero.MaxHealth == hero.BaseStats.Health + 1 &&
+            hero.SkillCooldown == 2 && !hero.SkillUsed &&
             game.Submit(0, Skill(hero.Id)).Reason == "skill_cooldown",
-            "the bounced hero redeploys next round at printed stats while cooldown ticks normally");
+            "the bounced hero redeploys next round with permanent growth while cooldown ticks normally");
     }
 
     private static void RiftProvost()
@@ -198,6 +200,24 @@ public static partial class EffectsTests
         game.ResolveRound();
         Check(game.Entities[game.Players[1].BaseId].Damage == 2 * total + 1 && game.Slots[0][3] != null,
             "the first sprout attacks in the next combat, then another grows");
+    }
+
+    private static void SilenceExpires()
+    {
+        var game = SkillField("VOID");
+        var keeper = game.Entities[66];
+        var wolf = Place(game, "WOLF", 1, 3);
+        wolf.Damage = 1;
+        Cast(game, "B21", keeper.Id);
+        Check(keeper.IsSilenced && wolf.IsSilenced && !wolf.IsFeeble, "silence suppresses innate weakness");
+        game.Move(63, "board", 0);
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 2 && wolf.Damage == 1 && !keeper.IsSilenced && !wolf.IsSilenced && wolf.IsFeeble,
+            "silence blocks post-combat healing, then expires for both heroes and minions");
+        Check(!game.Effects.HasTargets(game.Create(0, "PF1_B20", "hand").Id), "no silence targets carry over");
+        game.Effects.TriggerEvent("combat_ended");
+        Check(wolf.Damage == 0, "the surviving hero's passive resumes next round");
     }
 
     private static void SilenceAndDestroy()

@@ -37,6 +37,8 @@ public static partial class EffectsTests
                     new JsonObject { ["hero"] = heroes[1], ["slot"] = side == 0 ? secondSlot : 8 })
             });
         }
+        // These fixtures exercise casting and recasting after the opening cooldown.
+        foreach (var hero in game.Entities.Values.Where(unit => unit.IsHero)) hero.SkillCooldown = 0;
         return game;
     }
 
@@ -446,7 +448,7 @@ public static partial class EffectsTests
         game.Effects.Play(silence.Id);
         game.Effects.Respond(63);
         Pass(game);
-        Check(game.Submit(0, Skill(63, 66)).Reason == "silenced", "silence persists until death");
+        Check(game.Submit(0, Skill(63, 66)).Reason == "silenced", "silence blocks the cast this round");
         frost.Damage = frost.MaxHealth;
         game.ResolveDeaths();
         Check(game.Submit(0, Skill(63, 66)).Reason == "wrong_zone", "the fountain cannot cast");

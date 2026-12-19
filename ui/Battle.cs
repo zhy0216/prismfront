@@ -268,7 +268,7 @@ public partial class Front
             {
                 var lifted = Center(center, Lane(true, 0).Size);
                 DrawStyleBox(_cardGlow, lifted);
-                UnitCard(Face(_selected), lifted, lit: true);
+                UnitCard(DeploymentFace(_selected), lifted, lit: true);
             }
             else
             {

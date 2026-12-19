@@ -52,6 +52,13 @@ internal static class ForecastTests
                         !planned.BaseDamage.SequenceEqual(preview.BaseDamage) || !planned.Resources.SequenceEqual(preview.Resources) ||
                         !planned.GroupTargets.SequenceEqual(preview.GroupTargets)))
                         throw new InvalidDataException($"Local choice mismatch {step}");
+                    // Declining a transfer leaves the minion in play without changing the board.
+                    if (action["chosen"] == null && (bool?)prompt["optional"] == true)
+                    {
+                        var skipped = view.DeepClone().AsObject();
+                        skipped["pendingInput"] = null;
+                        preview = GameMatch.Predict(skipped);
+                    }
                 }
                 if (!JsonNode.DeepEquals(view, game.View(seat))) throw new InvalidDataException($"Forecast mutated {step}");
                 var result = game.Submit(seat, action);

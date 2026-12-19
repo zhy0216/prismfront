@@ -55,11 +55,7 @@ public sealed partial class EffectExecutor
     public void RefreshStats()
     {
         // Restore personal effects on every unit before any positional bonus is evaluated.
-        foreach (var unit in game.Entities.Values)
-        {
-            unit.RestoreBaseStats();
-            foreach (var attached in unit.Enchantments) unit.Grant(attached.Definition.Bonus);
-        }
+        foreach (var unit in game.Entities.Values) unit.RestorePersonalStats();
 
         foreach (var row in game.Slots)
             foreach (var id in row)
@@ -84,6 +80,7 @@ public sealed partial class EffectExecutor
             foreach (var player in game.Players) player.RoundBuffs = null;
         foreach (var unit in game.Entities.Values)
         {
+            if (duration == "end_of_round") unit.EndSilence();
             if (duration == "end_of_combat")
             {
                 unit.BaseFlags.Remove(UnitFlag.Stunned);

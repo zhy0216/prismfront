@@ -232,9 +232,17 @@ public static partial class RulesTests
             game.HasHeroColor(0, "red"), "recall a fallen hero early, keep its cooldown and restore its color");
 
         game = RestingHeroes();
-        game.Bounce(game.Players[0].BaseId, game.Entities[64]);
+        var keeper = game.Entities[64];
+        keeper.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_DRUM_ENCH"], 63));
+        keeper.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_GUARD_ENCH"], 63));
+        game.Effects.RefreshStats();
+        game.Bounce(game.Players[0].BaseId, keeper);
+        Check(keeper.Attack == keeper.BaseStats.Attack + 2 && keeper.Armor == keeper.BaseStats.Armor,
+            "the fountain keeps permanent stats only");
         game.EventLog.Clear();
         CastTower(game, 0, 5, "recall", 64, 2);
+        Check(keeper.Attack == keeper.BaseStats.Attack + 2 && keeper.CurrentHealth == keeper.BaseStats.Health + 1,
+            "recall previews and applies permanent growth once");
         Check(game.Slots[0][2] == 64 && game.Entities[65].RespawnAt == 3 &&
             game.Zones["p0:fountain"].SequenceEqual([63, 65]), "recall out of queue order and replace a hero");
         game.RestoreCrystals(0, 4);
@@ -258,6 +266,11 @@ public static partial class RulesTests
         Pass(game);
         Apply(game, 0, Deploy((65, 4)));
         Apply(game, 1, Deploy((68, 4)));
+        Check(game.Entities[65].SkillCooldown == 1, "the third hero has cooled down while awaiting deployment");
+        Pass(game);
+        Pass(game);
+        for (int seat = 0; seat < 2; seat++)
+            if (!game.Deployed[seat]) Apply(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
         CastTower(game, 0, 2, "initiative");
         Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 65, ["chosen"] = new JsonObject { ["slot"] = 6 } });
         Check(game.Priority == 0 && !game.Players[0].QuickReady, "a hero skill also consumes quick");

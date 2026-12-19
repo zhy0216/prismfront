@@ -95,9 +95,27 @@ public partial class Front
         return false;
     }
 
-    private void FloatingHero(int id, int index, int count, bool compact)
+    // By deployment, round effects have expired. Show full health and armor,
+    // permanent growth and any queued return bonus before the player commits.
+    private Card DeploymentFace(int id)
     {
         var hero = Face(id);
+        var unit = Entity(id);
+        if (unit["enchants"] == null && unit["deploymentBuff"] == null) return hero;
+        var stats = unit["tags"]!;
+        var bonus = (string?)unit["deploymentBuff"] is string buff
+            ? GameMatch.EnchantmentDefinitions[buff].Bonus.Stats : default;
+        return hero with
+        {
+            Attack = (int)stats["atk"]! + bonus.Attack,
+            Health = (int)stats["health"]! + bonus.Health,
+            Armor = (int)stats["armor"]! + bonus.Armor
+        };
+    }
+
+    private void FloatingHero(int id, int index, int count, bool compact)
+    {
+        var hero = DeploymentFace(id);
         float offset = index - (count - 1) * .5f;
         float step = Math.Min(334, 1336f / count);
         var center = compact ? new Vector2(800 + offset * step, (Lane(true, 0).End.Y + HandBox(0, 1).Position.Y) / 2)
@@ -193,7 +211,7 @@ public partial class Front
                 box = ScaleAt(box, 1 + .05f * Mathf.Sin(Mathf.Pi * t));
                 Plate(box.Grow(3 + 14 * Ease(t)), default, Alpha(Cyan, 1 - t), 2);
             }
-            UnitCard(Face(shown), box, lit: preview || hover, faded: _drag && shown == _selected && !preview);
+            UnitCard(DeploymentFace(shown), box, lit: preview || hover, faded: _drag && shown == _selected && !preview);
             if (preview) Highlight(box, true);
             if (preview || hover && _selected == 0 && _hoverTime > .22f)
             {
@@ -204,7 +222,7 @@ public partial class Front
         }
         else if (occupant != 0) UnitCard(Face(occupant), box, DisplayUnit(occupant), hover);
         else EmptySlot(box, canDrop);
-        Card? card = actual > 0 ? Face(actual) : occupant > 0 ? Face(occupant) : null;
+        Card? card = actual > 0 ? DeploymentFace(actual) : occupant > 0 ? Face(occupant) : null;
         _hits.Add(new(area, () => ChooseLane(lane), card, CanArrange ? actual : 0, Slot: lane,
             Unit: actual == 0 ? occupant : 0));
     }

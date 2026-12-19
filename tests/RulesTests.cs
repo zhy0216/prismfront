@@ -9,6 +9,7 @@ public static partial class RulesTests
         LegacyRandomStream();
         DeckConstruction();
         HeroDraft();
+        OpeningCooldown();
         HeroRosters();
         SharedColorUnlocks();
         StunLocksHandColors();
@@ -70,6 +71,33 @@ public static partial class RulesTests
     {
         Apply(game, 0, Deploy((63, 0), (64, 1)));
         Apply(game, 1, Deploy((66, 0), (67, 1)));
+    }
+
+    private static void OpeningCooldown()
+    {
+        var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_HERBALIST", "PF1_HERO_BULL", "PF1_HERO_STAR"));
+        Check(game.Entities.Values.Where(e => e.IsHero).All(hero =>
+            hero.SkillCooldown == hero.Definition!.Active!.Cooldown && !hero.SkillUsed && hero.PassiveCooldown == 0),
+            "both teams including reserves start on full active cooldown");
+        Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Apply(game, 1, Deploy((66, 6), (67, 7)));
+        JsonObject bull = new() { ["t"] = "use_skill", ["hero"] = 64 };
+        Reject(game, 0, bull, "skill_cooldown");
+        Check(GameMatch.Predict(game.View(0), skill: 64) == null &&
+            game.Legal(0)["useSkill"]!.AsArray().All(row => (string?)row!["reason"] == "skill_cooldown"),
+            "neither forecasts nor the action list allow an early cast");
+        Pass(game);
+        Pass(game);
+        Apply(game, 0, Deploy((65, 2)));
+        Apply(game, 1, Deploy((68, 8)));
+        Check(game.Entities[63].SkillCooldown == 0 && game.Entities[64].SkillCooldown == 1 &&
+            game.Entities[65].SkillCooldown == 2, "debut and starting heroes all tick from the same round");
+        Reject(game, 0, bull, "skill_cooldown");
+        Pass(game);
+        Pass(game);
+        Apply(game, 0, bull);
+        Check(game.Round == 3 && game.Entities[64].SkillUsed && game.Entities[64].SkillCooldown == 2,
+            "casting restarts the full cooldown");
     }
 
     private static void LegacyRandomStream()
@@ -227,28 +255,27 @@ public static partial class RulesTests
         Apply(game, 0, Play(Held("R17")));
         Apply(game, 0, Respond(63));
         Pass(game);
-        Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 63 });
-        Check(game.Priority == 1 && game.Entities[66].Slot == null && game.Entities[63].Attack == 8 &&
-            game.Players[0].Crystals == 0, "red opens with a permanent buff and a hero strike");
+        Reject(game, 0, new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 63 }, "skill_cooldown");
+        Apply(game, 0, Play(Held("R02"), 2));
+        Pass(game);
+        Pass(game);
+        Check(game.Entities[66].Slot == null && game.Entities[63].Attack == 8 &&
+            game.Entities[63].SkillCooldown == 2, "the khan grows in combat while his active cools down");
 
         game = Open("green", 35, "G06", "G25", "G21");
         Apply(game, 0, Deploy((63, 0), (64, 2)));
-        Apply(game, 1, Deploy((66, 0), (67, 2)));
+        Apply(game, 1, Deploy((66, 1), (67, 2)));
         int guard = Held("G06");
         Apply(game, 0, Play(guard, 1));
         Pass(game);
-        Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 64, ["chosen"] = guard });
-        Check(game.Entities[guard].ArmorLeft == 3 && game.Entities[guard].HasTaunt &&
-            !game.Entities[64].HasTaunt, "green turns a retaliating minion into the defender");
-        Check(game.Players[0].Crystals == 1 && game.Entities[guard].MaxHealth == 4 &&
-            game.Submit(0, new() { ["t"] = "use_skill", ["hero"] = 63 }).Reason == "wrong_player",
-            "the new keeper leaves the guard unmodified before combat");
+        Apply(game, 0, Play(Held("G25")));
+        Check(game.Entities[guard].MaxHealth == 5 && game.Entities[guard].Attack == 3 &&
+            game.Players[0].Crystals == 0, "green uses all five crystals to strengthen the guard");
         Pass(game);
         var battle = Pass(game);
-        Check(battle.Count(e => (string?)e!["name"] == "struck" && (int?)e["target"] == guard) == 2 &&
+        Check(battle.Any(e => (string?)e!["name"] == "struck" && (int?)e["target"] == guard) &&
             game.Entities[guard].Slot == 1 && game.Entities[guard].Damage == 1 &&
-            game.Entities[guard].Attack == 2 && !game.Entities[guard].HasTaunt,
-            "the guard draws both attacks and is healed by the adjacent keeper after combat");
+            game.Entities[guard].Attack == 3, "the adjacent keeper heals the strengthened guard after combat");
 
         game = Open("blue", 34, "B25", "B10", "B09");
         Start(game);

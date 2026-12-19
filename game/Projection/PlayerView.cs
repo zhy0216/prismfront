@@ -110,7 +110,9 @@ public sealed partial class GameMatch
             ["damage"] = e.Damage,
             ["armorLeft"] = e.ArmorLeft,
             ["respawnAt"] = e.RespawnAt,
-            ["enchants"] = e.Slot != null && e.Enchantments.Count > 0 ? Json(e.Enchantments.Select(a => a.Definition.Id)) : null,
+            // Recall and deployment previews rebuild the hero from its fountain snapshot.
+            ["enchants"] = (e.Slot != null || e.IsHero) && e.Enchantments.Count > 0
+                ? Json(e.Enchantments.Select(a => a.Definition.Id)) : null,
             // Preserve which flags survive if a temporary grant expires in a planning copy.
             ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags.Select(flag => flag.Name())),
             ["flags"] = Json(e.Flags.ToDictionary(flag => flag.Name(), _ => true))

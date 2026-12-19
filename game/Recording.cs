@@ -12,7 +12,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
     internal (string Preset, int Seed)? Opening { get; init; }
     internal bool IsSkillPreview { get; init; }
 
-    // Lessons play two rounds of a real preset. The perspective, combat
+    // Lessons use a real preset. The perspective, combat
     // events and forecasts stay in sync with the rules without stored snapshots.
     public static Recording Breakthrough(int seat) => Lesson("breakthrough", seat);
     public static Recording Alliance(int seat) => Lesson("alliance", seat);
@@ -49,6 +49,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         Place("PF1_G02", 1, 3);
         // Provide a wolf to rally or a bud to transform.
         Place(hero == "PF1_HERO_MOON" ? "PF1_WOLF" : "PF1_BUD", 0, 0);
+        game.Entities[game.Slots[0][4]!.Value].SkillCooldown = 0;
         game.EventLog.Clear();
         return game;
     }

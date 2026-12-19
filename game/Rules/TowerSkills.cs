@@ -100,7 +100,6 @@ public sealed partial class GameMatch
         if (unit.Order?.Forced == friendly) unit.Order = null;
         if (!friendly) return;
         unit.BaseFlags.Remove(UnitFlag.Stunned);
-        if (unit.BaseFlags.Remove(UnitFlag.Silenced) && unit.Definition!.Flags.Contains(UnitFlag.Feeble))
-            unit.BaseFlags.Add(UnitFlag.Feeble);
+        unit.EndSilence();
     }
 }

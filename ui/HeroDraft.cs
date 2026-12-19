@@ -59,7 +59,7 @@ public partial class Front
             float x = 800 + (i - 1) * 290;
             bool chosen = id == taken;
             bool available = Active && Legal["draft"]?.AsArray().Any(hero => (string?)hero == id) == true;
-            var button = Center(new(x, 705), new(238, 62));
+            var button = Center(new(x, 705), new(266, 62));
             var profile = _library.Heroes[id];
             DraftOffer(x, profile, chosen, available && button.HasPoint(_pointer));
             if (chosen)
@@ -74,7 +74,7 @@ public partial class Front
         }
         Hud($"每名英雄随机带入 {GameMatch.CardsPerHero} 张专属卡，共 {GameMatch.DeckSize} 张",
             800, 797, 20, Bright);
-        Hud("点击英雄或专属卡查看详情", 800, 835, 17, Muted);
+        Hud("点击英雄查看技能详情", 800, 835, 17, Muted);
         if (Watching) Controls();
     }
 
@@ -82,27 +82,13 @@ public partial class Front
     {
         var hero = profile.Hero;
         var hue = Tone(hero);
-        var box = Center(new(x, 390), new(238, 300));
+        var box = Center(new(x, 440), new(266, 352));
         bool hover = !BattleModal && box.HasPoint(_pointer);
         Glow(box.GetCenter(), 433, 500, Alpha(hue, taken ? .08f : focused || hover ? .38f : .19f));
-        Hud($"{FactionNames[Array.IndexOf(Factions, hero.Faction)]}   ·   {profile.Theme}", x, 206, 20, taken ? Slate : hue);
+        Hud($"{FactionNames[Array.IndexOf(Factions, hero.Faction)]}   ·   {profile.Theme}", x, 219, 20, taken ? Slate : hue);
         DrawStyleBox(_cardShadow, box);
         UnitCard(hero, box, lit: focused || hover, faded: taken);
         _hits.Add(new(box, () => _detail = hero, hero));
-
-        // Show the pool before committing. Only the button below submits a pick.
-        var cards = profile.Cards;
-        for (int i = 0; i < cards.Length; i++)
-        {
-            var card = cards[i];
-            float cx = x + (i - (cards.Length - 1) * .5f) * 36;
-            var tile = Center(new(cx, 599), new(34, 58));
-            bool lit = !BattleModal && tile.HasPoint(_pointer);
-            Plate(tile, lit ? Alpha(hue, .23f) : Ink, lit ? Bright : SlateEdge);
-            DrawCardArt(card.Thumbnail, Center(new(cx, 587), new(32, 32)), taken && !lit ? Slate : Colors.White);
-            Figure(card.Cost, cx, 615, 16, lit ? Bright : taken ? Slate : hue);
-            _hits.Add(new(tile, () => _detail = card, card));
-        }
     }
 
     private void DraftTeam(float x, string name, bool first, Color tint, JsonArray team, bool picking)

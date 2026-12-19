@@ -73,6 +73,33 @@ public static partial class RulesTests
             }
             Start(game);
             Check(game.Phase == "actions" && game.Priority == first, "the opening picker acts first");
+            Check(game.Entities.Values.Where(e => e.IsHero).All(hero =>
+                hero.SkillCooldown == (hero.Definition!.Active?.Cooldown ?? 0) && !hero.SkillUsed),
+                "draft rounds do not reduce the initial cooldown");
         }
+
+        // Compare the same hero across seeds so different hero offers alone cannot pass.
+        var allocations = new Dictionary<string, HashSet<string>>();
+        for (int seed = 1; seed <= 16; seed++)
+        {
+            var game = new GameMatch(seedValue: seed, draft: true);
+            while (game.Phase == "draft")
+            {
+                var options = Ids(game.Legal(game.Priority)["draft"]);
+                Apply(game, game.Priority, Pick(options[seed % options.Length]));
+            }
+            foreach (var list in game.View(0)["deckLists"]!.AsArray())
+            foreach (string hero in Ids(list!["heroes"]))
+            {
+                var counts = GameMatch.ExclusiveCards(hero).Select(id => (int?)list["cards"]![id]?["total"] ?? 0).ToArray();
+                Check(counts.Sum() == GameMatch.CardsPerHero && counts.Max() <= GameMatch.MaxCopies,
+                    "each randomly dealt hero contributes ten cards with at most three of a kind");
+                if (!allocations.TryGetValue(hero, out var variants)) allocations[hero] = variants = [];
+                variants.Add(string.Join(",", counts));
+            }
+        }
+        foreach (string color in GameMatch.ColorPresets)
+            Check(allocations.Any(pair => GameMatch.HeroColors[pair.Key] == color && pair.Value.Count > 1),
+                $"the same {color} hero can bring different cards");
     }
 }

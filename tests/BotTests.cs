@@ -40,6 +40,7 @@ internal static class BotTests
             Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy refresh lineup");
 
         // Taunt diverts the khan in combat, but his active can still strike the feeble wolf head-on.
+        game.Entities[63].SkillCooldown = 0;
         game.Entities[64].SkillCooldown = 1;
         game.Move(67, "board", 3);
         game.Move(game.Create(1, "PF1_WOLF", "hand").Id, "board", 1);
@@ -118,6 +119,7 @@ internal static class BotTests
             game.Submit(0, Choose(game)).Ok && game.Winner is 0, "refresh the khan for lethal overflow before combat");
 
         game = Position();
+        game.Entities[64].SkillCooldown = 0;
         var pupil = game.Create(0, "PF1_BUD", "hand");
         game.Move(pupil.Id, "board", 2);
         foreach (int id in game.Zones["p1:board"].ToArray()) game.Move(id, "graveyard");

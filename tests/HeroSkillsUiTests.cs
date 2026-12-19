@@ -249,6 +249,7 @@ public partial class Front
         _session.Start(_mode, "", _seed, deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_FROST", "PF1_HERO_SPRING"));
         _session.ArrangeUiTest(game =>
         {
+            game.Entities[64].SkillCooldown = 0;
             for (int seat = 0; seat < 2; seat++)
                 Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy skill lineup");
         });
@@ -272,6 +273,12 @@ public partial class Front
         Back();
         yield return 0;
         var khan = ButtonFor("燎火汗王");
+        Click(khan.X, khan.Y);
+        yield return 0;
+        Check(!MyPrompt && (int)View["seq"]! == before && _notice.Contains("第 4 轮恢复"),
+            "clicking a cooling skill shows its opening availability without spending an action");
+        _session.ArrangeUiTest(game => game.Entities[63].SkillCooldown = 0);
+        yield return 0;
         Click(khan.X, khan.Y);
         yield return 0;
         _GuiInput(new InputEventMouseMotion { Position = Lane(true, 0).GetCenter() });
@@ -346,6 +353,8 @@ public partial class Front
         _deckIndex = Array.IndexOf(Presets, "spread");
         yield return 0;
         foreach (int step in DeployHotseatCorners()) yield return step;
+        _session.ArrangeUiTest(game => game.Entities[64].SkillCooldown = 0);
+        yield return 0;
         var thorns = ButtonFor("棘冠亡后");
         _GuiInput(new InputEventMouseMotion { Position = thorns });
         yield return 0;
@@ -357,6 +366,8 @@ public partial class Front
         _deckIndex = Array.IndexOf(Presets, "mixed");
         yield return 0;
         foreach (int step in DeployHotseatCorners()) yield return step;
+        _session.ArrangeUiTest(game => game.Entities[63].SkillCooldown = 0);
+        yield return 0;
         var bull = ButtonFor("铜角可汗");
         _GuiInput(new InputEventMouseMotion { Position = bull });
         yield return 0;

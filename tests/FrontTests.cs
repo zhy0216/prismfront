@@ -6,6 +6,7 @@ namespace Prismfront;
 public partial class Front
 {
     private bool _testing;
+    private float _testTimeout;
     private IEnumerator<int>? _steps;
     private DirectoryInfo? _testFolder;
 
@@ -110,6 +111,8 @@ public partial class Front
         _session.SaveResults = false;
         // Fixed-fps runs advance the UI clock much faster than the real-time bot timer.
         _session.BotDelayMs = 0;
+        // Ranked adds network waits to the same local suite and full lesson playback.
+        _testTimeout = Arg("ranked-port") == "" ? 120 : 150;
         _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
@@ -119,8 +122,7 @@ public partial class Front
     {
         try
         {
-            // The ranked path includes the full local suite, all lessons and archived replays.
-            if (_clock > 120) throw new TimeoutException($"UI test on {_page} · {_recording?.Name} frame {_index}");
+            if (_clock > _testTimeout) throw new TimeoutException($"UI test on {_page} · {_recording?.Name} frame {_index}");
             if (_steps!.MoveNext()) return;
             GD.Print("UI_TESTS_OK");
             _testing = false;
@@ -855,11 +857,16 @@ public partial class Front
         _session.ArrangeUiTest(game =>
         {
             game.Entities[65].RespawnAt = game.Round;
+            game.Entities[65].Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_DRUM_ENCH"], 63));
+            game.Effects.RefreshStats();
+            game.Entities[65].Damage = game.Entities[65].MaxHealth;
             // An enemy at the edge of the three-hero offer must stay visible.
             game.Move(game.Create(1, "PF1_R01", "hand").Id, "board", 1);
         });
         while (Age < .8f) yield return 0;
         var offers = FloatingHeroHits.ToArray();
+        Check(offers[2].Card!.Attack == Face(65).Attack + 2 && offers[2].Card!.Health == Face(65).Health + 1,
+            "deployment offers show permanent growth at full health");
         Check(offers.Length == 3 && offers.All(h => !h.Box.Intersects(Lane(false, 1)) &&
             At(h.Box.GetCenter()) == h), "all three returning heroes are clear of the opponent");
         _GuiInput(new InputEventMouseMotion { Position = offers[1].Box.GetCenter() });
@@ -1066,6 +1073,10 @@ public partial class Front
         while (Busy) yield return 0;
         yield return 0;
         Check(Seat == 0 && CanPass, "the opponent passes back to the blue player");
+        Check((string?)SkillOption(64)!["reason"] == "skill_cooldown" && SkillReason(SkillOption(64)).Contains("第 4 轮恢复"),
+            "the archivist starts the match on full cooldown");
+        _session.ArrangeUiTest(game => game.Entities[64].SkillCooldown = 0);
+        yield return 0;
         var starlight = _hits.Single(hit => hit.Skill && hit.Card?.Id == "PF1_HERO_STAR").Box.GetCenter();
         _GuiInput(new InputEventMouseMotion { Position = starlight });
         yield return 0;
@@ -1254,11 +1265,8 @@ public partial class Front
         Check(_detail?.Id == (string)View["draft"]!["offers"]![1]!, "read the hero without making a pick");
         Back();
         yield return 0;
-        Click(800, 599);
-        yield return 0;
-        Check(_detail?.HeroId == (string)View["draft"]!["offers"]![1]!, "inspect an exclusive card before picking");
-        Back();
-        yield return 0;
+        Check(_hits.Count(h => h.Card?.Hero == true) == 3 && !_hits.Any(h => h.Card?.HeroId != null),
+            "draft shows only the offered heroes, without exclusive card previews");
         int[] order = [0, 1, 1, 0, 1, 0];
         int[] columns = [1, 0, 0, 2, 1, 2];
         List<string>[] teams = [[], []];
@@ -1583,17 +1591,17 @@ public partial class Front
             while (_index < replay.Frames.Count - 1)
             {
                 Advance(3);
-                if (replay.Name == "alliance" && _index is 3 or 10 or 13)
+                if (replay.Name == "alliance" && _index is 3 or 9 or 12)
                 {
                     yield return 0;
                     Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");
                     Capture($"alliance-{_index}");
                 }
-                if (replay.Name == "breakthrough" && (_index == 6 || _index == 12 || _index == replay.Frames.Count - 2))
+                if (replay.Name == "breakthrough" && (_index == 6 || _index == 20 || _index == replay.Frames.Count - 2))
                 {
                     yield return 0;
                     Check(_forecast != null && Hint() == LessonCaption, "forecast and caption in lesson");
-                    Capture(_index switch { 6 => "lesson-taunt", 12 => "lesson-skills", _ => "lesson-piercing" });
+                    Capture(_index switch { 6 => "lesson-taunt", 20 => "lesson-skills", _ => "lesson-piercing" });
                 }
                 NextStep();
                 yield return 0;
@@ -1605,7 +1613,7 @@ public partial class Front
             {
                 Advance(4);
                 yield return 0;
-                Check(LessonEnded && _forecast == null, "lesson finishes without predicting an unplayed third round");
+                Check(LessonEnded && _forecast == null, "lesson finishes without predicting an unplayed round");
                 Capture("lesson-end");
             }
             if (replay.Name == "alliance")

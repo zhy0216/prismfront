@@ -9,7 +9,7 @@ public partial class Front
     private static readonly (UnitFlag Flag, StatusMark Mark)[] Conditions =
     [
         (UnitFlag.Stunned,      new(Glyph.Stun, new("91ecff"), "晕眩时无法出击或调遣。")),
-        (UnitFlag.Silenced,     new(Glyph.Silence, new("e3afff"), "沉默使自身能力失效。")),
+        (UnitFlag.Silenced,     new(Glyph.Silence, new("e3afff"), "沉默使自身能力失效，持续到本轮结束。")),
         (UnitFlag.DivineShield, new(Glyph.DivineShield, new("ffe386"), "圣盾可抵挡一次伤害。")),
         (UnitFlag.Taunt,        new(Glyph.Taunt, new("90caff"), "嘲讽只触发一次，后来换入的敌军不受影响。")),
         (UnitFlag.Feeble,       new(Glyph.Feeble, new("ff8378"), "虚弱使基地承受攻击溢伤。")),

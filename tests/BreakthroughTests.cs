@@ -32,7 +32,7 @@ public static partial class EffectsTests
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "every lesson step is explained and projected for the viewer");
             var battles = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "combat_began")).ToList();
-            Check(battles.Count == 2 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 9,
+            Check(battles.Count == 4 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 9,
                 "demo first combat matches the caption");
             var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
             Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([3, 3]),
@@ -43,7 +43,7 @@ public static partial class EffectsTests
                 (int)casts[0].View["slots"]![0]![7]! == 64, "mirror and copy occupy different lanes");
             int wolf = (int)casts[2].View["slots"]![0]![0]!;
             Check((int)casts[2].View["entities"]![wolf.ToString()]!["armorLeft"]! == 1, "demo wolf has moon armor");
-            var pack = GameMatch.Predict(frames[frames.IndexOf(battles[1]) - 1].View)!;
+            var pack = GameMatch.Predict(frames[frames.IndexOf(battles[^1]) - 1].View)!;
             Check(pack.Fallen.Contains(wolf) &&
                 pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }),
                 "demo previews an open lane after the wolf is killed");

@@ -76,7 +76,7 @@ public sealed partial class GameMatch
     internal void DeployHero(Entity hero, int slot)
     {
         if (Slots[hero.Owner][slot] is int previous) Bounce(hero.Id, Entities[previous]);
-        hero.ResetToPrintedStats();
+        hero.ResetForReturn();
         Move(hero.Id, "board", slot);
         Effects.OnDeployment(hero);
     }

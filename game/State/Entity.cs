@@ -71,27 +71,36 @@ public sealed class Entity
             };
         BaseStats = Definition?.Stats ?? new UnitStats(0, baseHp, 0, 0);
         if (Definition != null) BaseFlags.UnionWith(Definition.Flags);
-        RestoreBaseStats();
+        RestorePersonalStats();
     }
 
-    internal void ResetToPrintedStats()
+    internal void ResetForReturn()
     {
         // The hero's skill clock continues through both death and bounce.
         RespawnAt = null;
         Damage = ArmorSpent = Charges = 0;
         Order = null;
-        Enchantments.Clear();
+        if (IsHero) Enchantments.RemoveAll(effect => effect.Definition.Duration != "permanent");
+        else Enchantments.Clear();
         BaseStats = Definition!.Stats;
         BaseFlags.Clear();
         BaseFlags.UnionWith(Definition.Flags);
-        RestoreBaseStats();
+        RestorePersonalStats();
     }
 
-    internal void RestoreBaseStats()
+    internal void RestorePersonalStats()
     {
         _effective = BaseStats;
         Flags.Clear();
         Flags.UnionWith(BaseFlags);
+        foreach (var attached in Enchantments) Grant(attached.Definition.Bonus);
+    }
+
+    internal void EndSilence()
+    {
+        // Feeble is intrinsic. Taunt, consumed shields and dispelled grants stay gone.
+        if (BaseFlags.Remove(UnitFlag.Silenced) && Definition!.Flags.Contains(UnitFlag.Feeble))
+            BaseFlags.Add(UnitFlag.Feeble);
     }
 
     internal void Grant(Modifier bonus)
