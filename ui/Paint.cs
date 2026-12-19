@@ -23,6 +23,8 @@ public partial class Front
     {
         _serif = GD.Load<Font>("res://assets/fonts/Serif-Bold.otf");
         _sans = GD.Load<Font>("res://assets/fonts/Sans-Regular.otf");
+        // Browsers cannot rely on system fonts for names outside the UI subsets.
+        _serif.Fallbacks = _sans.Fallbacks = new() { GD.Load<Font>("res://assets/fonts/NicknameFallback.otf") };
         _world = GD.Load<Texture2D>("res://assets/citadel.png");
         _menuArt = GD.Load<Texture2D>("res://assets/menu.svg");
         _prism = GD.Load<Texture2D>("res://assets/prism.svg");

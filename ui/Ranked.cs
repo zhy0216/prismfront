@@ -4,10 +4,10 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private LineEdit _rankedAddress = null!, _nickname = null!, _email = null!, _otp = null!;
+    private LineEdit _rankedAddress = null!, _nickname = null!, _email = null!, _otp = null!, _registrationName = null!;
     private RankedProfile? _emailProfile;
     private Page _rankedReturn = Page.Modes;
-    private string _challenge = "", _accountLabel = "";
+    private string _challenge = "", _registration = "", _accountLabel = "";
     private long _resendAt;
     private string _profiles = "";
     private float _queuedAt;
@@ -22,16 +22,19 @@ public partial class Front
         _nickname = TextField(new(195, 450, 466, 55), "输入昵称", RankedProtocol.MaxName);
         _rankedAddress.Text = profile.Address;
         _nickname.Text = profile.Name;
-        _rankedAddress.TextSubmitted += _ => _nickname.GrabFocus();
-        _nickname.TextSubmitted += _ =>
+        _rankedAddress.TextSubmitted += _ =>
         {
-            if (_lobbyBeforeSettings != null) SaveLoginSettings();
-            else ConnectRanked();
+            if (_addressBeforeSettings != null) SaveLoginSettings();
+            else _nickname.GrabFocus();
         };
+        _nickname.TextSubmitted += _ => ConnectRanked();
         _nickname.TextChanged += _ => _notice = "";
         _rankedAddress.TextChanged += _ => _notice = "";
         _email = TextField(new(195, 315, 466, 55), "邮箱地址", 254);
         _otp = TextField(new(195, 431, 248, 55), "6 位验证码", 6);
+        _registrationName = TextField(new(195, 351, 466, 55), "输入玩家昵称", RankedProtocol.MaxName);
+        _registrationName.TextSubmitted += _ => RegisterAccount();
+        _registrationName.TextChanged += _ => _notice = "";
         _otp.Secret = true;
         _otp.SecretCharacter = "*";
         _email.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.EmailAddress;
@@ -69,9 +72,8 @@ public partial class Front
 
     private RankedProfile EnteredProfile => new(_rankedAddress.Text.Trim(), _nickname.Text.Trim());
 
-    private bool ValidEmailProfile(RankedProfile profile)
+    private bool ValidEmailServer(RankedProfile profile)
     {
-        if (!RankedProtocol.ValidName(profile.Name)) { Notify(RankedProtocol.NameHint); return false; }
         try { profile.EmailEndpoint(); }
         catch (InvalidDataException error) { Notify(error.Message, 6); return false; }
         return true;
@@ -80,12 +82,12 @@ public partial class Front
     private void BeginEmail()
     {
         var profile = EnteredProfile;
-        if (ValidEmailProfile(profile)) ShowEmail(profile);
+        if (ValidEmailServer(profile)) ShowEmail(profile);
     }
 
     private void PositionLoginFields(int center)
     {
-        foreach (var field in new[] { _email, _otp, _nickname, _rankedAddress })
+        foreach (var field in new[] { _email, _otp, _registrationName, _rankedAddress })
             field.Position = new(center - _email.Size.X / 2, field.Position.Y);
     }
 
@@ -97,14 +99,14 @@ public partial class Front
         _notice = "";
         _emailProfile = profile;
         if (MenuLoginVisible) PositionLoginFields(800);
-        _nickname.Visible = _rankedAddress.Visible = false;
+        _registrationName.Visible = _nickname.Visible = _rankedAddress.Visible = false;
         _email.Visible = _otp.Visible = true;
         _email.GrabFocus();
     }
 
     private void ClearEmail()
     {
-        _challenge = _notice = _otp.Text = _email.Text = "";
+        _registration = _challenge = _notice = _registrationName.Text = _otp.Text = _email.Text = "";
         _resendAt = 0;
     }
 
@@ -114,7 +116,7 @@ public partial class Front
         if (MenuLoginVisible) PositionLoginFields(ProfileX);
         _emailProfile = null;
         ClearEmail();
-        _otp.Visible = _email.Visible = false;
+        _registrationName.Visible = _otp.Visible = _email.Visible = false;
         _pressed = null;
         _hits.Clear();
     }
@@ -124,7 +126,7 @@ public partial class Front
     private void RequestCode()
     {
         if (_emailProfile == null || _session.Ranked?.Connecting == true || ResendSeconds > 0) return;
-        if (!ValidEmailProfile(_emailProfile)) return;
+        if (!ValidEmailServer(_emailProfile)) return;
         string email = _email.Text.Trim();
         if (email.Length == 0) { Notify("请填写邮箱地址"); return; }
         _notice = "";
@@ -143,23 +145,59 @@ public partial class Front
         if (_emailProfile == null || _session.Ranked?.Connecting == true || _challenge == "") return;
         if (_otp.Text.Length != 6 || !_otp.Text.All(char.IsAsciiDigit)) { Notify("请输入 6 位数字验证码"); return; }
         _notice = "";
+        _session.NewRankedClient().VerifyCode(_emailProfile, _profiles, _challenge, _otp.Text, SignedIn, ChooseName);
+        _otp.Text = "";
+    }
+
+    private void ChooseName(string ticket, string? error)
+    {
+        if (_registration == "") _registrationName.Text = _emailProfile!.Name;
+        _registration = ticket;
+        _challenge = "";
+        _hits.Clear();
+        _pressed = null;
+        _email.Visible = _otp.Visible = false;
+        _registrationName.Visible = _registrationName.Editable = true;
+        _registrationName.GrabFocus();
+        _registrationName.SelectAll();
+        if (error != null) Notify(error, 90);
+    }
+
+    private void BackToEmail()
+    {
+        _registration = _registrationName.Text = "";
+        ShowEmail(_emailProfile!);
+    }
+
+    private void RegisterAccount()
+    {
+        if (_emailProfile == null || _session.Ranked?.Connecting == true || _registration == "") return;
+        var profile = _emailProfile with { Name = _registrationName.Text.Trim() };
+        if (!RankedProtocol.ValidName(profile.Name))
+        {
+            Notify(profile.Name == "" ? "请填写玩家昵称" : RankedProtocol.NameHint, 6);
+            _registrationName.GrabFocus();
+            return;
+        }
+        _notice = "";
         try
         {
-            _session.NewRankedClient().VerifyCode(_emailProfile, _profiles, _challenge, _otp.Text, (account, created) =>
-            {
-                EndEmail();
-                _rankedAddress.Text = account.Address;
-                _nickname.Text = account.Name;
-                UpdateAccountLabel();
-                if (_page != Page.Home) ConnectRanked();
-                Notify(created ? $"已为 {account.Name} 绑定邮箱" : $"已登录 {account.Name}", 5);
-            });
+            _session.NewRankedClient().Register(profile, _profiles, _registration, SignedIn, ChooseName);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Notify("无法读取本机凭据，请检查文件权限");
         }
-        _otp.Text = "";
+    }
+
+    private void SignedIn(RankedProfile account, bool created)
+    {
+        EndEmail();
+        _rankedAddress.Text = account.Address;
+        _nickname.Text = account.Name;
+        UpdateAccountLabel();
+        if (_page != Page.Home) ConnectRanked();
+        Notify(created ? $"已为 {account.Name} 绑定邮箱" : $"已登录 {account.Name}", 5);
     }
 
     private void ConnectRanked()
@@ -200,7 +238,8 @@ public partial class Front
         var board = client?.Board;
         bool email = _emailProfile != null;
         _rankedAddress.Visible = _nickname.Visible = !email && board == null && _deckDialog == DeckDialog.None;
-        _email.Visible = _otp.Visible = email && _deckDialog == DeckDialog.None;
+        _email.Visible = _otp.Visible = email && _registration == "" && _deckDialog == DeckDialog.None;
+        _registrationName.Visible = _registration != "" && _deckDialog == DeckDialog.None;
         Header("网络对战");
         // ENet needs UDP sockets, which the browser cannot open.
         if (!OperatingSystem.IsBrowser() && !email)
@@ -215,7 +254,8 @@ public partial class Front
         {
             bool connecting = client?.Connecting == true;
             _rankedAddress.Editable = _nickname.Editable = !connecting;
-            if (_emailProfile is { } profile) EmailPanel(profile, connecting);
+            if (_registration != "") RegistrationPanel(ProfileX, connecting);
+            else if (email) EmailPanel(connecting);
             else
             {
                 Text("排位账号", ProfileX, 211, 33, Ivory);
@@ -241,6 +281,7 @@ public partial class Front
             RankedProfilePanel(client!, board);
             Leaderboard(client!, board);
         }
+        if (_registration != "") return;
         if (_notice != "" && _clock < _noticeUntil) Text(_notice, 800, 852, 20, Coral, false, 1350);
         else if (_emailProfile != null)
             Text($"仅在可信服务器上输入验证码    ·    {_emailProfile.Address}", 800, 852, 18, Mist, false, 1350);
@@ -260,16 +301,37 @@ public partial class Front
             RequestCode, primary: _challenge == "", enabled: !busy && left == 0, size: 20);
     }
 
-    private void EmailPanel(RankedProfile profile, bool busy)
+    private void EmailPanel(bool busy)
     {
         Text("邮箱登录 / 注册", ProfileX, 211, 33, Ivory);
         Rule(ProfileX, 250, 305);
         EmailFields(ProfileX, busy);
         if (_challenge != "") Text("验证码已发送，5 分钟内有效", ProfileX, 520, 18, Aqua, false);
-        Text($"新邮箱将绑定「{profile.Name}」并保留战绩", ProfileX, 564, 20, Ivory, false, 556);
-        Text("已有账号会直接登录，游客战绩单独保留", ProfileX, 602, 19, Mist, false);
-        Button(new(230, 650, 396, 68), busy ? "请稍候…" : "验证并进入", VerifyCode, true, !busy && _challenge != "", 25);
+        Text("新邮箱验证后设置昵称，已有账号直接登录", ProfileX, 564, 20, Ivory, false, 556);
+        Text("使用本机游客昵称可保留积分和战绩", ProfileX, 602, 19, Mist, false);
+        Button(new(230, 650, 396, 68), busy ? "请稍候…" : "验证邮箱", VerifyCode, true, !busy && _challenge != "", 25);
         Button(new(338, 738, 180, 42), "返回", EndEmail, size: 18);
+    }
+
+    private void RegistrationPanel(int x, bool busy)
+    {
+        var profile = _emailProfile!;
+        bool notice = _notice != "" && _clock < _noticeUntil;
+        _registrationName.Editable = !busy;
+        Text("设置玩家昵称", x, 211, 33, Ivory);
+        Text($"已验证   ·   {_email.Text.Trim()}", x, 263, 19, Aqua, false, 500);
+        Text("昵称会出现在对战和积分榜中", x, 320, 20, Gold);
+        Text(RankedProtocol.NameHint, x, 443, 18, notice && _notice == RankedProtocol.NameHint ? Coral : Mist, false, 555);
+        Text("本服昵称不能重复，英文字母大小写视为相同", x, 478, 18, Mist, false);
+        if (notice && _notice != RankedProtocol.NameHint) Text(_notice, x, 536, 19, Coral, false, 555);
+        else if (profile.Name != "")
+            Text(profile.Name.Equals(_registrationName.Text.Trim(), StringComparison.OrdinalIgnoreCase)
+                ? "使用本机游客昵称可保留积分和战绩" : "使用新昵称会创建独立账号，原游客战绩单独保留",
+                x, 536, 19, Ivory, false, 555);
+        Button(new(x - 233, 579, 214, 62), "返回", BackToEmail, enabled: !busy);
+        Button(new(x - 3, 579, 236, 62), busy ? "请稍候…" : "完成注册", RegisterAccount, true, !busy);
+        Rule(x, 674, 462);
+        Text(profile.Address, x, 714, 18, Mist, false, 510);
     }
 
     private void RankedDeck(int x, int y, int width, int controlsY, bool enabled)

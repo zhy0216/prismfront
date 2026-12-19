@@ -21,7 +21,7 @@ public partial class Front
         _email.Text = "private@example.org";
         Click(990, 710);
         yield return 0;
-        Check(_nickname.Visible && _rankedAddress.Visible && !_email.Visible, "menu login settings");
+        Check(!_nickname.Visible && _rankedAddress.Visible && !_email.Visible, "menu server settings");
         Capture("home-login-settings");
         _rankedAddress.Text = "ws://cards.example";
         Click(915, 613);
@@ -42,10 +42,9 @@ public partial class Front
         yield return 0;
         var account = new RankedProfile($"127.0.0.1:{Arg("ranked-port")}", "星光");
         _rankedAddress.Text = account.Address;
-        _nickname.Text = account.Name;
         Click(915, 613);
         yield return 0;
-        Check(_emailProfile == account && EnteredProfile == guest, "custom menu login profile");
+        Check(_emailProfile?.Address == account.Address && EnteredProfile == guest, "custom menu login server");
         _email.Text = "menu@example.org";
         Click(932, 458);
         while (_session.Ranked?.Connecting == true) yield return 0;
@@ -55,8 +54,31 @@ public partial class Front
         Click(915, 592);
         while (_session.Ranked?.Connecting == true) yield return 0;
         yield return 0;
+        Check(_registrationName.Visible && _registrationName.Text == "" && _registrationName.HasFocus() &&
+            !_email.Visible && !_otp.Visible && _challenge == "" && _otp.Text == "" && RankedProfile.Last(_profiles) == null,
+            "new email requires a name before registration " + _notice);
+        Capture("home-register");
+        Click(915, 610);
+        yield return 0;
+        Check(_notice.Contains("请填写玩家昵称"), "no random name for empty input");
+        _registrationName.Text = "bad name";
+        Click(915, 610);
+        yield return 0;
+        Check(_notice == RankedProtocol.NameHint, "name format feedback on registration");
+        _registrationName.Text = "mOoN";
+        Click(915, 610);
+        while (_session.Ranked?.Connecting == true) yield return 0;
+        yield return 0;
+        Check(_registrationName.Visible && _notice.Contains("已被使用") && RankedProfile.Last(_profiles) == null,
+            "reject an existing guest name ignoring case " + _notice);
+        Capture("home-name-taken");
+        _registrationName.Text = account.Name;
+        Click(915, 610);
+        while (_session.Ranked?.Connecting == true) yield return 0;
+        yield return 0;
         Check(!MenuLoginVisible && _page == Page.Home && _session.Ranked == null &&
-            _email.Text == "" && _otp.Text == "" && RankedProfile.Last(_profiles) == account &&
+            _email.Text == "" && _otp.Text == "" && !_registrationName.Visible && _registration == "" &&
+            RankedProfile.Last(_profiles) == account &&
             account.HasSession(_profiles) && _accountLabel.Contains(account.Name) && _deckProfile == account,
             "sign in and sync decks from home " + _notice);
         OfferMenuLogin();
@@ -329,6 +351,15 @@ public partial class Front
             Click(427, 681);
             while (_session.Ranked?.Connecting == true) yield return 0;
             yield return 0;
+            if (register)
+            {
+                Check(_registrationName.Visible && _registrationName.Text == original.Name && !original.HasSession(_profiles),
+                    "offer to keep the guest name and score");
+                Capture("ranked-register");
+                Click(541, 610);
+                while (_session.Ranked?.Connecting == true) yield return 0;
+                yield return 0;
+            }
             Check(_session.Ranked?.Board is { EmailBound: true, Me: { Name: "星河", Losses: 1, Rating: 984 } }
                 && _email.Text == "" && !_otp.Visible && original.HasSession(_profiles) && original.Key(_profiles) != originalKey,
                 "bound email restores original rating " + _notice);

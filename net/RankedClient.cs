@@ -75,15 +75,28 @@ internal sealed class RankedClient : IDisposable
         });
 
     public void VerifyCode(RankedProfile profile, string directory, string challenge, string code,
-        Action<RankedProfile, bool> verified)
-    {
-        var request = new JsonObject
+        Action<RankedProfile, bool> verified, Action<string, string?> chooseName) =>
+        EmailLogin(profile, directory, new() { ["challenge"] = challenge, ["code"] = code }, verified, chooseName);
+
+    public void Register(RankedProfile profile, string directory, string registration,
+        Action<RankedProfile, bool> verified, Action<string, string?> chooseName) =>
+        EmailLogin(profile, directory, new()
         {
-            ["cmd"] = "emailVerify", ["challenge"] = challenge, ["code"] = code,
-            ["name"] = profile.Name, ["key"] = profile.BindingKey(directory)
-        };
+            ["registration"] = registration, ["name"] = profile.Name, ["key"] = profile.BindingKey(directory)
+        }, verified, chooseName);
+
+    private void EmailLogin(RankedProfile profile, string directory, JsonObject request,
+        Action<RankedProfile, bool> verified, Action<string, string?> chooseName)
+    {
+        request["cmd"] = "emailVerify";
         AccountRequest(profile, request, packet =>
         {
+            if (RankedProtocol.Text(packet["registration"]) is { } ticket)
+            {
+                if (!RankedProtocol.ValidKey(ticket)) throw new JsonException();
+                chooseName(ticket, RankedProtocol.Text(packet["nameError"]));
+                return;
+            }
             string? key = RankedProtocol.Text(packet["key"]);
             if (RankedProtocol.Text(packet["name"]) is not { } name || !RankedProtocol.ValidName(name)
                 || !RankedProtocol.ValidKey(key) || packet["created"] is not JsonValue value

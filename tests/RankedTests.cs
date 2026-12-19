@@ -157,9 +157,18 @@ internal static partial class SessionTests
             Wait();
             Check(challenge.Length == 32, "request email login " + request.Status);
             bool signedIn = false;
+            string ticket = "";
+            void SignedIn(RankedProfile profile, bool created) => signedIn = profile == account && created == register;
             request.Session.NewRankedClient().VerifyCode(account, folder, challenge, File.ReadAllText(mailbox),
-                (profile, created) => signedIn = profile == account && created == register);
+                SignedIn, (value, _) => ticket = value);
             Wait();
+            if (register)
+            {
+                Check(!signedIn && ticket.Length == 64 && !account.Saved(folder), "choose a name before creating the account");
+                request.Session.NewRankedClient().Register(account, folder, ticket, SignedIn,
+                    (_, message) => throw new InvalidDataException(message));
+                Wait();
+            }
             Check(signedIn && account.HasSession(folder), "email login " + request.Status);
         }
 

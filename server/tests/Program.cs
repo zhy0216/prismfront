@@ -22,6 +22,7 @@ if (args.Length == 0)
     await CheckBrevo();
     await CheckWorker();
     await CheckCodes();
+    await CheckRegistration();
     CheckAccounts();
     CheckDeckSync();
     Console.WriteLine("ACCOUNT_TESTS_OK");
@@ -230,6 +231,64 @@ async Task CheckCodes()
     for (int i = 21; i < 300; i++)
         Check((await Issue($"p{i}@example.com", $"peer{i}")).Challenge != null, "Within global quota");
     Check((await Issue("last@example.com", "new-peer")).Error != null, "Global quota across sources");
+}
+
+static async Task CheckRegistration()
+{
+    var clock = new TestClock();
+    var inbox = new TestBrevo();
+    using var http = new HttpClient(inbox);
+    var codes = new EmailCodes(new VerificationMail(new ConfigurationManager
+    {
+        ["BREVO_API_KEY"] = TestBrevo.Key,
+        ["PRISMFRONT_EMAIL_FROM"] = "test@example.org"
+    }, NullLogger<VerificationMail>.Instance, http), clock);
+    string db = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    try
+    {
+        using var ladder = new Ladder(db, clock);
+        var lobby = new RankedLobby(ladder, NullLogger<RankedLobby>.Instance);
+        async Task<JsonObject> Verify(string email)
+        {
+            var challenge = (await codes.IssueAsync(email, "local", default)).Challenge!;
+            var result = lobby.VerifyEmail(new() { ["challenge"] = challenge, ["code"] = inbox.Code }, codes);
+            Check(codes.Redeem(challenge, inbox.Code) == null, "Choosing a name must not leave a reusable code");
+            return result;
+        }
+        static string Ticket(JsonObject reply) => (string)reply["registration"]!;
+        JsonObject Register(string ticket, string name) => lobby.VerifyEmail(new()
+        {
+            ["registration"] = ticket, ["name"] = name, ["key"] = RandomNumberGenerator.GetHexString(64)
+        }, codes);
+
+        string a = Ticket(await Verify("a@example.org")), b = Ticket(await Verify("b@example.org"));
+        var invalid = Register(a, "bad name");
+        Check((string?)invalid["nameError"] == RankedProtocol.NameHint && Register(a, "Other")["error"] != null,
+            "Validate names on the server and consume each registration ticket once");
+        a = Ticket(invalid);
+        JsonObject[] results = new JsonObject[2];
+        Parallel.Invoke(() => results[0] = Register(a, "星光ABC"), () => results[1] = Register(b, "星光abc"));
+        var winner = results.Single(r => (bool?)r["created"] == true);
+        var loser = results.Single(r => r["nameError"] != null);
+        Check(((string)loser["nameError"]!).Contains("已被使用") && loser["key"] == null &&
+            ladder.Login("星光Abc", Convert.FromHexString((string)winner["key"]!)) == (string)winner["name"]!,
+            "Only one concurrent registration can own a case-insensitive name");
+        Check(Register(a, "Other")["error"] != null && Register(b, "Other")["error"] != null,
+            "Replaying a submitted ticket cannot sign in or create another account");
+        Check((bool?)Register(Ticket(loser), "星光二号")["created"] == true, "Retry with a new name without another email");
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var login = await Verify("A@example.org");
+        Check((bool?)login["created"] == false && login["registration"] == null &&
+            (string?)login["name"] == (results[0] == winner ? "星光ABC" : "星光二号"), "Returning email skips name selection");
+
+        var pending = Ticket(await Verify("c@example.org"));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var replacement = Ticket(await Verify("c@example.org"));
+        Check(Register(pending, "Other")["error"] != null, "Resending a code invalidates pending registration");
+        clock.Advance(TimeSpan.FromMinutes(5));
+        Check(Register(replacement, "Other")["error"] != null, "Expired registration cannot claim a name");
+    }
+    finally { File.Delete(db); }
 }
 
 void CheckAccounts()

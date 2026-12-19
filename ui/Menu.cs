@@ -71,7 +71,7 @@ public partial class Front
     }
 
     private bool MenuLoginVisible => _page == Page.Home && _emailProfile != null;
-    private RankedProfile? _lobbyBeforeSettings;
+    private string? _addressBeforeSettings;
 
     private void OfferMenuLogin(bool openAccount = false)
     {
@@ -82,32 +82,30 @@ public partial class Front
             if (openAccount) EnterRanked();
             return;
         }
-        ShowEmail(last ?? new(RankedProfile.PublicServer, _nickname.Text));
+        ShowEmail(last ?? new(RankedProfile.PublicServer, ""));
     }
 
     private void OpenLoginSettings()
     {
         if (_session.Ranked?.Connecting == true) return;
-        // Temporarily borrow the lobby's fields without changing its guest defaults.
-        _lobbyBeforeSettings = EnteredProfile;
+        _addressBeforeSettings = _rankedAddress.Text;
         _rankedAddress.Text = _emailProfile!.Address;
-        _nickname.Text = _emailProfile.Name;
         _email.Visible = _otp.Visible = false;
-        _rankedAddress.Editable = _nickname.Editable = true;
-        _rankedAddress.Visible = _nickname.Visible = true;
-        _nickname.GrabFocus();
+        _rankedAddress.Editable = _rankedAddress.Visible = true;
+        _rankedAddress.GrabFocus();
         _notice = "";
         _hits.Clear();
     }
 
     private void SaveLoginSettings()
     {
-        var profile = EnteredProfile;
-        if (!ValidEmailProfile(profile)) return;
-        if (profile.Address != _emailProfile!.Address)
+        var profile = _emailProfile! with { Address = _rankedAddress.Text.Trim() };
+        if (!ValidEmailServer(profile)) return;
+        if (profile.Address != _emailProfile.Address)
         {
-            // A challenge and the address entered for it belong to a single server.
+            // A challenge and a saved guest both belong to a single server.
             ClearEmail();
+            profile = profile with { Name = "" };
         }
         _emailProfile = profile;
         CloseLoginSettings();
@@ -115,9 +113,8 @@ public partial class Front
 
     private void CloseLoginSettings()
     {
-        _rankedAddress.Text = _lobbyBeforeSettings!.Address;
-        _nickname.Text = _lobbyBeforeSettings.Name;
-        _lobbyBeforeSettings = null;
+        _rankedAddress.Text = _addressBeforeSettings!;
+        _addressBeforeSettings = null;
         ShowEmail(_emailProfile!);
     }
 
@@ -129,33 +126,36 @@ public partial class Front
         Panel(box, Ink, Gold, 24, 2);
         Panel(box.Grow(-7), default, Alpha(Gold, .34f), 20);
         PrismCrest(new(800, 118), 110);
-        bool settings = _lobbyBeforeSettings != null;
+        bool settings = _addressBeforeSettings != null;
         bool busy = _session.Ranked?.Connecting == true;
         bool notice = _notice != "" && _clock < _noticeUntil;
-        Text(settings ? "登录设置" : "邮箱登录 / 注册", 800, 192, 34, Ivory);
+        if (_registration != "")
+        {
+            RegistrationPanel(800, busy);
+            return;
+        }
+        Text(settings ? "服务器设置" : "邮箱登录 / 注册", 800, 192, 34, Ivory);
         Text(settings ? "仅在可信服务器上输入验证码" : "登录后可跨设备同步牌组、积分和战绩", 800, 241, 19, Aqua, false);
         if (settings)
         {
             Text("服务器地址", 800, 287, 20, Gold);
-            Text("玩家昵称", 800, 422, 20, Gold);
-            if (notice) Text(_notice, 800, 542, 19, Coral, false, 574);
-            else Text("新邮箱将绑定此昵称，已有账号会直接登录", 800, 542, 19, Mist, false);
+            if (notice) Text(_notice, 800, 415, 19, Coral, false, 574);
+            else Text("昵称、积分和战绩按服务器分别保存", 800, 415, 19, Mist, false);
+            Button(new(666, 463, 268, 48), "使用官方服", () => _rankedAddress.Text = RankedProfile.PublicServer, size: 19);
             Button(new(567, 583, 214, 60), "取消", CloseLoginSettings);
             Button(new(797, 583, 236, 60), "确认", SaveLoginSettings, true);
-            Button(new(666, 680, 268, 48), "使用官方服", () => _rankedAddress.Text = RankedProfile.PublicServer, size: 19);
             return;
         }
         EmailFields(800, busy);
         if (notice) Text(_notice, 800, 524, 19, Coral, false, 574);
         else if (_challenge != "") Text("验证码已发送，5 分钟内有效", 800, 524, 18, Aqua, false);
-        else Text(_emailProfile!.Address == RankedProfile.PublicServer ? "新邮箱将自动注册，已有账号会直接登录" :
+        else Text(_emailProfile!.Address == RankedProfile.PublicServer ? "新邮箱验证后设置昵称，已有账号直接登录" :
             "仅在可信服务器上输入验证码", 800, 524, 18, Mist, false);
         Button(new(567, 561, 214, 62), "游客继续", EndEmail);
-        Button(new(797, 561, 236, 62), busy ? "请稍候…" : "验证并登录", VerifyCode, true, !busy && _challenge != "");
+        Button(new(797, 561, 236, 62), busy ? "请稍候…" : "验证邮箱", VerifyCode, true, !busy && _challenge != "");
         Rule(800, 657, 462);
-        Text($"注册昵称   ·   {_emailProfile!.Name}", 721, 691, 18, Ivory, false, 356);
-        Text(_emailProfile.Address, 721, 727, 18, Mist, false, 356);
-        Button(new(927, 683, 134, 50), "登录设置", OpenLoginSettings, enabled: !busy, size: 19);
+        Text(_emailProfile!.Address, 721, 708, 18, Mist, false, 356);
+        Button(new(927, 683, 134, 50), "服务器设置", OpenLoginSettings, enabled: !busy, size: 19);
     }
 
     private void Settings()

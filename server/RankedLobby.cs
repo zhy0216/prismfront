@@ -36,8 +36,22 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
 
     public JsonObject VerifyEmail(JsonObject hello, EmailCodes codes)
     {
-        string? email = codes.Redeem(RankedProtocol.Text(hello["challenge"]) ?? "", RankedProtocol.Text(hello["code"]) ?? "");
-        if (email == null) return new() { ["error"] = "验证码错误或已失效，请检查后重试" };
+        // Older clients include a name and guest key with the code. New clients
+        // first sign in by email alone and only choose a name for a new account.
+        string? ticket = RankedProtocol.Text(hello["registration"]);
+        string next = RandomNumberGenerator.GetHexString(64);
+        string? email;
+        if (ticket != null)
+        {
+            email = codes.RedeemRegistration(ticket, next);
+            if (email == null) return new() { ["error"] = "注册已失效，请返回重新验证邮箱" };
+        }
+        else
+        {
+            email = codes.Redeem(RankedProtocol.Text(hello["challenge"]) ?? "", RankedProtocol.Text(hello["code"]) ?? "",
+                hello["name"] == null ? next : null);
+            if (email == null) return new() { ["error"] = "验证码错误或已失效，请检查后重试" };
+        }
         string name = RankedProtocol.Text(hello["name"]) ?? "";
         string? key = RankedProtocol.Text(hello["key"]);
         lock (_gate)
@@ -47,7 +61,14 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
             bool canBind = !_players.ContainsKey(name) && RankedProtocol.ValidKey(key);
             var account = ladder.LoginByEmail(email, canBind ? name : "", canBind ? Convert.FromHexString(key!) : []);
             if (account == null)
-                return new() { ["error"] = "无法绑定此昵称，请使用本机游客或新昵称，重新获取验证码" };
+            {
+                if (ticket == null && hello["name"] == null) return new() { ["registration"] = next };
+                string message = !RankedProtocol.ValidName(name) ? RankedProtocol.NameHint
+                    : !RankedProtocol.ValidKey(key) ? "无效的游客凭据"
+                    : "昵称已被使用，请换一个昵称";
+                return ticket == null ? new() { ["error"] = message + "，并重新获取验证码" }
+                    : new() { ["registration"] = next, ["nameError"] = message };
+            }
             return new() { ["name"] = account.Value.Name, ["key"] = Convert.ToHexString(account.Value.Key),
                 ["created"] = account.Value.Created };
         }

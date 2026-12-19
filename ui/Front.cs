@@ -340,7 +340,8 @@ public partial class Front : Control
         else if (_battlePanel != BattlePanel.None) _battlePanel = BattlePanel.None;
         else if (_confirm) _confirm = false;
         else if (_deckDialog != DeckDialog.None) CancelDeckDialog();
-        else if (_lobbyBeforeSettings != null) CloseLoginSettings();
+        else if (_addressBeforeSettings != null) CloseLoginSettings();
+        else if (_registration != "") BackToEmail();
         else if (_emailProfile != null) EndEmail();
         else if (_drag || Choosing)
         {
