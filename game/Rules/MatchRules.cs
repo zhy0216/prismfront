@@ -7,7 +7,7 @@ public sealed class MatchRules(string initiative = "first_passer")
     public CrystalRules Crystals { get; } = new(Initial: 5, Growth: 1, CapMax: 10);
     public PassRules Pass { get; } = new(CombatAfterConsecutivePasses: 2);
     public string Initiative { get; } = initiative;
-    public int BaseHp => 36;
+    public int BaseHp => 40;
     public DeckRules Deck { get; } = new(GameMatch.DeckSize, GameMatch.MaxCopies,
         StartingHand: 3, DrawPerRound: 2, Fatigue: true);
     public IReadOnlyList<string> PlayerActions { get; } = ["play_card", "shift", "tower_skill", "use_skill"];

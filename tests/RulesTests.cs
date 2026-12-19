@@ -110,6 +110,7 @@ public static partial class RulesTests
             && game.Zones["p1:hand"].SequenceEqual([36, 51, 62, 58, 34]), "legacy seed 7001 starting hands");
         Check(game.Zones["p0:deck"].Count == 25 && game.Round == 1 && game.Phase == "deploy", "round 1 draw");
         Check(game.Players.All(p => p.Crystals == 5 && p.CrystalCap == 5), "opening crystals");
+        Check(game.Players.All(p => game.Entities[p.BaseId].CurrentHealth == 40), "both bases start at 40 health");
     }
 
     private static void DeckConstruction()
@@ -395,9 +396,10 @@ public static partial class RulesTests
             Check(view["entities"]![id.ToString()] == null, "no raw IDs from private zones");
         foreach (var id in view["zones"]!["p1:hand"]!.AsArray())
             Check((int)id! < 0 && view["entities"]![id!.ToString()]!["cardId"] == null, "opaque hand tokens");
+        int baseHp = (int)view["rules"]!["baseHp"]!;
         view["slots"]![0]![0] = 42;
         view["rules"]!["baseHp"] = 1;
-        Check(game.Slots[0][0] == null && game.Rules.BaseHp == 36, "projection detached");
+        Check(game.Slots[0][0] == null && game.Rules.BaseHp == baseHp, "projection detached");
 
         Start(game);
         Pass(game);
@@ -698,13 +700,17 @@ public static partial class RulesTests
         Apply(game, 1, Deploy((68, 2)));
         game.Move(65, "graveyard");
         game.Move(68, "graveyard");
-        while (game.Winner == null && game.Round < 9)
+        while (game.Winner == null && game.Round < 5)
         {
             Pass(game);
             Pass(game);
         }
-        Check(game.Winner is 1 && game.Entities[1].Damage == 36 && game.Players[0].Crystals == 9,
-            "escalating fatigue after 8 missed draws");
+        Check(game.Winner == null && game.Entities[1].CurrentHealth == 4 && game.Players[0].Crystals == 9,
+            "eight missed draws deal 36 damage");
+        Pass(game);
+        Pass(game);
+        Check(game.Winner is 1 && game.Entities[1].CurrentHealth == 0 && game.Players[0].Crystals == 10,
+            "the ninth fatigue hit deals only the remaining four damage");
 
         game = new GameMatch();
         Start(game);
@@ -724,7 +730,7 @@ public static partial class RulesTests
         var game = new GameMatch();
         Apply(game, 0, Deploy((63, 0), (64, 1)));
         Apply(game, 1, Deploy((66, 2), (67, 3)));
-        game.Entities[1].Damage = game.Entities[2].Damage = 35;
+        game.Entities[1].Damage = game.Entities[2].Damage = game.Rules.BaseHp - 1;
         Pass(game);
         var batch = Pass(game);
         Check(game.Winner is "draw" && game.Phase == "over" && batch.All(e => (string?)e!["name"] != "combat_ended"),

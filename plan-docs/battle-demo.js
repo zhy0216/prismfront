@@ -2,6 +2,8 @@
 (() => {
   "use strict";
 
+  const baseHp = 40;
+
   function hero(name, color, atk, hp, armor, text, passive, active) {
     return {
       name, kind: "hero", color, cost: 0, atk, hp, armor, text, quick: false,
@@ -50,7 +52,7 @@
     const mine = [null, "G23", null, "HERO_SPRING", "HERO_FROST", null, "R23", null, "HERO_SUN"].map(spawn);
     mine[3].hp -= 2;
     return {
-      rows: [enemy, mine], hp: [24, 28], mana: [2, 6],
+      rows: [enemy, mine], hp: [baseHp - 12, baseHp - 8], mana: [2, 6],
       hand: ["B25", "R25", "G23", "B23", "G25", "R09"], shifted: false, passed: false
     };
   }
@@ -178,5 +180,5 @@
     return { loss, dead, after, beforeStrike };
   }
 
-  window.Demo = { cards, start, targets, apply, forecast };
+  window.Demo = { baseHp, cards, start, targets, apply, forecast };
 })();

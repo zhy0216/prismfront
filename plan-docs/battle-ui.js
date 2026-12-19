@@ -3,7 +3,7 @@
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const stage = $('#stage'), area = $('main'), dialog = $('dialog'), tip = $('#tip');
-const { cards, start, targets, apply, forecast } = Demo;
+const { baseHp, cards, start, targets, apply, forecast } = Demo;
 const art = {
   HERO_BRIAR:['council',1], HERO_RED:['ember',0], HERO_VOID:['academy',1],
   HERO_SPRING:['council',3], HERO_FROST:['academy',3], HERO_SUN:['khanate',3],
@@ -75,10 +75,10 @@ function switchTheme(code) {
 function base(side) {
   const hp = state.hp[side], mana = state.mana[side];
   return `<div class="base side${side}">
-    <button class="life" data-at="${side}:base" aria-label="${sideName[side]}基地 ${hp} / 36">
+    <button class="life" data-at="${side}:base" aria-label="${sideName[side]}基地 ${hp} / ${baseHp}">
       <span class="hp">${icon('crest')}<b>${hp}</b></span>
-      <span class="health"><span class="name">${sideName[side]}基地 <small>/ 36</small><em class="loss"></em></span>
-        <span class="bar"><span style="width:${Math.max(0,hp/36*100)}%"></span></span>
+      <span class="health"><span class="name">${sideName[side]}基地 <small>/ ${baseHp}</small><em class="loss"></em></span>
+        <span class="bar"><span style="width:${Math.max(0,hp/baseHp*100)}%"></span></span>
       </span>
     </button>
     <div class="mana" aria-label="光晶 ${mana} / 8">

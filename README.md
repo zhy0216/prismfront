@@ -2,7 +2,7 @@
 
 [官网](https://playprismfront.com/) · [直接开始游戏](https://playprismfront.com/play/) · [排位服务状态](https://playprismfront.com/health)
 
-一款九格双人卡牌游戏。挑选三位英雄，用各自的主动与被动技能配合手牌，调遣友军守住空位，或让过争取下轮先手。双方连续让过后进入战斗，先击破对手的 36 点基地生命即可获胜。
+一款九格双人卡牌游戏。挑选三位英雄，用各自的主动与被动技能配合手牌，调遣友军守住空位，或让过争取下轮先手。双方连续让过后进入战斗。每座基地有 40 点生命，先击破对方基地即可获胜。
 
 项目使用 **Godot 4.7.2 .NET、C# 和 .NET 10 SDK**。游戏资源和中文字体随包提供。独立排位服务器使用 ASP.NET Core 和 SQLite，与 Godot 客户端共用 C# 对战规则。
 
@@ -280,4 +280,4 @@ godot --headless --export-release Windows
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 
-界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 13 版和相同的卡包指纹。
+界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 14 版和相同的卡包指纹。

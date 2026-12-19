@@ -64,6 +64,15 @@ internal static class ForecastTests
                 var result = game.Submit(seat, action);
                 if (!result.Ok) throw new InvalidDataException(step);
                 if (kind == "deploy" || kind == "pass" && !combat) continue;
+                if (kind == "respond" && action["chosen"] == null && (bool?)view["pendingInput"]?["optional"] == true)
+                {
+                    // Declining a transfer has no target to preview and only closes the prompt.
+                    view["pendingInput"] = null;
+                    view["seq"] = (int)view["seq"]! + 1;
+                    if (preview != null || result.Events.Count != 0 || !JsonNode.DeepEquals(view, game.View(seat)))
+                        throw new InvalidDataException($"Unexpected effect of declined choice {step}");
+                    continue;
+                }
                 if (game.PendingInput != null)
                 {
                     if (preview != null) throw new InvalidDataException($"Predicted unresolved {step}");

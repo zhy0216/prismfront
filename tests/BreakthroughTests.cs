@@ -210,8 +210,8 @@ public static partial class EffectsTests
             "the defender returns one overflow damage, neither rhino causes overflow");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = guard.Id });
         Check(GameMatch.Predict(game.View(1))!.Attacks.SequenceEqual(prediction.Attacks), "taunt forecast from both seats");
-        game.Entities[1].Damage = 35;
-        game.Entities[2].Damage = 33;
+        game.Entities[1].Damage = game.Rules.BaseHp - 1;
+        game.Entities[2].Damage = game.Rules.BaseHp - 3;
         Pass(game);
         var hits = Pass(game).Where(e => e!["overflowFrom"] != null).ToArray();
         Check(game.Winner is "draw" && hits.Length == 2 && guard.Damage == guard.BaseStats.Health, "simultaneous overflow lethal");
