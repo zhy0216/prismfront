@@ -32,6 +32,14 @@ public partial class Front
         return Center(new(800 + 150 * offset, instant ? 718 : 668), PalmSize * 1.22f);
     }
 
+    private bool HandSupport(int id, string faction, HashSet<string> colors)
+    {
+        // A spell can bounce the only supporting hero before it checks color.
+        if (_prediction?.Mover == id && _completePrediction && _forecast != null)
+            return _forecast.BeforeCombat.Any(e => (string?)e["name"] == "support_activated" && (int?)e["source"] == id);
+        return colors.Contains(faction);
+    }
+
     private void Rack()
     {
         int[] hand = Zone(Seat, "hand");
@@ -77,7 +85,7 @@ public partial class Front
             // Support counts every hero in play. A present but locked color means all its heroes are stunned.
             string? lockReason = !locked ? null : colors.Contains(card.Faction) ? "同色英雄已晕眩" :
                 card.Faction switch { "red" => "缺红色英雄", "green" => "缺绿色英雄", _ => "缺蓝色英雄" };
-            bool supported = card.Support is { } support && colors.Contains(support.Faction);
+            bool supported = card.Support is { } support && HandSupport(id, support.Faction, colors);
             bool dim = DeploymentStage ? locked : !enabled && !Watching;
             var dest = RackMotion(id, box);
             float draw = DrawProgress(id, i);

@@ -853,6 +853,26 @@ public partial class Front
 
     private IEnumerable<int> ExerciseReturningHeroes()
     {
+        Start("hotseat", ("gale", 1));
+        _session.ArrangeUiTest(game =>
+        {
+            for (int seat = 0; seat < 2; seat++)
+                Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy riders");
+            game.Entities[63].Damage = 3;
+            for (int seat = 0; seat < 2; seat++)
+                Check(game.Submit(seat, new() { ["t"] = "pass" }).Ok, "trade riders");
+        });
+        while (Age < .8f) yield return 0;
+        var rider = FloatingHeroHits.Single(h => h.Source == 63);
+        Check((int)Entity(63)["damage"]! > Face(63).Health && UnitHealth(Face(63), Entity(63)) == 0 &&
+            rider.Card is { Attack: 6, Health: 4 }, "overkill stops at zero and the return offer includes the queued attack");
+        ClickBox(rider.Box, Lane(true, 4).GetCenter());
+        yield return 0;
+        Check(_draft[4] == 63 && _hits.Single(h => h.Source == 63 && h.Slot == 4).Card is { Attack: 6, Health: 4 },
+            "staging the returning rider keeps the same bonus");
+        Go(Page.Home);
+        yield return 0;
+
         Start("hotseat");
         _session.ArrangeUiTest(game =>
         {
@@ -1196,6 +1216,47 @@ public partial class Front
         Check(_history[^1].Title.Contains("蓝援") && _history[^1].Detail.Contains("星图馆长") &&
             game.Entities[67].Damage == 1 && game.Entities[67].IsFeeble,
             "blue support records the extra piercing hit on the chosen hero");
+        Go(Page.Home);
+
+        foreach (string code in new[] { "R47", "B40", "B21", "B59", "B55", "B60", "B24" })
+        {
+            game = new GameMatch("dawn", opponentPreset: "gale");
+            _mode = "pve";
+            var spell = game.Create(0, "PF1_" + code, "hand");
+            for (int seat = 0; seat < 2; seat++)
+                Step(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
+            Advance(3);
+            game.Players[0].Crystals = 10;
+            game.Entities[64].SkillCooldown = 0;
+            if (code is "B60" or "B24") game.Entities[67].BaseFlags.Add(UnitFlag.Stunned);
+            game.Effects.RefreshStats();
+            int targetId = code == "B55" ? 64 : 67;
+            Step(0, PlayAt(spell));
+            Advance(3);
+            Step(0, new() { ["t"] = "respond", ["chosen"] = targetId });
+            Advance(3);
+            Check(_history.Single(h => h.Card?.Id == spell.CardId).Detail == $"{Face(targetId).Name} · 第 2 格",
+                $"{code} records the chosen unit at its original position even when only a neighbor is affected");
+            Go(Page.Home);
+        }
+
+        Start("hotseat", ("dawn", 2));
+        _session.ArrangeUiTest(match =>
+        {
+            for (int seat = 0; seat < 2; seat++)
+                Check(match.Submit(seat, MatchBot.Fallback(match.View(seat), match.Legal(seat))).Ok, "deploy dawn");
+        });
+        while (Age < .8f) yield return 0;
+        var dawn = Held("PF1_R70");
+        Click(dawn.X, dawn.Y);
+        foreach (int lane in new[] { 1, 0 })
+        {
+            _GuiInput(new InputEventMouseMotion { Position = Lane(true, lane).GetCenter() });
+            yield return 0;
+            Check(ShowPrediction && _forecast!.Resources[0].Crystals == (lane == 1 ? 3 : 5) &&
+                HandSupport(_selected, "blue", ["red", "blue"]) == (lane == 0),
+                "the badge and mana preview both check support after the bounce");
+        }
         Go(Page.Home);
     }
 

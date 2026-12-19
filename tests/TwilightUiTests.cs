@@ -471,6 +471,74 @@ public partial class Front
             "animate a public opponent leaving for a hidden hand");
         Go(Page.Home);
         yield return 0;
+        foreach (int step in ExerciseForecastPositions()) yield return step;
+    }
+
+    private IEnumerable<int> ExerciseForecastPositions()
+    {
+        string[] swaps = ["B01", "B27", "R49", "G47"];
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            TwilightPosition(game);
+            foreach (string zone in new[] { "p0:hand", "p0:board", "p1:board" })
+                foreach (int id in game.Zones[zone].ToArray()) game.Move(id, "graveyard");
+            void Place(int seat, string code, int slot) =>
+                Check(game.Move(game.Create(seat, "PF1_" + code, "hand").Id, "board", slot), code);
+            Place(0, "G44", 1);
+            Place(0, "R43", 2);
+            Place(0, "HERO_BLUE", 3);
+            Place(0, "HERO_RIDER", 4);
+            Place(0, "HERO_GREEN", 8);
+            Place(1, "HERO_MOON", 0);
+            Place(1, "HERO_RED", 1);
+            Place(1, "G14", 7);
+            foreach (string code in swaps.Concat(["B05", "R45", "G43", "G45"]))
+                game.Create(0, "PF1_" + code, "hand");
+            game.Effects.RefreshStats();
+        });
+        while (Age < .7f) yield return 0;
+        int egret = (int)View["slots"]![0]![1]!, courier = (int)View["slots"]![0]![2]!;
+        foreach (string code in swaps)
+        {
+            var spell = Held("PF1_" + code);
+            Click(spell.X, spell.Y);
+            yield return 0;
+            ClickBox(Lane(true, 1));
+            _GuiInput(new InputEventMouseMotion { Position = Lane(true, 2).GetCenter() });
+            yield return 0;
+            Check(AimingSpell && ShowPrediction && PreviewCards().Contains((courier, Lane(true, 1))) &&
+                PreviewCards().Contains((egret, Lane(true, 2))) && _forecast!.Fallen.Contains(courier) &&
+                !_forecast.Fallen.Contains(egret) && ForecastSlot(courier) == Lane(true, 1),
+                $"{code} shows the casualty on the swapped portrait");
+            if (code == "G47") Capture("forecast-swap");
+            Back();
+            yield return 0;
+        }
+        var erase = Held("PF1_B05");
+        Click(erase.X, erase.Y);
+        int caller = (int)View["slots"]![1]![0]!;
+        _GuiInput(new InputEventMouseMotion { Position = Lane(false, 0).GetCenter() });
+        yield return 0;
+        int wolf = _forecast!.Summons.Single().Key;
+        Check(ShowPrediction && _forecast.Fallen.Contains(caller) && !_forecast.Fallen.Contains(wolf) &&
+            _summonReplacements[wolf] == caller && ForecastSlot(caller) == null && ForecastSlot(wolf) == Lane(false, 0),
+            "the wolf fills the slain caller's lane without inheriting the slay label or cross");
+        Capture("forecast-replacement");
+        Back();
+        yield return 0;
+        foreach (var (code, slot, label) in new[] { ("R45", 7, "右移 1 格"), ("G43", 5, "左移 1 格"), ("G45", 7, "右移 1 格") })
+        {
+            BeginDrag(Held("PF1_" + code), Lane(true, 6).GetCenter());
+            yield return 0;
+            Check(ShowPrediction && _forecast!.Landing == slot && LandingLabel(Face(_selected).Id, slot - _previewSlot) == label,
+                $"preview {code} as a single step");
+            Back();
+            yield return 0;
+        }
+        Check(LandingLabel("PF1_B06", -1) == "跃迁", "moving to the first empty slot is a jump even one lane away");
+        Go(Page.Home);
+        yield return 0;
     }
 
     private IEnumerable<int> ExerciseSpellWarnings()

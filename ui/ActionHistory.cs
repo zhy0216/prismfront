@@ -45,28 +45,26 @@ public partial class Front
         return entity["slot"] is { } slot ? $"{name} · 第 {(int)slot + 1} 格" : name;
     }
 
-    // A targeted spell is played and resolved in separate snapshots. Amend
-    // its one row only once the effects reveal the actual target in public.
-    private void RecordSpellTarget(JsonArray batch)
+    // The play and the confirmed choice arrive in separate snapshots. Use
+    // the pre-effect positions even if the target moved or returned to hand.
+    private void RecordSpellTarget(JsonObject choice, JsonArray batch)
     {
-        if (_previous?.View["pendingInput"] is not JsonObject prompt ||
-            (string?)prompt["kind"] is not ("select_target" or "select_slot") ||
-            View["pendingInput"] != null || _history.LastOrDefault() is not { Card.Spell: true } play) return;
-        int source = (int)prompt["source"]!;
-        if (play.Card != Face(source)) return;
-        int? first = (int?)prompt["firstTarget"];
-        foreach (var effect in batch.OfType<JsonObject>())
+        int source = (int)choice["source"]!;
+        if (_history.LastOrDefault() is not { Card.Spell: true } play || play.Card != Face(source)) return;
+        string detail;
+        if (choice["slot"] is { } slot) detail = $"第 {(int)slot + 1} 格";
+        else
         {
-            if ((int?)effect["target"] is not int target || target == first) continue;
-            if ((int?)effect["source"] != source && (string?)effect["name"] is not ("unit_moved" or "struck")) continue;
-            string detail = HistoryTarget(target);
-            if (first != null) detail = $"{HistoryTarget(first.Value)}  →  {detail}";
-            if ((string?)effect["name"] == "unit_bounced")
-                detail += $" · {BounceLabel((string)effect["destination"]!)}";
-            if ((string?)effect["name"] == "unit_removed") detail = "移除" + detail;
-            _history[^1] = play with { Detail = detail };
-            return;
+            int target = (int)choice["target"]!;
+            detail = HistoryTarget(target);
+            if (choice["second"] is { } second) detail += $"  →  {HistoryTarget((int)second)}";
+            var removal = batch.OfType<JsonObject>().FirstOrDefault(e =>
+                (int?)e["source"] == source && (int?)e["target"] == target &&
+                (string?)e["name"] is "unit_bounced" or "unit_removed");
+            if ((string?)removal?["name"] == "unit_removed") detail = "移除" + detail;
+            else if (removal != null) detail += $" · {BounceLabel((string)removal["destination"]!)}";
         }
+        _history[^1] = play with { Detail = detail };
     }
 
     // Only record public events, never draft picks, draws or an opponent's hand.
@@ -74,7 +72,8 @@ public partial class Front
     private void RecordActions(JsonArray batch)
     {
         if (_previous == null) _history.Clear();
-        RecordSpellTarget(batch);
+        if (batch.OfType<JsonObject>().FirstOrDefault(e => (string?)e["name"] == "spell_targeted") is { } choice)
+            RecordSpellTarget(choice, batch);
         bool follow = _historyTop >= LastHistoryPage;
         int round = (int?)_previous?.View["round"] ?? (int)View["round"]!;
         string? tower = null;

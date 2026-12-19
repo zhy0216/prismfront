@@ -8,6 +8,7 @@ public partial class Front
     private bool Moving => _selected > 0 && Entity(_selected)?["slot"] != null;
     private Forecast? _forecast;
     private readonly Dictionary<int, List<(string Text, Color Hue, StatusMark? Mark)>> _previewLabels = [];
+    private readonly Dictionary<int, int> _summonReplacements = [];
     private int _previewSlot = -1;
     private (int Mover, int Slot, string? Choice, int Skill, int? First, JsonObject? Tower)? _prediction;
     private bool _previewOn, _hoverPreview, _completePrediction;
@@ -186,35 +187,67 @@ public partial class Front
             _completePrediction = _forecast != null;
             if (_forecast == null && (mover != 0 || skill != 0)) _forecast = GameMatch.Predict(View);
             _previewLabels.Clear();
+            _summonReplacements.Clear();
             if (_forecast != null)
-                foreach (var effect in _forecast.BeforeCombat) CollectEffect(effect);
+            {
+                // Match deaths to subsequent arrivals only. A summoned unit may
+                // itself die before combat or during the actual strike wave.
+                Dictionary<Rect2, int>? vacated = null;
+                foreach (var effect in _forecast.BeforeCombat)
+                {
+                    CollectEffect(effect);
+                    if (_forecast.Summons.Count == 0 || (int?)effect["target"] is not int id) continue;
+                    if ((string?)effect["name"] is "unit_died" or "hero_died" && ForecastSlot(id) is Rect2 from)
+                        (vacated ??= [])[from] = id;
+                    if ((string?)effect["name"] == "unit_summoned" && ForecastSlot(id) is Rect2 to &&
+                        vacated != null && vacated.Remove(to, out int old))
+                        _summonReplacements[id] = old;
+                }
+            }
         }
         // The rules trial knows whether the card still needs a target or branch.
         if (mover > 0 && !MyPrompt && Face(mover).Spell) _hoverPreview = _completePrediction;
     }
 
+    private static string LandingLabel(string card, int delta)
+    {
+        if (GameMatch.Definitions[card].Play.Actions.Any(a => a is EffectAction.MoveToFirstEmpty)) return "跃迁";
+        return delta < 0 ? $"左移 {-delta} 格" : $"右移 {delta} 格";
+    }
+
+    private IEnumerable<(int Id, Rect2 Box)> PreviewCards()
+    {
+        foreach (int id in _forecast!.PreviewUnits.Keys)
+            if ((id != _selected || _previewSlot < 0) && ForecastSlot(id) is Rect2 box)
+                yield return (id, box);
+    }
+
     private void ForecastLayer()
     {
         JsonNode PreviewUnit(int id) => _forecast?.PreviewUnits.GetValueOrDefault(id) ?? Entity(id);
+        if (ShowPrediction)
+        {
+            // Clear every origin first, even when a spell is still being aimed
+            // locally. Portraits and casualty markers use the same destinations.
+            foreach (int id in _forecast!.PreviewUnits.Keys)
+                if (Entity(id)?["slot"] is { } old)
+                    DrawRect(Lane((int)Entity(id)["owner"]! == Seat, (int)old), Alpha(Shadow, .78f));
+            foreach (var (id, box) in PreviewCards())
+            {
+                var unit = _forecast.PreviewUnits[id];
+                UnitCard(_library.ForUnit(unit), box, unit, true);
+                Plate(box, Alpha(Ally, .09f), Cyan, 2);
+            }
+        }
         if (_previewSlot >= 0)
         {
-            if (Moving)
-            {
-                var origin = Lane(true, (int)Entity(_selected)["slot"]!);
-                DrawRect(origin, Alpha(Shadow, .73f));
-                if (View["slots"]![Seat]![_previewSlot] is { } displaced)
-                {
-                    UnitCard(Face((int)displaced), origin, PreviewUnit((int)displaced), true);
-                    Plate(origin, Alpha(Ally, .12f), Cyan, 2);
-                }
-            }
             int landing = _forecast?.Landing ?? _previewSlot;
             var slot = Lane(true, landing);
             if (landing != _previewSlot)
             {
                 var from = Lane(true, _previewSlot).GetCenter();
                 DrawDashedLine(from, slot.GetCenter(), Cyan, 3, 10);
-                Hud("跃迁", from.X, from.Y + 27, 19, Cyan);
+                Hud(LandingLabel(Face(_selected).Id, landing - _previewSlot), from.X, from.Y + 27, 19, Cyan);
             }
             UnitCard(Face(_selected), Moving || Recalling ? slot : slot.Grow(-3), PreviewUnit(_selected), true);
             Plate(slot, Alpha(Ally, .12f), Cyan, 2);
@@ -227,29 +260,19 @@ public partial class Front
         if (!ShowPrediction || _forecast == null) return;
         foreach (int id in _forecast.GroupTargets)
             if (ForecastSlot(id) is Rect2 affected) Highlight(affected, false);
-        if (_skillPrompt != null || MyPrompt && (string?)Prompt!["kind"] == "select_target" && !AimingSpell)
+        foreach (var (id, spawn) in _forecast.Summons)
         {
-            // Clear all origins before drawing destinations, including both
-            // halves of an exchange and a change of control across the lane.
-            foreach (int id in _forecast.PreviewUnits.Keys)
-                if (Entity(id)?["slot"] is { } old)
-                    DrawRect(Lane((int)Entity(id)["owner"]! == Seat, (int)old), Alpha(Shadow, .78f));
-            foreach (var (id, unit) in _forecast.PreviewUnits)
-                if (ForecastSlot(id) is Rect2 box)
-                {
-                    UnitCard(_library.ForUnit(unit), box, unit, true);
-                    Plate(box, Alpha(Ally, .09f), Cyan, 2);
-                }
-        }
-        if (_towerSkill == "purify")
-            foreach (var (id, unit) in _forecast.PreviewUnits)
-                if (ForecastSlot(id) is Rect2 box) UnitCard(Face(id), box, unit, true);
-        foreach (var spawn in _forecast.Summons.Values)
-        {
-            var box = Lane(spawn.Seat == Seat, spawn.Slot);
+            if (ForecastSlot(id) is not Rect2 box) continue;
             UnitCard(_library.Get(spawn.Card), box, faded: true, summon: spawn);
             Plate(box, Alpha(Ally, .08f), Cyan, 2);
             var label = box.Position + new Vector2(67, 17);
+            if (_summonReplacements.TryGetValue(id, out int old))
+            {
+                var previous = _forecast.Summons.TryGetValue(old, out var token) ? _library.Get(token.Card) : Face(old);
+                Plate(Center(label, new(128, 26)), Ink, Coral);
+                Hud($"{previous.Name}阵亡", label.X, label.Y, 16, Coral, 122);
+                label.Y += 28;
+            }
             Plate(Center(label, new(74, 26)), Ink, Cyan);
             Hud(_library.Get(spawn.Card).Name, label.X, label.Y, 16, Cyan);
         }
@@ -335,6 +358,7 @@ public partial class Front
 
     private Rect2? ForecastSlot(int id)
     {
+        if (_summonReplacements.ContainsValue(id)) return null;
         if (_forecast!.Summons.TryGetValue(id, out var spawn)) return Lane(spawn.Seat == Seat, spawn.Slot);
         if (_forecast.PreviewUnits.TryGetValue(id, out var preview))
         {

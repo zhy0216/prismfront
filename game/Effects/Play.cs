@@ -24,6 +24,7 @@ public sealed partial class EffectExecutor
         bool summons = false;
         foreach (var action in actions)
         {
+            if (action is EffectAction.Support support && !HasSupport(source, support)) continue;
             if (action is EffectAction.Summon) summons = true;
             else if (action is not EffectAction.Buff buff || Select(new(source.Id), buff.Target).Length > 0)
                 return false;

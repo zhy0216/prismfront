@@ -60,7 +60,7 @@ public sealed partial class GameMatch
             // All three heroes start cooling down together, before the first deployment.
             if (Round == 1 && unit.Definition?.Active is { } skill) unit.SkillCooldown = skill.Cooldown;
             else if (unit.SkillCooldown > 0) unit.SkillCooldown--;
-            if (unit.Slot != null) unit.ArmorSpent = 0;
+            if (unit.Slot != null) unit.RefillArmor();
         }
     }
 

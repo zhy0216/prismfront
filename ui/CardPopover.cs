@@ -190,7 +190,7 @@ public partial class Front
         if (!card.Spell)
         {
             int attack = (int?)unit?["tags"]?["atk"] ?? card.Attack;
-            int health = ((int?)unit?["tags"]?["health"] ?? card.Health) - ((int?)unit?["damage"] ?? 0);
+            int health = UnitHealth(card, unit);
             int armor = (int?)unit?["tags"]?["armor"] ?? card.Armor;
             string shield = unit == null ? $"{armor}" : $"{unit["armorLeft"]} / {armor}";
             Line($"攻击 {attack}      生命 {health}" + (armor > 0 ? $"      护甲 {shield}" : ""), Steel, 16);

@@ -189,11 +189,14 @@ public partial class Front
         Diamond(p + new Vector2(22, 14) * k, 4 * k, hue, new("ffecb3"), 1.5f);
     }
 
+    private static int UnitHealth(Card card, JsonNode? unit) =>
+        Math.Max(0, ((int?)unit?["tags"]?["health"] ?? card.Health) - ((int?)unit?["damage"] ?? 0));
+
     private void Stats(Card card, Rect2 box, JsonNode? unit = null, Reinforcement? summon = null, bool hand = false)
     {
         int atk = summon?.Attack ?? (int?)unit?["tags"]?["atk"] ?? card.Attack;
         int damage = (int?)unit?["damage"] ?? 0;
-        int hp = summon?.Health ?? Math.Max(0, ((int?)unit?["tags"]?["health"] ?? card.Health) - damage);
+        int hp = summon?.Health ?? UnitHealth(card, unit);
         int armor = summon?.Armor ?? (int?)unit?["armorLeft"] ?? card.Armor;
         bool shield = armor > 0 || (int?)unit?["tags"]?["armor"] > 0;
         float k = box.Size.X / (hand ? 158 : LaneWidth);

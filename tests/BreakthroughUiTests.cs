@@ -219,5 +219,27 @@ public partial class Front
         Capture("bud");
         Advance(4);
         Go(Page.Home);
+
+        game = new GameMatch("bastion", opponentDeck: GameMatch.BuildDeck(
+            "PF1_HERO_RED", "PF1_HERO_ECLIPSE", "PF1_HERO_MOON"));
+        _mode = "pve";
+        Deploy(0, 63, 0, 64, 4);
+        Deploy(1, 66, 7, 67, 4);
+        Advance(3);
+        Place(0, "G39", 1);
+        game.Entities[64].Damage = 1;
+        game.EventLog.Clear();
+        Step(0, new() { ["t"] = "pass" });
+        Step(1, new() { ["t"] = "pass" });
+        var grant = _cues.Single(c => c.Id == 64 && c.Kind == "buffed");
+        var blocks = _cues.Where(c => c.Id == 64 && c.Kind == "armor_absorbed").ToArray();
+        Check(blocks.Length == 2 && grant.Begin <= blocks[0].Begin, "the stag grants armor before both hits");
+        Advance(blocks[0].Begin);
+        Check((int)DisplayUnit(64)["armorLeft"]! == 1 && (int)DisplayUnit(64)["tags"]!["armor"]! == 2,
+            "combat-start armor appears before the eclipse and the regular strike");
+        Advance(blocks[1].Begin - _elapsed + .01f);
+        Check((int)DisplayUnit(64)["armorLeft"]! == 0, "the strike spends the last point of armor");
+        Advance(4);
+        Go(Page.Home);
     }
 }

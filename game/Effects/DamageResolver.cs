@@ -98,7 +98,7 @@ public sealed partial class EffectExecutor
     {
         int blocked = Math.Min(target.ArmorLeft, hit.Amount);
         if (blocked <= 0) return 0;
-        target.ArmorSpent += blocked;
+        target.SpendArmor(blocked);
         game.EventLog.Add(new JsonObject
         {
             ["name"] = "armor_absorbed", ["source"] = hit.Attacker,

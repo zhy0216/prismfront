@@ -9,7 +9,9 @@ public static partial class EffectsTests
         ScarsAndHealing();
         MovingHeroesAndMinions();
         HoldingTheLine();
+        SpentArmorAuras();
         SeedsAndLightning();
+        FullRowSeeds();
         ClearingALane();
         LateGameSpells();
     }
@@ -92,6 +94,82 @@ public static partial class EffectsTests
         var tree = game.Entities[game.Slots[0][0]!.Value];
         Check(tree.CardId == "PF1_TREE" && tree.HasTaunt && tree.Attack == 3 && tree.MaxHealth == 5 &&
             buds[0].Slot == null && buds[1].Slot == 1, "rooting replaces only the chosen sapling");
+    }
+
+    private static void SpentArmorAuras()
+    {
+        var game = SkillField("BULL", "SHELL", 5);
+        var bull = game.Entities[63];
+        game.Move(66, "board", 1);
+        Place(game, "HERO_RED", 1, 4);
+        Pass(game);
+        var spark = game.Create(1, "PF1_R55", "hand");
+        Step(game, 1, new() { ["t"] = "play_card", ["card"] = spark.Id });
+        Step(game, 1, new() { ["t"] = "respond", ["chosen"] = bull.Id });
+        Check(bull.CurrentHealth == 5 && bull.ArmorLeft == 0, "spark spends the formation armor");
+        Step(game, 0, new() { ["t"] = "shift", ["unit"] = bull.Id, ["slot"] = 2 });
+        Pass(game);
+        var preview = GameMatch.Predict(game.View(0), bull.Id, 4)!;
+        Check(preview.Fallen.Contains(bull.Id) && (int)preview.PreviewUnits[bull.Id]["armorLeft"]! == 0,
+            "the preview remembers a spent grant while the recipient is out of range");
+        Step(game, 0, new() { ["t"] = "shift", ["unit"] = bull.Id, ["slot"] = 4 });
+        Check(bull.Armor == 1 && bull.ArmorLeft == 0, "the same formation cannot block twice");
+        Pass(game);
+        Pass(game);
+        Check(bull.Slot == null, "the five-point attack remains lethal after the round trip");
+
+        game = SkillField("MOON", "SHELL", 5);
+        var wolf = Place(game, "WOLF", 0, 2);
+        game.Effects.ResolveStrikes([new(66, wolf.Id, 1)]);
+        game.Move(wolf.Id, "board", 6);
+        game.Effects.RefreshStats();
+        Check(wolf.Armor == 2 && wolf.ArmorLeft == 1, "a different aura grants usable armor immediately");
+        game.Effects.ResolveStrikes([new(66, wolf.Id, 1)]);
+        game.Move(wolf.Id, "board", 7);
+        game.Effects.RefreshStats();
+        Cast(game, "G22", wolf.Id);
+        game.Move(wolf.Id, "board", 6);
+        game.Effects.RefreshStats();
+        Check(wolf.ArmorLeft == 1 && new GameMatch(game.View(1)).Entities[wolf.Id].ArmorLeft == 1,
+            "both auras stay spent while the new enchantment remains usable");
+        game.Effects.ResolveStrikes([new(66, wolf.Id, 1)]);
+        Check(wolf.Damage == 0 && new GameMatch(game.View(0)).Entities[wolf.Id].ArmorLeft == 0,
+            "a planning copy preserves personal and aura armor spent together");
+        Pass(game);
+        Pass(game);
+        Check(wolf.ArmorLeft == 3, "round start restores both auras and personal armor");
+
+        game = SkillField("MIRROR", "SHELL", 5);
+        game.Effects.ResolveStrikes([new(66, 63, 1)]);
+        Use(game, new JsonObject { ["slot"] = 0 });
+        var copy = game.Entities[game.Slots[0][0]!.Value];
+        Check(copy.Armor == 1 && copy.ArmorLeft == 0, "mirror copies the spent armor as a printed stat");
+    }
+
+    private static void FullRowSeeds()
+    {
+        var game = SkillField("STAG", "MOON");
+        for (int i = 0; i < 9; i++)
+            if (game.Slots[0][i] == null) Place(game, "BUD", 0, i);
+        var seed = game.Create(0, "PF1_G63", "hand");
+        var offer = game.Legal(0)["playCard"]!.AsArray().Single(p => (int)p!["card"]! == seed.Id)!;
+        var before = game.View(0);
+        Check((string?)offer["reason"] == "no_target" && GameMatch.Predict(before, seed.Id) == null &&
+            game.Submit(0, offer["intent"]!.AsObject()).Reason == "no_target" &&
+            JsonNode.DeepEquals(before, game.View(0)), "a full row without blue support cannot pay for seed");
+
+        game.Move(game.Slots[0][0]!.Value, "graveyard");
+        Check(GameMatch.Predict(game.View(0), seed.Id)!.Summons.Count == 1, "one vacancy still permits a seed");
+        var star = Place(game, "HERO_STAR", 0, 0);
+        star.BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
+        game.EventLog.Clear();
+        var preview = GameMatch.Predict(game.View(0), seed.Id)!;
+        var events = Step(game, 0, offer["intent"]!.AsObject());
+        Check(preview.Resources[0].Drawn == 1 && preview.Summons.Count == 0 &&
+            events.Count(e => (string?)e!["name"] == "card_drawn") == 1 &&
+            !events.Any(e => (string?)e!["name"] == "unit_summoned"),
+            "a stunned blue hero still enables the draw on a full row");
     }
 
     private static void ClearingALane()

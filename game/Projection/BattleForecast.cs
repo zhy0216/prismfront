@@ -70,7 +70,9 @@ public sealed partial class GameMatch
         {
             CopiesCreated = (int?)visible["copiesCreated"] ?? 0,
             Damage = (int)visible["damage"]!,
-            ArmorSpent = (int)visible["tags"]!["armor"]! - (int)visible["armorLeft"]!,
+            ArmorSpent = (int?)visible["personalArmorSpent"] ??
+                (int)visible["tags"]!["armor"]! - (int)visible["armorLeft"]!,
+            SpentAuraArmor = visible["spentAuraArmor"]?.Deserialize<Dictionary<int, int>>(JsonSerializerOptions.Web),
             SkillCooldown = (int?)visible["skillCooldown"] ?? 0,
             SkillUsed = (bool?)visible["skillUsed"] ?? false,
             PassiveCooldown = (int?)visible["passiveCooldown"] ?? 0,

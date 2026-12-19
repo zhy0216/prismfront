@@ -117,6 +117,11 @@ public sealed partial class GameMatch
             ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags.Select(flag => flag.Name())),
             ["flags"] = Json(e.Flags.ToDictionary(flag => flag.Name(), _ => true))
         };
+        if (e.Slot != null && e.SpentAuraArmor != null)
+        {
+            visible["personalArmorSpent"] = e.PersonalArmorSpent;
+            visible["spentAuraArmor"] = Json(e.SpentAuraArmor);
+        }
         if (e.IsHero)
         {
             if (e.Copy != null) visible["heroCopy"] = Json(e.Copy);

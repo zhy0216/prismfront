@@ -241,9 +241,11 @@ public partial class Front
         else Axis();
         BattleLine(false);
         if (!deployment) BattleLine(true);
-        // Register the hand and skill buttons before predicting the hovered action.
+        // Aimed spells already have a source. Predict before painting their
+        // support badge. Idle hover previews need the hand hit boxes first.
+        if (_cardPrompt != null) UpdateForecast();
         Rack();
-        UpdateForecast();
+        if (_cardPrompt == null) UpdateForecast();
         ForecastLayer();
         StatusRow(false);
         StatusRow(true);

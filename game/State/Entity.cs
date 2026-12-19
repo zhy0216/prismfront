@@ -41,6 +41,12 @@ public sealed class Entity
     public int Armor => _effective.Armor;
     public int ArmorSpent { get; set; }
     public int ArmorLeft => Math.Max(0, Armor - ArmorSpent);
+    // Only active auras contribute to ArmorSpent. Keep each source's usage
+    // even while out of range so stepping back cannot recharge it.
+    private Dictionary<int, int>? _armorAuras;
+    private int _activeAuraSpent;
+    internal int PersonalArmorSpent => ArmorSpent - _activeAuraSpent;
+    internal Dictionary<int, int>? SpentAuraArmor { get; set; }
 
     internal HashSet<UnitFlag> BaseFlags { get; } = [];
     internal HashSet<UnitFlag> Flags { get; } = [];
@@ -78,7 +84,8 @@ public sealed class Entity
     {
         // The hero's skill clock continues through both death and bounce.
         RespawnAt = null;
-        Damage = ArmorSpent = Charges = 0;
+        Damage = Charges = 0;
+        RefillArmor();
         Order = null;
         if (IsHero) Enchantments.RemoveAll(effect => effect.Definition.Duration != "permanent");
         else Enchantments.Clear();
@@ -94,6 +101,49 @@ public sealed class Entity
         Flags.Clear();
         Flags.UnionWith(BaseFlags);
         foreach (var attached in Enchantments) Grant(attached.Definition.Bonus);
+        ArmorSpent = Math.Min(PersonalArmorSpent, Armor);
+        _activeAuraSpent = 0;
+        _armorAuras?.Clear();
+    }
+
+    internal void GrantAura(int source, Modifier bonus)
+    {
+        Grant(bonus);
+        int armor = bonus.Stats.Armor;
+        if (armor <= 0) return;
+        _armorAuras ??= [];
+        int previous = _armorAuras.GetValueOrDefault(source);
+        _armorAuras[source] = previous + armor;
+        int spent = Math.Clamp((SpentAuraArmor?.GetValueOrDefault(source) ?? 0) - previous, 0, armor);
+        ArmorSpent += spent;
+        _activeAuraSpent += spent;
+    }
+
+    internal void SpendArmor(int amount)
+    {
+        ArmorSpent += amount;
+        if (_armorAuras is not { Count: > 0 }) return;
+        // Use printed and enchanted armor first, then auras in board order.
+        int personalLimit = Armor - _armorAuras.Values.Sum();
+        int remaining = PersonalArmorSpent - personalLimit;
+        if (remaining <= 0) return;
+        SpentAuraArmor ??= [];
+        foreach (var (source, armor) in _armorAuras)
+        {
+            int spent = SpentAuraArmor.GetValueOrDefault(source);
+            if (spent >= armor) continue;
+            int blocked = Math.Min(remaining, armor - spent);
+            SpentAuraArmor[source] = spent + blocked;
+            _activeAuraSpent += blocked;
+            remaining -= blocked;
+            if (remaining == 0) break;
+        }
+    }
+
+    internal void RefillArmor()
+    {
+        ArmorSpent = _activeAuraSpent = 0;
+        SpentAuraArmor = null;
     }
 
     internal void EndSilence()
@@ -103,7 +153,7 @@ public sealed class Entity
             BaseFlags.Add(UnitFlag.Feeble);
     }
 
-    internal void Grant(Modifier bonus)
+    private void Grant(Modifier bonus)
     {
         _effective += bonus.Stats;
         Flags.UnionWith(bonus.Flags);

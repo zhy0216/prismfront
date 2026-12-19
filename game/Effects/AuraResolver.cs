@@ -60,10 +60,6 @@ public sealed partial class EffectExecutor
         foreach (var row in game.Slots)
             foreach (var id in row)
                 if (id is int source) ApplyAuras(game.Entities[source]);
-
-        // Losing an armor grant must not consume a future grant in advance.
-        foreach (var unit in game.Entities.Values)
-            unit.ArmorSpent = Math.Min(unit.ArmorSpent, unit.Armor);
     }
 
     private void ApplyAuras(Entity source)
@@ -71,7 +67,7 @@ public sealed partial class EffectExecutor
         if (source.IsSilenced || source.Definition == null) return;
         foreach (var aura in source.Definition.Auras)
             foreach (int id in Select(new(source.Id), aura.Affects))
-                game.Entities[id].Grant(aura.Bonus);
+                game.Entities[id].GrantAura(source.Id, aura.Bonus);
     }
 
     public void Expire(string duration)

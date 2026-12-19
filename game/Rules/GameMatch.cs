@@ -85,7 +85,24 @@ public sealed partial class GameMatch
         }
         else if (selected == null) return "invalid_choice";
 
+        var prompt = PendingInput;
         Effects.Respond(selected);
+        // Publish only completed board choices. A spell may affect neighbors first,
+        // or produce no new effect at all on its actual target.
+        if (PendingInput == null && Number(selected) is int pick &&
+            (string?)prompt["kind"] is "select_target" or "select_slot" &&
+            ReadEntity(prompt["source"]) is { Definition.Kind: "spell" } spell)
+        {
+            var choice = new JsonObject { ["name"] = "spell_targeted", ["source"] = spell.Id };
+            if ((string?)prompt["kind"] == "select_slot") choice["slot"] = pick;
+            else if (Number(prompt["firstTarget"]) is int first)
+            {
+                choice["target"] = first;
+                choice["second"] = pick;
+            }
+            else choice["target"] = pick;
+            EventLog.Add(choice);
+        }
         return null;
     }
 }

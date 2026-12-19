@@ -80,7 +80,7 @@ public partial class Front
                 foreach (var cue in _cues)
                 {
                     if (cue.Id != id || cue.Begin > _elapsed) continue;
-                    if (cue.Kind == "armor_absorbed") live["armorLeft"] = (int)live["armorLeft"]! - cue.Amount;
+                    if (cue.Kind == "armor_absorbed") live["armorLeft"] = Math.Max(0, (int)live["armorLeft"]! - cue.Amount);
                     if (cue.Kind == "damaged") live["damage"] = (int)live["damage"]! + cue.Amount;
                     if (cue.Kind == "healed") live["damage"] = (int)live["damage"]! - cue.Amount;
                     if (cue.Kind == "shield_broken") live["flags"]!.AsObject().Remove("divine_shield");
@@ -93,7 +93,15 @@ public partial class Front
                         live["tags"]!["direction"] = 0;
                     }
                     if (cue.Kind == "buffed" && cue.Grant is { } grant)
+                    {
+                        var tags = live["tags"]!;
+                        var stats = grant.Bonus.Stats;
+                        tags["atk"] = (int)tags["atk"]! + stats.Attack;
+                        tags["health"] = (int)tags["health"]! + stats.Health;
+                        tags["armor"] = (int)tags["armor"]! + stats.Armor;
+                        live["armorLeft"] = (int)live["armorLeft"]! + stats.Armor;
                         foreach (var flag in grant.Bonus.Flags) live["flags"]![flag.Name()] = true;
+                    }
                 }
                 return live;
             }
