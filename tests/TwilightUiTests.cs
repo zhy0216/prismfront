@@ -670,6 +670,37 @@ public partial class Front
         Go(Page.Home);
         yield return 0;
 
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            TwilightPosition(game);
+            foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "deck");
+            game.Create(0, "PF1_B33", "hand");
+            game.Move(game.Slots[0][4]!.Value, "graveyard");
+            game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand").Id, "board", 4);
+            game.Move(game.Slots[0][3]!.Value, "graveyard");
+            game.Move(game.Create(0, "PF1_HERO_TEMPEST", "hand").Id, "board", 3);
+            game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(3, 4, 0, 0))).Id, "board", 0);
+            game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand", new(2, new(3, 4, 0, 0))).Id, "board", 5);
+            game.Effects.RefreshStats();
+        });
+        while (Age < .7f) yield return 0;
+        var tide = Held("PF1_B33");
+        Hover(tide);
+        yield return 0;
+        const string summary = "命中 1 名敌军 · 基地受击 2 次，共 4 伤";
+        Check(ShowPrediction && _completePrediction && _prediction is { Mover: > 0 } cast &&
+            ShattertideSummary(cast.Mover, Seat, _forecast!.BeforeCombat) == summary,
+            "preview separates open lanes from the stormcaller's extra damage");
+        Capture("shattertide");
+        Tap(tide);
+        while (Busy && !_handover) yield return 0;
+        Check(_handover && (int)Entity(2)["damage"]! == 17 &&
+            _history.Single(h => h.Card?.Id == "PF1_B33").Detail == summary,
+            "one click logs the two separate hits and the base also takes one from the passive");
+        Go(Page.Home);
+        yield return 0;
+
         foreach (bool skip in new[] { false, true })
         {
             Start("hotseat");

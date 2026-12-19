@@ -14,6 +14,28 @@ public partial class Front
     private string BaseName(int side) => _mode == "hotseat" || Watching ? $"玩家 {side + 1} 基地" :
         side == Seat ? "我方基地" : "敌方基地";
 
+    // Count each empty lane separately, without folding in a follow-up spell trigger.
+    private string ShattertideSummary(int source, int seat, IEnumerable<JsonObject> events)
+    {
+        int nexus = (int)View["players"]![1 - seat]!["baseId"]!;
+        int hits = 0, damage = 0;
+        HashSet<int> guards = [];
+        foreach (var e in events)
+        {
+            if ((int?)e["source"] != source || (int?)e["target"] is not int target ||
+                (string?)e["name"] is not ("damaged" or "armor_absorbed" or "shield_broken")) continue;
+            if (target != nexus) guards.Add(target);
+            else
+            {
+                hits++;
+                damage += (int)e["amount"]!;
+            }
+        }
+        string units = $"命中 {guards.Count} 名敌军";
+        if (hits == 0) return units;
+        return (guards.Count == 0 ? "" : units + " · ") + $"基地受击 {hits} 次，共 {damage} 伤";
+    }
+
     private string HistoryTarget(int id)
     {
         var entity = Before(id) ?? Entity(id);
@@ -112,7 +134,8 @@ public partial class Front
                     break;
                 case "card_played":
                     var card = _library.Get((string)e["cardId"]!);
-                    if (card.Spell) Add(card, "施放" + card.Name, card.Text);
+                    if (card.Spell) Add(card, "施放" + card.Name, card.Id == "PF1_B33"
+                        ? ShattertideSummary((int)e["target"]!, owner, batch.OfType<JsonObject>()) : card.Text);
                     break;
                 case "crystal_gained" when e["source"] != null:
                     var source = Face((int)e["source"]!);

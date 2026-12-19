@@ -71,6 +71,7 @@ export function renderSkills(panel, card, bundle, ui) {
     const select = el('select');
     for (const [key, title] of Object.entries(choices)) select.add(new Option(title, key));
     select.value = value;
+    select.title = choices[value] ?? '';
     select.onchange = () => {
       const error = change(select.value);
       if (error) { select.value = value; message(error); } else redraw();
@@ -183,6 +184,8 @@ export function renderSkills(panel, card, bundle, ui) {
           }));
         box.append(counted ? target() : row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
           on => { if (on) action.piercing = true; else delete action.piercing; }));
+        if (action.target?.op === 'sel.opposite' && action.target.fallbackBase)
+          box.append(el('p', 'hint', `${selectorName(action.target.of, tokens)}各打正面。每个无人防守的正面都单独命中基地一次。`));
         break;
       }
       case 'act.heal': box.append(row(target(), amount('治疗量'))); break;

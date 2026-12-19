@@ -76,11 +76,14 @@ public partial class Front
             Hud(warning.Message, 800, 109, 18, Coral, 620);
             return;
         }
-        if (!_hoverPreview || !_completePrediction || MyPrompt || _prediction is not { Mover: > 0 } move ||
-            !Face(move.Mover).Spell) return;
-        string hint = InstantSpellSelected ? Face(move.Mover).Name : "点击立即施放";
+        if (!_hoverPreview || !_completePrediction || MyPrompt || _prediction is not { Mover: > 0 } move) return;
+        var spell = Face(move.Mover);
+        if (!spell.Spell) return;
+        string hint = InstantSpellSelected ? spell.Name : "点击立即施放";
         var group = _forecast!.GroupTargets;
-        if (group.Length > 0)
+        if (spell.Id == "PF1_B33")
+            hint += "  ·  " + ShattertideSummary(move.Mover, Seat, _forecast.BeforeCombat);
+        else if (group.Length > 0)
         {
             int allies = group.Count(id => (_forecast.Summons.TryGetValue(id, out var spawn)
                 ? spawn.Seat : (int)Entity(id)["owner"]!) == Seat);
