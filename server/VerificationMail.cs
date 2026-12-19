@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
@@ -90,8 +91,9 @@ internal sealed class VerificationMail
     private sealed record Delivery(string[]? Delivered, string[]? Queued);
     private sealed record CloudflareResponse(bool Success, Delivery? Result);
     private sealed record BrevoResponse(string? MessageId);
+    private sealed record BrevoError(string? Message);
 
-    private string Payload(string email, string code)
+    private string Payload(string email, string code, bool sandbox)
     {
         if (_transport == Transport.CloudflareWorker) return JsonSerializer.Serialize(new { to = email, code });
         const string subject = "Prismfront 账号验证码";
@@ -100,7 +102,7 @@ internal sealed class VerificationMail
         if (_transport == Transport.CloudflareRest)
             return JsonSerializer.Serialize(new { from = _from, to = email, subject, text });
 
-        return JsonSerializer.Serialize(new
+        var body = JsonSerializer.SerializeToNode(new
         {
             sender = new { name = "Prismfront", email = _from },
             to = new[] { new { email } },
@@ -114,7 +116,9 @@ internal sealed class VerificationMail
                   <p>{note}</p>
                 </div>
                 """
-        });
+        })!.AsObject();
+        if (sandbox) body["headers"] = new JsonObject { ["X-Sib-Sandbox"] = "drop" };
+        return body.ToJsonString();
     }
 
     private async Task<bool> Accepted(HttpResponseMessage response, string email, CancellationToken token)
@@ -136,18 +140,46 @@ internal sealed class VerificationMail
                 || result.Queued?.Contains(email, StringComparer.OrdinalIgnoreCase) == true);
     }
 
-    public async Task<bool> SendAsync(string email, string code, CancellationToken token)
+    // Test the deployed server's egress and key without delivering mail or issuing a challenge.
+    public async Task CheckBrevoAsync(CancellationToken token)
+    {
+        if (_transport != Transport.Brevo || !Enabled) return;
+        if (await SendAsync("sandbox@example.com", "000000", token, sandbox: true))
+            _log.LogInformation("Brevo sandbox accepted the request");
+    }
+
+    internal static IPAddress? BlockedAddress(string message)
+    {
+        const string marker = "unrecognised IP address ";
+        int start = message.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (start < 0) return null;
+        var address = message[(start + marker.Length)..].Split(' ', 2)[0].TrimEnd('.');
+        return IPAddress.TryParse(address, out var ip) ? ip : null;
+    }
+
+    public Task<bool> SendAsync(string email, string code, CancellationToken token) =>
+        SendAsync(email, code, token, sandbox: false);
+
+    private async Task<bool> SendAsync(string email, string code, CancellationToken token, bool sandbox)
     {
         if (!Enabled || code.Length != 6 || !code.All(char.IsAsciiDigit)) return false;
         using var request = new HttpRequestMessage(HttpMethod.Post, _url);
         if (_transport == Transport.Brevo) request.Headers.Add("api-key", _token);
         else request.Headers.Authorization = new("Bearer", _token);
         // Cloudflare requires Content-Length, so send a buffered JSON body.
-        request.Content = new StringContent(Payload(email, code), Encoding.UTF8, "application/json");
+        request.Content = new StringContent(Payload(email, code, sandbox), Encoding.UTF8, "application/json");
         try
         {
             using var response = await _http.SendAsync(request, token);
             if (await Accepted(response, email, token)) return true;
+            if (_transport == Transport.Brevo && response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                // Never log a response body, email address, code or key.
+                var body = await response.Content.ReadAsByteArrayAsync(token);
+                var error = JsonSerializer.Deserialize<BrevoError>(body, JsonSerializerOptions.Web);
+                if (error?.Message is { } message && BlockedAddress(message) is { } ip)
+                    _log.LogWarning("Brevo blocked outbound IP {Address}", ip);
+            }
             _log.LogWarning("{Transport} did not accept the verification email (HTTP {Status})",
                 _transport, (int)response.StatusCode);
         }

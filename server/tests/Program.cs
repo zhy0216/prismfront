@@ -100,10 +100,18 @@ async Task CheckBrevo()
     quotaClock.Advance(TimeSpan.FromHours(1));
     Check((await limited.IssueAsync(recipient, "one", default)).Challenge != null, "Daily capacity returns after 24 hours");
 
+    await automatic.CheckBrevoAsync(default);
+    Check(brevo.SandboxRequests == 1 && brevo.Recipient == recipient, "Probe drops the test message");
+    foreach (string ip in new[] { "192.0.2.5", "2001:db8::1" })
+        Check(VerificationMail.BlockedAddress($"We have detected you are using an unrecognised IP address {ip}. If you")?.ToString() == ip,
+            "Report only the blocked server IP");
+    Check(VerificationMail.BlockedAddress("Invalid key") == null &&
+        VerificationMail.BlockedAddress("unrecognised IP address someone@example.org") == null, "Ignore unrelated errors");
+
     foreach (var reply in new[]
     {
         (HttpStatusCode.OK, TestBrevo.Accepted),
-        (HttpStatusCode.Unauthorized, TestBrevo.Accepted),
+        (HttpStatusCode.Unauthorized, """{"message":"unrecognised IP address 192.0.2.5."}"""),
         (HttpStatusCode.TooManyRequests, "{}"),
         (HttpStatusCode.Created, "{}"),
         (HttpStatusCode.Created, """{"messageId":null}"""),
@@ -134,6 +142,8 @@ static async Task CheckWorker()
     }
 
     var relay = Relay(url, secret);
+    await relay.CheckBrevoAsync(default);
+    Check(worker.Requests == 0, "A Brevo check must not contact another transport");
     Check(relay.Enabled && await relay.SendAsync("player@example.org", "012345", default),
         "Worker-only delivery accepts a 204 response");
     Check(!await relay.SendAsync("player@example.org", "abc123", default) && worker.Requests == 1,
@@ -273,7 +283,7 @@ internal sealed class TestBrevo : HttpMessageHandler
     public const string Key = "xkeysib-test-only";
     public const string Accepted = """{"messageId":"<test@example.org>"}""";
     public (HttpStatusCode Status, string Body) Reply = (HttpStatusCode.Created, Accepted);
-    public int Requests;
+    public int Requests, SandboxRequests;
     public string Recipient = "", Code = "";
     public Action<string>? Deliver;
 
@@ -293,8 +303,18 @@ internal sealed class TestBrevo : HttpMessageHandler
             || to.GetArrayLength() != 1 || Code.Length != 6 || !html.Contains(Code)
             || new[] { text, html, data.GetProperty("subject").GetString()! }.Any(s => !Regex.IsMatch(s, @"[\u4e00-\u9fff]")))
             throw new InvalidOperationException("Invalid Brevo request");
-        Recipient = to[0].GetProperty("email").GetString()!;
-        Deliver?.Invoke(Code);
+        var recipient = to[0].GetProperty("email").GetString()!;
+        if (data.TryGetProperty("headers", out var headers))
+        {
+            if (recipient != "sandbox@example.com" || headers.GetProperty("X-Sib-Sandbox").GetString() != "drop")
+                throw new InvalidOperationException("Invalid sandbox request");
+            SandboxRequests++;
+        }
+        else
+        {
+            Recipient = recipient;
+            Deliver?.Invoke(Code);
+        }
         return new(Reply.Status) { Content = new StringContent(Reply.Body, Encoding.UTF8, "application/json") };
     }
 }

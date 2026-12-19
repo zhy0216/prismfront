@@ -13,6 +13,8 @@ string path = builder.Configuration["db"] ?? builder.Configuration["PRISMFRONT_D
 builder.Services.AddSingleton(_ => new Ladder(path));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<VerificationMail>();
+if (builder.Configuration["PRISMFRONT_BREVO_CHECK_ON_START"] == "1")
+    builder.Services.AddHostedService<BrevoCheck>();
 builder.Services.AddSingleton<EmailCodes>();
 builder.Services.AddSingleton<RankedLobby>();
 builder.Services.AddHostedService<MatchClock>();
@@ -28,6 +30,11 @@ app.UseWebSockets(new()
 app.MapGet("/health", () => new { status = "ok", version = RankedProtocol.Version, bundle = GameMatch.BundleId });
 app.Map(RankedProtocol.Path, RankedSocket.Handle);
 app.Run();
+
+internal sealed class BrevoCheck(VerificationMail mail) : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => mail.CheckBrevoAsync(stoppingToken);
+}
 
 internal sealed class MatchClock(RankedLobby lobby) : BackgroundService
 {
