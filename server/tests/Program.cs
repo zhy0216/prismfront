@@ -16,6 +16,7 @@ var mail = new CloudflareMail(new ConfigurationManager
 }, NullLogger<CloudflareMail>.Instance, http);
 if (args.Length == 0)
 {
+    await CheckWorker();
     await CheckCodes();
     CheckAccounts();
     Console.WriteLine("ACCOUNT_TESTS_OK");
@@ -51,6 +52,44 @@ await app.RunAsync();
 static void Check(bool value, string label)
 {
     if (!value) throw new InvalidOperationException(label);
+}
+
+static async Task CheckWorker()
+{
+    const string url = "https://example.org/internal/otp";
+    string secret = RandomNumberGenerator.GetHexString(64);
+    var worker = new TestWorker(url, secret);
+    using var client = new HttpClient(worker);
+    var config = new ConfigurationManager();
+    CloudflareMail Relay(string endpoint, string? key)
+    {
+        config["PRISMFRONT_MAIL_URL"] = endpoint;
+        config["PRISMFRONT_MAIL_SECRET"] = key;
+        return new(config, NullLogger<CloudflareMail>.Instance, client);
+    }
+
+    var relay = Relay(url, secret);
+    Check(relay.Enabled && await relay.SendAsync("player@example.org", "012345", default),
+        "Worker-only delivery accepts a 204 response");
+    Check(!await relay.SendAsync("player@example.org", "abc123", default) && worker.Requests == 1,
+        "Only six-digit codes may be sent");
+
+    // Even complete REST settings must not affect Worker dispatch or rescue an invalid relay.
+    config["PRISMFRONT_CF_ACCOUNT_ID"] = "test";
+    config["PRISMFRONT_CF_EMAIL_TOKEN"] = "offline";
+    config["PRISMFRONT_EMAIL_FROM"] = "test@example.org";
+    foreach (string invalid in new[] { " ", "/mail", "http://example.org/mail", "https://user@example.org/mail" })
+        Check(!Relay(invalid, secret).Enabled, "Worker requires an absolute HTTPS endpoint");
+    foreach (string? invalid in new[] { null, "", secret[..63], secret + "0", secret[..63] + "x" })
+        Check(!Relay(url, invalid).Enabled, "Worker requires its own 64-digit hex secret");
+    relay = Relay(url, secret);
+    foreach (var status in new[] { HttpStatusCode.OK, HttpStatusCode.Redirect, HttpStatusCode.Unauthorized, HttpStatusCode.BadGateway })
+    {
+        worker.Status = status;
+        int before = worker.Requests;
+        Check(!await relay.SendAsync("player@example.org", "012345", default) && worker.Requests == before + 1,
+            "Worker failure must not trigger REST delivery");
+    }
 }
 
 async Task CheckCodes()
@@ -149,6 +188,27 @@ internal sealed class TestClock : TimeProvider
     private long _ticks;
     public void Advance(TimeSpan delta) => Interlocked.Add(ref _ticks, delta.Ticks);
     public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(Interlocked.Read(ref _ticks));
+}
+
+internal sealed class TestWorker(string url, string secret) : HttpMessageHandler
+{
+    public int Requests;
+    public HttpStatusCode Status = HttpStatusCode.NoContent;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        Requests++;
+        var content = request.Content!;
+        var data = await content.ReadFromJsonAsync<JsonElement>(token);
+        if (request.Method != HttpMethod.Post || request.RequestUri?.AbsoluteUri != url
+            || request.Headers.Authorization?.ToString() != "Bearer " + secret
+            || content.Headers.ContentType?.MediaType != "application/json"
+            || content.Headers.ContentLength is not (>= 1 and <= 2048)
+            || data.EnumerateObject().Count() != 2 || data.GetProperty("to").GetString() != "player@example.org"
+            || data.GetProperty("code").GetString() != "012345")
+            throw new InvalidOperationException("Invalid Worker request");
+        return new(Status);
+    }
 }
 
 internal sealed class TestMailbox : HttpMessageHandler
