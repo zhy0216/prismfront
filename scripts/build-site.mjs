@@ -15,7 +15,7 @@ const portraits = {
 };
 
 const siteAssets = [
-  'site.css', 'site.js', 'heading.woff2', 'duel.mp4', 'citadel.mp3',
+  'site.css', 'site.js', 'prism.js', 'heading.woff2', 'duel.mp4', 'citadel.mp3',
   ...['queen', 'khan', 'sage', 'citadel', 'deck-editor', 'deploy-filled',
     'twilight-forecast', ...Object.keys(portraits)].map(name => 'images/' + name + '.webp'),
 ];
@@ -24,6 +24,8 @@ export const heroIds = Object.values(portraits).flat().filter(Boolean);
 
 const shared = {
   'prism.svg': 'assets/prism.svg',
+  'prism.glsl': 'ui/Prism.gdshaderinc',
+  'images/citadel-sky.webp': 'assets/citadel-sky.webp',
   'wordmark.svg': 'assets/wordmark.svg',
   'OFL.txt': 'assets/fonts/OFL.txt',
   'hero-cards.pdf': 'docs/英雄与专属卡.pdf',

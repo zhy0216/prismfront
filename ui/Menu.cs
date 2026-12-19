@@ -139,7 +139,10 @@ public partial class Front
     private void DrawMenuLogin()
     {
         _hits.Clear();
-        DrawRect(ScreenRect, Alpha(Shadow, .77f));
+        var dim = Alpha(Shadow, .8f);
+        var sky = Alpha(Shadow, .06f);
+        DrawRect(new(0, 0, 640, 900), dim);
+        DrawPolygon([new(640, 0), new(1600, 0), new(1600, 900), new(640, 900)], [dim, sky, sky, dim]);
         var box = new Rect2(470, 119, 660, 656);
         Panel(box, Ink, Gold, 24, 2);
         Panel(box.Grow(-7), default, Alpha(Gold, .34f), 20);

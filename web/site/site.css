@@ -175,6 +175,15 @@ nav [aria-current]::after {
     width: max(100cqw, 200cqh);
     aspect-ratio: 2;
   }
+  .prism canvas { display: block; width: 100%; height: 100%; }
+  .panorama .prism {
+    position: absolute;
+    width: calc(100% * 420 / 1774);
+    aspect-ratio: 1;
+    left: 55%;
+    top: 37%;
+    translate: -50% -50%;
+  }
   .glint {
     position: absolute;
     left: 54.8%;
@@ -528,10 +537,44 @@ dd { color: #cbd3dd; margin-top: 4px; }
 }
 
 /* The citadel */
-#faq {
-  background: linear-gradient(90deg, #050b14 0%, #050b14e8 32%, #050b1477 55%, transparent 76%),
-    linear-gradient(0deg, #060c17, transparent 35%, #060e1930 70%, #060e19),
-    url("images/citadel.webp") center / cover no-repeat;
+#faq { isolation: isolate; background: #060c17; }
+.citadel {
+  --pan: 67%;
+  --shade: #050b1477 55%;
+  position: absolute;
+  inset: 0;
+  /* Keep both rings in view even when several answers are expanded. */
+  height: min(100%, 74vw);
+  z-index: -1;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+}
+.city-art {
+  position: absolute;
+  inset: 0;
+  background: url("images/citadel.webp") var(--pan) top / cover no-repeat;
+}
+@supports (width: 1cqh) {
+  .city-art {
+    inset: 0 auto auto var(--pan);
+    translate: calc(-1 * var(--pan));
+    width: max(100cqw, calc(100cqh * 1672 / 941));
+    aspect-ratio: 1672 / 941;
+  }
+  .city-art .prism {
+    position: absolute;
+    right: 0;
+    width: calc(100% * 920 / 1672);
+    aspect-ratio: 920 / 480;
+  }
+}
+.citadel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #060c17, transparent 35%, transparent 87%, #060e19),
+    linear-gradient(90deg, #050b14 0%, #050b14e8 32%, var(--shade), transparent 76%);
 }
 #faq .wrap > div { max-width: 550px; width: 48%; }
 #faq h2 { text-align: left; text-indent: 0; margin-bottom: 36px; }
@@ -684,8 +727,8 @@ dialog a { text-decoration: underline; }
   .profile { width: 98%; }
   .steps details p { margin-left: 0; font-size: 15px; }
   .factions button { padding-inline: 1.7em; }
+  .citadel { --pan: 60%; --shade: #050b14b8 58%; }
   #faq .wrap > div { width: 62%; }
-  #faq { background-position: 60% center; }
 }
 
 @media (max-aspect-ratio: 11/10), (max-width: 740px) and (min-height: 550px) {
@@ -771,8 +814,12 @@ dialog a { text-decoration: underline; }
   .roster:has(> :nth-child(11)) { --columns: 4; }
   .roster span { width: min(12.5vw, 60px); margin-bottom: 10px; }
   .roster button { font-size: clamp(10px, 3vw, 14px); letter-spacing: 0; }
-  #faq { background-position: 78% center; isolation: isolate; }
-  #faq::after { content: ""; background: #060d18d6; position: absolute; inset: 0; z-index: -1; }
+  /* Leave room for the crystal above the questions on narrow screens. */
+  #faq { padding-top: min(75vw, 340px); background: #060e19; }
+  .citadel { --pan: 98%; height: min(112vw, 520px); }
+  .citadel::after {
+    background: linear-gradient(#060e19, transparent 11%, transparent 45%, #060e19ed 73%, #060e19 85%);
+  }
   #faq .wrap > div { width: 100%; }
   #faq h2 { text-align: center; text-indent: .14em; }
   #faq .ornament { margin: 0 auto 8px; }
@@ -833,5 +880,6 @@ dialog a { text-decoration: underline; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
+  .prism { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

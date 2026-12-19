@@ -1332,10 +1332,21 @@ public partial class Front
     private IEnumerable<int> ExerciseUi()
     {
         foreach (int step in ExerciseMenuLogin()) yield return step;
-        while (Age < 1.1f) yield return 0;
+        while (Age < 1.1f || _loginZoom > .001f) yield return 0;
         Check(_page == Page.Home && _hits.Count == 6 && _hits.All(h => h.Card == null),
             "home offers start, deck editor, gallery, guide, settings and account");
         Capture("home");
+        foreach (int direction in new[] { -1, 1 })
+        {
+            var aim = new Vector2(.8f, .8f * direction);
+            _Input(new InputEventMouseMotion { Position = (aim + Vector2.One) * ScreenRect.Size / 2 });
+            float until = _clock + .38f;
+            while (_clock < until) yield return 0;
+            Check(_prismSky.IsVisibleInTree() && _prismGlass.GetShaderParameter("pointer").AsVector2().DistanceTo(aim) < .09f,
+                "menu light follows the pointer in viewport coordinates");
+            Capture(direction < 0 ? "prism-high" : "prism-low");
+        }
+        _Input(new InputEventMouseMotion { Position = ScreenRect.GetCenter() });
         foreach (int step in ExerciseAudio()) yield return step;
         foreach (int step in ExerciseMatchSetup()) yield return step;
         foreach (int step in ExerciseHeroDraft()) yield return step;
@@ -1344,6 +1355,7 @@ public partial class Front
         Click(257, 698);
         while (Age < .5f) yield return 0;
         Check(_page == Page.Guide && _hits.Count == 3, "guide offers only the rules, keywords and back buttons");
+        Check(!_prismSky.IsVisibleInTree(), "the animated sky only renders in the menu");
         Capture("guide");
         Back();
         yield return 0;

@@ -5,6 +5,58 @@ const { cards } = require('../data/cards.json');
 
 const root = new URL(process.argv[2] || 'http://127.0.0.1:8080/');
 
+async function testPrism(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(root.href);
+  const canvas = page.locator('canvas');
+  await expect(page.locator('.panorama canvas')).toBeVisible();
+  await expect(canvas).toHaveCSS('pointer-events', 'none');
+  await page.locator('.portraits [data-hero="GREEN"]').click();
+  await expect(page.locator('.panorama .prism')).toHaveAttribute('data-gem', 'GREEN');
+  const scroll = id => page.locator(id).evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  await scroll('#guide');
+  await expect(canvas).toHaveCount(0);
+  await scroll('#faq');
+  await expect(page.locator('.city-art canvas')).toBeVisible();
+  for (const width of [621, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await scroll('#faq');
+    await expect(canvas).toBeInViewport({ ratio: 0.8 });
+  }
+  await scroll('#home');
+  await expect(page.locator('.panorama canvas')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(canvas).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.panorama canvas')).toBeVisible();
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+// Track the red beam in a strip of sky to the right of both rings at 1280 × 720.
+// A static painting or idle animation cannot follow the pointer between these two heights.
+async function redBeamHeight(page) {
+  const clip = { x: 1130, y: 130, width: 24, height: 160 };
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async ({ src, y }) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    let weight = 0, moment = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const red = Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2]) - 30);
+      weight += red;
+      moment += red * Math.floor(i / 4 / image.width);
+    }
+    return y + moment / weight;
+  }, { src: 'data:image/png;base64,' + png.toString('base64'), y: clip.y });
+}
+
 async function testSite(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
   const errors = [];
@@ -19,6 +71,8 @@ async function testSite(browser) {
     '首页不应预加载游戏、音乐或视频');
   const find = selector => page.locator(selector);
 
+  await expect(find('canvas')).toHaveCount(0);
+  assert.ok(!requests.some(url => url.endsWith('/prism.glsl')), '减少动态效果时应保留静态插画');
   await expect(find('link[rel=icon]')).toHaveAttribute('href', 'prism.svg');
   for (const area of ['header .brand', '.intro h1', 'footer .brand']) {
     await expect(find(area + ' .crest')).toHaveAttribute('src', 'prism.svg');
@@ -119,6 +173,11 @@ async function testSite(browser) {
   await page.waitForFunction(() => window.framesDrawn >= 2, null, { timeout: 90000 });
   await expect(find('#canvas')).toBeVisible();
   await expect(find('#boot')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(1152, 72);
+  await expect.poll(() => redBeamHeight(page), { timeout: 20000 }).toBeLessThan(190);
+  await page.mouse.move(1152, 648);
+  await expect.poll(() => redBeamHeight(page), { timeout: 20000 }).toBeGreaterThan(210);
   await page.goBack();
   await expect(find('.intro .start')).toBeVisible();
   assert.deepEqual(errors, []);
@@ -127,7 +186,10 @@ async function testSite(browser) {
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
-  try { await testSite(browser); }
+  try {
+    await testPrism(browser);
+    await testSite(browser);
+  }
   finally { await browser.close(); }
 })().catch(error => {
   console.error(error);

@@ -11,7 +11,11 @@ public partial class Front
         Mist = new("b4c6ca"), Aqua = new("7dece6"), Shadow = new("020814"), Coral = new("ff947d"),
         Steel = new("aedfff");
     private Font _serif = null!, _sans = null!;
-    private Texture2D _world = null!, _glow = null!;
+    private Texture2D _glow = null!;
+    private Sprite2D _world = null!, _prismSky = null!;
+    private ShaderMaterial _prismGlass = null!;
+    private Vector2 _prismAim, _prismTarget;
+    private float _loginZoom;
     private static Color Alpha(Color color, float a) => new(color, Mathf.Clamp(a, 0, 1));
     private static float Clamp(float t) => Mathf.Clamp(t, 0, 1);
     private static float Ease(float t) => 1 - Mathf.Pow(1 - Clamp(t), 3);
@@ -25,7 +29,7 @@ public partial class Front
         _sans = GD.Load<Font>("res://assets/fonts/Sans-Regular.otf");
         // Browsers cannot rely on system fonts for names outside the UI subsets.
         _serif.Fallbacks = _sans.Fallbacks = new() { GD.Load<Font>("res://assets/fonts/NicknameFallback.otf") };
-        _world = GD.Load<Texture2D>("res://assets/citadel.png");
+        SetupBackdrop();
         _menuArt = GD.Load<Texture2D>("res://assets/menu.svg");
         _prism = GD.Load<Texture2D>("res://assets/prism.svg");
         _wordmark = GD.Load<Texture2D>("res://assets/wordmark.svg");
@@ -43,6 +47,26 @@ public partial class Front
                 Colors = [Colors.White, Alpha(Colors.White, .45f), Alpha(Colors.White, 0)]
             }
         };
+    }
+
+    private void SetupBackdrop()
+    {
+        _world = new Sprite2D
+        {
+            Texture = GD.Load<Texture2D>("res://assets/citadel.png"), Centered = false, ShowBehindParent = true
+        };
+        AddChild(_world);
+        // Only the sky needs a second pass. Both layers share the painting's pixel coordinates.
+        var sky = GD.Load<Texture2D>("res://assets/citadel-sky.webp");
+        _prismGlass = new ShaderMaterial { Shader = GD.Load<Shader>("res://ui/Prism.gdshader") };
+        _prismGlass.SetShaderParameter("sky_texture", sky);
+        _prismSky = new Sprite2D
+        {
+            Texture = sky, Centered = false, Material = _prismGlass,
+            Position = new(_world.Texture.GetWidth() - sky.GetWidth(), 0)
+        };
+        _world.AddChild(_prismSky);
+        GetWindow().MouseExited += () => _prismTarget = Vector2.Zero;
     }
 
     private void Glow(Vector2 center, float width, float height, Color color) =>
@@ -132,18 +156,30 @@ public partial class Front
         if (enabled) _hits.Add(new(box, click));
     }
 
+    private void UpdateBackdrop(float dt)
+    {
+        if (!_world.Visible) return;
+        if (_prismSky.Visible && !_prismAim.IsEqualApprox(_prismTarget))
+        {
+            _prismAim = _prismAim.Lerp(_prismTarget, 1 - Mathf.Exp(-10 * dt));
+            _prismGlass.SetShaderParameter("pointer", _prismAim);
+        }
+        // Frame the crystal to the right of the login dialog. Pull back as it closes.
+        float zoom = MenuLoginVisible ? .1f : 0;
+        _loginZoom = _clock < .2f ? zoom : Mathf.Lerp(_loginZoom, zoom, 1 - Mathf.Exp(-7 * dt));
+        float dx = _prismSky.Visible ? -7.2f * _prismAim.X : (800 - _pointer.X) * .009f;
+        var world = ScreenRect.Grow(12);
+        _world.Position = world.Position + new Vector2(dx, 4 * Mathf.Sin(.23f * _clock));
+        _world.Scale = world.Size / _world.Texture.GetSize() * (1 + _loginZoom);
+    }
+
     private void Backdrop()
     {
         if (_page == Page.Match) return;
-        float dx = (800 - _pointer.X) * .009f;
-        var world = Offset(ScreenRect.Grow(12), dx, 4 * Mathf.Sin(.23f * _clock));
-        DrawTextureRect(_world, world, false);
         if (IsMenu(_page))
         {
             Glow(new(235, 440), 1500, 1700, Alpha(Shadow, .94f));
             Glow(new(420, 490), 920, 1230, Alpha(Ink, .64f));
-            var prism = world.Position + world.Size * new Vector2(.741f, .224f);
-            Spark(prism, 23 + 9 * Mathf.Sin(2 * _clock), Alpha(Ivory, .86f));
         }
         else DrawRect(ScreenRect, Alpha(Ink, _page == Page.Gallery ? .86f : .8f));
     }

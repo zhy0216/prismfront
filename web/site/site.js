@@ -115,6 +115,7 @@ for (const button of factions) {
 
 function feature(pick) {
   select(picks, pick);
+  get('.panorama .prism').dataset.gem = pick.dataset.hero;
   artwork.forEach((image, index) => image.classList.toggle('active', picks[index] === pick));
   const hero = heroes[pick.dataset.hero];
   get('.hero-name strong').textContent = hero.name;

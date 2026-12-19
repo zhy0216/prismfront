@@ -158,6 +158,8 @@ public partial class Front : Control
         _page = page;
         if (page == Page.Home) UpdateAccountLabel();
         _arena.Visible = page == Page.Match;
+        _world.Visible = page != Page.Match;
+        _prismSky.Visible = IsMenu(page);
         _detail = null;
         _notice = "";
         _address.Visible = page == Page.Online;
@@ -213,6 +215,7 @@ public partial class Front : Control
         if (_page is Page.DeckEditor or Page.Gallery) SettleHeroes(dt);
         _audio.Update(dt, _page == Page.Match, _page == Page.Match && !Busy && View["winner"] != null);
         if (_testing) RunUiTest();
+        UpdateBackdrop(dt);
         if (LastReplayFrame && !Busy && _clock >= _nextFrame + 1.8f && _args.Contains("--quit-on-end"))
             QuitGame();
         QueueRedraw();
@@ -301,6 +304,8 @@ public partial class Front : Control
 
     public override void _Input(InputEvent ev)
     {
+        if (ev is InputEventMouse mouse)
+            _prismTarget = (mouse.Position * 2 / ScreenRect.Size - Vector2.One).Clamp(-Vector2.One, Vector2.One);
         if (_audio == null || ev is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.Keycode == Key.F7) _audio.ToggleMusic();
         if (k.Keycode == Key.F8)
