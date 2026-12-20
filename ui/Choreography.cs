@@ -171,6 +171,7 @@ public partial class Front
                     ? GameMatch.EnchantmentDefinitions.GetValueOrDefault(ench) : null;
                 string label = kind == "unit_removed" ? "graveyard" : kind == "unit_bounced" ? (string)e["destination"]! :
                     kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
+                    kind is "skill_refreshed" or "skill_cooled" ? CooldownLabel(e) :
                     e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
                     grant != null ? BuffLabel(grant.Id) : "";
                 var summon = kind == "unit_summoned" && e["attack"] != null
@@ -826,8 +827,7 @@ public partial class Front
         string value = cue.Kind switch
         {
             "buffed" => cue.Label.Length > 0 ? cue.Label : "强化",
-            "skill_refreshed" => "刷新技能",
-            "skill_cooled" => $"加速{cue.Amount}轮",
+            "skill_refreshed" or "skill_cooled" => cue.Label,
             "armor_absorbed" => $"甲−{cue.Amount}",
             "silenced" => "沉默",
             "purified" => (int)Entity(cue.Source)["owner"]! == (int)Entity(cue.Id)["owner"]! ? "净化" : "驱散",

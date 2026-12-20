@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@9ca1cea133fed3c5",
+  "bundleId": "pf1@afb19bc25221e106",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1484,7 +1484,7 @@
       "script": {
         "passive": {
           "name": "残影",
-          "text": "每轮本被动可用时，首次移至空格会在原位召唤0/1残影，战斗结束时消散。",
+          "text": "移至空格时，在原位召唤0/1残影，战斗结束时消散。冷却1轮。",
           "triggers": [
             {
               "on": "unit_moved",
@@ -2696,7 +2696,7 @@
       "script": {
         "passive": {
           "name": "冰泉",
-          "text": "每轮本被动可用时，己方首次施法后回复2魔力。",
+          "text": "己方施法后，回复2魔力。冷却1轮。",
           "triggers": [
             {
               "on": "spell_resolved",
@@ -9416,7 +9416,7 @@
           "en": "Tempest Keeper"
         },
         "text": {
-          "zh": "施法落雷，每轮至多一次，伤害递增。"
+          "zh": "施法落雷，伤害递增。冷却1轮。"
         },
         "kind": "hero",
         "colors": [
@@ -9434,7 +9434,7 @@
       "script": {
         "passive": {
           "name": "蓄雷",
-          "text": "每轮本被动可用时，己方首次施法后蓄雷+1，对战斗目标造成等量伤害。整场累计。",
+          "text": "己方施法后，蓄雷+1，对战斗目标造成等量伤害。整场累计，冷却1轮。",
           "triggers": [
             {
               "on": "spell_resolved",

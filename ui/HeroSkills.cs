@@ -42,12 +42,16 @@ public partial class Front
 
     private string CooldownStatus(int rounds) => $"冷却中  ·  第 {(int)View["round"]! + rounds} 轮恢复";
 
+    private static string SkillKind(JsonObject effect) => (bool?)effect["passive"] == true ? "被动" : "主动";
+
+    private static string CooldownLabel(JsonObject effect) => (string?)effect["name"] == "skill_refreshed"
+        ? $"刷新{SkillKind(effect)}" : $"{SkillKind(effect)}−{effect["amount"]}轮";
+
     private static string PassiveStatus(string name, JsonNode? unit)
     {
         string? status = (string?)unit?["cardId"] switch
         {
             "PF1_HERO_TEMPEST" => LightningStatus((int?)unit["passiveUses"] ?? 0, (int?)unit["passiveCooldown"] ?? 0),
-            "PF1_HERO_FROST" when (int?)unit["passiveCooldown"] > 0 => "本轮已触发",
             _ when unit?["deploymentBuff"] != null => "归队时 +2 攻",
             _ when (int?)unit?["passiveCooldown"] > 0 => $"冷却 {unit["passiveCooldown"]} 轮",
             _ => null

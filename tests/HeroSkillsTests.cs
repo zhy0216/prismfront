@@ -17,6 +17,7 @@ public static partial class EffectsTests
         SilenceAndPiercing();
         FrostAndRevival();
         CooldownAndRefresh();
+        PassiveCooldownAndRefresh();
         NaturalRecovery();
         SpellResolution();
     }
@@ -524,6 +525,45 @@ public static partial class EffectsTests
             Check(game.Entities[63].SkillCooldown == 0 && game.Submit(0, Skill(63)).Reason == flag,
                 $"refresh does not remove {flag}");
         }
+    }
+
+    private static void PassiveCooldownAndRefresh()
+    {
+        var game = SkillField("FROST");
+        var frost = game.Entities[63];
+        Play(game, "B25");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
+        Use(game, 67);
+        Pass(game);
+        var guide = game.Create(0, "PF1_B18", "hand");
+        var preview = GameMatch.Predict(game.View(0), guide.Id, choice: frost.Id)!;
+        Check(preview.Resources[0] == new ResourcePreview(1, 2, 3) &&
+            frost.SkillUsed && frost.SkillCooldown == 2 && frost.PassiveCooldown == 1,
+            "guidance previews a second refund without changing either cooldown");
+        Step(game, 0, new() { ["t"] = "play_card", ["card"] = guide.Id });
+        var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = frost.Id });
+        var refreshed = events.OfType<JsonObject>().Where(e => (string?)e["name"] == "skill_refreshed").ToArray();
+        Check(refreshed.Length == 2 && refreshed.All(e => (int)e["source"]! == guide.Id && (int)e["target"]! == frost.Id) &&
+            refreshed.Any(e => (bool?)e["passive"] != true && (int)e["amount"]! == 2) &&
+            refreshed.Any(e => (bool?)e["passive"] == true && (int)e["amount"]! == 1),
+            "each skill reports the rounds actually saved");
+        Check(!frost.SkillUsed && frost.SkillCooldown == 0 && frost.PassiveCooldown == 1 &&
+            game.Players[0].Crystals == 3 && events.Count(e => (string?)e!["name"] == "skill_triggered") == 1,
+            "the refresh spell itself triggers the refund once and restarts its cooldown");
+
+        game = SkillField("BLUE", "CLOCK");
+        var walker = game.Entities[63];
+        Use(game, new JsonObject { ["slot"] = 5 });
+        Pass(game);
+        events = Use(game, walker.Id, hero: 64);
+        Check(walker.SkillUsed && walker.SkillCooldown == 1 && walker.PassiveCooldown == 0 &&
+            events.Any(e => (string?)e!["name"] == "skill_cooled" && (bool?)e["passive"] != true) &&
+            events.Any(e => (string?)e!["name"] == "skill_refreshed" && (bool?)e["passive"] == true),
+            "a one-round reduction can refresh the passive while the active remains spent");
+        Pass(game);
+        Step(game, 0, new() { ["t"] = "shift", ["unit"] = walker.Id, ["slot"] = 6 });
+        Check(walker.PassiveCooldown == 1 && game.Entities[game.Slots[0][5]!.Value].CardId == "PF1_ECHO",
+            "a refreshed afterimage triggers on the next move into an empty slot");
     }
 
     private static void NaturalRecovery()

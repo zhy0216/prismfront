@@ -65,8 +65,8 @@ public partial class Front
                 "buffed" when !mine && (string?)effect["ench"] is { } key &&
                     !GameMatch.EnchantmentDefinitions[key].Harmful => $"将获得{BuffLabel(key)}",
                 "healed" when !mine => $"将恢复 {effect["amount"]} 点生命",
-                "skill_refreshed" when !mine => "将刷新主动技能",
-                "skill_cooled" when !mine => $"的主动技能将加速 {effect["amount"]} 轮",
+                "skill_refreshed" when !mine => $"将刷新{SkillKind(effect)}技能",
+                "skill_cooled" when !mine => $"的{SkillKind(effect)}技能将加速 {effect["amount"]} 轮",
                 _ => null
             };
             if (result != null) return SpellTargetName(id) + result;

@@ -22,8 +22,8 @@ public sealed class Entity
     public int SkillCooldown { get; set; }
     // A partial cooldown reduction can leave a skill used this round on 1.
     public bool SkillUsed { get; internal set; }
-    // These clocks belong to the hero, independent of active-skill refreshes.
     public int PassiveCooldown { get; internal set; }
+    // Refreshing a cooldown preserves both per-round limits and match counters.
     public int PassiveUses { get; internal set; }
     public int Charges { get; internal set; }
     internal string? DeploymentBuff { get; set; }

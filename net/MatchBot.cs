@@ -197,9 +197,11 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                 // A quick refresh guarantees the next action. Only credit a
                 // recast we can actually afford, using the same public trial.
                 double followUp = double.NegativeInfinity;
-                if (trial.Priority == seat && trial.EventLog.Any(e => (string?)e!["name"] == "skill_refreshed"))
+                static bool RefreshedActive(JsonNode? e) =>
+                    (string?)e!["name"] == "skill_refreshed" && (bool?)e["passive"] != true;
+                if (trial.Priority == seat && trial.EventLog.Any(RefreshedActive))
                 {
-                    var refreshed = trial.EventLog.Where(e => (string?)e!["name"] == "skill_refreshed")
+                    var refreshed = trial.EventLog.Where(RefreshedActive)
                         .Select(e => (int)e!["target"]!).ToHashSet();
                     foreach (var skill in Skills(trial.Legal(seat)).Where(s => refreshed.Contains((int)s["hero"]!)))
                     {

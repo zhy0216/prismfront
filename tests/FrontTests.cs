@@ -1074,7 +1074,7 @@ public partial class Front
                 "each color button loads its own three heroes");
         }
 
-        _seed = 34;
+        _seed = 510; // Rime Star, Starlit Guidance, Astral Tide and Frostglass Storm.
         foreach (int step in DeployHotseatCorners()) yield return step;
         _seed = 7001;
         var cold = Held("PF1_B25");
@@ -1082,6 +1082,27 @@ public partial class Front
         yield return 0;
         var target = Lane(false, 0).GetCenter();
         Click(target.X, target.Y);
+        while (Busy) yield return 0;
+        yield return 0;
+        var guide = Held("PF1_B18");
+        Click(guide.X, guide.Y);
+        yield return 0;
+        var frost = Lane(true, 0).GetCenter();
+        _GuiInput(new InputEventMouseMotion { Position = frost });
+        yield return 0;
+        Check(ShowPrediction && _previewLabels[63].Any(l => l.Text == "刷新主动") &&
+            _previewLabels[63].Any(l => l.Text == "刷新被动") && _forecast!.Resources[Seat] == new ResourcePreview(1, 2, 5),
+            "guidance previews both refreshes and a second refund");
+        Capture("refresh-preview");
+        Click(frost.X, frost.Y);
+        // The card reveal plays before the target's resolution batch.
+        while (_pending.Count > 0) yield return 0;
+        Check(_cues.Any(c => c.Label == "刷新主动") && _cues.Any(c => c.Label == "刷新被动") &&
+            (int)Entity(63)["skillCooldown"]! == 0 && (int)Entity(63)["passiveCooldown"]! == 1 &&
+            (int)View["players"]![Seat]!["crystals"]! == 5, "the passive triggers again as guidance resolves");
+        Advance(_cues.First(c => c.Kind == "skill_refreshed").Begin + .16f - _elapsed);
+        yield return 0;
+        Capture("refresh-cast");
         while (Busy) yield return 0;
         yield return 0;
         var tide = Held("PF1_B10");

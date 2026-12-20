@@ -216,6 +216,24 @@ public static partial class EffectsTests
         game.Entities[63].Damage = 4;
         game.ResolveDeaths();
         Check(game.Entities[63].RespawnAt == 3 && game.Entities[63].PassiveCooldown == 0, "silence prevents a rapid return");
+
+        game = SkillField("RIDER", "CLOCK");
+        rider = game.Entities[63];
+        rider.Damage = rider.MaxHealth;
+        game.ResolveDeaths();
+        game.DeployHero(rider, 4);
+        var effects = Play(game, "B28", 3);
+        Check(rider.PassiveCooldown == 1 && effects.Any(e => (string?)e!["name"] == "skill_cooled" &&
+            (bool?)e["passive"] == true && (int?)e["target"] == rider.Id && (int?)e["amount"] == 1),
+            "the owl shortens a multi-round passive even when there is no active skill");
+        Pass(game);
+        Use(game, rider.Id, hero: 64);
+        Check(new GameMatch(game.View(1)).Entities[rider.Id].PassiveCooldown == 0,
+            "both players see the recharged passive");
+        rider.Damage = rider.MaxHealth;
+        game.ResolveDeaths();
+        Check(rider.RespawnAt == 2 && rider.DeploymentBuff != null && rider.PassiveCooldown == 2,
+            "the recharged passive grants another rapid return");
     }
 
     private static void Roots()
@@ -263,9 +281,10 @@ public static partial class EffectsTests
             "lightning hits the taunting combat target through normal armor rules");
         game.Bounce(sky.Id, sky);
         game.DeployHero(sky, 4);
+        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 1, "recall preserves the cooldown and count");
         Cast(game, "B18", sky.Id);
-        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 1 && game.Entities[66].Damage == 0,
-            "recall and an active skill refresh cannot reset lightning");
+        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 2 && game.Entities[66].Damage == 2,
+            "refreshing a passive-only hero triggers lightning again with its match count intact");
 
         game = SkillField("TEMPEST");
         sky = game.Entities[63];
@@ -293,7 +312,7 @@ public static partial class EffectsTests
             Pass(game);
             Play(game, "B10");
             Check(sky.PassiveCooldown == 1 && sky.PassiveUses == round && nexus.Damage == before + round,
-                "lightning strikes once per round and keeps increasing beyond three");
+                "without a refresh a second spell cannot trigger lightning during cooldown");
         }
         sky.Damage = sky.MaxHealth;
         game.ResolveDeaths();

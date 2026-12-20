@@ -224,14 +224,28 @@ public sealed partial class EffectExecutor(GameMatch game)
 
     private void RefreshSkill(int source, Entity hero, int? rounds)
     {
-        if (hero.Slot == null || hero.SkillCooldown == 0) return;
-        int reduction = Math.Min(rounds ?? hero.SkillCooldown, hero.SkillCooldown);
-        hero.SkillCooldown -= reduction;
-        if (hero.SkillCooldown == 0) hero.SkillUsed = false;
-        game.EventLog.Add(new JsonObject
+        if (!hero.IsHero || hero.Slot == null) return;
+
+        // Each skill gets the full reduction and can become ready independently.
+        int Reduce(int cooldown, bool passive)
         {
-            ["name"] = hero.SkillCooldown == 0 ? "skill_refreshed" : "skill_cooled",
-            ["source"] = source, ["target"] = hero.Id, ["cardId"] = hero.CardId, ["amount"] = reduction
-        });
+            int reduction = Math.Min(rounds ?? cooldown, cooldown);
+            int remaining = cooldown - reduction;
+            game.EventLog.Add(new JsonObject
+            {
+                ["name"] = remaining == 0 ? "skill_refreshed" : "skill_cooled",
+                ["source"] = source, ["target"] = hero.Id, ["cardId"] = hero.CardId,
+                ["passive"] = passive, ["amount"] = reduction
+            });
+            return remaining;
+        }
+
+        if (hero.SkillCooldown > 0)
+        {
+            hero.SkillCooldown = Reduce(hero.SkillCooldown, passive: false);
+            if (hero.SkillCooldown == 0) hero.SkillUsed = false;
+        }
+        if (hero.PassiveCooldown > 0)
+            hero.PassiveCooldown = Reduce(hero.PassiveCooldown, passive: true);
     }
 }
