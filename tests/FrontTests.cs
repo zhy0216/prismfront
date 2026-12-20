@@ -38,6 +38,8 @@ public partial class Front
         Check(envoy.Passive == null && envoy.Tokens.Length == 2 &&
             envoy.Tokens.All(c => c.IsCopy && c.Hero && c.Illustration != envoy.Hero.Illustration) &&
             envoy.Tokens[0].Illustration != envoy.Tokens[1].Illustration, "two distinct mirror portraits in the gallery");
+        Check(cards.Heroes["PF1_HERO_VOID"] is { Passive: null, Active.Name: "裁决" },
+            "the arbiter has judgment as its only skill");
         var keywords = CardKeywords.Find("快速施法。绿援出牌时获得+1/+1，再抽2张牌。").ToArray();
         Check(keywords.Select(k => k.Word).SequenceEqual(["快速施法", "绿援", "出牌时", "+1/+1", "抽2张牌"]),
             "adjacent keywords and numeric effects have distinct hit regions");
@@ -50,8 +52,12 @@ public partial class Front
             "longer combat keywords take precedence over battle");
         Check(CardKeywords.Find(cards.Get("PF1_G14").Text).First() is { Word: "回合前" } window &&
             window.Rule.Contains("部署") && window.Rule.Contains("行动前") &&
-            CardKeywords.Find(cards.Get("PF1_G13").Text).First().Word == "战前",
+            CardKeywords.Find(cards.Get("PF1_G13").Text).First().Word == "回合前" &&
+            CardKeywords.Find(cards.Get("PF1_B12").Text).First().Word == "回合前" &&
+            CardKeywords.Find("战前").Single().Word == "战前",
             "keywords distinguish after-deployment effects from combat triggers");
+        Check(CardKeywords.Find(cards.Get("PF1_B23").Text).First().Word == "召唤后",
+            "the warden explains its own arrival instead of summoning a token");
         Check(CardKeywords.Find("出牌时触发出牌效果").Select(k => k.Rule).Distinct().Count() == 1,
             "the short play label explains the same trigger");
         static void CheckCaptions(string id, string text, string[] rows)
@@ -1749,11 +1755,11 @@ public partial class Front
                     Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");
                     Capture($"alliance-{_index}");
                 }
-                if (replay.Name == "breakthrough" && (_index == 6 || _index == 20 || _index == replay.Frames.Count - 2))
+                if (replay.Name == "breakthrough" && _index is 6 or 20)
                 {
                     yield return 0;
                     Check(_forecast != null && Hint() == LessonCaption, "forecast and caption in lesson");
-                    Capture(_index switch { 6 => "lesson-taunt", 20 => "lesson-skills", _ => "lesson-piercing" });
+                    Capture(_index == 6 ? "lesson-taunt" : "lesson-skills");
                 }
                 NextStep();
                 yield return 0;
@@ -1763,6 +1769,12 @@ public partial class Front
             }
             if (replay.Name == "breakthrough")
             {
+                var wolf = _cues.Single(c => c.Kind == "unit_summoned" && c.Summon is { Card: "PF1_WOLF", Armor: 1 });
+                var hit = _cues.Single(c => c.Kind == "damaged" && c.Id == wolf.Id && c.Label == "透甲");
+                Check(wolf.Begin >= _preRoundAt && hit.Begin >= wolf.End, "the lesson shows the armored wolf before piercing");
+                Advance(hit.Begin - _elapsed + .06f);
+                yield return 0;
+                Capture("lesson-piercing");
                 Advance(4);
                 yield return 0;
                 Check(LessonEnded && _forecast == null, "lesson finishes without predicting an unplayed round");

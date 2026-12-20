@@ -395,9 +395,11 @@ public static partial class EffectsTests
         Check(guardian.IsSilenced && guardian.ArmorLeft == 0 &&
             game.Submit(1, Skill(66)).Reason == "silenced", "silence disables active and clears enchantments");
         armor.Damage = 2;
+        game.Effects.TriggerEvent("pre_round");
         game.Effects.TriggerEvent("combat_began");
         game.Effects.TriggerEvent("combat_ended");
-        Check(guardian.Damage == 3 && armor.Damage == 2, "condemnation hits a silenced enemy whose passive cannot heal");
+        Check(guardian.Damage == 0 && armor.Damage == 2,
+            "the arbiter has no passive damage and the silenced guardian cannot heal");
         int card = game.Create(1, "PF1_G01", "hand").Id;
         Check((bool)game.Legal(1)["playCard"]!.AsArray().Single(e => (int)e!["card"]! == card)!["legal"]!,
             "the silenced hero still unlocks green cards");

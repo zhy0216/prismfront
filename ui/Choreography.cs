@@ -81,14 +81,24 @@ public partial class Front
     private JsonNode DisplayUnit(int id)
     {
         // The previous snapshot may be from last round or show a hero in the fountain.
-        // Start from the new board and hold back only grants that haven't landed yet.
+        // Undo pending pre-round hits and grants on the refreshed board. A unit
+        // can gain armor and spend it again before the first player acts.
         if (Busy && _preRoundAt < _duration && !ResolvingCombat)
         {
             JsonNode? fresh = null;
             foreach (var cue in _cues)
-                if (cue.Id == id && cue.Kind == "buffed" && cue.Grant is { } grant &&
-                    cue.Begin >= _preRoundAt && _elapsed < cue.Begin)
-                    AdjustDisplayedStats(fresh ??= Entity(id).DeepClone(), grant.Bonus.Stats, -1);
+            {
+                if (cue.Id != id || !cue.Impact || cue.Begin < _preRoundAt || cue.Begin <= _elapsed) continue;
+                fresh ??= Entity(id).DeepClone();
+                if (cue.Kind == "armor_absorbed") fresh["armorLeft"] = (int)fresh["armorLeft"]! + cue.Amount;
+                if (cue.Kind == "damaged") fresh["damage"] = (int)fresh["damage"]! - cue.Amount;
+                if (cue.Kind == "shield_broken") fresh["flags"]!["divine_shield"] = true;
+                if (cue.Kind == "buffed" && cue.Grant is { } grant)
+                {
+                    AdjustDisplayedStats(fresh, grant.Bonus.Stats, -1);
+                    foreach (var flag in grant.Bonus.Flags) fresh["flags"]!.AsObject().Remove(flag.Name());
+                }
+            }
             if (fresh != null) return fresh;
         }
         if (Busy && Before(id) is { } old && old["slot"] != null)

@@ -248,14 +248,34 @@ public static partial class EffectsTests
         var game = new GameMatch();
         var line = Enumerable.Range(1, 5).Select(slot => Place(game, "G04", 1, slot)).ToArray();
         Place(game, "B22", 0, 1);
-        Place(game, "B23", 0, 2);
-        Place(game, "B23", 0, 5);
         Cast(game, "B24", line[2].Id);
         Check(line.Take(4).All(e => e.IsStunned) && !line[4].IsStunned,
             "entry frost and the three-slot spell combine");
+        Place(game, "B23", 0, 2);
+        var warden = Place(game, "B23", 0, 5);
+        Check(line.Select(e => e.Damage).SequenceEqual([0, 4, 0, 0, 4]),
+            "wardens immediately hit only their opposite unit, stunned or not");
+        game.Move(warden.Id, "board", 3);
+        game.Effects.TriggerEvent("pre_round");
         game.Effects.TriggerEvent("combat_began");
-        Check(line[1].Damage == 4 && line[4].Damage == 0, "the warden needs a stunned enemy");
+        Check(line.Select(e => e.Damage).SequenceEqual([0, 4, 0, 0, 4]),
+            "moving, pre-round and combat cannot repeat the warden's entry damage");
         game.Effects.Expire("end_of_combat");
         Check(line.All(e => !e.IsStunned), "frost wears off after combat");
+
+        game = SkillField("FROST");
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 8;
+        var card = game.Create(0, "PF1_B23", "hand");
+        var guard = Place(game, "R13", 1, 3);
+        game.EventLog.Clear();
+        var preview = GameMatch.Predict(game.View(0), card.Id, 3)!;
+        var events = Step(game, 0, new() { ["t"] = "play_card", ["card"] = card.Id, ["slot"] = 3 });
+        Check(events.Select(e => (string)e!["name"]!).SequenceEqual(
+            ["action_taken", "card_played", "unit_summoned", "armor_absorbed", "damaged"]) &&
+            guard.ArmorLeft == 0 && guard.Damage == 2 && preview.BeforeCombat.Any(e =>
+                (string?)e["name"] == "damaged" && (int)e["target"]! == guard.Id && (int)e["amount"]! == 2),
+            "the warden's four normal damage resolves just after summoning in play and preview");
+        Place(game, "B23", 0, 1);
+        Check(game.Entities[2].Damage == 0 && game.PendingInput == null, "an empty lane never redirects to the base");
     }
 }

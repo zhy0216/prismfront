@@ -39,14 +39,19 @@ public static partial class EffectsTests
                 "demo shows both overflow numbers");
             var casts = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "skill_used")).ToArray();
             int copy = (int)casts[0].View["slots"]![0]![2]!;
-            Check(casts.Length == 3 && casts[0].View["entities"]![copy.ToString()]!["heroCopy"] != null &&
+            Check(casts.Length == 2 && casts[0].View["entities"]![copy.ToString()]!["heroCopy"] != null &&
                 (int)casts[0].View["slots"]![0]![7]! == 64, "mirror and copy occupy different lanes");
-            int wolf = (int)casts[2].View["slots"]![0]![0]!;
-            Check((int)casts[2].View["entities"]![wolf.ToString()]!["armorLeft"]! == 1, "demo wolf has moon armor");
             var pack = GameMatch.Predict(frames[frames.IndexOf(battles[^1]) - 1].View)!;
-            Check(pack.Fallen.Contains(wolf) &&
-                pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }),
-                "demo previews an open lane after the wolf is killed");
+            Check(pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }) &&
+                !pack.BeforeCombat.Any(e => (bool?)e["piercing"] == true), "the adept only attacks on its first turn");
+            var reveal = frames[^1].Events;
+            Check(reveal.Select(e => (string)e!["name"]!).SequenceEqual(
+                ["hero_deployed", "hero_deployed", "pre_round", "unit_summoned", "damaged", "unit_died"]) &&
+                (string?)reveal[3]!["cardId"] == "PF1_WOLF" && (int)reveal[3]!["armor"]! == 1 &&
+                (int)reveal[4]!["source"]! == (int)frames[^1].View["slots"]![1]![0]! &&
+                (int)reveal[4]!["amount"]! == 2 && (bool?)reveal[4]!["piercing"] == true &&
+                (int)reveal[3]!["target"]! == (int)reveal[5]!["target"]!,
+                "after deployment the first player's wolf arrives with moon armor before the adept pierces it");
         }
     }
 
@@ -268,10 +273,13 @@ public static partial class EffectsTests
         guard.Damage = guard.MaxHealth - 2;
         Place(game, "G14", 1, 4);
         var forecast = GameMatch.Predict(game.View(0))!;
-        Check(attacker.Direction == -1 && forecast.Fallen.Contains(guard.Id) &&
-            forecast.Summons.Count == 0 &&
-            forecast.Attacks.Any(a => a is { Seat: 0, Slot: 1, Direction: 0, Open: false }),
-            "piercing cancels the taunt and the matriarch cannot fill the vacancy during combat");
+        Check(attacker.Direction == -1 && forecast.Summons.Count == 0 &&
+            forecast.Attacks.Any(a => a is { Seat: 0, Slot: 1, Direction: -1, Open: false }),
+            "combat previews do not bring forward the adept's next piercing hit");
+        game.Effects.TriggerEvent("pre_round");
+        Check(guard.Slot == null && game.Entities[game.Slots[1][0]!.Value].CardId == "PF1_WOLF" &&
+            ForecastAttack(game, 0, 1) is { Direction: 0, Open: false },
+            "pre-round piercing clears taunt even when the matriarch immediately replaces the guard");
         game.ResolveRound();
         Check(blocker.Damage == attacker.Attack && game.Slots[1][0] == null, "the attacker hits its frontal blocker");
     }
@@ -386,26 +394,31 @@ public static partial class EffectsTests
         game.EventLog.Clear();
         var prediction = GameMatch.Predict(game.View(0))!;
         Check(prediction.Summons.Count == 0 && prediction.Fallen.Contains(wolf) &&
-            prediction.Attacks.Any(a => a is { Seat: 1, Slot: 2, Open: true }),
-            "pre-combat piercing removes the existing wolf without predicting another summon");
+            prediction.Attacks.Any(a => a is { Seat: 1, Slot: 2, Open: false }),
+            "the newly played adept must fight the existing wolf");
         Pass(game);
         var events = Pass(game);
         Check(game.Entities[wolf].Slot == null &&
-            !events.Any(e => (string?)e!["name"] == "struck" && (int)e["source"]! == wolf), "wolf dies before attacking");
-        Check(events.Any(e => (bool?)e!["piercing"] == true && (int)e["source"]! == mage.Id) &&
+            events.Any(e => (string?)e!["name"] == "struck" && (int)e["source"]! == wolf), "wolf strikes back");
+        Check(!events.Any(e => (bool?)e!["piercing"] == true && (int)e["source"]! == mage.Id) &&
             tortoise.Damage == 0 && tortoise.ArmorLeft == 3, "battle heal and next round armor refresh");
         Check(events.Any(e => (string?)e!["name"] == "armor_absorbed" && (int)e["amount"]! == 3) &&
             events.Any(e => (string?)e!["name"] == "healed" && (int)e["amount"]! == 2), "absorption and healing cues");
         game = Field(first: 1);
         var slower = Place(game, "B12", 0, 3);
         var faster = Place(game, "B12", 1, 3);
-        slower.Damage = faster.Damage = slower.MaxHealth - 2;
         var early = GameMatch.Predict(game.View(0))!;
         Pass(game);
         events = Pass(game);
-        Check(early.Fallen.Contains(slower.Id) && !early.Fallen.Contains(faster.Id) && slower.Slot == null &&
-            !events.Any(e => (int?)e!["source"] == slower.Id),
-            "a combat-start trigger cannot fire if its source died to an earlier trigger");
+        Check(!early.Fallen.Contains(slower.Id) && !early.Fallen.Contains(faster.Id) &&
+            slower.CurrentHealth == 2 && faster.CurrentHealth == 2 && !events.Any(e => (bool?)e!["piercing"] == true),
+            "both adepts survive their first combat while deployment is pending");
+        Step(game, 0, RulesTests.Deploy((65, 1)));
+        reveal = Step(game, 1, RulesTests.Deploy((68, 1)));
+        Check(slower.Slot == null && faster.CurrentHealth == 2 && game.Phase == "actions" &&
+            reveal.Any(e => (bool?)e!["piercing"] == true && (int)e["source"]! == faster.Id) &&
+            !reveal.Any(e => (int?)e!["source"] == slower.Id),
+            "initiative decides pre-round piercing order and a fallen adept cannot fire");
     }
 
     private static void DividedTides()

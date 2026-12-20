@@ -44,8 +44,15 @@ public static partial class EffectsTests
         Check(hand.Count == before && victim.Damage == 2, "a new wound cannot pay for its own draw");
         var preview = GameMatch.Predict(game.View(0))!;
         game.Effects.TriggerEvent("combat_began");
-        Check(preview.Fallen.Contains(victim.Id) && victim.Slot == null && game.Entities[66].Damage == 0,
-            "eclipse finishes only wounded enemies before attacks");
+        Check(!preview.Fallen.Contains(victim.Id) && victim.Damage == 2,
+            "a new wound does not trigger eclipse in combat or its preview");
+        var other = Place(game, "G03", 1, 2);
+        var armored = Place(game, "G13", 1, 6);
+        other.Damage = armored.Damage = 1;
+        game.Effects.TriggerEvent("pre_round");
+        Check(victim.Slot == null && other.Damage == 2 && game.Entities[66].Damage == 0 &&
+            armored.Damage == 1 && armored.ArmorLeft == 2,
+            "pre-round eclipse hits all wounded enemies once, respecting armor and sparing healthy units");
     }
 
     private static void MovingHeroesAndMinions()

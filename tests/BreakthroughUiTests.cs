@@ -221,17 +221,14 @@ public partial class Front
         Capture("taunt");
         Step(0, new() { ["t"] = "pass" });
         var bud = _cues.Single(c => c.Kind == "unit_summoned" && Face(c.Id).Id == "PF1_BUD");
-        var strike = _cues.First(c => c.Kind == "struck");
+        var strike = _cues.Single(c => c.Kind == "struck" && c.Id == wolf.Id);
         var armor = _cues.First(c => c.Kind == "armor_absorbed" && c.Id == guard);
         var spill = _cues.First(c => c.Kind == "overflow" && c.Source == guard);
-        var piercing = _cues.Single(c => c.Kind == "damaged" && c.Label == "透甲" && c.Id == wolf.Id);
-        Check(piercing.Begin < strike.Begin && armor.Begin <= spill.Begin, "combat cues follow trigger order");
-        Check(bud.Lane == wolf.Lane && bud.Begin >= _cues
+        Check(Face(strike.Source).Id == "PF1_B12" && armor.Begin <= spill.Begin,
+            "the adept strikes normally in its first combat");
+        Check(bud.Lane == wolf.Lane && bud.Begin >= _cues.Where(c => c.Begin < _preRoundAt)
             .Where(c => c.Kind is "struck" or "unit_died" or "hero_died").Max(c => c.End),
             "the post-combat bud must appear after the wolf dies and all strikes resolve");
-        Advance(piercing.Begin + .1f);
-        yield return 0;
-        Capture("piercing");
         Advance(armor.Begin - _elapsed + .07f);
         yield return 0;
         Check((int)DisplayUnit(armor.Id)["armorLeft"]! == 0, "show spent armor before round refresh");
@@ -242,6 +239,14 @@ public partial class Front
         Advance(bud.Begin - _elapsed + .22f);
         yield return 0;
         Capture("bud");
+        var piercing = _cues.Single(c => c.Kind == "damaged" && c.Label == "透甲" && c.Id == bud.Id);
+        Check(piercing.Source == strike.Source && piercing.Begin > _preRoundAt && _preRoundAt >= bud.End &&
+            _cues.Single(c => c.Kind == "unit_died" && c.Id == bud.Id).Begin > piercing.Begin,
+            "the adept pierces the new bud only after the round changes");
+        Advance(piercing.Begin - _elapsed + .06f);
+        yield return 0;
+        Check(PhaseLabel() == "回合前", "the piercing beam lands before actions");
+        Capture("piercing");
         Advance(4);
         Go(Page.Home);
 
@@ -260,17 +265,22 @@ public partial class Front
         Step(0, MatchBot.Fallback(game.View(0), game.Legal(0)));
         Step(1, MatchBot.Fallback(game.View(1), game.Legal(1)));
         var grant = _cues.Single(c => c.Id == 64 && c.Kind == "buffed");
+        var eclipse = _cues.Single(c => c.Id == 64 && c.Kind == "armor_absorbed");
         Check(grant.Begin >= _cues.Where(c => c.Kind == "hero_deployed").Max(c => c.End) &&
             (int)DisplayUnit(64)["armorLeft"]! == 1, "only base armor is visible while heroes are being revealed");
+        Advance(grant.Begin + .01f);
+        Check(grant.Begin < eclipse.Begin && (int)DisplayUnit(64)["armorLeft"]! == 2,
+            "the doe's armor lands before the opposing eclipse");
+        Advance(eclipse.Begin - _elapsed + .01f);
+        Check(PhaseLabel() == "回合前" && (int)DisplayUnit(64)["armorLeft"]! == 1,
+            "eclipse spends one point of armor before the first action");
         Advance(3);
         Step(0, new() { ["t"] = "pass" });
         Step(1, new() { ["t"] = "pass" });
         var blocks = _cues.Where(c => c.Id == 64 && c.Kind == "armor_absorbed").ToArray();
-        Check(blocks.Length == 2, "armor protects against both hits");
-        Advance(blocks[0].Begin);
-        Check((int)DisplayUnit(64)["armorLeft"]! == 1 && (int)DisplayUnit(64)["tags"]!["armor"]! == 2,
-            "pre-round armor absorbs the eclipse before the regular strike");
-        Advance(blocks[1].Begin - _elapsed + .01f);
+        Check(blocks.Length == 2 && blocks[0].Begin < _preRoundAt && blocks[1].Begin > _preRoundAt,
+            "combat and the following pre-round have separate armor hits");
+        Advance(blocks[0].Begin + .01f);
         Check((int)DisplayUnit(64)["armorLeft"]! == 0, "the strike spends the last point of armor");
         var nextGrant = _cues.Single(c => c.Id == 64 && c.Kind == "buffed");
         Check(nextGrant.Begin >= _cues.Where(c => c.Kind is "round_began" or "card_drawn").Max(c => c.End),
@@ -285,6 +295,8 @@ public partial class Front
             "the next pre-round is separate from combat and restores the extra armor once");
         yield return 0;
         Capture("pre-round-armor");
+        Advance(blocks[1].Begin - _elapsed + .01f);
+        Check((int)DisplayUnit(64)["armorLeft"]! == 1, "the next eclipse spends armor only on impact");
         Advance(4);
         Go(Page.Home);
     }

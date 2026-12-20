@@ -200,18 +200,21 @@ public static partial class EffectsTests
         game.Effects.Expire("end_of_round");
         game.Effects.TriggerEvent("pre_round");
         var wolf = game.Entities[game.Slots[0][0]!.Value];
-        Check(wolf.Armor == 1 && !turtle.HasTaunt, "the pre-round wolf gets moon armor but last round's vigil expired");
+        Check(wolf.Armor == 1 && !turtle.HasTaunt,
+            "the new wolf gets moon armor but arrived after the tortoise checked its neighbors");
         Cast(game, "G33");
         var forecast = GameMatch.Predict(game.View(1))!;
-        Check(wolf.Armor == 3 && forecast.Attacks.Any(a => a is { Seat: 1, Slot: 0, Direction: 1 }),
-            "vigil can protect the wolf before the opponent previews the taunt");
-        turtle.Damage = 3;
+        Check(wolf.Armor == 3 && forecast.Attacks.Any(a => a is { Seat: 1, Slot: 0, Direction: 0 }),
+            "vigil protects the wolf without a late taunt in the combat preview");
         game.Effects.TriggerEvent("combat_began");
-        Check(turtle.HasTaunt && enemy.Direction == 1 && turtle.Armor == 5,
-            "the adjacent pre-round wolf enables the tortoise this combat");
+        Check(!turtle.HasTaunt && enemy.Direction == 0, "combat does not recheck the adjacent wolf");
+        turtle.Damage = 3;
         game.Effects.TriggerEvent("combat_ended");
         game.Effects.Expire("end_of_round");
         Check(turtle.Damage == 1 && Place(game, "BUD", 0, 7).Armor == 0, "healing remains and later rounds receive no armor");
+        game.Effects.TriggerEvent("pre_round");
+        Check(turtle.HasTaunt && enemy.Direction == 1 && turtle.Armor == 3,
+            "the wolf already present at the next pre-round enables taunt before actions");
     }
 
     private static void JadeBough()

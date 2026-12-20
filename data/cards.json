@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@2978da40d1045416",
+  "bundleId": "pf1@29cb2ab8f382ee20",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -523,7 +523,7 @@
           "en": "Shard Adept"
         },
         "text": {
-          "zh": "每次战前对正面敌军造成2点透甲伤害。"
+          "zh": "回合前对正面敌军造成2点透甲伤害。"
         },
         "kind": "minion",
         "cost": 4,
@@ -542,7 +542,7 @@
       "script": {
         "triggers": [
           {
-            "on": "combat_began",
+            "on": "pre_round",
             "zone": "board",
             "do": [
               {
@@ -1235,7 +1235,7 @@
           "en": "Mossback Tortoise"
         },
         "text": {
-          "zh": "战前近邻有幼狼则嘲讽。战后回2血。"
+          "zh": "回合前近邻有幼狼则嘲讽。战后回2血。"
         },
         "kind": "minion",
         "cost": 5,
@@ -1255,7 +1255,7 @@
       "script": {
         "triggers": [
           {
-            "on": "combat_began",
+            "on": "pre_round",
             "zone": "board",
             "cond": {
               "op": "cond.exists",
@@ -2591,38 +2591,6 @@
         "theme": "沉默清场"
       },
       "script": {
-        "passive": {
-          "name": "定罪",
-          "text": "战前对正面已沉默的敌军造成3伤。",
-          "triggers": [
-            {
-              "on": "combat_began",
-              "zone": "board",
-              "cond": {
-                "op": "cond.has_flag",
-                "of": {
-                  "op": "sel.opposite",
-                  "of": {
-                    "op": "sel.self"
-                  }
-                },
-                "flag": "silenced"
-              },
-              "do": [
-                {
-                  "op": "act.hit",
-                  "target": {
-                    "op": "sel.opposite",
-                    "of": {
-                      "op": "sel.self"
-                    }
-                  },
-                  "amount": 3
-                }
-              ]
-            }
-          ]
-        },
         "active": {
           "name": "裁决",
           "text": "沉默一名敌军。若已沉默，改为杀戮它。",
@@ -3614,7 +3582,7 @@
           "en": "Icebound Warden"
         },
         "text": {
-          "zh": "战前对正面晕眩的敌军造成4伤。"
+          "zh": "召唤后，对正面敌军造成4点伤害。"
         },
         "kind": "minion",
         "cost": 8,
@@ -3631,32 +3599,16 @@
         }
       },
       "script": {
-        "triggers": [
+        "play": [
           {
-            "on": "combat_began",
-            "zone": "board",
-            "cond": {
-              "op": "cond.has_flag",
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
               "of": {
-                "op": "sel.opposite",
-                "of": {
-                  "op": "sel.self"
-                }
-              },
-              "flag": "stunned"
-            },
-            "do": [
-              {
-                "op": "act.hit",
-                "target": {
-                  "op": "sel.opposite",
-                  "of": {
-                    "op": "sel.self"
-                  }
-                },
-                "amount": 4
+                "op": "sel.self"
               }
-            ]
+            },
+            "amount": 4
           }
         ]
       }
@@ -8551,7 +8503,7 @@
           "en": "Eclipse Oracle"
         },
         "text": {
-          "zh": "用透甲留下伤口，战前追击伤员。"
+          "zh": "用透甲留下伤口，回合前追击伤员。"
         },
         "kind": "hero",
         "colors": [
@@ -8570,10 +8522,10 @@
       "script": {
         "passive": {
           "name": "月蚀",
-          "text": "战前对所有受伤敌军各造成1伤。",
+          "text": "回合前对所有受伤敌军各造成1伤。",
           "triggers": [
             {
-              "on": "combat_began",
+              "on": "pre_round",
               "zone": "board",
               "do": [
                 {
