@@ -85,7 +85,13 @@ public sealed partial class GameMatch
             // list order depends on neither the submitted order nor the shuffle.
             var groups = pile.Select(id => Entities[id]).GroupBy(card => card.CardId)
                 .OrderBy(group => group.First().Cost).ThenBy(group => group.Key, StringComparer.Ordinal).ToArray();
-            _startingDecks.Add(new(seat == 0 ? roster : rivals, groups));
+            var heroes = seat == 0 ? roster : rivals;
+            if (_draft?.Setups?[seat] is { } setup)
+            {
+                heroes = setup.Heroes;
+                Players[seat].TowerSkill = setup.TowerSkill;
+            }
+            _startingDecks.Add(new(heroes, groups));
             _rng.Shuffle(pile);
         }
         // First appearances and revivals both wait in the fountain until their

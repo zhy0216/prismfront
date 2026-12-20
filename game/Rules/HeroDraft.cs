@@ -5,6 +5,7 @@ namespace Prismfront;
 public sealed partial class GameMatch
 {
     private HeroDraft? _draft;
+    private sealed record DraftSetup(string[] Heroes, string TowerSkill, bool Confirmed = false);
 
     // Only the current offer and completed picks are public. The three shuffled
     // pools keep even unclaimed heroes from coming back in a later round.
@@ -16,6 +17,7 @@ public sealed partial class GameMatch
         public int Round { get; set; } = 1;
         public string[] Offers => _pools.Select(pool => pool[Round - 1]).ToArray();
         public List<string>[] Picks { get; } = [[], []];
+        internal DraftSetup[]? Setups { get; set; }
         internal IEnumerable<string> Available => Offers.Where(id => Picks.All(team => !team.Contains(id)));
 
         public HeroDraft(MatchRandom random)
@@ -26,7 +28,7 @@ public sealed partial class GameMatch
 
     private string? DraftHero(int seat, JsonNode? choice)
     {
-        if (_draft == null) return "wrong_phase";
+        if (_draft == null || Phase != "draft") return "wrong_phase";
         if (seat != Priority) return "wrong_player";
         if (choice is not JsonValue value || !value.TryGetValue<string>(out var hero)
             || !_draft.Available.Contains(hero)) return "invalid_choice";
@@ -42,6 +44,34 @@ public sealed partial class GameMatch
         }
         else
         {
+            Phase = "draft_setup";
+            _draft.Setups = _draft.Picks.Select(team => new DraftSetup([.. team], DefaultTowerSkill)).ToArray();
+        }
+        return null;
+    }
+
+    private string? ConfirmDraftSetup(int seat, JsonObject intent)
+    {
+        if (_draft?.Setups is not { } setups) return "wrong_phase";
+        if (setups[seat].Confirmed) return "invalid_choice";
+        if (intent["heroes"] is not JsonArray { Count: HeroesPerDeck } order) return "invalid_choice";
+        var heroes = new string[HeroesPerDeck];
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (order[i] is not JsonValue id || !id.TryGetValue<string>(out var hero)
+                || !_draft.Picks[seat].Contains(hero) || heroes.Contains(hero)) return "invalid_choice";
+            heroes[i] = hero;
+        }
+        if (intent["towerSkill"] is not JsonValue key || !key.TryGetValue<string>(out var skill)
+            || !TowerCosts.ContainsKey(skill)) return "invalid_skill";
+
+        setups[seat] = new(heroes, skill, true);
+        // Both seats may submit independently. Priority only schedules local play.
+        if (!setups[1 - seat].Confirmed) Priority = 1 - seat;
+        else
+        {
+            // Keep the seeded card pools and opening hands independent of both
+            // the submission order and the selected hero order.
             DealDecks(DraftDeck(_draft.Picks[0]), DraftDeck(_draft.Picks[1]));
             _draft = null;
         }

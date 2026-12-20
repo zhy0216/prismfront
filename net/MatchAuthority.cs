@@ -87,6 +87,12 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
             case "draft" when intent["hero"] is JsonValue pickId && pickId.TryGetValue<string>(out var hero):
                 action["hero"] = hero;
                 break;
+            case "draft_setup" when intent["heroes"] is JsonArray { Count: GameMatch.HeroesPerDeck } order
+                && order.All(id => id is JsonValue v && v.TryGetValue<string>(out _))
+                && intent["towerSkill"] is JsonValue tower && tower.TryGetValue<string>(out var towerSkill):
+                action["heroes"] = order.DeepClone();
+                action["towerSkill"] = towerSkill;
+                break;
             case "shift" when IsInt(intent["unit"]) && IsInt(intent["slot"]):
                 action["unit"] = intent["unit"]!.DeepClone();
                 action["slot"] = intent["slot"]!.DeepClone();
@@ -155,8 +161,8 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
             reason ??= action["t"]!.ToString() == "concede" ? "concede" : "base_destroyed";
         }
         Accepted?.Invoke(action, reason);
-        // A private deployment must not reset the other player's draft or clock.
-        if (Timed && action["t"]!.ToString() == "deploy" && game.Phase == "deploy")
+        // A private confirmation must not reset the other player's choices or clock.
+        if (Timed && game.Phase is "deploy" or "draft_setup" && (string?)action["t"] == game.Phase)
             SendSnapshot(seat, []);
         else Broadcast(result.Events);
         if (finished) Finished?.Invoke();
@@ -202,16 +208,19 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
             }
         if (!_active || _due == 0 || now < _due) return;
         _due = 0;
-        if (bot != null) Apply(1, bot.Choose(game.View(1), game.Legal(1)));
-        else if (game.Phase == "deploy")
+        if (bot != null)
         {
-            for (int seat = 0; seat < 2 && game.Phase == "deploy"; seat++)
-                if (!game.Deployed[seat]) Apply(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)), "timeout");
+            Apply(1, bot.Choose(game.View(1), game.Legal(1)));
+            return;
         }
-        else
+        void Timeout()
         {
             int actor = MatchBot.Actor(game);
             Apply(actor, MatchBot.Fallback(game.View(actor), game.Legal(actor)), "timeout");
         }
+        // Setup and deployment each have one shared deadline for both players.
+        string phase = game.Phase;
+        Timeout();
+        if (phase is "deploy" or "draft_setup" && game.Phase == phase) Timeout();
     }
 }

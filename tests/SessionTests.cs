@@ -49,6 +49,7 @@ internal static partial class SessionTests
         public RankedClient Client => Session.Ranked!;
         public bool MyTurn => Seat >= 0 && View["winner"] == null &&
             (View["pendingInput"] is JsonObject input ? input["player"]!.GetValue<int>() == Seat :
+            View["phase"]!.ToString() == "draft_setup" ? Legal["draftSetup"] != null :
             View["phase"]!.ToString() == "deploy" ? !View["deployed"]![Seat]!.GetValue<bool>() :
             View["priority"]!.GetValue<int>() == Seat);
 
@@ -88,8 +89,11 @@ internal static partial class SessionTests
             var replay = Recording.FromMatch(record, peer.Seat);
             Check(record["preset"] == null && record["deck"] == null && record["opponentDeck"] == null &&
                 replay.Frames.Take(6).All(f => f.View["draft"] != null) &&
-                (string?)replay.Frames[6].View["phase"] == "deploy" &&
-                JsonNode.DeepEquals(replay.Frames[^1].View, peer.View), "replay all six picks and the resulting game");
+                replay.Frames.Skip(6).Take(2).All(f => (string?)f.View["phase"] == "draft_setup") &&
+                (string?)replay.Frames[8].View["phase"] == "deploy" &&
+                (string?)record["towerSkill"] == (string?)peer.View["players"]![0]!["towerSkill"] &&
+                (string?)record["opponentTowerSkill"] == (string?)peer.View["players"]![1]!["towerSkill"] &&
+                JsonNode.DeepEquals(replay.Frames[^1].View, peer.View), "replay all six picks, both setups and the game");
         }
         if (opponent != null)
         {
@@ -250,6 +254,43 @@ internal static partial class SessionTests
         guest.Session.Submit(new() { ["t"] = "concede" });
         PumpUntil(() => guest.View["winner"] != null, host, guest);
         Check(Recording.Replay(host.Record!).Winner is 0, "early concession after timed draft pick replays");
+
+        host.Session.Start("host", "", 73, address, draft: true);
+        guest.Session.Start("join", "mixed", 0, address);
+        PumpUntil(() => guest.View["winner"] == null && guest.Session.CanSubmit, host, guest);
+        for (int i = 1; i <= 6; i++)
+        {
+            host.Session.Tick(long.MaxValue);
+            PumpUntil(() => (int)guest.View["seq"]! == i, host, guest);
+        }
+        Check(host.MyTurn && guest.MyTurn && (string?)guest.View["phase"] == "draft_setup", "simultaneous LAN setup");
+        var setup = MatchBot.Fallback(guest.View, guest.Legal);
+        setup["heroes"]![0] = 17;
+        guest.Session.Submit(setup);
+        PumpUntil(() => guest.Status == "无效操作", host, guest);
+        setup = MatchBot.Fallback(guest.View, guest.Legal);
+        setup["towerSkill"] = "unavailable";
+        guest.Session.Submit(setup);
+        PumpUntil(() => guest.Status.Contains("invalid_skill"), host, guest);
+        setup["towerSkill"] = "recall";
+        setup["player"] = host.Seat;
+        var order = setup["heroes"]!.AsArray().Reverse().Select(id => (string)id!).ToArray();
+        setup["heroes"] = JsonSerializer.SerializeToNode(order);
+        guest.Session.Submit(setup);
+        PumpUntil(() => !guest.MyTurn, host, guest);
+        Check((int)host.View["seq"]! == 6 && (int)guest.View["seq"]! == 7 && host.MyTurn &&
+            (bool)guest.View["draft"]!["setup"]!["confirmed"]!, "only the bound guest receives the confirmation");
+        var hostPicks = host.View["draft"]!["picks"]![0];
+        host.Session.Tick(long.MaxValue);
+        PumpUntil(() => (string?)guest.View["phase"] == "deploy", host, guest);
+        Check((int)host.View["seq"]! == 8 && (int)guest.View["seq"]! == 8 &&
+            JsonNode.DeepEquals(host.View["deckLists"]![0]!["heroes"], hostPicks) &&
+            JsonNode.DeepEquals(host.View["deckLists"]![1]!["heroes"], setup["heroes"]) &&
+            (string?)host.View["players"]![0]!["towerSkill"] == "shift" &&
+            (string?)host.View["players"]![1]!["towerSkill"] == "recall",
+            "setup timeout keeps the guest's choices, defaults the host and gives deployment its own clock");
+        host.Session.Submit(new() { ["t"] = "concede" });
+        Check(Recording.Replay(host.Record!).Players[1].TowerSkill == "recall", "timed setup and bound seat replay");
     }
 
     private static void Reconnect(int port)

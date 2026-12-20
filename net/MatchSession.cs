@@ -62,11 +62,9 @@ public partial class MatchSession : Node
                 ["bundleId"] = GameMatch.BundleId,
                 ["rulesVersion"] = GameMatch.RulesVersion,
                 ["seed"] = seed,
-                ["towerSkill"] = game.Players[0].TowerSkill,
-                ["opponentTowerSkill"] = game.Players[1].TowerSkill,
                 ["intents"] = new JsonArray()
             };
-            // Draft decks come from the seed and six accepted choices, independently of local saves.
+            // Draft decks come from the seed, picks and both setup confirmations.
             if (draft) _record["draft"] = true;
             else
             {
@@ -196,6 +194,11 @@ public partial class MatchSession : Node
         _record["intents"]!.AsArray().Add(action);
         var game = _authority!.Game;
         if (game.Winner == null) return;
+        if (game.Round > 0)
+        {
+            _record["towerSkill"] = game.Players[0].TowerSkill;
+            _record["opponentTowerSkill"] = game.Players[1].TowerSkill;
+        }
         _record["winner"] = JsonSerializer.SerializeToNode(game.Winner);
         _record["reason"] = reason;
         _record["seq"] = game.Seq;

@@ -20,6 +20,12 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
     {
         if (legal["draft"] is JsonArray { Count: > 0 } heroes)
             return new() { ["t"] = "draft", ["hero"] = heroes[0]!.DeepClone() };
+        if (legal["draftSetup"] != null)
+            return new()
+            {
+                ["t"] = "draft_setup", ["heroes"] = view["draft"]!["setup"]!["heroes"]!.DeepClone(),
+                ["towerSkill"] = GameMatch.DefaultTowerSkill
+            };
         if (view["pendingInput"] is JsonObject prompt)
         {
             var options = prompt["options"]!.AsArray();
@@ -42,6 +48,19 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
     {
         if (legal["draft"] is JsonArray { Count: > 0 } heroes)
             return new() { ["t"] = "draft", ["hero"] = heroes[_random.Next(heroes.Count)]!.DeepClone() };
+        if (legal["draftSetup"] is JsonArray towers)
+        {
+            var order = view["draft"]!["setup"]!["heroes"]!.AsArray().Select(id => (string)id!).ToArray();
+            _random.Shuffle(order);
+            // Open with two colors when possible to unlock more of the starting hand.
+            if (strategy != "random" && GameMatch.HeroColors[order[0]] == GameMatch.HeroColors[order[1]])
+                (order[1], order[2]) = (order[2], order[1]);
+            return new()
+            {
+                ["t"] = "draft_setup", ["heroes"] = new JsonArray(order.Select(id => JsonValue.Create(id)).ToArray()),
+                ["towerSkill"] = towers[_random.Next(towers.Count)]!.DeepClone()
+            };
+        }
         if (strategy == "random")
         {
             if (view["phase"]!.ToString() == "deploy") return Fallback(view, legal);

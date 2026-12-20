@@ -174,10 +174,33 @@ internal static partial class SessionTests
             Wait(() => c.Session.CanSubmit && d.Session.CanSubmit);
             Check(JsonNode.DeepEquals(before, c.View["draft"]), "draft offers and picks survive reconnection");
         }
+        Check(c.MyTurn && d.MyTurn && (string?)c.View["phase"] == "draft_setup" &&
+            (string?)d.View["phase"] == "draft_setup", "both ranked players can set up at once");
+        foreach (var team in picked) team.Reverse();
+        void Confirm(Peer peer, string skill) => peer.Session.Submit(new()
+        {
+            ["t"] = "draft_setup", ["heroes"] = JsonSerializer.SerializeToNode(picked[peer.Seat]), ["towerSkill"] = skill
+        });
+        Confirm(c, "draw");
+        Wait(() => !c.MyTurn);
+        Check(d.MyTurn && (int)d.View["seq"]! == 6, "private confirmation leaves the other player's turn intact");
+        c.Session.Close();
+        Wait(() => !d.Session.CanSubmit);
+        c.Session.ConnectRanked(third, directory);
+        Wait(() => c.Session.CanSubmit && d.Session.CanSubmit);
+        Check(!c.MyTurn && (string?)c.View["draft"]!["setup"]!["towerSkill"] == "draw" &&
+            JsonNode.DeepEquals(c.View["draft"]!["setup"]!["heroes"], JsonSerializer.SerializeToNode(picked[c.Seat])) &&
+            (string?)d.View["players"]![c.Seat]!["towerSkill"] == "shift" &&
+            (string?)d.View["draft"]!["setup"]!["towerSkill"] == "shift" && d.MyTurn,
+            "ranked reconnect restores the confirmed setup only for its owner");
+        Confirm(d, "initiative");
+        Wait(() => (string?)c.View["phase"] == "deploy" && (string?)d.View["phase"] == "deploy");
         foreach (var peer in new[] { c, d })
         {
             var deck = peer.View["deckLists"]![peer.Seat]!;
             Check((string?)peer.View["phase"] == "deploy" && (int)peer.View["initiative"]! == a.Seat &&
+                (string?)peer.View["players"]![c.Seat]!["towerSkill"] == "draw" &&
+                (string?)peer.View["players"]![d.Seat]!["towerSkill"] == "initiative" &&
                 deck["heroes"]!.AsArray().Select(id => (string)id!).SequenceEqual(picked[peer.Seat]) &&
                 deck["cards"]!.AsObject().Sum(card => (int)card.Value!["total"]!) == GameMatch.DeckSize,
                 "ranked draft builds both decks and gives first picker initiative");

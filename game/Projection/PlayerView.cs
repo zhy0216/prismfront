@@ -68,7 +68,10 @@ public sealed partial class GameMatch
             ["pendingInput"] = input,
             ["winner"] = Json(Winner)
         };
-        if (_draft != null) view["draft"] = Json(_draft);
+        if (_draft != null)
+            view["draft"] = _draft.Setups is { } setups
+                ? new JsonObject { ["picks"] = Json(_draft.Picks), ["setup"] = Json(setups[seat]) }
+                : Json(_draft);
         return view;
     }
 
@@ -236,7 +239,11 @@ public sealed partial class GameMatch
             }
         };
         if (_draft != null)
-            legal["draft"] = Winner == null && seat == Priority ? Json(_draft.Available) : new JsonArray();
+        {
+            legal["draft"] = Phase == "draft" && seat == Priority ? Json(_draft.Available) : new JsonArray();
+            if (Phase == "draft_setup" && !_draft.Setups![seat].Confirmed)
+                legal["draftSetup"] = Json(TowerCosts.Keys);
+        }
         return legal;
     }
 
