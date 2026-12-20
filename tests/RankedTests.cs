@@ -161,7 +161,8 @@ internal static partial class SessionTests
         {
             int seq = (int)c.View["seq"]!;
             Check(actor.MyTurn && JsonNode.DeepEquals(c.View["draft"], d.View["draft"]) &&
-                actor.Legal["draft"]!.AsArray().Count == 3 - seq % 2, "shared offers and draft priority");
+                actor.Legal["draft"]!.AsArray().Count == 3 &&
+                JsonNode.DeepEquals(actor.Legal["draft"], actor.View["draft"]!["offers"]), "all three shared offers are selectable");
             string hero = (string)actor.Legal["draft"]![0]!;
             picked[actor.Seat].Add(hero);
             actor.Session.Submit(new() { ["t"] = "draft", ["hero"] = hero });

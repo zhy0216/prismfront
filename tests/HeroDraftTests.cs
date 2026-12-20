@@ -33,6 +33,7 @@ public static partial class RulesTests
             HashSet<string> seen = [];
             for (int round = 1; round <= 3; round++)
             {
+                int column = round - 1;
                 var offers = Ids(game.View(first)["draft"]!["offers"]);
                 Check(offers.Select(id => GameMatch.HeroColors[id]).SequenceEqual(GameMatch.ColorPresets)
                     && offers.All(seen.Add), "three new heroes, one per color");
@@ -45,22 +46,29 @@ public static partial class RulesTests
                         && game.Initiative == first && (int)state["round"]! == round
                         && view["deckLists"]!.AsArray().Count == 0 && game.Entities.Count == 2,
                         "only the scheduled player can draft before battle");
+                    if (i == 1)
+                    {
+                        string replacement = (string)state["offers"]![column]!;
+                        Check(seen.Add(replacement) && GameMatch.HeroColors[replacement] == GameMatch.HeroColors[offers[column]],
+                            "the first pick is replaced in place by a new hero of the same color");
+                        offers[column] = replacement;
+                    }
                     Check(JsonNode.DeepEquals(state, game.View(1 - actor)["draft"])
                         && Ids(state["offers"]).SequenceEqual(offers)
                         && Ids(state["picks"]![0]).SequenceEqual(teams[0])
                         && Ids(state["picks"]![1]).SequenceEqual(teams[1]), "both seats see all picks and current offers");
                     var available = Ids(game.Legal(actor)["draft"]);
-                    Check(available.SequenceEqual(offers.Skip(i)) && Ids(game.Legal(1 - actor)["draft"]).Length == 0,
-                        "only unclaimed heroes are available");
-                    var choice = Pick(available[0]);
+                    Check(available.SequenceEqual(offers) && Ids(game.Legal(1 - actor)["draft"]).Length == 0,
+                        "only the active player can choose from all three offers");
+                    var choice = Pick(available[column]);
                     Reject(game, 1 - actor, choice, "wrong_player");
-                    Reject(game, actor, Pick(i == 1 ? offers[0] : "unknown"), "invalid_choice");
+                    Reject(game, actor, Pick(i == 1 ? teams[1 - actor][^1] : "unknown"), "invalid_choice");
                     Reject(game, actor, new() { ["t"] = "draft", ["hero"] = 3 }, "invalid_choice");
                     Reject(game, actor, Deploy(), "wrong_phase");
                     Apply(game, actor, choice);
                     Apply(replay, actor, choice);
                     Apply(defaults, actor, choice);
-                    teams[actor].Add(available[0]);
+                    teams[actor].Add(available[column]);
                 }
             }
 

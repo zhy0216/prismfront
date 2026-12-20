@@ -283,7 +283,9 @@ internal static partial class SessionTests
         PumpUntil(() => guest.Status == "无效操作", host, guest);
         guest.Session.Submit(new() { ["t"] = "concede" });
         PumpUntil(() => guest.View["winner"] != null, host, guest);
-        Check(Recording.Replay(host.Record!).Winner is 0, "early concession after timed draft pick replays");
+        var replay = Recording.Replay(host.Record!);
+        Check(replay.Winner is 0 && JsonNode.DeepEquals(replay.View(0)["draft"], guest.View["draft"]),
+            "replay restores the pick and refill after a draft timeout and early concession");
 
         host.Session.Start("host", "", 73, address, draft: true);
         guest.Session.Start("join", "mixed", 0, address);

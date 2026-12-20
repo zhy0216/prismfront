@@ -1333,16 +1333,21 @@ public partial class Front
         Check(_hits.Count(h => h.Card?.Hero == true) == 3 && !_hits.Any(h => h.Card?.HeroId != null),
             "draft shows only the offered heroes, without exclusive card previews");
         int[] order = [0, 1, 1, 0, 1, 0];
-        int[] columns = [1, 0, 0, 2, 1, 2];
+        int[] columns = [1, 1, 0, 2, 2, 2];
         List<string>[] teams = [[], []];
         for (int i = 0; i < order.Length; i++)
         {
             Check(Seat == order[i] && !_handover && (int)View["seq"]! == i, "public picks follow AB BA BA");
             if (i % 2 == 1)
             {
-                Click(510 + columns[i - 1] * 290, 705);
-                Check((int)View["seq"]! == i, "cannot pick the taken hero");
+                int column = columns[i - 1];
+                var taken = teams[1 - Seat][^1];
+                var replacement = (string)View["draft"]!["offers"]![column]!;
+                Check(replacement != taken && GameMatch.HeroColors[replacement] == GameMatch.HeroColors[taken]
+                    && At(new(510 + column * 290, 390))?.Card?.Id == replacement,
+                    "show the same-color replacement in the picked column");
             }
+            if (i == 1) Capture("draft-refill");
             if (i == 5) Capture("draft-last");
             teams[Seat].Add((string)View["draft"]!["offers"]![columns[i]]!);
             Click(510 + columns[i] * 290, 705);
@@ -1423,16 +1428,15 @@ public partial class Front
         Check(_mode == "pve" && View["draft"] != null, "AI draft bypasses deck selection");
         Click(510, 705);
         while ((int)View["seq"]! < 3) yield return 0;
-        Check(Seat == 0 && Legal["draft"]!.AsArray().Count == 2 && (int)View["draft"]!["round"]! == 2,
-            "bot chooses twice across the refresh");
+        Check(Seat == 0 && Legal["draft"]!.AsArray().Count == 3 && (int)View["draft"]!["round"]! == 2,
+            "the player has three choices after the bot opens the second round");
         while (Age < .5f) yield return 0;
         Capture("draft-ai");
         foreach (int seq in new[] { 3, 5 })
         {
             while ((int)View["seq"]! < seq) yield return 0;
-            int column = View["draft"]!["offers"]!.AsArray().Select(id => (string)id!).ToList()
-                .IndexOf((string)Legal["draft"]![0]!);
-            Click(510 + column * 290, 705);
+            Check(JsonNode.DeepEquals(View["draft"]!["offers"], Legal["draft"]), "all offers are legal after the bot picks");
+            Click(510, 705);
             yield return 0;
         }
         Check(CanSetUpDraft && !_handover, "AI match opens setup directly for the player");

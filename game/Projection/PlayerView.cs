@@ -240,7 +240,7 @@ public sealed partial class GameMatch
         };
         if (_draft != null)
         {
-            legal["draft"] = Phase == "draft" && seat == Priority ? Json(_draft.Available) : new JsonArray();
+            legal["draft"] = Phase == "draft" && seat == Priority ? Json(_draft.Offers) : new JsonArray();
             if (Phase == "draft_setup" && !_draft.Setups![seat].Confirmed)
                 legal["draftSetup"] = Json(TowerCosts.Keys);
         }

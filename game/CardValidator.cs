@@ -139,6 +139,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
     {
         var heroes = cards.Where(p => (string?)p.Value!["data"]!["kind"] == "hero").ToArray();
         Require(heroes.Length == GameMatch.HeroCount, cards, $"PF1 需要 {GameMatch.HeroCount} 位英雄");
+        const int draftMinimum = 2 * GameMatch.HeroesPerDeck;
+        foreach (var color in GameMatch.ColorPresets)
+            Require(heroes.Count(h => (string?)h.Value!["data"]!["colors"]![0] == color) >= draftMinimum,
+                cards, $"轮抽需要至少 {draftMinimum} 位 {color} 英雄");
         foreach (var (hero, card) in heroes)
         {
             int pool = cards.Count(p => (string?)p.Value?["data"]?["hero"] == hero);

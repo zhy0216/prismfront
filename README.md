@@ -10,7 +10,7 @@
 
 点「开始游戏 → 轮抽」，选择人机、同屏或网络对战。无需准备牌组。选将时只展示英雄，点击英雄可查看技能，点「选择」锁定英雄。切回「构筑」可继续使用原来的牌组。
 
-每轮亮出红、绿、蓝各一位英雄。先选方三选一，另一方从剩下的两位中选一位。下一轮全部刷新，三轮中的 9 位候选英雄互不重复。
+每轮亮出红、绿、蓝各一位英雄。先选方选走一位后，原位立即补上一位同色英雄，另外两位不变。**双方每次都能三选一。** 下一轮全部刷新，三轮共出现 12 位不同的英雄。
 
 | 选将轮次 | 先选 | 后选 |
 | --- | --- | --- |
@@ -284,4 +284,4 @@ godot --headless --export-release Windows
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 
-界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 18 版和相同的卡包指纹。
+界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 19 版和相同的卡包指纹。

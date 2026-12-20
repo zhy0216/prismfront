@@ -55,45 +55,34 @@ public partial class Front
             DraftTeam(x, NameOf(side), side == first, SideColor(side), team, actor == side && View["winner"] == null);
         }
 
-        // The first pick stays visible in place until both players finish the round.
-        int takenBy = 1 - actor;
-        var previous = picks[takenBy]!.AsArray();
-        string? taken = previous.Count == round ? (string?)previous[round - 1] : null;
         for (int i = 0; i < offers.Count; i++)
         {
             string id = (string)offers[i]!;
             float x = 800 + (i - 1) * 290;
-            bool chosen = id == taken;
             bool available = Active && Legal["draft"]?.AsArray().Any(hero => (string?)hero == id) == true;
             var button = Center(new(x, 705), new(266, 62));
             var profile = _library.Heroes[id];
-            DraftOffer(x, profile, chosen, available && button.HasPoint(_pointer));
-            if (chosen)
-            {
-                var tint = SideColor(takenBy);
-                Plate(button, Alpha(tint, .08f), Alpha(tint, .48f));
-                Hud($"{NameOf(takenBy)}已选", x, 705, 21, tint);
-            }
-            else if (!Watching)
+            DraftOffer(x, profile, available && button.HasPoint(_pointer));
+            if (!Watching)
                 CommandButton(button, $"选择 {profile.Hero.Name}", () => Send(new() { ["t"] = "draft", ["hero"] = id }),
                     true, available, 22);
         }
         Hud($"每名英雄随机带入 {GameMatch.CardsPerHero} 张专属卡，共 {GameMatch.DeckSize} 张",
             800, 797, 20, Bright);
-        Hud("点击英雄查看技能详情   ·   选将后可调整部署顺序和塔技能", 800, 835, 17, Muted);
+        Hud("点击英雄查看技能   ·   每轮首选后补上同色英雄   ·   选将后可调整部署顺序和塔技能", 800, 835, 17, Muted);
         if (Watching) Controls();
     }
 
-    private void DraftOffer(float x, HeroProfile profile, bool taken, bool focused)
+    private void DraftOffer(float x, HeroProfile profile, bool focused)
     {
         var hero = profile.Hero;
         var hue = Tone(hero);
         var box = Center(new(x, 440), new(266, 352));
         bool hover = !BattleModal && box.HasPoint(_pointer);
-        Glow(box.GetCenter(), 433, 500, Alpha(hue, taken ? .08f : focused || hover ? .38f : .19f));
-        Hud($"{FactionNames[Array.IndexOf(Factions, hero.Faction)]}   ·   {profile.Theme}", x, 219, 20, taken ? Slate : hue);
+        Glow(box.GetCenter(), 433, 500, Alpha(hue, focused || hover ? .38f : .19f));
+        Hud($"{FactionNames[Array.IndexOf(Factions, hero.Faction)]}   ·   {profile.Theme}", x, 219, 20, hue);
         DrawStyleBox(_cardShadow, box);
-        UnitCard(hero, box, lit: focused || hover, faded: taken);
+        UnitCard(hero, box, lit: focused || hover);
         _hits.Add(new(box, () => _detail = hero, hero));
     }
 

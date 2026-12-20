@@ -126,6 +126,13 @@ public static class CardToolsTests
             cards["EXTRA"]!["id"] = "EXTRA";
             d["EXTRA"] = "额外英雄";
         });
+        Reject("轮抽需要至少 6 位 red 英雄", (b, _, _) =>
+        {
+            const string hero = "PF1_HERO_LIONESS";
+            foreach (var id in GameMatch.ExclusiveCards(hero).Append(hero))
+                b["cards"]![id]!["data"]!["colors"]![0] = "green";
+            b["cards"]!["PF1_R66"]!["script"]!["play"]![1]!["color"] = "red";
+        });
         Reject("PF1_R07", (b, _, _) => b["cards"]!["PF1_R07"]!["script"]!.AsObject().Remove("target"));
         Reject("PF1_G07", (b, _, _) => b["enchantments"]!.AsObject().Remove("PF1_G07_ENCH"));
         Reject("递归命中", (b, _, _) =>

@@ -317,7 +317,7 @@ public partial class Front
             Text("?", p.X, p.Y - 19 * scale, (int)(42 * scale), hue);
             Text(FactionNames[i], p.X, p.Y + 54 * scale, 19, hue);
         }
-        Text("每轮三色各 1 位，双方依次各选 1 位", x, y + 128 * scale, 21, Ivory, false);
+        Text("每轮双方各选 1 位，首选后补上同色英雄", x, y + 128 * scale, 21, Ivory, false);
         Text("三轮选将后决定部署顺序和塔技能", x, y + 128 * scale + 39, 19, Mist, false);
     }
 

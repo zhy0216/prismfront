@@ -7,18 +7,23 @@ public sealed partial class GameMatch
     private HeroDraft? _draft;
     private sealed record DraftSetup(string[] Heroes, string TowerSkill, bool Confirmed = false);
 
-    // Only the current offer and completed picks are public. The three shuffled
-    // pools keep even unclaimed heroes from coming back in a later round.
     private sealed class HeroDraft
     {
         private readonly List<string>[] _pools = ColorPresets.Select(color => HeroColors
             .Where(pair => pair.Value == color).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToList()).ToArray();
 
         public int Round { get; set; } = 1;
-        public string[] Offers => _pools.Select(pool => pool[Round - 1]).ToArray();
+
+        // Reserve the first three heroes of each color for round openings and
+        // the next three for refills, without consuming any extra randomness.
+        public string[] Offers => _pools.Select(pool =>
+        {
+            string opening = pool[Round - 1];
+            return Picks.Any(team => team.Contains(opening)) ? pool[HeroesPerDeck + Round - 1] : opening;
+        }).ToArray();
+
         public List<string>[] Picks { get; } = [[], []];
         internal DraftSetup[]? Setups { get; set; }
-        internal IEnumerable<string> Available => Offers.Where(id => Picks.All(team => !team.Contains(id)));
 
         public HeroDraft(MatchRandom random)
         {
@@ -31,7 +36,7 @@ public sealed partial class GameMatch
         if (_draft == null || Phase != "draft") return "wrong_phase";
         if (seat != Priority) return "wrong_player";
         if (choice is not JsonValue value || !value.TryGetValue<string>(out var hero)
-            || !_draft.Available.Contains(hero)) return "invalid_choice";
+            || !_draft.Offers.Contains(hero)) return "invalid_choice";
 
         _draft.Picks[seat].Add(hero);
         if (_draft.Picks[1 - seat].Count < _draft.Round)
