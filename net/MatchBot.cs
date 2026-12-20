@@ -144,7 +144,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                     void Place(int id, int lane) => trial.DeployHero(trial.CopyVisible(view, id), lane);
                     foreach (var pick in picks) Place((int)pick!["hero"]!, (int)pick["slot"]!);
                     if (at.HasValue) Place(hero, at.Value);
-                    trial.ResolveDeaths();
+                    trial.FinishDeployment(picks.Count > 0 || at.HasValue);
                     return Score(trial);
                 }
                 // Auto-fill around a human draft never replaces a hero if a vacancy will do.

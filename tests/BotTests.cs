@@ -61,6 +61,13 @@ internal static class BotTests
         Check(Enumerable.Range(1, 6).Any(seed => !JsonNode.DeepEquals(plan, Choose(game, seed))),
             "different seeds vary deployment");
 
+        game = Position("R65");
+        Check(game.Submit(0, new() { ["t"] = "play_card", ["card"] = game.Zones["p0:hand"].Single(), ["slot"] = 4 }).Ok &&
+            game.Submit(1, new() { ["t"] = "pass" }).Ok && game.Submit(0, new() { ["t"] = "pass" }).Ok,
+            "the herald survives to the next deployment");
+        Check((int?)Choose(game)["picks"]![0]!["slot"] is 3 or 5 && game.Entities[65].Slot == null,
+            "the bot anticipates the herald's pre-round bonus without revealing its pick");
+
         game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_BREACH", "PF1_HERO_STAR"));
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
         foreach (string code in new[] { "R01", "R03", "R12", "R13", "B17" })

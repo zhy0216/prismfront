@@ -268,7 +268,8 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Only(rule, "on", "zone", "filter", "cond", "do", "cooldown", "limit", "counter");
                     var when = Text(rule, "on");
                     Require(when is "combat_ended" or "struck" or "combat_began" or "hero_deployed" or
-                        "round_began" or "round_ended" or "unit_moved" or "stunned" or "spell_resolved" or "self_died",
+                        "round_began" or "pre_round" or "round_ended" or "unit_moved" or "stunned" or
+                        "spell_resolved" or "self_died",
                         rule, "未知触发时点");
                     if (rule.ContainsKey("cooldown"))
                         Require(hero && when is "spell_resolved" or "unit_moved" or "self_died" &&

@@ -6,9 +6,10 @@ public sealed partial class GameMatch
 {
     private void PrepareDeployment()
     {
+        Phase = "deploy";
         for (int seat = 0; seat < 2; seat++)
             Deployed[seat] = Deployment(seat).Heroes.Length == 0;
-        Phase = Deployed.All(ready => ready) ? "actions" : "deploy";
+        RevealDeploymentsIfReady();
     }
 
     private readonly record struct DeploymentOptions(int[] Heroes, int[] Slots, int Required);
@@ -53,22 +54,21 @@ public sealed partial class GameMatch
         // Keep the fountain's order even when the submitted picks arrive in reverse.
         _picks[seat] = available.Select(hero => (hero, slotsByHero[hero])).ToList();
         Deployed[seat] = true;
-        if (Deployed.All(ready => ready)) RevealDeployments();
+        RevealDeploymentsIfReady();
         return null;
     }
 
-    private void RevealDeployments()
+    private void RevealDeploymentsIfReady()
     {
-        Phase = "actions";
-        if (_picks.All(placements => placements.Count == 0)) return;
+        if (!Deployed.All(ready => ready)) return;
+        bool heroesPlaced = _picks.Any(placements => placements.Count > 0);
         // Reveal in seat order so the faster submission has no trigger advantage.
         foreach (var placements in _picks)
         {
             foreach (var (hero, slot) in placements) DeployHero(Entities[hero], slot);
             placements.Clear();
         }
-        ResolveDeaths();
-        Effects.TriggerEvent("hero_deployed");
+        FinishDeployment(heroesPlaced);
     }
 
     // Both players' choices stay private until reveal. Planning copies use the

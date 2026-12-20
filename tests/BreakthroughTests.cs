@@ -269,11 +269,11 @@ public static partial class EffectsTests
         Place(game, "G14", 1, 4);
         var forecast = GameMatch.Predict(game.View(0))!;
         Check(attacker.Direction == -1 && forecast.Fallen.Contains(guard.Id) &&
-            forecast.Summons.Single().Value.Slot == 0 &&
+            forecast.Summons.Count == 0 &&
             forecast.Attacks.Any(a => a is { Seat: 0, Slot: 1, Direction: 0, Open: false }),
-            "a wolf filling the dead taunter's slot before combat does not inherit its attack");
+            "piercing cancels the taunt and the matriarch cannot fill the vacancy during combat");
         game.ResolveRound();
-        Check(blocker.Damage == attacker.Attack, "the original attacker hits its frontal blocker after the summon");
+        Check(blocker.Damage == attacker.Attack && game.Slots[1][0] == null, "the attacker hits its frontal blocker");
     }
 
     private static void TauntExpiresAfterCombat()
@@ -362,39 +362,49 @@ public static partial class EffectsTests
 
     private static void BeforeAndAfterCombat()
     {
-        var game = Field();
-        var mother = Place(game, "G14", 0, 4);
-        var mage = Place(game, "B12", 1, 1);
-        var tortoise = Place(game, "G13", 0, 2);
-        Place(game, "HERO_RED", 1, 2);
+        var game = Field(green: true);
+        Play(game, "G14", 4);
+        int mother = game.Slots[0][4]!.Value;
+        var keeper = Place(game, "G60", 0, 6);
+        game.EventLog.Clear();
+        Check(GameMatch.Predict(game.View(0))!.Summons.Count == 0, "new summoners wait for next round");
+        Pass(game);
+        Check(Pass(game).All(e => (string?)e!["name"] != "unit_summoned") && game.Phase == "deploy",
+            "neither combat nor round start summons before the heroes arrive");
+        Step(game, 1, MatchBot.Fallback(game.View(1), game.Legal(1)));
+        var reveal = Step(game, 0, MatchBot.Fallback(game.View(0), game.Legal(0)));
+        var spawned = reveal.Where(e => (string?)e!["name"] == "unit_summoned").ToArray();
+        int wolf = (int)spawned[0]!["target"]!;
+        Check(spawned.Select(e => (int)e!["source"]!).SequenceEqual([mother, keeper.Id]) &&
+            game.Slots[0][1] == 65 && game.Slots[0][2] == wolf && game.Entities[wolf].ArmorLeft == 1 &&
+            game.Entities[game.Slots[0][3]!.Value].CardId == "PF1_BUD",
+            "deployment takes the first vacancy, then summons take the next two in play order");
+
+        var mage = Place(game, "B12", 1, 2);
+        var tortoise = Place(game, "G13", 0, 5);
+        Place(game, "HERO_RED", 1, 5);
         game.EventLog.Clear();
         var prediction = GameMatch.Predict(game.View(0))!;
-        int wolf = prediction.Summons.Single().Key;
-        Check(prediction.Fallen.Contains(wolf) && prediction.Attacks.Any(a => a.Seat == 1 && a.Slot == 1 && a.Open),
-            "pre-combat piercing removes the summoned defender before locking attacks");
+        Check(prediction.Summons.Count == 0 && prediction.Fallen.Contains(wolf) &&
+            prediction.Attacks.Any(a => a is { Seat: 1, Slot: 2, Open: true }),
+            "pre-combat piercing removes the existing wolf without predicting another summon");
         Pass(game);
         var events = Pass(game);
-        var spawned = events.Single(e => (string?)e!["cardId"] == "PF1_WOLF")!;
-        Check((int)spawned["source"]! == mother.Id && (int)spawned["target"]! == wolf && game.Entities[wolf].Slot == null &&
+        Check(game.Entities[wolf].Slot == null &&
             !events.Any(e => (string?)e!["name"] == "struck" && (int)e["source"]! == wolf), "wolf dies before attacking");
         Check(events.Any(e => (bool?)e!["piercing"] == true && (int)e["source"]! == mage.Id) &&
             tortoise.Damage == 0 && tortoise.ArmorLeft == 3, "battle heal and next round armor refresh");
         Check(events.Any(e => (string?)e!["name"] == "armor_absorbed" && (int)e["amount"]! == 3) &&
             events.Any(e => (string?)e!["name"] == "healed" && (int)e["amount"]! == 2), "absorption and healing cues");
-        for (int side = 0; side < 2; side++)
-            if (!game.Deployed[side]) Step(game, side, MatchBot.Fallback(game.View(side), game.Legal(side)));
-        Check(game.Phase == "actions" && GameMatch.Predict(game.View(0))!.Summons.Count == 1,
-            "matriarch triggers again next combat");
-
         game = Field(first: 1);
-        mother = Place(game, "G14", 0, 3);
-        mother.Damage = mother.MaxHealth - 2;
-        Place(game, "B12", 1, 3);
+        var slower = Place(game, "B12", 0, 3);
+        var faster = Place(game, "B12", 1, 3);
+        slower.Damage = faster.Damage = slower.MaxHealth - 2;
         var early = GameMatch.Predict(game.View(0))!;
         Pass(game);
         events = Pass(game);
-        Check(early.Summons.Count == 0 && early.Fallen.Contains(mother.Id) && mother.Slot == null &&
-            !events.Any(e => (string?)e!["cardId"] == "PF1_WOLF"),
+        Check(early.Fallen.Contains(slower.Id) && !early.Fallen.Contains(faster.Id) && slower.Slot == null &&
+            !events.Any(e => (int?)e!["source"] == slower.Id),
             "a combat-start trigger cannot fire if its source died to an earlier trigger");
     }
 

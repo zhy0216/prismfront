@@ -34,6 +34,14 @@ public partial class Front
             Capture("gallery-" + Factions[i] + "-new");
             if (i == 1)
             {
+                ClickBox(_hits.Single(h => h.Card?.Id == "PF1_G14").Box);
+                yield return 0;
+                _GuiInput(new InputEventMouseMotion { Position = _keywords.First(k => k.Word == "回合前").Box.GetCenter() });
+                yield return 0;
+                Check(_keyword?.Rule.Contains("无人部署") == true, "the pre-round tooltip explains empty deployments");
+                Capture("pre-round-keyword");
+                Back();
+                yield return 0;
                 var wolf = _hits.Single(h => h.Card?.Id == "PF1_WOLF").Box.GetCenter();
                 _GuiInput(new InputEventMouseMotion { Position = wolf });
                 for (int j = 0; j < 9; j++) yield return 0;
@@ -157,7 +165,9 @@ public partial class Front
 
     private IEnumerable<int> ExerciseCombatCues()
     {
-        var game = new GameMatch("breakthrough");
+        // With the wolf caller in the opening pair, seed 12 can play the matriarch on round one.
+        var game = new GameMatch(seedValue: 12, deck: GameMatch.BuildDeck(
+            "PF1_HERO_BREACH", "PF1_HERO_MOON", "PF1_HERO_MIRROR"));
         _mode = "pve";
         void Step(int side, JsonObject intent)
         {
@@ -165,10 +175,6 @@ public partial class Front
             Check(batch.Ok, batch.Reason);
             Receive(game.View(0), game.Legal(0), 0, game.ProjectEvents(0, batch.Events));
         }
-        void Deploy(int seat, int first, int firstSlot, int second, int secondSlot) =>
-            Step(seat, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
-                new JsonObject { ["hero"] = first, ["slot"] = firstSlot },
-                new JsonObject { ["hero"] = second, ["slot"] = secondSlot }) });
         void Place(int side, string code, int slot)
         {
             var unit = game.Create(side, "PF1_" + code, "hand");
@@ -176,35 +182,54 @@ public partial class Front
             game.Effects.RefreshStats();
             game.Effects.Play(unit.Id);
         }
-        Deploy(0, 63, 3, 64, 7);
-        Deploy(1, 66, 8, 67, 6);
+        Step(0, RulesTests.Deploy((63, 3), (64, 7)));
+        Step(1, RulesTests.Deploy((66, 8), (67, 6)));
         Advance(3);
-        Place(0, "G14", 2);
+        int mother = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_G14");
+        Step(0, new() { ["t"] = "play_card", ["card"] = mother, ["slot"] = 2 });
+        Advance(2);
+        Step(1, new() { ["t"] = "pass" });
+        Step(0, new() { ["t"] = "pass" });
+        Advance(5);
+        while (Age < .45f) yield return 0;
+        Step(0, RulesTests.Deploy((65, 8)));
+        Step(1, RulesTests.Deploy((68, 7)));
+        var wolf = _cues.Single(c => c.Kind == "unit_summoned" && Face(c.Id).Id == "PF1_WOLF");
+        Check(PhaseLabel() == "揭示部署" && wolf.Begin >= _cues.Where(c => c.Kind == "hero_deployed").Max(c => c.End),
+            "the wolf arrives after the last hero is revealed");
+        Advance(wolf.Begin + .22f);
+        yield return 0;
+        Check(PhaseLabel() == "回合前", "the pre-round summon has its own timing label");
+        Capture("pre-round");
+        Advance(3);
         Place(0, "G24", 1);
         Place(0, "G13", 6);
         Place(1, "B12", 0);
         Place(0, "R12", 5);
         Place(1, "R13", 4);
         Place(0, "R14", 4);
+        int guard = game.Slots[1][4]!.Value;
         game.EventLog.Clear();
-        Step(0, new() { ["t"] = "pass" });
+        Step(1, new() { ["t"] = "pass" });
         while (Age < .65f) yield return 0;
         yield return 0;
-        Check(_forecast!.Attacks.Sum(l => l.Overflow) == 6 && _forecast.Fallen.Contains(_forecast.Summons.Single().Key),
-            "forecast summoned casualty and three attackers on one feeble guard");
+        Check(_forecast!.Attacks.Where(a => a.Seat == 0 && a.Slot + a.Direction == 4)
+            .Select(a => a.Overflow).SequenceEqual([0, 3, 3]) &&
+            _forecast.Attacks.Any(a => a is { Seat: 1, Slot: 8, Overflow: 1 }) &&
+            _forecast.Fallen.Contains(wolf.Id) && _forecast.Summons.Count == 0,
+            "forecast the wolf's death and distinguish the guard's overflow from the newly deployed envoy's");
         Capture("taunt");
-        Step(1, new() { ["t"] = "pass" });
-        var wolf = _cues.Single(c => c.Kind == "unit_summoned" && Face(c.Id).Id == "PF1_WOLF");
+        Step(0, new() { ["t"] = "pass" });
         var bud = _cues.Single(c => c.Kind == "unit_summoned" && Face(c.Id).Id == "PF1_BUD");
         var strike = _cues.First(c => c.Kind == "struck");
-        var armor = _cues.First(c => c.Kind == "armor_absorbed");
-        var spill = _cues.First(c => c.Kind == "overflow");
-        Check(wolf.End < strike.Begin && _cues.Any(c => c.Label == "透甲" && c.Id == wolf.Id && c.Begin < strike.Begin)
-            && armor.Begin <= spill.Begin, "combat cues follow trigger order");
+        var armor = _cues.First(c => c.Kind == "armor_absorbed" && c.Id == guard);
+        var spill = _cues.First(c => c.Kind == "overflow" && c.Source == guard);
+        var piercing = _cues.Single(c => c.Kind == "damaged" && c.Label == "透甲" && c.Id == wolf.Id);
+        Check(piercing.Begin < strike.Begin && armor.Begin <= spill.Begin, "combat cues follow trigger order");
         Check(bud.Lane == wolf.Lane && bud.Begin >= _cues
             .Where(c => c.Kind is "struck" or "unit_died" or "hero_died").Max(c => c.End),
             "the post-combat bud must appear after the wolf dies and all strikes resolve");
-        Advance(wolf.End + .1f);
+        Advance(piercing.Begin + .1f);
         yield return 0;
         Capture("piercing");
         Advance(armor.Begin - _elapsed + .07f);
@@ -223,22 +248,43 @@ public partial class Front
         game = new GameMatch("bastion", opponentDeck: GameMatch.BuildDeck(
             "PF1_HERO_RED", "PF1_HERO_ECLIPSE", "PF1_HERO_MOON"));
         _mode = "pve";
-        Deploy(0, 63, 0, 64, 4);
-        Deploy(1, 66, 7, 67, 4);
+        Step(0, RulesTests.Deploy((63, 0), (64, 4)));
+        while (Age < .45f) yield return 0;
+        Step(1, RulesTests.Deploy((66, 7), (67, 4)));
         Advance(3);
         Place(0, "G39", 1);
-        game.Entities[64].Damage = 1;
         game.EventLog.Clear();
         Step(0, new() { ["t"] = "pass" });
         Step(1, new() { ["t"] = "pass" });
+        Advance(5);
+        Step(0, MatchBot.Fallback(game.View(0), game.Legal(0)));
+        Step(1, MatchBot.Fallback(game.View(1), game.Legal(1)));
         var grant = _cues.Single(c => c.Id == 64 && c.Kind == "buffed");
+        Check(grant.Begin >= _cues.Where(c => c.Kind == "hero_deployed").Max(c => c.End) &&
+            (int)DisplayUnit(64)["armorLeft"]! == 1, "only base armor is visible while heroes are being revealed");
+        Advance(3);
+        Step(0, new() { ["t"] = "pass" });
+        Step(1, new() { ["t"] = "pass" });
         var blocks = _cues.Where(c => c.Id == 64 && c.Kind == "armor_absorbed").ToArray();
-        Check(blocks.Length == 2 && grant.Begin <= blocks[0].Begin, "the stag grants armor before both hits");
+        Check(blocks.Length == 2, "armor protects against both hits");
         Advance(blocks[0].Begin);
         Check((int)DisplayUnit(64)["armorLeft"]! == 1 && (int)DisplayUnit(64)["tags"]!["armor"]! == 2,
-            "combat-start armor appears before the eclipse and the regular strike");
+            "pre-round armor absorbs the eclipse before the regular strike");
         Advance(blocks[1].Begin - _elapsed + .01f);
         Check((int)DisplayUnit(64)["armorLeft"]! == 0, "the strike spends the last point of armor");
+        var nextGrant = _cues.Single(c => c.Id == 64 && c.Kind == "buffed");
+        Check(nextGrant.Begin >= _cues.Where(c => c.Kind is "round_began" or "card_drawn").Max(c => c.End),
+            "with no deployments the next pre-round follows the round change and draw");
+        Advance(_preRoundAt - _elapsed - .05f);
+        Check((int)DisplayUnit(64)["armorLeft"]! == 1, "the armor bonus and its projectile count as one grant");
+        Advance(nextGrant.Begin - _elapsed - .05f);
+        Check((int)DisplayUnit(64)["armorLeft"]! == 1 && (int)DisplayUnit(64)["damage"]! == game.Entities[64].Damage,
+            "retain the latest wounds and show only refreshed armor until the grant lands");
+        Advance(nextGrant.Begin - _elapsed + .05f);
+        Check(PhaseLabel() == "回合前" && (int)DisplayUnit(64)["armorLeft"]! == 2,
+            "the next pre-round is separate from combat and restores the extra armor once");
+        yield return 0;
+        Capture("pre-round-armor");
         Advance(4);
         Go(Page.Home);
     }

@@ -1,8 +1,8 @@
 // One editor section per independent rule. A play/choice and its target belong
 // together, while each in-play rule can be removed independently.
 export const timing = {
-  combat_began: '战前', combat_ended: '战斗后', struck: '攻击命中后',
-  hero_deployed: '英雄部署后', round_began: '回合开始', round_ended: '回合结束',
+  round_began: '回合开始（部署前）', hero_deployed: '英雄部署后', pre_round: '回合前',
+  combat_began: '战前', struck: '攻击命中后', combat_ended: '战斗后', round_ended: '回合结束',
   unit_moved: '单位移动后', stunned: '单位晕眩后', spell_resolved: '法术结算后',
   self_died: '自身阵亡时',
 };
@@ -27,7 +27,7 @@ export const actions = {
 
 // Keep game terms together when the browser's Chinese word breaker would split them.
 const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-const cardTerms = /(快速施法|快速部署|快攻|收编|蓄雷|雷能|树卫|残影|战斗目标|出牌效果|出牌时|未受反抗|毗邻敌人|全体敌军|发动攻击|战斗后|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
+const cardTerms = /(快速施法|快速部署|快攻|收编|蓄雷|雷能|树卫|残影|战斗目标|出牌效果|出牌时|未受反抗|毗邻敌人|全体敌军|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
 
 export function* cardWords(text) {
   for (const [i, part] of text.split(cardTerms).entries()) {

@@ -48,6 +48,10 @@ public partial class Front
         Check(CardKeywords.Find("战斗后发动攻击，战斗阶段前与小兵战斗。").Select(k => k.Word)
             .SequenceEqual(["战斗后", "发动攻击", "战斗阶段", "小兵", "战斗"]),
             "longer combat keywords take precedence over battle");
+        Check(CardKeywords.Find(cards.Get("PF1_G14").Text).First() is { Word: "回合前" } window &&
+            window.Rule.Contains("部署") && window.Rule.Contains("行动前") &&
+            CardKeywords.Find(cards.Get("PF1_G13").Text).First().Word == "战前",
+            "keywords distinguish after-deployment effects from combat triggers");
         Check(CardKeywords.Find("出牌时触发出牌效果").Select(k => k.Rule).Distinct().Count() == 1,
             "the short play label explains the same trigger");
         static void CheckCaptions(string id, string text, string[] rows)

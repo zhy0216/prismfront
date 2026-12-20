@@ -110,7 +110,8 @@ public static partial class EffectsTests
         Check((int)projected["heroCopy"]!["number"]! == 1 &&
             preview.Attacks.Any(a => a is { Seat: 0, Slot: 0, Amount: 8 }) &&
             JsonNode.DeepEquals(before, game.View(0)), "preview copies the boosted attack without spending a cast");
-        Use(game, Slot(0));
+        var mirror = Use(game, Slot(0));
+        Check(mirror.All(e => (string?)e!["name"] != "pre_round"), "creating a hero copy never repeats pre-round");
         var copy = game.Entities[id];
         Check(game.Players[0].Crystals == 1 && envoy.SkillCooldown == 3 && game.Priority == 1 &&
             copy.IsHero && copy.Slot == 0 && envoy.Slot == 4 && copy.Attack == 8 && copy.MaxHealth == 5 &&

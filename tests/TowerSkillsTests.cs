@@ -227,7 +227,8 @@ public static partial class RulesTests
         Reject(game, 0, Tower("recall", 66, 8), "wrong_zone");
         Reject(game, 0, Tower("recall", 63, 9), "invalid_slot");
         Reject(game, 0, Tower("recall", 63, 7), "slot_occupied");
-        CastTower(game, 0, 5, "recall", 63, 8);
+        var recall = CastTower(game, 0, 5, "recall", 63, 8);
+        Check(recall.All(e => (string?)e!["name"] != "pre_round"), "mid-round recall does not repeat pre-round");
         Check(game.Slots[0][8] == 63 && hero.Damage == 0 && hero.RespawnAt == null && hero.SkillCooldown == 2 &&
             game.HasHeroColor(0, "red"), "recall a fallen hero early, keep its cooldown and restore its color");
 

@@ -240,7 +240,7 @@ public partial class Front
         }
 
         TowerCommand();
-        string action = Busy && _combat ? "战斗中" :
+        string action = RevealingDeployment || ResolvingPreRound ? "结算中" : Busy && _combat ? "战斗中" :
             CanPass ? (int?)View["consecutivePasses"] > 0 ? "让过并战斗" : "让 过" : "等待对手";
         CommandButton(PassButton, action, PrimaryAction, true, CanPass && Active, 25);
         string hint = Hint();

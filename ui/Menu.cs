@@ -249,7 +249,7 @@ public partial class Front
         Header("玩法指引");
         Button(new(222, 48, 149, 51), "基本规则", () => _keywordGuide = false, !_keywordGuide, size: 20);
         Button(new(383, 48, 149, 51), "破阵机制", () => _keywordGuide = true, _keywordGuide, size: 20);
-        string[] headings = _keywordGuide ? ["护甲与透甲", "嘲讽", CardKeywords.Feeble, CardKeywords.Quickcast, "战前与召唤", CardKeywords.Bounce]
+        string[] headings = _keywordGuide ? ["护甲与透甲", "嘲讽", CardKeywords.Feeble, CardKeywords.Quickcast, "回合前与战前", CardKeywords.Bounce]
             : ["秘密部署", "英雄技能", "塔技能", "争夺先手", "战斗预判", "攻破基地"];
         string[] lines = _keywordGuide ?
         [
@@ -257,7 +257,7 @@ public partial class Front
             "嘲讽只在上场或获得时触发一次，吸引当时的毗邻敌人（正面及斜前方）。换入的敌军和决斗不受影响。",
             "攻击虚弱单位时，超过其剩余护甲和生命的伤害打到基地。法术伤害不溢出。金色数字标出预计溢伤。",
             "带快速施法的牌或技能结算后仍由你行动。「抢先」还会让本轮下一次出牌或使用技能获得快速施法。",
-            "战前效果先于双方出击。幼狼从最左空格上场，当轮就能攻击。幼狼只有2点生命且虚弱，小心被打穿。",
+            "部署结束后先结算回合前效果，再轮流行动。双方连续让过后结算战前效果，再锁定目标出击。",
             "弹开不算阵亡。英雄回泉保留永久强化，下轮可重新部署。小兵回到手牌，再打出可触发出牌效果。衍生小兵消散。"
         ] :
         [
@@ -353,7 +353,7 @@ public partial class Front
         "PF1_B13" => "先弱化目标及其近邻，再对目标造成1点伤害。",
         "PF1_B12" or "PF1_B14" => "透甲绕过护甲，仍会被圣盾抵挡。",
         "PF1_R16" => "强化一名友方英雄。可以选择其他颜色的英雄。",
-        "PF1_G13" => "战前开始时，近邻已有月林幼狼才会嘲讽。狼母本次新生的幼狼不计。",
+        "PF1_G13" => "战前检查近邻。狼母在回合前召唤的幼狼若仍在身边，巨龟就会嘲讽。",
         "PF1_G15" => "护甲消耗后下轮回满。治疗只恢复生命。",
         "PF1_G14" or "PF1_G17" => "幼狼为2攻2血的虚弱小兵，上场当轮即可攻击。满场时停止召唤。",
         "PF1_WOLF" => "受到攻击时，超过剩余护甲与生命的伤害转给我方基地。",

@@ -110,6 +110,14 @@ test('卡面预览换行时保持关键词和数值完整', () => {
     assert.ok(parts.includes(term), term);
 });
 
+test('回合前与战前可分别选用，卡面预览保留完整的回合前关键词', () => {
+  assert.equal(timing.pre_round, '回合前');
+  assert.equal(timing.combat_began, '战前');
+  assert.equal(timing[copy('PF1_G14').script.triggers[0].on], '回合前');
+  assert.equal(timing[copy('PF1_G13').script.triggers[0].on], '战前');
+  assert.ok([...cardWords(copy('PF1_R65').data.text.zh)].includes('回合前'));
+});
+
 test('编辑器区分战斗、发动攻击和战斗后，目标与状态沿用牌面用词', () => {
   assert.equal(actions['act.duel'], '战斗');
   assert.equal(actions['act.strike'], '发动攻击');

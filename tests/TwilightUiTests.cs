@@ -520,11 +520,10 @@ public partial class Front
         int caller = (int)View["slots"]![1]![0]!;
         _GuiInput(new InputEventMouseMotion { Position = Lane(false, 0).GetCenter() });
         yield return 0;
-        int wolf = _forecast!.Summons.Single().Key;
-        Check(ShowPrediction && _forecast.Fallen.Contains(caller) && !_forecast.Fallen.Contains(wolf) &&
-            _summonReplacements[wolf] == caller && ForecastSlot(caller) == null && ForecastSlot(wolf) == Lane(false, 0),
-            "the wolf fills the slain caller's lane without inheriting the slay label or cross");
-        Capture("forecast-replacement");
+        Check(ShowPrediction && _forecast!.Fallen.Contains(caller) && _forecast.Summons.Count == 0 &&
+            _summonReplacements.Count == 0 && ForecastSlot(caller) == Lane(false, 0),
+            "the casualty marker stays on the slain caller and the matriarch waits until next round");
+        Capture("forecast-vacancy");
         Back();
         yield return 0;
         foreach (var (code, slot, label) in new[] { ("R45", 7, "右移 1 格"), ("G43", 5, "左移 1 格"), ("G45", 7, "右移 1 格") })

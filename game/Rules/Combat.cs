@@ -29,7 +29,7 @@ public sealed partial class GameMatch
         Effects.TriggerEvent("round_ended");
     }
 
-    // Both the authoritative match and the preview must include combat-start summons.
+    // Both the authoritative match and the preview resolve combat triggers before targeting.
     private List<Strike> BeginCombat()
     {
         Phase = "combat";

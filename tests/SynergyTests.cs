@@ -187,23 +187,30 @@ public static partial class EffectsTests
         var mother = Place(game, "G14", 0, 3);
         var turtle = Place(game, "G13", 0, 1);
         var enemy = Place(game, "G03", 1, 0);
-        var forecast = GameMatch.Predict(game.View(1))!;
+        Check(mother.Armor == 2 && turtle.Armor == 5 && GameMatch.Predict(game.View(1))!.Summons.Count == 0,
+            "vigil covers later minions but the new matriarch does not summon yet");
         game.Effects.TriggerEvent("combat_began");
-        var wolf = game.Entities[game.Slots[0][0]!.Value];
-        Check(mother.Armor == 2 && turtle.Armor == 5 && wolf.Armor == 3 && forecast.Summons.Single().Value.Armor == 3,
-            "opposing preview and combat-start summons include both armor bonuses");
-        Check(!turtle.HasTaunt && enemy.Direction == 0, "a wolf born this combat did not exist at the condition snapshot");
+        Check(!turtle.HasTaunt && enemy.Direction == 0 && game.Slots[0][0] == null,
+            "without a wolf there is no combat taunt");
         game.Move(mother.Id, "board", 2);
         game.Effects.RefreshStats();
         Check(mother.Armor == 2, "movement does not renew the grant");
         Cast(game, "G33");
         Check(mother.Armor == 4 && game.Entities[63].Armor == 1, "different vigils stack on minions only");
         game.Effects.Expire("end_of_round");
+        game.Effects.TriggerEvent("pre_round");
+        var wolf = game.Entities[game.Slots[0][0]!.Value];
+        Check(wolf.Armor == 1 && !turtle.HasTaunt, "the pre-round wolf gets moon armor but last round's vigil expired");
+        Cast(game, "G33");
+        var forecast = GameMatch.Predict(game.View(1))!;
+        Check(wolf.Armor == 3 && forecast.Attacks.Any(a => a is { Seat: 1, Slot: 0, Direction: 1 }),
+            "vigil can protect the wolf before the opponent previews the taunt");
         turtle.Damage = 3;
         game.Effects.TriggerEvent("combat_began");
-        Check(turtle.HasTaunt && enemy.Direction == 1 && turtle.Armor == 3 && wolf.Armor == 1,
-            "an existing adjacent wolf draws a taunt after vigil expires");
+        Check(turtle.HasTaunt && enemy.Direction == 1 && turtle.Armor == 5,
+            "the adjacent pre-round wolf enables the tortoise this combat");
         game.Effects.TriggerEvent("combat_ended");
+        game.Effects.Expire("end_of_round");
         Check(turtle.Damage == 1 && Place(game, "BUD", 0, 7).Armor == 0, "healing remains and later rounds receive no armor");
     }
 

@@ -20,6 +20,7 @@ public static partial class RulesTests
         DeploymentAndGates();
         DeploymentBounce();
         OptionalDeployments();
+        PreRound();
         TowerSkills();
         SpellsAndFullRows();
         TriggerCombatAndRevive();
@@ -38,7 +39,7 @@ public static partial class RulesTests
         if (!ok) throw new InvalidOperationException($"PF1 rules failure: {name}");
     }
 
-    private static JsonObject Deploy(params (int Hero, int Slot)[] choices)
+    internal static JsonObject Deploy(params (int Hero, int Slot)[] choices)
     {
         var picks = new JsonArray();
         foreach (var (hero, slot) in choices)
@@ -483,8 +484,9 @@ public static partial class RulesTests
         Check(game.View(0)["slots"]![1]!.AsArray().All(id => id == null), "no early reveal");
         Reject(game, 1, plan, "invalid_choice");
         var reveal = Apply(game, 0, Deploy((64, 1), (63, 0)));
-        Check(reveal.Select(e => (int)e!["target"]!).SequenceEqual([63, 64, 66, 67])
-            && game.Slots[1][0] == 66, "atomic, deterministic reveal");
+        Check(reveal.Take(4).Select(e => (int)e!["target"]!).SequenceEqual([63, 64, 66, 67]) &&
+            reveal.Count == 5 && (string?)reveal[4]!["name"] == "pre_round" && (int)reveal[4]!["round"]! == 1 &&
+            game.Slots[1][0] == 66, "atomic, deterministic reveal before the first pre-round");
         Reject(game, 1, Play(36, 8), "wrong_player");
         Reject(game, 0, Play(36, 8), "wrong_zone");
         Reject(game, 0, Play(4, 0), "slot_occupied");
@@ -525,8 +527,8 @@ public static partial class RulesTests
         var reveal = Step(0, Deploy((65, 1)));
         int revealFrame = game.Seq;
         Check(reveal.Select(e => (string)e!["name"]!).SequenceEqual(
-            ["unit_bounced", "hero_deployed", "unit_bounced", "hero_deployed"]) &&
-            reveal.Select(e => (int)e!["target"]!).SequenceEqual([64, 65, 66, 68]) &&
+            ["unit_bounced", "hero_deployed", "unit_bounced", "hero_deployed", "pre_round"]) &&
+            reveal.Take(4).Select(e => (int)e!["target"]!).SequenceEqual([64, 65, 66, 68]) &&
             (int)reveal[0]!["source"]! == 65 && (int)reveal[0]!["slot"]! == 1 &&
             game.Entities[64].RespawnAt == 3 && game.Entities[66].RespawnAt == 3 &&
             game.Slots[0][1] == 65 && game.Slots[1][6] == 68 &&
@@ -587,6 +589,70 @@ public static partial class RulesTests
         Apply(game, 0, new() { ["t"] = "deploy", ["picks"] = picks.DeepClone() });
         Check(game.Slots[0][0] == 63 && game.Slots[0][1] == 64 && game.Entities[65].RespawnAt == 4,
             "auto-fill respects a later pick and fills the gap with a replacement");
+
+        game = new GameMatch(firstPlayer: 1);
+        Apply(game, 0, Deploy((63, 0), (64, 1)));
+        Apply(game, 1, Deploy((66, 7), (67, 8)));
+        for (int side = 0; side < 2; side++)
+            for (int slot = 0; slot < 9; slot++)
+            {
+                if (game.Slots[side][slot] != null) continue;
+                string card = slot switch { 4 => "PF1_G14", 5 => "PF1_G39", _ => "PF1_G13" };
+                game.Move(game.Create(side, card, "hand").Id, "board", slot);
+            }
+        Pass(game);
+        Pass(game);
+        Check(Apply(game, 1, Deploy()).Count == 0 && game.Phase == "deploy", "a deferral stays private");
+        var deferred = Apply(game, 0, Deploy());
+        Check(game.Phase == "actions" && (string?)deferred[0]!["name"] == "pre_round" &&
+            deferred.Skip(1).All(e => (string?)e!["name"] == "buffed") &&
+            deferred.Skip(1).Select(e => (int?)e!["source"]).Distinct().SequenceEqual([game.Slots[1][5], game.Slots[0][5]]),
+            "after two deferrals the does grant armor in initiative order and full rows prevent summons");
+    }
+
+    private static void PreRound()
+    {
+        var game = new GameMatch(firstPlayer: 1);
+        Apply(game, 0, Deploy((63, 2), (64, 8)));
+        Apply(game, 1, Deploy((66, 5), (67, 7)));
+        var herald = game.Create(0, "PF1_R65", "hand");
+        var doe = game.Create(0, "PF1_G39", "hand");
+        var scholar = game.Create(0, "PF1_B37", "hand");
+        game.Move(herald.Id, "board", 3);
+        game.Move(doe.Id, "board", 6);
+        game.Move(scholar.Id, "board", 7);
+        game.EventLog.Clear();
+
+        var preview = GameMatch.Predict(game.View(0))!;
+        Check(!preview.BeforeCombat.Any(e => (int?)e["source"] == herald.Id || (int?)e["source"] == doe.Id),
+            "combat previews never repeat pre-round grants");
+        Pass(game);
+        var battle = Pass(game);
+        int cards = game.Zones["p0:hand"].Count;
+        Check(game.Phase == "deploy" && cards == 7 && game.Entities[63].Attack == 5 &&
+            scholar.Damage > 0 && scholar.Armor == 0 && battle.All(e => (string?)e!["name"] != "pre_round"),
+            "ordinary draw and combat do not fire pre-round effects while deployment is pending");
+        Check(Apply(game, 0, Deploy((65, 4))).Count == 0 && game.Slots[0][4] == null,
+            "no buffs or bonus draw on a private pick");
+        var reveal = Apply(game, 1, Deploy((68, 2)));
+        Check(reveal.Select(e => (string)e!["name"]!).SequenceEqual(
+            ["hero_deployed", "hero_deployed", "pre_round", "buffed", "buffed", "card_drawn"]) &&
+            game.Phase == "actions" && game.Priority == 1 && game.ConsecutivePasses == 0,
+            "both heroes enter before pre-round, then initiative gets the first action");
+        Check(game.Entities[63].Attack == 5 && game.Entities[65].Attack == 4 &&
+            scholar.ArmorLeft == 1 && doe.ArmorLeft == 0 && game.Zones["p0:hand"].Count == cards + 1,
+            "the herald sees the new blocker and the new hero, the doe and scholar see wounds");
+        var hidden = game.ProjectEvents(1, reveal)[^1]!;
+        Check(hidden["cardId"] == null && (int)hidden["target"]! < 0, "the scholar's draw stays private");
+
+        Pass(game);
+        var next = Pass(game);
+        Check(game.Round == 3 && game.Phase == "actions" && game.Entities[65].Attack == 5 &&
+            next.Count(e => (string?)e!["name"] == "pre_round") == 1 &&
+            next.TakeWhile(e => (string?)e!["name"] != "pre_round").Count(e => (string?)e!["name"] == "card_drawn") == 4,
+            "an empty deployment runs pre-round once after both regular draws");
+        Check(scholar.Armor == 1 && game.Zones["p0:hand"].Count == cards + 3,
+            "last round's armor expired and a vacant opposing lane grants no draw");
     }
 
     private static void TriggerCombatAndRevive()
@@ -661,8 +727,9 @@ public static partial class RulesTests
         Pass(game);
         Pass(game);
         Check(game.Phase == "deploy" && game.Deployed.SequenceEqual([false, true]), "automatic empty deployment");
-        Apply(game, 0, Deploy((63, 5)));
-        Check(game.Phase == "actions" && game.Slots[0][5] == 63, "do not wait on a player with no legal picks");
+        var reveal = Apply(game, 0, Deploy((63, 5)));
+        Check(game.Phase == "actions" && game.Slots[0][5] == 63 && (string?)reveal[^1]!["name"] == "pre_round",
+            "one-sided deployment starts pre-round immediately after the one required pick");
     }
 
     private static void RespondAndConcede()
@@ -708,9 +775,10 @@ public static partial class RulesTests
         Check(game.Winner == null && game.Entities[1].CurrentHealth == 4 && game.Players[0].Crystals == 9,
             "eight missed draws deal 36 damage");
         Pass(game);
-        Pass(game);
-        Check(game.Winner is 1 && game.Entities[1].CurrentHealth == 0 && game.Players[0].Crystals == 10,
-            "the ninth fatigue hit deals only the remaining four damage");
+        var lethal = Pass(game);
+        Check(game.Winner is 1 && game.Entities[1].CurrentHealth == 0 && game.Players[0].Crystals == 10 &&
+            lethal.All(e => (string?)e!["name"] != "pre_round"),
+            "lethal fatigue deals only the remaining four damage and ends the match before pre-round");
 
         game = new GameMatch();
         Start(game);

@@ -21,8 +21,26 @@ public sealed partial class GameMatch
         DrawForRound(seats);
         if (Winner != null) return;
 
-        PrepareDeployment();
         Effects.TriggerEvent("round_began");
+        if (Winner == null) PrepareDeployment();
+    }
+
+    // One automatic window per round, even when neither player has heroes to place.
+    // Mid-round deployments (recall and hero copies) never reopen it.
+    internal void FinishDeployment(bool heroesPlaced)
+    {
+        if (heroesPlaced)
+        {
+            ResolveDeaths();
+            if (Winner != null) return;
+            Effects.TriggerEvent("hero_deployed");
+            if (Winner != null) return;
+        }
+
+        Phase = "pre_round";
+        EventLog.Add(new JsonObject { ["name"] = "pre_round", ["round"] = Round });
+        Effects.TriggerEvent("pre_round");
+        if (Winner == null) Phase = "actions";
     }
 
     private void UpdateInitiative()

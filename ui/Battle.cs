@@ -294,6 +294,8 @@ public partial class Front
     private string PhaseLabel()
     {
         if (PreviewingSkill) return "技能预览";
+        if (RevealingDeployment) return "揭示部署";
+        if (ResolvingPreRound) return "回合前";
         if (Busy && _combat) return ResolvingCombat ? "战斗结算" : "回合开始";
         if (Busy && _cues.Any(c => c.Kind == "skill_used")) return "技能结算";
         if (Busy && _cues.Any(c => c.Kind == "card_played")) return "法术结算";
@@ -313,6 +315,8 @@ public partial class Front
     private string Hint()
     {
         if (LessonCaption is { } caption) return caption;
+        if (RevealingDeployment) return "英雄入场后结算回合前效果";
+        if (ResolvingPreRound) return "结算后由先手方行动";
         if (Busy && _combat)
         {
             if (!ResolvingCombat) return "补充手牌与魔力";

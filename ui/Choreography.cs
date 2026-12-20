@@ -19,9 +19,11 @@ public partial class Front
     }
     private readonly List<Cue> _cues = [];
     private readonly PriorityQueue<Sound, float> _sounds = new();
-    private float _elapsed, _duration;
+    private float _elapsed, _duration, _preRoundAt;
     private bool _combat, _quick;
     private bool Busy => _elapsed < _duration;
+    private bool RevealingDeployment => Busy && !ResolvingPreRound && (string?)_previous?.View["phase"] == "deploy";
+    private bool ResolvingPreRound => Busy && _elapsed >= _preRoundAt;
     private bool ResolvingCombat => _combat && Busy && !_cues.Any(c => c.Kind == "round_began" && _elapsed >= c.Begin);
     private JsonNode? Before(int id) => _previous?.View["entities"]?[id.ToString()];
 
@@ -67,8 +69,28 @@ public partial class Front
         return hp;
     }
 
+    private static void AdjustDisplayedStats(JsonNode unit, UnitStats stats, int sign)
+    {
+        var tags = unit["tags"]!;
+        tags["atk"] = (int)tags["atk"]! + sign * stats.Attack;
+        tags["health"] = (int)tags["health"]! + sign * stats.Health;
+        tags["armor"] = (int)tags["armor"]! + sign * stats.Armor;
+        unit["armorLeft"] = (int)unit["armorLeft"]! + sign * stats.Armor;
+    }
+
     private JsonNode DisplayUnit(int id)
     {
+        // The previous snapshot may be from last round or show a hero in the fountain.
+        // Start from the new board and hold back only grants that haven't landed yet.
+        if (Busy && _preRoundAt < _duration && !ResolvingCombat)
+        {
+            JsonNode? fresh = null;
+            foreach (var cue in _cues)
+                if (cue.Id == id && cue.Kind == "buffed" && cue.Grant is { } grant &&
+                    cue.Begin >= _preRoundAt && _elapsed < cue.Begin)
+                    AdjustDisplayedStats(fresh ??= Entity(id).DeepClone(), grant.Bonus.Stats, -1);
+            if (fresh != null) return fresh;
+        }
         if (Busy && Before(id) is { } old && old["slot"] != null)
         {
             if (ResolvingCombat || (Entity(id)?["slot"] == null && Animating(id)) ||
@@ -94,12 +116,7 @@ public partial class Front
                     }
                     if (cue.Kind == "buffed" && cue.Grant is { } grant)
                     {
-                        var tags = live["tags"]!;
-                        var stats = grant.Bonus.Stats;
-                        tags["atk"] = (int)tags["atk"]! + stats.Attack;
-                        tags["health"] = (int)tags["health"]! + stats.Health;
-                        tags["armor"] = (int)tags["armor"]! + stats.Armor;
-                        live["armorLeft"] = (int)live["armorLeft"]! + stats.Armor;
+                        AdjustDisplayedStats(live, grant.Bonus.Stats, 1);
                         foreach (var flag in grant.Bonus.Flags) live["flags"]![flag.Name()] = true;
                     }
                 }
@@ -121,6 +138,7 @@ public partial class Front
     {
         _cues.Clear();
         _elapsed = _duration = 0;
+        _preRoundAt = float.PositiveInfinity;
         _combat = false;
         if (_previous == null && !Watching) _sounds.Enqueue(Sound.Deal, 0);
         float strike = 0, impact = 0, reveal = 0, draw = 0, afterCombat = 0;
@@ -291,6 +309,13 @@ public partial class Front
                     break;
                 case "round_began":
                     Add(Math.Max(impact + .31f, _duration - .32f), .56f);
+                    break;
+                case "pre_round":
+                    // Wait for the reveal, or for the previous battle and draw if no one deployed.
+                    // An empty window adds no animation or delay.
+                    _preRoundAt = reveal = impact = _duration;
+                    strike = draw = 0;
+                    attacker = defender = 0;
                     break;
                 case "rejected":
                     _action = "缺少同色英雄，出牌被拒绝";

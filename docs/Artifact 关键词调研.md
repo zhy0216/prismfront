@@ -240,6 +240,8 @@ Foundry 的[英文界面][ui-en]和[简中界面][ui-zh]列出了以下阵营标
 | **弹开** | Bounce | 弹回 | 英雄回泉水，下轮可部署。普通小兵回手，衍生小兵消散。[弹开规则](规则引擎.md#弹开) |
 | **出牌效果** | Play Effect | 入场效果 | 从手牌打出时触发，短牌文可写「出牌时」。召唤、移动和换位不触发。 |
 | **回合开始** | Round Start | 轮次开始时 | 本作的 [`round_began`](../game/Rules/TurnFlow.cs) 触发在轮初抽牌之后、双方揭示新部署之前。 |
+| **回合前** | Before the Action Phase | 行动阶段前 | 本作的 [`pre_round`](../game/Rules/TurnFlow.cs) 在部署结束后、轮流行动前触发。无人部署时照常触发。 |
+| **战前** | Before Combat | 战斗开始时 | 双方连续让过后、锁定出击目标前触发 [`combat_began`](../game/Rules/Combat.cs)。 |
 | **战斗后** | After Combat | 战后 | 战斗阶段结束时触发一次。牌或技能引发的单次战斗不触发。 |
 | **灵气** | Aura | 光环 | 持续生效，随来源、位置和条件变化而重算。 |
 | **魔咒** / **附魔** | Enchantment / Enchant | 统称附魔 | 已附着的效果叫魔咒，施加魔咒的动作叫附魔。 |
