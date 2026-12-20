@@ -915,3 +915,299 @@ Make one square, full bleed fantasy trading card illustration in the exact elega
 #### [暮镜](../assets/heroes/PF1_HERO_MIRROR_DUSK.webp)
 
 Make one square, full bleed fantasy trading card illustration in the exact elegant painterly realism of the supplied Mirrorsea Envoy reference. This is a new portrait of his magical double, a single solid corporeal adult man. Keep him unmistakably the exact same individual: same strong elegant cheekbones, clean-shaven jaw, thick dark brows, pale silver eyes, blue-grey skin with delicate gold-fleck scales, purple fin ears, thick flowing black curls, slender pale metal circlet set with diamond-shaped points, midnight blue cloak fastened at the shoulder with a circular spiral brooch. Retain the submerged water setting, polished prismatic mirror crystal and sweeping underwater light. Prioritize his face, eyes, circlet and ear fins, visible and recognizable at tiny icon size. Head and upper torso filling frame, center face around 50% horizontal and 40% vertical. Rich layered brushwork, convincing anatomy, chiaroscuro, clear silhouette, sophisticated restrained high fantasy oil painting as in reference. No typography, border, logos, extra persons, reflected faces or duplicate figures. Variant 2, Abyss reflection. A distinct, nearly FRONT-facing composition, raising his chin slightly with a level intense gaze straight toward the viewer, hair billowing upward like dark ink in water. Both fin ears and the crown silhouette clearly visible. An arc of three floating faceted angular mirror shards in the lower foreground frames his shoulders, away from the face. A shallow ripple distorts the very bottom of his cloak only. Deep indigo and violet sea, brilliant cold silvery moonbeam from directly overhead, glints of cyan along the crown. No hands in this composition.
+
+## 英雄参与的专属法术
+
+从每位英雄的 7 种专属卡中各挑出两张法术重绘，覆盖 23 位英雄，共 46 张。插画沿用所属英雄立绘中的相貌、服饰和配色，用动作表现法术效果。例如，苔谷药师和采药兔一起调制琥珀膏，镜界行者借回流术穿过镜面，留下残影。
+
+用内置 imagegen 为每位英雄生成一组左右相接的方形插画。下方按左、右顺序列出卡号和牌名，省略 `PF1_` 前缀。每组以标题中的英雄立绘为第一张参考图，其他参考图依次列在标题下。共同提示词后换行追加各组描述。
+
+双联画原图为 1774 × 887 像素，按中线分开后，每幅四边各裁去 8 像素。单独重绘的方图保留完整画幅。按 [CardLibrary.Atlas](../ui/CardLibrary.cs) 的原有位置缩放并写入 [PNG 图集](../assets/cards)，沿用游戏内缩 4 像素的取样范围，同步更新[图鉴 PDF](英雄与专属卡.pdf)。
+
+### 双联画共同提示词
+
+```text
+Use case: identity-preserve. Repaint the provided Prismfront hero artwork as a WIDE 2:1 horizontal spell-art atlas. Deliver ONE edge-to-edge diptych of TWO independent equal SQUARE oil paintings touching at exactly half width. No gutter, margins, borders, separators, typography, labels, watermarks, frames or game UI. The input is the exact identity, clothing, anatomy, palette and brushwork reference for the hero in BOTH paintings. Keep that hero instantly recognizable while inventing TWO entirely new staged actions and camera angles. Never copy the pose from the reference.
+These are spell illustrations. A bold tangible action or prop, the hero visibly causing it, and a strong, simple silhouette readable at 95 pixels in EACH square. One unmistakable focal gesture at mid-height. Keep key faces and action inside the central 78 percent, away from the upper left corner of EACH square. Classical fantasy oil on linen, rich chiaroscuro, lifelike forms, directional light, restrained luminous color, visible confident brushwork in shadows, selective sharp highlights. Quiet broad backgrounds, no visual clutter, sparks, glitter, graphic effects, lettering, CGI or anime.
+```
+
+### [燎火汗王](../assets/heroes/PF1_HERO_RED.webp) · [R07 烈火架势](../assets/cards/vanguard.png) / [R27 疾风号角](../assets/cards/cavalry.png)
+
+```text
+Same mature golden lion khan with deep vermilion mane, little spiked gold diadem and red cloak with a round gold clasp. No drum or mallet in either picture.
+LEFT square, Fire Stance. Frontal, head slightly bowed toward us, calm and ferocious. He braces himself behind two massive furry leonine forearms crossing in a guard before his chest, one sculptural upper arc of white-hot golden flame racing along the crossed arms and curling up around the shoulders like a lion's fiery mane. Bright reflection in the eyes. Dramatic near-black oxblood sky.
+RIGHT square, Gale Horn. Low angle, he turns into strong LEFT profile on the right of the square and blows into the narrow end of ONE enormous curved ivory and gilded brass war horn held at his lips, the wide open bell sweeping upward to the left. A single cobalt silk tassel tied close to the bell and his crimson mane stream away in the wind. A shaft of golden morning light across the horn, distant massed lances in red steppe mist below. Make the beautiful horn a dominant, legible crescent.
+```
+
+### [破军犀王](../assets/heroes/PF1_HERO_BREACH.webp) · [R15 灼心烈光](../assets/cards/stampede.png) / [R33 裂地震波](../assets/cards/breach.png)
+
+```text
+The hero is the identical hulking rhinoceros warlord with two ivory nasal horns, weathered grey skin, big gold ear hoop, broad chased gold collar, sun clasp and crimson cape. Emphasize his power and weight.
+LEFT square, Scorching Heartlight. Over the shoulder of a dark, anonymous armored foe at lower right, we see the rhino king in imposing three-quarter view on the left, head lifted, his round sunburst chest clasp flaring as bright as the sun. A shaft of blazing gold from it strikes an incandescent round mark in the dark forged steel of the foe's breastplate. Blinding warm light on the big ivory horn, black-red smoke behind him. No wounds.
+RIGHT square, Earthshock. Worm's-eye view at ground level. The rhino king has dropped to one knee and just hammered the split basalt road with ONE enormous bare stone-grey fist, foreshortened center foreground. A single jagged river of orange lava cleaves the dark pavement open towards us. Head lowered above fist glaring forward, horn in silhouette, cloak billowing up like a scarlet sail. A pale blue fork of distant lightning in a cool storm sky, low jagged volcanic horizon. No sunbeam.
+```
+
+### [赤痕虎侯](../assets/heroes/PF1_HERO_TIGER.webp) · [R39 裂爪](../assets/cards/pact.png) / [R41 庆功酒](../assets/cards/pact.png)
+
+```text
+Keep this exact battle-scarred orange and black tiger prince, distinct diagonal scar across his right eye, white brows, short round ears, gold gorget and crimson silk. No lion. Strong brushwork, limited red, black, muted copper and creamy gold.
+LEFT square, Rending Claw. Oblique side view. The tiger sweeps his powerful striped paw down and left across a blackened steel shield right in the foreground, carving THREE long parallel, incandescent claw marks diagonally across it. His intent snarling face in the middle distance, amber eye under the scar catches the amber light. A dark ruby banner arcs behind. No blood, bodies or gore. The three raking streaks are the strongest visual.
+RIGHT square, Victorious Toast. A quiet human moment after the battle. His expression soft, proud. In three-quarter view turned left, tiger raises a broad beaten golden bowl of glowing amber wine to toast his men by firelight; his great striped paw supports the cup from below. A single gentle wave of luminous wine at the rim. His face lit from below by the resplendent cup; hazy tent opening and a few distant standards in the dusk behind, rich wine red cloth and inky plum shadows. No claws or slashes.
+```
+
+### [不灭先锋](../assets/heroes/PF1_HERO_RIDER.webp) · [R47 扬沙](../assets/cards/pact.png) / [R48 飞渡](../assets/cards/pact.png)
+
+```text
+The immortal vanguard is a majestic dark charcoal ram-headed warrior with two huge curled horns, golden eyes, bound beard, brass armor and red cloak, just like the supplied hero.
+LEFT square, Dust Gale. An intimate chest-up profile on the left looking right, crouching into the gale, windswept cape, he sweeps one powerful open hand across the foreground toward the RIGHT. From the sweep two broad luminous ochre crests of flying sand like an ocean wave race right past black rock spires. Strongly lit edge of the spiral ram horn and golden eye, deep red storm sky. Red cape, dense ochre dune. No horse.
+RIGHT square, Flying Crossing. Further back: dramatic side silhouette of the same armored ram warrior riding a flaming chestnut warhorse, LEAPING TO THE LEFT across an open chasm between two dark rocky cliffs. Catch the gap in midair. Forelegs folded and lifted, horse's head lowered, hind legs extended, rider leaning low over its neck, his curled horns very distinct against the sky. Horse and rider fill most of the square. Long red cloak streams back to the right like the fiery tail of a phoenix. Bright peach sunset, distant purple mesas. No wings or literal bird.
+```
+
+### [铜角可汗](../assets/heroes/PF1_HERO_BULL.webp) · [R54 角力](../assets/cards/pact.png) / [R56 铜角大纛](../assets/cards/omens.png)
+
+```text
+The bronze-horned khan is this same stocky HUMAN-faced fire dwarf with a huge orange double braided beard bound in gold, iron helm with TWO upward sweeping polished copper horns, heavy black armor, crimson cape.
+LEFT square, Trial of Strength. A superb close, tense side view: the dwarf on left braces with all his might behind a hammered round copper shield jammed against a charging dark brown bison's lowered horned head on the right. Rivals push one another. Edge of the tilted shield catches a bright molten line between the two faces. His clenched teeth and red beard lit by low sunset. Hazy oxblood dust, earthy and muscular, simple bold shapes. No blood.
+RIGHT square, Standard of the Bronze Horn. On a stone rampart the dwarf turns, rallying the army behind him. Dramatic lower camera. He is smaller, in the lower right of this square, his red beard and horned helmet luminous as he raises a tall flagpole with a sense of triumph. An immense, wind-filled wine-red silk war flag sweeps across most of this square overhead, with a large iconic emblem of two crossed golden trumpets in its center. A few spearheads low down against storm blue dawn, cold sky and a strong golden side light. No shield or animal.
+```
+
+### [绯影猎姬](../assets/heroes/PF1_HERO_LIONESS.webp) · [R67 跃日](../assets/cards/pact.png) / [R69 绯契](../assets/cards/pact.png)
+
+```text
+Keep the exact same adult dark brown-skinned human huntress with a sleek red feline half-mask edged gold over amber eyes, round gold earrings, long thick black braids gathered high, charcoal armor and an iconic scarlet scarf. Real human anatomy.
+LEFT square, Leap Across the Sun. A wider agile action in profile. She is in mid-leap toward the LEFT from one rooftop to another, huge low disc of glowing amber sun silhouetting her athletic form. Side view. One knee tucked, braids and crimson scarf fly out behind to the right. Her trailing hand pulls a taut golden grappling line from off the right edge as she leaps. Dramatic golden rim on her mask, few warm rooftops against the vermilion sunrise. She fills most of the square.
+RIGHT square, Crimson Pact. An extreme close dramatic duel in the cool blue hour. Her unmistakable masked face LARGE on the left stares down the single dark anonymous steel-helmed rival on the right. Blades locked between them in the foreground, curved silver dagger parrying his straight sword, one clear starlike glint where they meet. One strand of magical crimson silk winds around both crossed blades tying them together. Strongly red-lit mask against muted deep violet night; cold silver rim on the opposing helmet. No wounds or gore.
+```
+
+### [翠冠驭灵者](../assets/heroes/PF1_HERO_GREEN.webp) · [G18 连枝祷词](../assets/cards/oath.png) / [G27 连枝战舞](../assets/cards/sunrise.png)
+
+同时参考[BUD 灵芽](../assets/cards/solstice.png)。
+
+```text
+Image 1 is the hero in both tiles: the same strong older elven ranger with grey-streaked dark curls and beard, pointed ears, little antlers, oak leaf crown, gold torc, dark green cloak. Image 2 is the small spirit bud for the LEFT square only. Deep forest green, warm muted gold, moss, dramatic shafts of honey sunlight.
+LEFT square, Prayer of Entwined Boughs. Intimate close side view. The elf leans down from the right, his forehead almost touching a newly summoned single glowing bud spirit rising on two slender intertwining saplings from the moss in the center-left. The bud has the tiny joyful green face, leaf cradle, pale pink petal hood of image 2 and looks up at him. Gentle golden pool of light where they meet, cathedral-dark grove. A reverent gaze, a new life. No fox.
+RIGHT square, Branch War Dance. In a bright misty grove the same elf turns rapidly in a sweeping dance, one arm casting outward, green cloak flaring behind, forceful eyes. A spectral fox of solid golden sunlight bounds across the foreground in unison with him, swept forward by an arc of woven oak leaves and ONE bold red ribbon winding about the pair like a protective sash. Golden fox and hero faces equally clear, joyful momentum. No flower or bud.
+```
+
+### [翠刃斗魁](../assets/heroes/PF1_HERO_DUEL.webp) · [G11 林间决斗](../assets/cards/bloom.png) / [G29 月泉洗剑](../assets/cards/briars.png)
+
+同时参考[G19 逐猎剑豹](../assets/cards/oath.png)。
+
+```text
+Image 1 shows the hero in both squares: black panther sword master, gold laurel, golden pauldrons, yellow-green eyes, green cape, jade blade. Image 2 is his SPOTTED golden leopard pupil, only in the LEFT painting. Keep the black and spotted felines distinct.
+LEFT square, Duel in the Grove. In the foreground a SPOTTED leopard swordsman on the left clashes with a plain, anonymous steel-helmed knight on the right. Their bright steel blades cross with one glint to form a bold X. In the space ABOVE THE X between them the BLACK panther master, golden wreath very clear, stands as the judge, watching intently. Only three figures; two in profile, judge faces us. Strong triangular grouping of their heads, bold simple silhouettes, sunlit misty bamboo behind. The black panther is NOT fighting and has no sword in hand here.
+RIGHT square, Moonwell Sword Bath. The same black panther alone kneels by a dark forest spring in elegant near-profile, gaze downward, his gold-armored forearm holding his long pale translucent jade blade diagonally down across the composition, washing its edge in turquoise water. Where blade touches the water, a brilliant SILVER CRESCENT MOON reflection ripples in shining concentric rings. Strong rim light and reflected turquoise light on the black cat, dark malachite ferns. Quiet and sacred. One sword only.
+```
+
+### [棘冠亡后](../assets/heroes/PF1_HERO_BRIAR.webp) · [G22 引战藤蔓](../assets/cards/thicket.png) / [G31 荆棘花冠](../assets/cards/briars.png)
+
+同时参考[G06 荆棘卫士](../assets/cards/wilds.png)。
+
+```text
+Image 1 is the female revenant queen in both tiles: ivory skull with glowing jade eyes, long silver hair, jagged black thorn crown with a single ruby, dark emerald funeral cloak and ruby brooch. Elegant, mournful, regal, no gore. Image 2 is her olive-skinned male thorn guard, who appears on the RIGHT only.
+LEFT square, Provoking Vines. Powerful angled low view. The queen turns sharply in three-quarter view to the right, hair fanning left. With a commanding sweep of one black gauntlet she summons a massive hooked thorn vine which loops toward the viewer like a shield around one brilliant amber drop of sap. Giant hooked ivory thorns radiating OUTWARD into the light. Foreground vine, amber heart, queen behind it, jade light and deep green shadows. Keep her face clear, avoid the X of the original.
+RIGHT square, Crown of Briar Roses. Close ceremonial scene in rich dark olive and warm sunlight. The same skeletal queen on the left leans over and bestows a LOW circular wreath of living thorny golden twigs, brilliant red roses and one red ribbon on her bowed olive-skinned warrior on the right from image 2. Her slim dark-gloved fingers supporting one side of it. The red flowers on the wreath, lit from high right, are at mid-height and most prominent. Her own black crown still on her head. No shield or amber.
+```
+
+### [月林唤狼者](../assets/heroes/PF1_HERO_MOON.webp) · [G17 群狼呼唤](../assets/cards/rally.png) / [G33 月林守望](../assets/cards/verdure.png)
+
+同时参考[WOLF 月林幼狼](../assets/cards/moonwood.png)。
+
+```text
+Image 1 is the wolfcaller hero for both: the weathered elder elf with long silver hair and close white beard, pointed ears, delicate crescent headband, ivory fur cape over dark emerald. No adult wolf. Image 2 shows the exact kind of wolf pup required in the LEFT square.
+LEFT square, Call of the Pack. Dynamic frontal scene. TWO young silver-grey wolf pups from the second image bound side by side straight toward us out of a deep moss-green moonlit wood, ears up, amber eyes and oversized young paws clear in the foreground; first pup slightly ahead. In the central space above and behind them the silver-haired elf stands, mouth calling, wind in his cloak, left arm flung out in command. Beautiful triangle of three faces, slanting shafts of pale gold light against dark pines. Exactly two pups.
+RIGHT square, Moonwood Vigil. A silent night watch. The same elder elf alone in large three-quarter back view at lower right beneath an immense pearl white full moon, head turned enough that his crescent circlet, aquiline profile and white beard catch the light. One luminous arch of rippling green-blue aurora sweeps out from his upraised arm and curves protectively over the dark forest of pines and tiny encampment below. Reflect a vivid emerald light on his fur. Make the moon and this sheltering arc very strong and simple. No wolves.
+```
+
+### [长春花母](../assets/heroes/PF1_HERO_SPRING.webp) · [G12 回春祷言](../assets/cards/frost.png) / [G25 春潮漫野](../assets/cards/solstice.png)
+
+同时参考[G23 饮露灵鹿](../assets/cards/thicket.png)。
+
+```text
+Image 1 is the very same adult elven flower mother in both paintings, flowing wavy champagne silver hair, long pointed ears, creamy magnolia lilies with blush pink centers framing her face, emerald gown trimmed with gold. Image 2 is her fawn on the LEFT only. Evoke the gentleness of a classical pastoral painting.
+LEFT square, Restoring Prayer. An intimate healing. She bows in profile, eyes closed in prayer, fingertips resting on the forehead of the one dappled brown fawn from image 2. Its nose lifted to her. A warm white magnolia blooms under her fingers between them, lighting their faces. Deep shadowed green grove, a raking soft light. Strong contrast with the tiny flower, make both faces large and tender.
+RIGHT square, Springtide. Change the angle and scale: a wider low angle view, a joyous sunlit landscape swirling around a dancer. She strides upright toward us in the middle distance, both arms outstretched, hair and skirts caught in a spring wind. From her motion a single swelling, curling WAVE OF WHITE WILDFLOWERS and luminous green grass sweeps forward through the field around her. Bold crest of large cream and gold blooms in the foreground, soft distant arching trees, pearly warm backlight through mist. No animals.
+```
+
+### [苔谷药师](../assets/heroes/PF1_HERO_HERBALIST.webp) · [G40 琥珀膏](../assets/cards/orchard.png) / [G41 枯木开花](../assets/cards/orchard.png)
+
+同时参考[G36 采药兔](../assets/cards/woodland.png)。
+
+```text
+Image 1 is the herbalist for BOTH: a mature woman with freckles, copper braid and a bold streak of white hair, dark moss-green hood, modest linen tunic, bronze leaf brooch. Image 2 is the gatherer rabbit for LEFT only. Keep the texture of a hand painted still life.
+LEFT square, Amber Balm. Close interior, a small woodland apothecary. In the foreground, a single prominent round glass jar of brilliantly luminous translucent amber salve. Seen at table height. Her concentrated face behind it, lit warmly from below, as she stirs the thick golden ointment with a simple wooden paddle. A little white rabbit from image 2 peeks over the counter, offering her a sprig of fragrant lavender. Amber glass and a long hanging honeyed drop in focus. Quiet rich green and brown shadows. No tiger or bandages.
+RIGHT square, New Life in Dead Wood. Outside, beautiful green shafts of light in forest mist. From the edge at right, the hooded herbalist leans intently toward an ancient, black, cracked dead tree; her gentle hand resting on the rugged bark causes one enormous radiant GOLDEN YELLOW LILY and two fresh green leaves to unfold out of the fissure between them. Her face in profile, a glint of amazement in her eyes, one stray silver lock. Flower faces us, most luminous at the center. No bottle or rabbit.
+```
+
+### [碧汀白鹭](../assets/heroes/PF1_HERO_HERON.webp) · [G48 溪流引路](../assets/cards/orchard.png) / [G49 一叶渡](../assets/cards/omens.png)
+
+同时参考[G43 翠羽鱼鹰](../assets/cards/woodland.png)、[G45 翡翠蜻蜓](../assets/cards/woodland.png)。
+
+```text
+Image 1: keep the same white heron with a head ornament of oval jade leaves set in gold, amber eyes, elegant white plumes and a long pale celadon ribbon in BOTH paintings. Image 2 is her little kingfisher companion on the LEFT only. Image 3 the dragonfly on the RIGHT only. Keep heads clear of top 22 percent.
+LEFT square, Guide the Stream. Sweeping wider landscape. Side view of the crowned heron in majestic flight to the RIGHT, ivory wings lifted, nearly skimming a bending river, ribbon streaming left. A small jewel-blue orange kingfisher follows closely behind. Below them, two echoing curves of golden morning light on rushing water point right through a deep emerald forest valley. The sense of guiding another bird downstream. Strong white silhouette against deep green.
+RIGHT square, Leaf Ferry. Close water-level view, very different. The jade-crowned heron's head and arched neck sweep down from the right. Its long beak gently nudges the stem of an enormous luminous green leaf floating like a boat toward the LEFT, carrying a single little golden-winged emerald dragonfly from image 3. Make the sunlit leaf and dragonfly prominent, centered, a curling ripple and the distant soft shadow of reeds in still dark teal water. Cool jade light on the white bird. No other birds or overhead flight.
+```
+
+### [玄甲长老](../assets/heroes/PF1_HERO_SHELL.webp) · [G55 龟息](../assets/cards/orchard.png) / [G56 藤甲阵](../assets/cards/omens.png)
+
+同时参考[G50 青鳞穿山甲](../assets/cards/woodland.png)。
+
+```text
+Image 1 is the ancient giant tortoise of both squares: weathered ochre stone scales, wise amber eyes, overgrown mossy shell with a jade-green luminous seam. Image 2 is a little pangolin companion for the LEFT only. No human features, no hands, no clothing.
+LEFT square, Tortoise Breath. A tender close-up, side view. The ancient tortoise lowers his craggy massive face toward the tiny sleeping bronze pangolin curled in a ball on the moss before him. His eyes serenely closed. A soft ribbon of luminous pale green healing breath streams from his nostrils down AROUND the sleeping animal in a single protective curl. Dark-emerald glade, warm reflected light on the plated scales, a single fern. Make the luminous exhalation clear.
+RIGHT square, Vine Phalanx. Low frontal view, farther back, the tortoise advances toward us, wise amber eyes open with determination, both stone legs planted. Powerful woven ivy vines spring up over the central plates of his great shell to form a second wall of living armor, a thick interlocking weave of large vines, each with prominent emerald leaves and a flash of golden light at a joint. A wall of smaller allied round wooden shields recedes behind either side into a misty, golden dawn. Monumental, solid and resolute. No breath or pangolin.
+```
+
+### [衔春白鹿](../assets/heroes/PF1_HERO_STAG.webp) · [G61 双生橡果](../assets/cards/orchard.png) / [G62 玉枝](../assets/cards/orchard.png)
+
+同时参考[BUD 灵芽](../assets/cards/solstice.png)。
+
+```text
+Image 1 is the springbearer stag, in BOTH paintings: ivory white deer with flowing mane, amber eyes, branching golden antlers, deep green cloak, round bronze clasp. Image 2 shows the green spirit buds, not human babies. The hero has hooves and no hands. Preserve bold simple shapes.
+LEFT square, Twin Acorns. Looking down at a mossy bank. The great white stag bends his head from the upper right to touch his glowing nose to TWO large ripe acorns lying side by side in the central foreground. Each acorn splits and a tiny leaf-green spirit like image 2, wearing a little pink petal cap, peers out of the cracked shell. Clearly two round brown acorns with textured caps and two little joyful faces. Gold light on the moss, deep shadowed woods beyond. A single moment of wonder. No other animal.
+RIGHT square, Jade Bough. A different upright proud view from below. With his head turned in profile to the right, the white stag lifts his amber antlers. One branch of the antlers sprouts an arch of glowing translucent pale jade leaves and white blossoms. From its tip one radiant drop of golden dew falls to the open emerald leaves of a single smiling flower bud from image 2 reaching up like a young tree at center right, becoming stronger. Light pours through the luminous jade bough onto them. Misty blue-green forest and bright morning rim light. No acorns or nuts.
+```
+
+### [镜界行者](../assets/heroes/PF1_HERO_BLUE.webp) · [B08 逆向牵引](../assets/cards/frost.png) / [B16 回流术](../assets/cards/solstice.png)
+
+同时参考[ECHO 残影](../assets/cards/echoes.png)。
+
+```text
+Image 1 is the actual mirrorwalker in BOTH paintings, mature tan clean-shaven man with silver-white ponytail tied with a wide royal blue ribbon, cobalt cloak, round gold brooch, inverted triangular silver mirror eyepatch over HIS RIGHT eye (viewer left when facing us). Image 2 is his translucent echo for RIGHT square only. Night blue academy, deep blue silk, icy silver and cool light.
+LEFT square, Reverse Pull. Vigorous foreshortening. On the left the hero leans and pulls hard toward the left, head turned to the right in three-quarter view, visible silver eyepatch. He grips a single taut ribbon of pale blue light with a gold armored fist and hauls a dark armored enemy off balance in from the right. Vivid bright diagonal cutting across the dark blue foreground. Emphasize physical effort, his long white hair whipped by the force. No ghost, no portal.
+RIGHT square, Return Current. A spinning rush of water forms an upright silver-edged mirror portal. The real blue-cloaked hero is slipping backward and away through it to the left, seen from behind in three quarter profile, face still visible, while a luminous translucent blue echo of the same man from image 2 emerges from him and surges FORWARD to the right, one arm extended. The two faces point in opposite directions, a sweeping S of cobalt and pearly sea foam linking the two bodies. Bold moonlit highlights against indigo. Exactly two figures. No gold fist.
+```
+
+### [星图馆长](../assets/heroes/PF1_HERO_STAR.webp) · [B10 星海潮汐](../assets/cards/frost.png) / [B18 星图指引](../assets/cards/archive.png)
+
+同时参考[B28 星晷鸮](../assets/cards/orrery.png)。
+
+```text
+Image 1: keep the adult woman astronomer, dark curls, round golden wire-rimmed spectacles, navy velvet beret with gilt eight-point star, pleated ivory ruff, midnight blue robes and gold chain in both. Image 2: her barn owl companion, on the RIGHT only. Sensuous pearl, ultramarine, midnight blue and antique brass. No legible writing or symbols on the paper.
+LEFT square, Astral Tides. Dynamic and magical. She leans over an enormous open folio in a dark observatory, turning her face up in astonishment as a cresting wave of glowing blue water sweeps up from the pages, carrying exactly TWO luminous faceted blue-white diamond-shaped mana crystals. Make the two distinct gems large and central. Her glasses catch the electric blue of the tide, wind lifts her curls, ruff edged by cold light. No bird or instruments.
+RIGHT square, Guide of the Star Chart. A quieter warm golden light. In close profile on the right, she looks through an elaborate but readable upright round brass astrolabe with a single eight-point gold star shining at the center, which she aligns with a steady finger. The owl from image 2 with a white heart-shaped face perches at left on the rim. A shaft of candle-gold light illuminates bird, ring, eyes. Rich near-black indigo ground. No book, waves or diamonds.
+```
+
+### [虚空裁官](../assets/heroes/PF1_HERO_VOID.webp) · [B03 静默洞见](../assets/cards/tide.png) / [B21 封咒环](../assets/cards/archive.png)
+
+同时参考[B30 缄言黑猫](../assets/cards/undertow.png)。
+
+```text
+Image 1: both tiles show this exact enigmatic void judge. Maintain the pointed featureless silver full face mask with narrow black slits, black dot on forehead, gold-edged navy hood, pearl chains, dark violet gloves. No visible human skin. Image 2 is the black cat companion for LEFT only. Rich chiaroscuro, ink blue and plum shadows.
+LEFT square, Hushed Insight. An iconic close sinister scene, judge looks us straight in the eye, holding one gloved index finger upright over the mouth of the metal mask, shushing us. His black cat from image 2 perched by his shoulder slightly lower and to the right, luminous amber eyes, bright red seal on blue cowl. A pale shaft of violet light splits the mask, dark background. Exactly one hand, a single finger at his lips. No magic rings.
+RIGHT square, Ring of Silence. Wider view from the side. Judge in the upper right, sweeping midnight cloak, casting downward with an outstretched arm. Scene seen slightly from above. A single vast brilliant silver ring of light falls horizontally around the heads of THREE small, distinctly separate enemy robed silhouettes standing side by side beneath it on a foggy causeway. Stormy lilac light. Dramatic simple ellipse of light seen in perspective is dominant, lit edge on mask and shoulders. No cat or shushing.
+```
+
+### [镜海使者](../assets/heroes/PF1_HERO_MIRROR.webp) · [B15 镜海双相](../assets/cards/rally.png) / [B33 碎镜潮](../assets/cards/undertow.png)
+
+同时参考[晓镜](../assets/heroes/PF1_HERO_MIRROR_DAWN.webp)、[暮镜](../assets/heroes/PF1_HERO_MIRROR_DUSK.webp)。
+
+```text
+Image 1 is the Mirrorsea Envoy; images 2 and 3 are his identical Dawn and Dusk doubles. Keep the exact mature face, blue-grey scaled skin, long purple fin ears, floating black curls, silver diamond circlet, indigo cloak and spiral brooch on all likenesses. Two distinct moments.
+LEFT square, Twin Aspects. An intimate two-profile composition underwater in which the real man and his Dawn duplicate face EACH OTHER across the bright, slanting, cracked edge of a thin mirror. Both are equally large. The real envoy on left with eyes open remains solid. The double on right with eyes closed and chin raised dissolves from the BACK of his head and shoulder into four broad pieces of silver mirror releasing a wave of light. Clear faces close together, one turquoise-lit, one sunlit, tragic and beautiful. No injuries or gore. No hands, no third face.
+RIGHT square, Shattertide. Fierce wide-angle marine storm, different from left. A single towering cobalt ocean wave curls over, ramming and breaking a large upright round silver mirror in the foreground, a few huge bright prismatic shards propelled forward with the white foam. Behind the crest in the middle distance the very solid envoy surges toward the viewer, facing front, an outflung arm commanding the wave. Make him clearly recognizable, head about a quarter of the square. Echo his form in two little flanking mirror shards. Brief flash of crimson sunset in the deep blue storm, bright pearl foam. Keep his eyes below the top quarter. No other bodies.
+```
+
+### [霜泉灵女](../assets/heroes/PF1_HERO_FROST.webp) · [B09 霜镜风暴](../assets/cards/frost.png) / [B24 霜环术](../assets/cards/winter.png)
+
+```text
+Keep the frost spring elf in both panels: adult woman with short windblown copper red hair, icy turquoise eyes, lavender skin, turquoise teardrop stripe on cheek, extremely long pointed ears, small plain gold hoop, cobalt high collar with gold edge. Preserve her sharp, mischievous expression. NO long hair, white hair, crown or hood.
+LEFT square, Frost Mirror Storm. Dynamic CLOSE frontal three-quarter view. Head turned slightly left, elemental force on her face, her cloak whips around her. With one decisive sweep she sends a powerful blizzard of snow and broad razor-edged mirrored ice sheets flying out toward the viewer; one large shard reflects her turquoise eye and a flash of copper hair. Strong diagonals, huge shapes, cold silver light across her face. Navy blizzard and icy white wind. No ring or fish.
+RIGHT square, Ring of Frost. Wider elevated view over a dark alpine pool. She is in the foreground at right turned LEFT in profile casting down with one hand. One large magical fish of translucent luminous turquoise water like the one in the reference dives into a broad almost complete ellipse of ice, curling its flowing tail to freeze the circular wake into a jagged wall of frost. Within this gleaming elliptical prison are THREE little silhouetted enemy warriors on the dark ice. Keep her face, fish, and the ellipse clearly readable, bright cyan against deep blue, still and ominous. No mirrors or snowstorm.
+```
+
+### [蚀月星使](../assets/heroes/PF1_HERO_ECLIPSE.webp) · [B39 星陨雨](../assets/cards/tempest.png) / [B41 血月倒影](../assets/cards/tempest.png)
+
+```text
+Both pictures must unmistakably show the same adult moon herald, tumbling silver-lilac curls, large plain gold hoops, red jeweled crescent on the brow, royal blue silk robes with gold star embroidery. Luminous crimson, dark sapphire and cool violets.
+LEFT square, Falling Stars. Seen looking upwards past her shoulder, standing out on a high promontory, body turned away, face in sharp side profile high on the right, windswept waves of pearl hair. She sweeps her arm down across the sky, drawing a shower of three huge fiery star-meteors with long converging vermilion tails down at an angle toward a distant dark valley. One particularly brilliant eight-point meteor near her fingertips. Cold indigo storm clouds. No moon except the ornament.
+RIGHT square, Blood Moon Reflection. Still and uncanny very close scene, higher viewpoint. A vast unbroken circular reflection of the red full moon floats in a dark glassy lake. In the upper middle of the painting, the same sorceress leans toward us, bends down and touches the luminous scarlet disc with a single fingertip, setting off bright concentric red ripples. Her calm, almost severe face seen front-on, her curls tinged with red light from beneath. Let the reflection dominate the center of the lower half, water all around. One luminous moon only in the water. No meteors, blood, or gore.
+```
+
+### [漏刻守望者](../assets/heroes/PF1_HERO_CLOCK.webp) · [B54 散页](../assets/cards/tempest.png) / [B55 双烛](../assets/cards/tempest.png)
+
+```text
+Both depictions of the same wise elderly keeper of time, long white beard and upswept white mustache, brass monocle with a round sapphire lens worn over HIS RIGHT eye, blue hood edged with gold. Evoke the mystery of his stone clock tower, distant brass gear in shadow. Do not include the hourglass.
+LEFT square, Scattered Leaves. A striking tilted action shot from a low angle: he opens a great battered book bound in blue leather, and a gale of glowing ivory pages rushes out toward the viewer like sweeping blades, bright gilt edges, a clear fan of page silhouettes. Torn leaves from a book, no plants. One hand on the binding, his illuminated face looking up with commanding intent in three-quarter profile, his beard and robe blown back by the force. Dramatic warm golden light and dark cobalt, almost black. No writing or letters.
+RIGHT square, Twin Candles. Stillness. A close almost symmetrical midnight vigil. His large face lowered, looking straight at us, intent and silent, blue lens catching the light. In the foreground he holds up a brass double candleholder with exactly TWO ivory tapers of different heights, each with a large eerie sapphire blue flame at mid-height. Their cool light shines up on his white beard, a single curl of mist between the flames. No paper, warm glow, or other flames.
+```
+
+### [天穹蓄雷者](../assets/heroes/PF1_HERO_TEMPEST.webp) · [B59 连环闪电](../assets/cards/seers.png) / [B62 群岛雷暴](../assets/cards/tempest.png)
+
+```text
+Keep the same imposing dark sapphire raven-headed storm mage with a vivid long windblown white crest, black bird beak, thick smooth gold collar, royal purple cloak and dark avian talons. The raven is an actual bird-headed hero, no human face. Two very different compositions.
+LEFT square, Chain Lightning. Intense dramatic close-up in three-quarter view head on left looking down and to the right, mantle blowing across his chest, raven leaning into the cast. One outstretched claw sends a single brilliant jagged arc of violet-white electricity skipping in a clear zigzag from one iron spearhead to the next across THREE enemy spears in the foreground; clear silhouettes, one continuous line of energy. Strong cold reflection on his beak. Near-black indigo void. Do not use magic spheres.
+RIGHT square, Thunderstorm over the Isles. Grand and wider seascape. Seen from behind him on a crag, distinctive white crest streamed to the right, gold collar and purple cloak brilliantly rimlit, his beak in profile and arm uplifted conducting a vast cyclonic thunderstorm. Place his strong readable figure on the lower RIGHT, occupying about one third of this square. Beyond his outstretched talons, a curtain of four branching white lightning bolts crashes down from a great bank of blue clouds simultaneously onto scattered dark islands, one tiny watchtower and the foaming sea. Luminous cobalt and cold silver. Landscape takes center stage. No spearheads.
+```
+
+### 单独重绘「龟息」
+
+G55 采用下方单幅构图，突出玄甲长老庇护穿山甲的动作。参考图依次为[玄甲长老](../assets/heroes/PF1_HERO_SHELL.webp)、[G50 青鳞穿山甲](../assets/cards/woodland.png)。G56 仍用双联画右图。
+
+```text
+Use case: identity-preserve. Make ONE new square full-bleed fantasy spell painting for Prismfront. The first supplied image is the exact hero and oil painting style reference. Preserve this identity, materials and palette, invent a new narrative composition. Classical hand painted oil, deep chiaroscuro and beautiful raking light. Painterly mass and atmospheric silhouettes, designed to be striking at 95 pixels, focus at mid height and clear of top left corner, few details, no digital VFX, borders, text, UI, logos or signature.
+Sacred trance, in the still, emerald forest pool. Keep the same huge ancient tortoise with a gentle face, warm stone scales, amber eyes closed peacefully, mossy shell. A very intimate close side view: the aged tortoise inclines his head from right to left, sheltering the tiny slumbering bronze pangolin curled into a ball from image 2 on a bed of moss beneath his chin. One luminous, almost transparent hemisphere of golden-green light with a few subtle tortoiseshell hexagons like the scutes of his own shell surrounds the resting pangolin, a protective breathing space. Its light catches the underside of the elder's jaw. Their reflection in perfectly still water interrupted by two gently widening circular jade ripples suggesting a slow breath. Deep quiet emerald background, soft light shafts. Strongly distinguishable golden curled pangolin and the glowing dome near the center of the image, tortoise's half-lidded face above it. Keep snout dry, mouth closed and nostrils plain and dark. No streams from nose or mouth, no visible breath, flames, no vines or soldiers.
+```
+
+### 适配手牌标记
+
+以下九张法术单独调整构图，让英雄的面部与主要动作避开费用、援色和快速施法标记。第一张参考图为本人的英雄立绘，第二张为上方双联画中对应的方图。共同提示词后换行追加各牌描述。
+
+```text
+Use case: identity-preserve. One square, full-bleed Prismfront fantasy painting. Image 1 is our hero identity reference. Image 2 is our existing spell illustration to recompose. Preserve image 2's action, setting, palette and cast, its classical oil painting style and gorgeous raking light; re-stage to fit the game. IMPORTANT: the current face in image 2 is hidden by an interface. Move every face distinctly LOWER. Allow much more environment overhead. The top quarter of the painting must be subdued continuous background. The key eyes should be 40 percent of the way down the canvas, inside the central band, leave room above the head and keep any key action clear of the bottom fifth. Strong clear silhouettes at thumbnail size. Do not draw the interface, markings, margins, lettering, signature, panels or border.
+```
+
+#### R33 裂地震波 · 破军犀王
+
+```text
+Recompose this same huge anthropomorphic rhinoceros warlord, charging down on one knee as he punches the basalt with his mighty fist. Keep his double ivory horn, weathered grey hide, golden hoop, crimson cape and striking foreshortening. Lower his full face towards center so his fierce eye line is 42% down and his immense knuckles impact the ground at 68% down. There, a jagged orange magma fissure bursts open in the dark rock towards the viewer, the hot splash of sparks prominently visible before the lower edge. The second hand braces his knee. One character only. More storm clouds and distant blue lightning above the cape.
+```
+
+#### R54 角力 · 铜角可汗
+
+```text
+Retain a close-up of this single weathered fire dwarf on the left, bracing his hammered bronze shield at center against the horn of one charging bison on the right. Move the dwarf slightly down and in toward center so we can still identify his copper-horned helmet. Bring stronger warm light onto his scowling human face, the bright orange braided beard and the shield rim. The dwarf's eyes need to land roughly 38% across, 45% down. Dramatic clash with the shield visible near the center, the bull's eye catching a crisp glint on the other side. Windblown red cloak and deep russet storm clouds overhead, volcanic backdrop, very clear silhouette. No third character or weapon.
+```
+
+#### G27 连枝战舞 · 翠冠驭灵者
+
+```text
+Keep the war dance, scarlet ribbon, oak leaves and bounding golden fox, but now the bearded antlered elven hero is on the RIGHT HALF of the square, lunging low to the left, arm reaching forward down the painting. His eyes are just ABOVE the horizontal midline, golden light on his entire face. A huge graceful protective arc of vivid red silk and oak leaves against dark forest canopy arches high OVER his head, taking the place occupied by his face before. Fox glides across the foreground toward the left, keep its glowing head at mid-left, below his outstretched arm. One single fox, no extra hands. A strong readable diagonal.
+```
+
+#### G29 月泉洗剑 · 翠刃斗魁
+
+```text
+The gold-laureled black panther master now bends closer to the water to rinse his jade sword in the moonwell. Move his whole head downward so that his bright yellow-green eye and his face with pale rim light are closer to the CENTER of the square. A beautiful bright silver crescent moon in mist beyond the ferns in the UPPER RIGHT. One jade sword in one natural grip at left. The blade is at a shallower diagonal and goes from left to center right. The tip only JUST touches the spring at about two thirds height near the HORIZONTAL CENTER, sending glowing jade rings outward. Lead the viewer from his eye to the glowing bright blade to the ripples. No extra weapons, hide the spare hand.
+```
+
+#### G31 荆棘花冠 · 棘冠亡后
+
+```text
+The single ivory-skulled queen in dark green with flowing white hair stands left of center, holding a thorny wreath with distinct crimson roses over a bowed male guard on the right. Her spectral green eyes should be clear, large, about 42% down the image and a third across. Her own dark twig crown with its ruby must be fully in the frame below the shadowy overhead canopy. Aim the angled sunbeam through dusty green air toward the scarlet rose on the thorn wreath just under center, and keep both faces distinct. Two characters only. Preserve the realistic proportions, rich cloth and old master brushwork.
+```
+
+#### G40 琥珀膏 · 苔谷药师
+
+```text
+A warm forest apothecary interior with shelves and leafy branches overhead. Show the herbalist in the same hood and streaked auburn braid, her freckled face clearly INSIDE the image around 65% across, her eyes 40% down, looking lovingly toward the little white rabbit. She folds glowing thick golden ointment from a wooden stirring spatula into the broad low round jar at 55% across and 70% down. Keep the amber swirl clearly visible. The single white rabbit at left brings a fragrant lavender sprig in its mouth. Retain both figures, the interactions and golden-brown lamplight on fingers. Natural anatomy with no extra hands.
+```
+
+#### B16 回流术 · 镜界行者
+
+```text
+The silver-haired mature man in cobalt with a royal blue ribbon, from image 1, recoils through an upright mirror vortex at left and leaves exactly ONE luminous translucent blue afterimage of himself reaching out to the right. Two large distinct faces, back to back, fully inside the picture. Bring the real man's face inward at 35% across and 43% down, profile looking left. His echo's profile at 64% across and 40% down facing right, stretching a natural five-fingered hand into the air. A graceful silver-blue curling current bridges the two, a layered indigo sea and dark blue sky behind. No other figures. Preserve warmth of human skin against ice blue spectral light.
+```
+
+#### B39 星陨雨 · 蚀月星使
+
+```text
+Bring this lone sorceress IN from the right corner, keeping her recognizable silver curls illuminated by the meteors, her warm skin and crimson crescent diadem, star brooch, hoop earring and wind-whipped indigo robes. Fully frame her regal profile looking to the right with dark sky beyond her face; her eye at 65% across, 38% down, so her proud face reads clearly. She casts three searing vermilion stars over her shoulder with a graceful downstroke of a single hand, anatomically correct. Stagger the flaming starfalls on the left over a mountain valley, red trails arcing above the stars in muted violet storm clouds. Single, dynamic half-length figure.
+```
+
+#### B54 散页 · 漏刻守望者
+
+```text
+The single blue-hooded clock keeper opens one immense midnight blue volume. A torrent of bright ivory pages spirals up and away to the right past his raised hand. Move the elderly wizard's entire face down and a little INWARD, keep his bright round blue monocle just left of center, at 40% across and 40% down, clearly in view. Bright expressive brows and flowing white beard dramatically lit by the book. Keep his gesture, weathered hands with accurate anatomy, the open book prominently lit at 65% height, the distant shadowed brass clockwork in the upper background and deep indigo shadows. Blank paper without writing or markings.
+```
