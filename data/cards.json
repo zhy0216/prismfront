@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@29cb2ab8f382ee20",
+  "bundleId": "pf1@9ca1cea133fed3c5",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -462,7 +462,8 @@
         "rarity": "epic",
         "art": "pf1/b10-tactical-recorder",
         "collectible": true,
-        "hero": "PF1_HERO_STAR"
+        "hero": "PF1_HERO_STAR",
+        "quick": true
       },
       "script": {
         "play": [
@@ -8758,10 +8759,10 @@
           "en": "Meteor Rain"
         },
         "text": {
-          "zh": "全体敌军受3伤，幸存伤员再受2透甲。"
+          "zh": "全体敌军受2伤，幸存伤员再受2透甲。"
         },
         "kind": "spell",
-        "cost": 7,
+        "cost": 6,
         "colors": [
           "blue"
         ],
@@ -8784,7 +8785,7 @@
               "side": "enemy",
               "zone": "board"
             },
-            "amount": 3
+            "amount": 2
           },
           {
             "op": "act.hit",
@@ -8861,7 +8862,7 @@
           "en": "Blood Moon"
         },
         "text": {
-          "zh": "全体受伤敌军各受5点透甲。"
+          "zh": "全体受伤敌军各受3点透甲。"
         },
         "kind": "spell",
         "cost": 5,
@@ -8895,7 +8896,7 @@
               },
               "damaged": true
             },
-            "amount": 5,
+            "amount": 3,
             "piercing": true
           }
         ]
@@ -9733,10 +9734,10 @@
           "en": "Island Tempest"
         },
         "text": {
-          "zh": "所有敌军各受5点透甲。"
+          "zh": "所有敌军各受4点透甲。"
         },
         "kind": "spell",
-        "cost": 8,
+        "cost": 7,
         "colors": [
           "blue"
         ],
@@ -9759,7 +9760,7 @@
               "side": "enemy",
               "zone": "board"
             },
-            "amount": 5,
+            "amount": 4,
             "piercing": true
           }
         ]
