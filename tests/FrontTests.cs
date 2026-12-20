@@ -1348,14 +1348,64 @@ public partial class Front
             Click(510 + columns[i] * 290, 705);
             yield return 0;
         }
-        Check(_handover && _hits.Count == 1, "hide opening hands after public picks");
+        Check(_handover && _hits.Count == 1 && Seat == 0 && !HasDeckLists && (string?)View["phase"] == "draft_setup",
+            "hand over to player one for private setup after public picks");
+        Click(800, 575);
+        yield return 0;
+        Check(CanSetUpDraft && _draftOrder.SequenceEqual(teams[0]) && _draftTower == "shift" && !Deploying,
+            "setup starts with the pick order and default tower");
+        Capture("draft-setup");
+        ClickBox(DraftHeroBox(2));
+        yield return 0;
+        Check(_detail?.Id == teams[0][2], "inspect a drafted hero before choosing the starters");
+        Back();
+        yield return 0;
+        ClickBox(DraftHeroBox(0), DraftTowerRow(3).GetCenter());
+        yield return 0;
+        Check(_draftOrder.SequenceEqual(teams[0]) && _draftTower == "shift", "dropping outside the team cancels");
+        BeginDrag(DraftHeroBox(2).GetCenter(), DraftHeroBox(0).GetCenter());
+        yield return 0;
+        Capture("draft-swap");
+        Release();
+        yield return 0;
+        teams[0].Reverse();
+        Check(_draftOrder.SequenceEqual(teams[0]), "drag the last pick into the starting pair");
+        float hoverUntil = _clock + .3f;
+        while (_clock < hoverUntil) yield return 0;
+        Check(_popover != null && !_popover.Contains(new(285, 410)), "reading a hero leaves its swap button accessible");
+        Capture("draft-setup-hover");
+        Click(285, 410);
+        yield return 0;
+        (teams[0][0], teams[0][1]) = (teams[0][1], teams[0][0]);
+        ClickBox(DraftTowerRow(5));
+        yield return 0;
+        Check(_draftOrder.SequenceEqual(teams[0]) && _draftTower == "draw" && (int)View["seq"]! == 6,
+            "a swap button and tower selection edit the local setup");
+        Capture("draft-ready");
+        Click(800, 780);
+        yield return 0;
+        Check(_handover && _hits.Count == 1 && Seat == 1 && !HasDeckLists &&
+            _draftOrder.SequenceEqual(teams[1]) && _draftTower == "shift", "private setup switches to a clean second seat");
+        Click(800, 575);
+        yield return 0;
+        Click(555, 410);
+        yield return 0;
+        (teams[1][1], teams[1][2]) = (teams[1][2], teams[1][1]);
+        ClickBox(DraftTowerRow(1));
+        yield return 0;
+        _Input(new InputEventKey { Keycode = Key.Space, Pressed = true });
+        yield return 0;
+        Check(_handover && _hits.Count == 1, "hide opening hands until player one returns");
         Click(800, 575);
         yield return 0;
         Check(Deploying && HasDeckLists && Seat == 0 && Required == 2 && (int)View["initiative"]! == 0,
-            "last pick opens first player's deployment");
+            "both confirmations open first player's deployment");
+        Check((string?)TowerOption["skill"] == "draw" && (string?)View["players"]![1]!["towerSkill"] == "purify",
+            "both tower selections are revealed after setup");
         for (int seat = 0; seat < 2; seat++)
-            Check(View["deckLists"]![seat]!["heroes"]!.AsArray().Select(id => (string)id!).SequenceEqual(teams[seat]),
-                "deck tracks picked heroes in order");
+            Check(View["deckLists"]![seat]!["heroes"]!.AsArray().Select(id => (string)id!).SequenceEqual(teams[seat]) &&
+                Zone(seat, "fountain").Select(id => Face(id).Id).SequenceEqual(teams[seat].Take(2)),
+                "deck tracker and actual opening heroes follow the chosen order");
         Capture("draft-deploy");
         Back();
         yield return 0;
@@ -1377,11 +1427,32 @@ public partial class Front
             "bot chooses twice across the refresh");
         while (Age < .5f) yield return 0;
         Capture("draft-ai");
+        foreach (int seq in new[] { 3, 5 })
+        {
+            while ((int)View["seq"]! < seq) yield return 0;
+            int column = View["draft"]!["offers"]!.AsArray().Select(id => (string)id!).ToList()
+                .IndexOf((string)Legal["draft"]![0]!);
+            Click(510 + column * 290, 705);
+            yield return 0;
+        }
+        Check(CanSetUpDraft && !_handover, "AI match opens setup directly for the player");
+        ClickBox(DraftTowerRow(4));
+        yield return 0;
+        Click(800, 780);
+        while (!Deploying) yield return 0;
+        Check(Seat == 0 && (int)View["seq"]! == 8 && (string?)TowerOption["skill"] == "initiative",
+            "bot confirms its own setup and retains the human choice");
         Back();
         yield return 0;
         Click(950, 548);
         yield return 0;
-        Check(View["winner"] != null && !HasDeckLists, "can concede before dealing any cards");
+        Click(649, 568);
+        yield return 0;
+        Back();
+        yield return 0;
+        Click(950, 548);
+        yield return 0;
+        Check(View["winner"] != null && !HasDeckLists, "can concede before dealing any cards on rematch");
         Back();
         yield return 0;
         Click(352, 400);

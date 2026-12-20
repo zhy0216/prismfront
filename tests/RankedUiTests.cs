@@ -422,12 +422,29 @@ public partial class Front
         try
         {
             _address.Text = $"127.0.0.1:{Random.Shared.Next(22000, 48000)}";
-            host.Start("host", "mixed", 123, _address.Text);
+            host.Start("host", "mixed", 123, _address.Text, draft: true);
             Check(host.IsListening, "LAN test host");
             Start("join");
             while (_page != Page.Match || !_session.CanSubmit) yield return 0;
             yield return 0;
             int seat = Seat;
+            for (int pick = 0; pick < 6; pick++) host.Tick(long.MaxValue);
+            while (!CanSetUpDraft || Age < .5f) yield return 0;
+            yield return 0;
+            Check(View["actionSecondsLeft"] != null, "LAN setup has an action clock");
+            Capture("draft-lan-setup");
+            var order = _draftOrder.Reverse().ToArray();
+            ClickBox(DraftHeroBox(2), DraftHeroBox(0).GetCenter());
+            yield return 0;
+            ClickBox(DraftTowerRow(3));
+            yield return 0;
+            Click(800, 780);
+            while (CanSetUpDraft) yield return 0;
+            yield return 0;
+            ClickBox(DraftTowerRow(0));
+            Check(_draftOrder.SequenceEqual(order) && _draftTower == "recall" && !HasDeckLists &&
+                !_hits.Any(hit => hit.DeckDrag), "locked LAN choices are read-only while waiting");
+            Capture("draft-waiting");
             ClickBox(MenuButton);
             yield return 0;
             Click(800, 546);
@@ -438,7 +455,13 @@ public partial class Front
             Click(352, 400);
             while (_page != Page.Match || !_session.CanSubmit) yield return 0;
             yield return 0;
-            Check(Seat == seat && host.CanSubmit && _mode == "join", "resume LAN game");
+            Check(Seat == seat && host.CanSubmit && _mode == "join" && !CanSetUpDraft &&
+                _draftOrder.SequenceEqual(order) && _draftTower == "recall", "resume the confirmed LAN setup");
+            host.Tick(long.MaxValue);
+            while (!Deploying) yield return 0;
+            yield return 0;
+            Check((string?)TowerOption["skill"] == "recall" && DeploymentOrder.Select(id => Face(id).Id)
+                .SequenceEqual(order.Take(2)), "the host timeout honors the guest's locked setup");
             ClickBox(MenuButton);
             yield return 0;
             Click(800, 546);

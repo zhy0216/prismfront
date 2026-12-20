@@ -141,7 +141,8 @@ public partial class Front
             winner == Seat.ToString() ? "胜 利" : "落 败";
         ResultCrest(result, winner == "draw" ? Cyan : _mode == "hotseat" || winner == Seat.ToString() ? Gold : Coral);
         DrawLine(new(602, 425), new(998, 425), SlateEdge);
-        string stage = View["draft"] == null ? $"第 {View["round"]} 回合" : "轮抽选将";
+        string stage = View["draft"] == null ? $"第 {View["round"]} 回合" :
+            View["draft"]!["setup"] != null ? "轮抽备战" : "轮抽选将";
         if (_rankedInfo is { } ranked)
         {
             string reason = ranked.Reason switch

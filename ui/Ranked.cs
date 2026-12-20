@@ -280,7 +280,7 @@ public partial class Front
             {
                 DraftIntro(LadderX, 397, 1);
                 Text("随机决定谁先选，第一位选将的玩家先手", LadderX, 648, 20, Ivory, false);
-                Text("前两位英雄首发，第三位次轮登场", LadderX, 697, 19, Mist, false);
+                Text("每位英雄随机带入 10 张专属卡，共 30 张", LadderX, 697, 19, Mist, false);
             }
             else
             {
@@ -318,7 +318,7 @@ public partial class Front
             Text(FactionNames[i], p.X, p.Y + 54 * scale, 19, hue);
         }
         Text("每轮三色各 1 位，双方依次各选 1 位", x, y + 128 * scale, 21, Ivory, false);
-        Text("共 3 轮，每位英雄随机带入 10 张专属卡", x, y + 128 * scale + 39, 19, Mist, false);
+        Text("三轮选将后决定部署顺序和塔技能", x, y + 128 * scale + 39, 19, Mist, false);
     }
 
     private void EmailFields(int x, bool busy)

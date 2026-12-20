@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Prismfront;
@@ -57,7 +58,7 @@ internal sealed class MatchBot(string strategy = "greedy", int seed = 1)
                 (order[1], order[2]) = (order[2], order[1]);
             return new()
             {
-                ["t"] = "draft_setup", ["heroes"] = new JsonArray(order.Select(id => JsonValue.Create(id)).ToArray()),
+                ["t"] = "draft_setup", ["heroes"] = JsonSerializer.SerializeToNode(order),
                 ["towerSkill"] = towers[_random.Next(towers.Count)]!.DeepClone()
             };
         }

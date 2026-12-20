@@ -280,7 +280,11 @@ public partial class Front : Control
         if (_drag)
         {
             _drag = false;
-            if (pressed is { DeckDrag: true, Card: { } card }) DropDeckCard(card);
+            if (pressed is { DeckDrag: true, Card: { } card })
+            {
+                if (_page == Page.Match) DropDraftHero(card);
+                else DropDeckCard(card);
+            }
             else if (_page == Page.Match && Deploying) DropHero();
             else if (_cardPrompt != null && HoveredChoice() is { } target) Respond(target);
             else if (HoveredSpellTarget() is int other) Respond(other);

@@ -138,9 +138,10 @@ public partial class Front
         float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
         float y = anchor.Position.Y >= height + gap + 14 ? anchor.Position.Y - height - gap : anchor.End.Y + gap;
         // A long list of conditions can be taller than the space above or
-        // below a unit. Keep its whole card available for clicking and dragging.
+        // below a unit. Large draft offers also need side panels. During setup
+        // the smaller cards have room above, leaving the swap buttons clear.
         if (hit.Unit != 0 && y + height > ScreenRect.End.Y - 14 ||
-            _page == Page.Match && View["draft"] != null && hit.Card!.Hero)
+            _page == Page.Match && View["draft"]?["offers"] != null && hit.Card!.Hero)
         {
             x = anchor.GetCenter().X < 800 ? anchor.End.X + gap : anchor.Position.X - width - gap;
             y = anchor.GetCenter().Y - height / 2;

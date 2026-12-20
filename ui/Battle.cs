@@ -92,11 +92,15 @@ public partial class Front
         _popover = null;
         _rankedInfo = _mode == "ranked" ? View["ranked"]?.Deserialize<RankedMatchInfo>(JsonSerializerOptions.Web) : null;
         ResetPlanning();
-        // Both players can watch the draft. Hide even the last picker's own opening hand until ready.
+        // Picking is public. Both setup and the opening hand need a private handover,
+        // even when the final picker is also the first player to prepare.
         bool dealt = _previous?.View["draft"] != null && View["draft"] == null;
-        _handover = _mode == "hotseat" && _previous != null && (dealt || _previous.Seat != Seat)
-            && View["draft"] == null && View["winner"] == null;
-        if (dealt) _detail = null;
+        bool preparing = View["draft"]?["setup"] != null;
+        bool enteringSetup = preparing && _previous?.View["draft"]?["setup"] == null;
+        _handover = _mode == "hotseat" && _previous != null && (enteringSetup || dealt || _previous.Seat != Seat)
+            && (View["draft"] == null || preparing) && View["winner"] == null;
+        if (enteringSetup || dealt) _detail = null;
+        if (preparing) LoadDraftSetup();
         if (_handover || View["winner"] != null)
         {
             _battlePanel = BattlePanel.None;
@@ -196,7 +200,8 @@ public partial class Front
             return;
         }
         if (!Active) return;
-        if (CanConfirmDeployment)
+        if (Legal["draftSetup"] != null) ConfirmDraftSetup();
+        else if (CanConfirmDeployment)
         {
             var picks = new JsonArray();
             foreach (int hero in DeploymentOrder.Take(_draft.Count))
@@ -220,7 +225,7 @@ public partial class Front
         {
             Hud("请将设备交给", 800, 310, 25, Muted);
             Hud($"玩家 {Seat + 1}", 800, 403, 64, Cyan);
-            CommandButton(new(645, 545, 310, 68), "查看我的手牌", () =>
+            CommandButton(new(645, 545, 310, 68), View["draft"] != null ? "开始备战" : "查看我的手牌", () =>
             {
                 _handover = false;
                 _previewOrigin = _pointer;

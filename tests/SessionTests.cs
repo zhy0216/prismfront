@@ -232,6 +232,36 @@ internal static partial class SessionTests
         throw new InvalidOperationException("accepted invalid deck in recording");
     }
 
+    private static void DraftSetupEndings()
+    {
+        // One shared deadline must finish both choices even when seat 1 has initiative.
+        var game = new GameMatch(firstPlayer: 1, draft: true);
+        var server = new MatchAuthority(game, "server");
+        server.Begin();
+        for (int i = 0; i < 6; i++) server.Tick(long.MaxValue);
+        var picks = game.View(0)["draft"]!["picks"]!;
+        server.Tick(long.MaxValue);
+        Check(game.Seq == 8 && game.Phase == "deploy" && game.Initiative == 1,
+            "a shared setup timeout does not consume the deployment clock");
+        for (int seat = 0; seat < 2; seat++)
+            Check(game.Players[seat].TowerSkill == GameMatch.DefaultTowerSkill &&
+                JsonNode.DeepEquals(game.View(seat)["deckLists"]![seat]!["heroes"], picks[seat]),
+                "both teams default to the pick order and shift");
+
+        using var peer = new Peer();
+        peer.Session.Start("hotseat", "", 73, draft: true);
+        for (int i = 0; i < 6; i++) peer.Session.Submit(MatchBot.Fallback(peer.View, peer.Legal));
+        var choice = MatchBot.Fallback(peer.View, peer.Legal);
+        choice["towerSkill"] = "draw";
+        peer.Session.Submit(choice);
+        peer.Session.Submit(new() { ["t"] = "concede" });
+        var replay = Recording.Replay(peer.Record!);
+        Check(replay.Winner is 0 && replay.Round == 0 && replay.Entities.Count == 2 &&
+            (string?)replay.View(0)["draft"]!["setup"]!["towerSkill"] == "draw" &&
+            (string?)replay.View(1)["draft"]!["setup"]!["towerSkill"] == "shift" &&
+            replay.Legal(1)["draftSetup"] == null, "concession during setup replays without exposing the other choice");
+    }
+
     private static void HostedDraft(int port)
     {
         using var host = new Peer();
@@ -427,6 +457,7 @@ internal static partial class SessionTests
         foreach (string preset in GameMatch.ColorPresets) Local("pve", preset);
         int port = Random.Shared.Next(22000, 48000);
         Hosted(port);
+        DraftSetupEndings();
         HostedDraft(port + 5);
         Online("spread", 7401, port + 1);
         Online("breakthrough", 7001, port + 4);
