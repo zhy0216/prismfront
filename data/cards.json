@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@afb19bc25221e106",
+  "bundleId": "pf1@7d01bd8819dd5132",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -452,7 +452,7 @@
           "en": "Astral Tide"
         },
         "text": {
-          "zh": "回复2魔力，不超过上限。"
+          "zh": "快速施法。回复2魔力，不超过上限。"
         },
         "kind": "spell",
         "cost": 1,

@@ -26,6 +26,7 @@ public static partial class RulesTests
         TriggerCombatAndRevive();
         OneSidedRevival();
         RespondAndConcede();
+        RoundActionOrder();
         InitiativeAndFatigue();
         LethalTrade();
         ReplayArchive();
@@ -750,6 +751,37 @@ public static partial class RulesTests
         Apply(game, 0, new() { ["t"] = "concede" });
         Check(game.Winner is 1 && game.Phase == "over", "concession during deployment");
         Reject(game, 0, new() { ["t"] = "pass" }, "game_over");
+    }
+
+    private static void RoundActionOrder()
+    {
+        foreach (int first in new[] { 0, 1 })
+        foreach (bool followUp in new[] { false, true })
+        {
+            int other = 1 - first;
+            var game = new GameMatch(firstPlayer: first);
+            Start(game);
+            void Minion(int seat, string id, int slot) =>
+                Apply(game, seat, Play(game.Create(seat, id, "hand").Id, slot));
+            Minion(first, "PF1_R01", 2);
+            Pass(game); // The opponent passes before the quickcast.
+            Minion(first, "PF1_R12", 3);
+            Check(game.Priority == first && game.ConsecutivePasses == 0 && (bool)game.Legal(first)["pass"]!["legal"]!,
+                "a quickcast breaks the pass streak and the caster chooses what to do next");
+            Reject(game, other, new() { ["t"] = "pass" }, "wrong_player");
+            if (followUp) Minion(first, "PF1_R01", 4);
+            int next = followUp ? other : first;
+            Check(game.Priority == next && game.Initiative == first, "only a normal follow-up hands over priority");
+            Pass(game);
+            Check(game.Round == 1 && game.Priority == 1 - next, "the other player can still respond");
+            Pass(game);
+            Check(game.Round == 2 && game.Initiative == next && game.Priority == next,
+                "the player after the final passer opens the next round");
+            Apply(game, 0, Deploy((65, 5)));
+            Apply(game, 1, Deploy((68, 5)));
+            Check(game.Priority == next && (bool)game.Legal(next)["pass"]!["legal"]!,
+                "deployment preserves the action order");
+        }
     }
 
     private static void InitiativeAndFatigue()

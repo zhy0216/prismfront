@@ -328,7 +328,7 @@ internal static partial class SessionTests
     private static void Reconnect(int port)
     {
         using var host = new Peer();
-        host.Session.Start("host", "mixed", 42, $"127.0.0.1:{port}", towerSkill: "bounce");
+        host.Session.Start("host", "concentrated", 7001, $"127.0.0.1:{port}", towerSkill: "initiative");
         var hello = new JsonObject { ["version"] = GameMatch.RulesVersion, ["bundle"] = GameMatch.BundleId, ["hello"] = "" };
         using var guest = new ENetMultiplayerPeer();
         guest.PeerConnected += id =>
@@ -364,12 +364,27 @@ internal static partial class SessionTests
         }
         Connect();
         Check(host.Count == count + 1 && host.View["deployed"]![0]!.GetValue<bool>(), "resume lost pending deployment");
-        Check(host.View["players"]!.AsArray().All(p => (string)p!["towerSkill"]! == "bounce"),
+        Check(host.View["players"]!.AsArray().All(p => (string)p!["towerSkill"]! == "initiative"),
             "both LAN seats retain the host deck's skill across reconnects");
+        host.Session.Tick(long.MaxValue); // Complete the guest's deployment.
+        host.Session.Submit(new() { ["t"] = "play_card", ["card"] = 4, ["slot"] = 2 });
+        host.Session.Tick(long.MaxValue); // The guest passes first.
+        host.Session.Submit(new() { ["t"] = "tower_skill", ["skill"] = "initiative" });
+        Drop();
+        Connect();
+        Check((int?)host.View["priority"] == 0 && (bool?)host.View["players"]![0]!["quickReady"] == true &&
+            (bool?)host.Legal["pass"]!["legal"] == true, "reconnect after quickcast keeps the caster in control");
+        host.Session.Tick(long.MaxValue);
+        Check((int?)host.View["consecutivePasses"] == 1 && (int?)host.View["priority"] == 1,
+            "passing after quickcast still allows a response");
+        host.Session.Tick(long.MaxValue);
+        Check((int?)host.View["round"] == 2 && (int?)host.View["initiative"] == 0,
+            "the guest passed last, so the host opens round two");
         Drop();
         host.Session.Tick(long.MaxValue);
         Check(host.Record?["reason"]?.ToString() == "disconnect_timeout"
             && host.Record["winner"]!.GetValue<int>() == 0, "disconnect did not forfeit");
+        Check(Recording.Replay(host.Record!).Initiative == (int?)host.View["initiative"], "replay preserves initiative");
     }
 
     private static void ClientRetries(int port)

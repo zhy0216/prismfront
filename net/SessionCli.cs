@@ -43,10 +43,10 @@ public partial class SessionCli : Node
             {
                 case "play" or "sim":
                     bool roundRobin = _args.Contains("--round-robin");
-                    string initiative = Option("initiative", "first_passer");
+                    string initiative = Option("initiative", MatchRules.ActionOrder);
                     string p0 = Option("p0", "greedy"), p1 = Option("p1", roundRobin ? "greedy" : "random");
-                    if (initiative is not ("alternate" or "first_passer"))
-                        throw new ArgumentException("--initiative 可选 alternate 或 first_passer");
+                    if (initiative is not (MatchRules.ActionOrder or "alternate" or "first_passer"))
+                        throw new ArgumentException("--initiative 可选 action_order、alternate 或 first_passer");
                     if (p0 is not ("greedy" or "random") || p1 is not ("greedy" or "random"))
                         throw new ArgumentException("--p0 与 --p1 可选 greedy 或 random");
                     bool play = _args[0] == "play";

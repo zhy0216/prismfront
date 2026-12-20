@@ -193,12 +193,18 @@ public static partial class EffectsTests
 
     private static void LateGameSpells()
     {
-        var game = new GameMatch();
-        var ally = Place(game, "G02", 0, 0);
+        var game = Field();
+        var ally = Place(game, "G02", 0, 1);
         var tortoise = Place(game, "G13", 1, 1);
         var token = Place(game, "WOLF", 1, 2);
-        Cast(game, "B62");
-        Check(tortoise.Damage == 5 && tortoise.ArmorLeft == 3 && token.Slot == null && ally.Damage == 0,
-            "the eight-crystal storm pierces enemy armor without damaging allies");
+        game.Players[0].CrystalCap = 7;
+        game.Players[0].Crystals = 6;
+        Play(game, "B10");
+        Check(game.Players[0].Crystals == 7 && game.Priority == 0 && (bool)game.Legal(0)["pass"]!["legal"]!,
+            "quick tide lets the caster pass or spend the restored mana on another spell");
+        Play(game, "B62");
+        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && tortoise.Damage == 4 &&
+            tortoise.ArmorLeft == 3 && token.Slot == null && ally.Damage == 0,
+            "the seven-crystal storm pierces enemy armor, spares allies and passes priority");
     }
 }

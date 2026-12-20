@@ -33,7 +33,7 @@ public sealed partial class GameMatch
     private readonly List<StartingDeck> _startingDecks = [];
 
     public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
-        string initiativeMode = "first_passer", int firstPlayer = 0, string[]? deck = null, string[]? opponentDeck = null,
+        string initiativeMode = MatchRules.ActionOrder, int firstPlayer = 0, string[]? deck = null, string[]? opponentDeck = null,
         string towerSkill = DefaultTowerSkill, string? opponentTowerSkill = null, bool draft = false)
     {
         Effects = new(this);

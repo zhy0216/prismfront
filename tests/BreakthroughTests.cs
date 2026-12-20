@@ -34,6 +34,8 @@ public static partial class EffectsTests
             var battles = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "combat_began")).ToList();
             Check(battles.Count == 4 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 9,
                 "demo first combat matches the caption");
+            Check((int?)battles[0].View["initiative"] == 1 && (int?)battles[1].View["initiative"] == 0,
+                "normal responses supersede earlier passes even without a quickcast");
             var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
             Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([3, 3]),
                 "demo shows both overflow numbers");
@@ -160,7 +162,8 @@ public static partial class EffectsTests
         Pass(game);
         Check(game.Phase == "actions" && game.Priority == 1, "first new pass does not start combat");
         Pass(game);
-        Check(game.Initiative == 1 && !game.Entities[enemy].IsFeeble, "first passer and temporary feeble");
+        Check(game.Initiative == 0 && game.Priority == 0 && !game.Entities[enemy].IsFeeble,
+            "after the opponent follows the caster's pass, the caster opens the next round");
     }
 
     private static AttackLine ForecastAttack(GameMatch game, int side, int slot) =>

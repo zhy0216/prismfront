@@ -309,7 +309,6 @@ public static partial class EffectsTests
             Check((int)hit["target"]! == nexus.Id && (int)hit["amount"]! == round && sky.PassiveUses == round - 1,
                 "an open lane previews increasing base damage without spending the trigger");
             Step(game, 0, new() { ["t"] = "play_card", ["card"] = spell.Id });
-            Pass(game);
             Play(game, "B10");
             Check(sky.PassiveCooldown == 1 && sky.PassiveUses == round && nexus.Damage == before + round,
                 "without a refresh a second spell cannot trigger lightning during cooldown");

@@ -30,6 +30,22 @@ public partial class Front
         Check(QuickReady && CanPass && _quick && Seat == 0 && _history[^1].Icon == Glyph.Initiative &&
             (int)TowerOption["cost"]! == 3, "initiative keeps the acting seat, grants quick and raises the cost");
         Capture("tower-initiative");
+        ClickBox(PassButton);
+        yield return 0;
+        Click(800, 575);
+        yield return 0;
+        Check(Seat == 1 && CanPass && Hint().Contains("下轮对手先动") && _history[^1].Detail == "等待对手行动",
+            "a pass invites a response and does not lock in the next round");
+        ClickBox(TowerButton);
+        Advance(1);
+        yield return 0;
+        Check(Seat == 1 && !_handover && CanPass && _quick && Hint().Contains("下轮你先动"),
+            "a quick response leaves the choice to play or pass with the caster");
+        Capture("quick-pass");
+        ClickBox(PassButton);
+        yield return 0;
+        Check(_handover && Seat == 0 && Hint().Contains("下轮对手先动") && _history[^1].Detail == "等待对手行动",
+            "the caster's pass now invites the original passer to respond");
 
         foreach (int step in Open("shift")) yield return step;
         int hero = (int)View["slots"]![Seat]![3]!;

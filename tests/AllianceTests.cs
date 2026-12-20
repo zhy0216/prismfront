@@ -306,6 +306,8 @@ public static partial class EffectsTests
                 (int)Hero(12)["skillCooldown"]! == 1 && (bool)Hero(12)["skillUsed"]! &&
                 (int)Hero(14)["skillCooldown"]! == 0 && (int)frames[^1].View["round"]! == 3,
                 "blue support enables the first cast, red support saves one round after the cast");
+            Check((int?)frames[12].View["priority"] == 0 && (int?)frames[13].View["priority"] == 1 &&
+                (int?)frames[14].View["initiative"] == 0, "the opponent passes last after the quickcast chain");
         }
     }
 }

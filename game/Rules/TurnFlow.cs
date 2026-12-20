@@ -47,6 +47,9 @@ public sealed partial class GameMatch
     {
         switch (Rules.Initiative)
         {
+            case MatchRules.ActionOrder:
+                Initiative = Priority;
+                break;
             case "alternate":
                 Initiative = 1 - Initiative;
                 break;
@@ -133,12 +136,10 @@ public sealed partial class GameMatch
     {
         EventLog.Add(new JsonObject { ["name"] = "player_passed", ["player"] = Players[seat].BaseId });
         FirstPasser ??= seat;
+        // Even the final pass hands over priority. Combat still uses this round's initiative.
+        Priority = 1 - seat;
         ConsecutivePasses++;
-        if (ConsecutivePasses < Rules.Pass.CombatAfterConsecutivePasses)
-        {
-            Priority = 1 - seat;
-            return;
-        }
+        if (ConsecutivePasses < Rules.Pass.CombatAfterConsecutivePasses) return;
         ResolveRound();
         if (Winner == null) BeginRound();
     }

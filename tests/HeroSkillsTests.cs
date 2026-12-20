@@ -329,8 +329,8 @@ public static partial class EffectsTests
         var draws = game.ProjectEvents(1, events).Where(e => (string?)e!["name"] == "card_drawn").ToList();
         Check(game.Players[0].Crystals == 4 && game.Zones["p0:hand"].Count == hand + 1 && draws.Count == 1 &&
             draws.All(draw => draw!["cardId"] == null && (int)draw["target"]! < 0) &&
-            game.FirstPasser == 1 && game.ConsecutivePasses == 0,
-            "star skill preserves draw privacy and initiative but breaks the pass streak");
+            game.FirstPasser == 1 && game.Priority == 0 && game.ConsecutivePasses == 0,
+            "the quick star skill hides the draw, retains priority and breaks the pass streak");
         game.Effects.ResolveStrikes([new(66, 64, 8)]);
         Check(keeper.Slot == null && game.Zones["p0:hand"].Count == hand + 2,
             "even a lethal strike triggers the archivist's passive draw");
@@ -361,8 +361,8 @@ public static partial class EffectsTests
             var actual = events.Single(e => (string?)e!["name"] == "crystal_gained")!;
             Check(JsonNode.DeepEquals(expected, actual) && (int)actual["source"]! == tide.Id &&
                 (int)actual["player"]! == player.BaseId && player.Crystals == before - 1 + gained &&
-                player.CrystalCap == 5 && game.Players[1].Crystals == 5 && game.Priority == 1,
-                "tide restores up to two crystals for its owner and passes priority");
+                player.CrystalCap == 5 && game.Players[1].Crystals == 5 && game.Priority == 0,
+                "quick tide restores up to two crystals for its owner and retains priority");
             Check((int)game.View(1)["players"]![0]!["crystals"]! == player.Crystals,
                 "remaining crystals are public");
         }

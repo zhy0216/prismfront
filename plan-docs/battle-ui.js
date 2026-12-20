@@ -137,7 +137,7 @@ function hand() {
       aria-disabled="${!targets(state,action).length || finished}">
       <span class="paper">${picture(id)}${icon('border')}
         <span class="cost">${c.cost}</span>
-        ${c.quick?`<span class="quick" title="迅捷">${icon('bolt')}</span>`:''}
+        ${c.quick?`<span class="quick" title="快速施法">${icon('bolt')}</span>`:''}
         <span class="card-name">${c.name}</span>
         <span class="desc">${c.text}</span>
         ${c.kind==='unit'?stats(c):`<span class="magic">${icon('flare')}</span>`}
@@ -164,7 +164,7 @@ function labelFor(action) {
 function prompt() {
   if (finished) return '本轮演示结束';
   if (resolving) return '双方同时出击';
-  if (!selected) return state.passed?'对手已让过':'先让过，获下轮先手';
+  if (!selected) return state.passed?'你也让过，下轮对手先动':'若对手也让过，下轮你先动';
   if (selected==='shift') return '选择可调遣的友军';
   if (selected.startsWith('move')) return '选择相邻空格';
   const options=targets(state,selected);
@@ -311,12 +311,12 @@ function act(at) {
   cancel();
   const spot = at==='all'?$('.row.side1'):$(`[data-at="${at}"]`);
   spot?.classList.add('played');
-  toast(name+' · '+(quick?'迅捷，继续行动':'对手已让过'));
+  toast(name+' · '+(quick?'快速施法，继续行动':'对手已让过'));
 }
 function pass() {
   if(finished) return reset();
   if (selected) return targets(state,selected).includes('all')?act('all'):cancel();
-  log.push([1,null,'让过',state.passed?'进入战斗':'获得下轮先手']);
+  log.push([1,null,'让过',state.passed?'进入战斗':'等待对手行动']);
   if (!state.passed) log.push([0,null,'跟随让过','双方同时出击']);
   resolving=true;
   render();

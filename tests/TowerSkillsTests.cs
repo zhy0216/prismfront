@@ -287,7 +287,7 @@ public static partial class RulesTests
         Pass(game);
         Check(game.Players[1].QuickReady, "passing does not consume a renewed quick grant");
         Pass(game);
-        Check(game.Round == 2 && game.Priority == 0 && !game.Players[1].QuickReady,
-            "unused quick expires without changing the next round's first player");
+        Check(game.Round == 2 && game.Priority == 1 && !game.Players[1].QuickReady,
+            "the unused grant expires and play resumes after the last passer");
     }
 }

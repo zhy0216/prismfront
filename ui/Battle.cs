@@ -343,9 +343,9 @@ public partial class Front
         if (_towerSkill == "bounce") return "选择要弹开的友军";
         if (!CanPass) return _action.Length > 0 ? _action : "等待对手完成行动";
         if (_selected > 0) return "选择己方空格";
-        if ((int?)View["consecutivePasses"] > 0) return "对手已让过";
-        int? next = (int?)View["firstPasser"];
-        return next == null ? "先让过，获下轮先手" : next == Seat ? "下轮先手    我方" : "下轮先手    对手";
+        return (int?)View["consecutivePasses"] > 0
+            ? "你也让过，下轮对手先动"
+            : "若对手也让过，下轮你先动";
     }
 
     private void Slot(bool mine, int lane)

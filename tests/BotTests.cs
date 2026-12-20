@@ -185,7 +185,7 @@ internal static class BotTests
         Check(!trial.UnlocksAction(view, 0), "a refill cannot supply a missing color or a silenced target");
         game.Create(0, "PF1_B05", "hand");
         view = game.View(0);
-        Check(!GameMatch.Trial(view, tide)!.UnlocksAction(view, 0), "tide hands priority to the opponent");
+        Check(GameMatch.Trial(view, tide)!.UnlocksAction(view, 0), "quick tide unlocks removal without passing priority");
         trial = GameMatch.Trial(view, skill: archivist.Id)!;
         Check(trial.UnlocksAction(view, 0) && trial.UnlocksAction(view, 0) && JsonNode.DeepEquals(view, game.View(0)),
             "rechecking affordable actions only reads the known hand");

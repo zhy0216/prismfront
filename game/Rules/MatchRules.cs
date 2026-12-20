@@ -1,8 +1,9 @@
 namespace Prismfront;
 
 // Serialized with the same property names as the PF1 rules block in a player view.
-public sealed class MatchRules(string initiative = "first_passer")
+public sealed class MatchRules(string initiative = MatchRules.ActionOrder)
 {
+    public const string ActionOrder = "action_order";
     public BoardRules Board { get; } = new(Slots: 9);
     public CrystalRules Crystals { get; } = new(Initial: 5, Growth: 1, CapMax: 10);
     public PassRules Pass { get; } = new(CombatAfterConsecutivePasses: 2);

@@ -1112,18 +1112,10 @@ public partial class Front
             (int)View["players"]![Seat]!["crystals"]! == 5 && _history[^1].Title.Contains("冰泉"), "preview the capped refill and resulting balance");
         Capture("crystal-preview");
         Click(tide.X, tide.Y);
-        yield return 0;
-        Check(_handover && Seat == 1 && (int)View["players"]![0]!["crystals"]! == 5 &&
-            _history[^1].Title.Contains("回1魔力"), "tide restores mana, records the refund and passes priority");
-        Click(800, 575);
         while (Busy) yield return 0;
         yield return 0;
-        PrimaryAction();
-        yield return 0;
-        Click(800, 575);
-        while (Busy) yield return 0;
-        yield return 0;
-        Check(Seat == 0 && CanPass, "the opponent passes back to the blue player");
+        Check(_quick && !_handover && Seat == 0 && CanPass && (int)View["players"]![0]!["crystals"]! == 5 &&
+            _history[^1].Title.Contains("回1魔力"), "quick tide restores mana, records the refund and retains priority");
         Check((string?)SkillOption(64)!["reason"] == "skill_cooldown" && SkillReason(SkillOption(64)).Contains("第 4 轮恢复"),
             "the archivist starts the match on full cooldown");
         _session.ArrangeUiTest(game => game.Entities[64].SkillCooldown = 0);
@@ -1776,7 +1768,7 @@ public partial class Front
                     Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");
                     Capture($"alliance-{_index}");
                 }
-                if (replay.Name == "breakthrough" && _index is 6 or 20)
+                if (replay.Name == "breakthrough" && _index is 6 or 19)
                 {
                     yield return 0;
                     Check(_forecast != null && Hint() == LessonCaption, "forecast and caption in lesson");

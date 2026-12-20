@@ -178,7 +178,7 @@ public partial class Front
                     break;
                 case "player_passed":
                     bool combat = batch.Any(v => (string?)v?["name"] == "combat_began");
-                    Add(null, "让过", combat ? "进入战斗" : _previous?.View["firstPasser"] == null ? "获得下轮先手" : "等待对手行动");
+                    Add(null, "让过", combat ? "进入战斗" : "等待对手行动");
                     break;
                 case "combat_began":
                     int Loss(int side) => batch.OfType<JsonObject>().TakeWhile(v => (string?)v["name"] != "round_began")
