@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@5efc782822d13b37",
+  "bundleId": "pf1@86de564919bce383",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -7211,10 +7211,10 @@
           "en": "Spring Bath"
         },
         "text": {
-          "zh": "友军恢复4血。红援永久+1攻。"
+          "zh": "全体友军永久+2血。红援再+1攻。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 4,
         "colors": [
           "green"
         ],
@@ -7231,11 +7231,13 @@
         },
         "play": [
           {
-            "op": "act.heal",
+            "op": "act.buff",
             "target": {
-              "op": "sel.target"
+              "op": "sel.zone",
+              "side": "friendly",
+              "zone": "board"
             },
-            "amount": 4
+            "ench": "PF1_G12_ENCH"
           },
           {
             "op": "act.support",
@@ -7244,7 +7246,9 @@
               {
                 "op": "act.buff",
                 "target": {
-                  "op": "sel.target"
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
                 },
                 "ench": "PF1_SUN_ENCH"
               }

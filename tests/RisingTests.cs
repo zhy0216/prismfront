@@ -7,6 +7,7 @@ public static partial class EffectsTests
     private static void Rising()
     {
         ScarsAndHealing();
+        SpringBath();
         MeteorRain();
         MovingHeroesAndMinions();
         DevouringEagle();
@@ -34,9 +35,9 @@ public static partial class EffectsTests
         Check(game.Entities[66].Slot == null && tiger.Damage == 4, "the lethal duel still gets a reply");
         Use(game, tiger.Id, 64);
         Check(tiger.Damage == 2 && tiger.Attack == tiger.BaseStats.Attack + 4, "partial healing preserves rage");
-        Cast(game, "G42", tiger.Id);
-        Check(tiger.Damage == 0 && tiger.Attack == tiger.BaseStats.Attack + 3,
-            "full healing ends rage, keeping the pact and red support");
+        Cast(game, "G35");
+        Check(tiger.Damage == 0 && tiger.Attack == tiger.BaseStats.Attack + 2,
+            "full healing ends rage, keeping the pact");
         var patient = Place(game, "G37", 0, 1);
         patient.Damage = 1;
         game.Effects.TriggerEvent("combat_ended");
@@ -60,6 +61,27 @@ public static partial class EffectsTests
         Check(victim.Slot == null && other.Damage == 2 && game.Entities[66].Damage == 0 &&
             armored.Damage == 1 && armored.ArmorLeft == 2,
             "pre-round eclipse hits all wounded enemies once, respecting armor and sparing healthy units");
+    }
+
+    private static void SpringBath()
+    {
+        foreach (bool supported in new[] { false, true })
+        {
+            var game = SkillField("HERBALIST", supported ? "RED" : "STAR");
+            var ally = Place(game, "G03", 0, 1);
+            ally.Damage = 2;
+            game.Players[0].Crystals = 4;
+            Play(game, "G42");
+            Check(game.Players[0].Crystals == 0 && game.PendingInput == null && ally.Damage == 2,
+                "spring bath costs four mana, needs no target and preserves wounds");
+            game.Effects.Expire("end_of_round");
+            foreach (var unit in new[] { game.Entities[63], game.Entities[64], ally })
+                Check(unit.MaxHealth == unit.BaseStats.Health + 2 && unit.Attack == unit.BaseStats.Attack + (supported ? 1 : 0),
+                    "all friendly heroes and minions keep the health bonus and only red support adds attack");
+            foreach (var unit in new[] { game.Entities[65], game.Entities[66] })
+                Check(unit.MaxHealth == unit.BaseStats.Health && unit.Attack == unit.BaseStats.Attack,
+                    "spring bath skips reserves and enemies");
+        }
     }
 
     private static void MeteorRain()
