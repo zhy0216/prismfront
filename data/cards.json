@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@e92d7a900d6ec4f9",
+  "bundleId": "pf1@deb8276ce9af2fc4",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -35,6 +35,7 @@
     "cond.has_flag",
     "cond.is_kind",
     "num.field",
+    "num.target_armor",
     "num.trigger_count",
     "sel.adjacent",
     "sel.chosen",
@@ -6004,13 +6005,13 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "铸铁野猪",
-          "en": "Iron Boar"
+          "zh": "熔铜盾击",
+          "en": "Molten Shield Bash"
         },
         "text": {
-          "zh": "攻击小兵时攻城2。"
+          "zh": "友方英雄本轮+2甲，按剩余护甲伤敌。"
         },
-        "kind": "minion",
+        "kind": "spell",
         "cost": 2,
         "colors": [
           "red"
@@ -6018,43 +6019,42 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_BULL",
-        "tags": {
-          "atk": 3,
-          "health": 2,
-          "armor": 1
-        },
-        "art": "pf1/r50-iron-boar"
+        "art": "pf1/r50-molten-shield-bash"
       },
       "script": {
-        "triggers": [
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
           {
-            "on": "struck",
-            "zone": "board",
-            "filter": {
-              "source": {
-                "op": "sel.self"
-              },
-              "target": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.zone",
-                  "side": "enemy",
-                  "zone": "board"
-                },
-                "kind": "minion"
-              }
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            }
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
             },
-            "do": [
-              {
-                "op": "act.hit",
-                "target": {
-                  "op": "sel.zone",
-                  "side": "enemy",
-                  "zone": "base"
-                },
-                "amount": 2
-              }
-            ]
+            "ench": "PF1_B15_ENCH"
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.chosen"
+            },
+            "amount": {
+              "op": "num.target_armor"
+            }
           }
         ]
       }
@@ -6068,7 +6068,7 @@
           "en": "Shield Companion"
         },
         "text": {
-          "zh": "近邻英雄受攻击时，对攻击者反伤1。"
+          "zh": "近邻英雄受击反伤1。绿援自身+1甲。"
         },
         "kind": "minion",
         "cost": 4,
@@ -6086,6 +6086,21 @@
         "art": "pf1/r51-shield-companion"
       },
       "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
+          }
+        ],
         "triggers": [
           {
             "on": "struck",
@@ -6121,13 +6136,13 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "赤铜牦牛",
-          "en": "Copper Yak"
+          "zh": "万夫莫开",
+          "en": "One Against a Thousand"
         },
         "text": {
-          "zh": "嘲讽。绿援出牌时近邻英雄+1甲。"
+          "zh": "友方英雄嘲讽，本轮+6甲、反伤3。"
         },
-        "kind": "minion",
+        "kind": "spell",
         "cost": 6,
         "colors": [
           "red"
@@ -6135,37 +6150,32 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_BULL",
-        "tags": {
-          "atk": 6,
-          "health": 8,
-          "armor": 1
-        },
-        "flags": [
-          "taunt"
-        ],
-        "art": "pf1/r52-copper-yak"
+        "art": "pf1/r52-one-against-a-thousand"
       },
       "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
         "play": [
           {
-            "op": "act.support",
-            "color": "green",
-            "do": [
-              {
-                "op": "act.buff",
-                "target": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.adjacent",
-                    "of": {
-                      "op": "sel.self"
-                    }
-                  },
-                  "kind": "hero"
-                },
-                "ench": "PF1_G15_ENCH"
-              }
-            ]
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_R52_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_TAUNT_ENCH"
           }
         ]
       }
@@ -10057,6 +10067,15 @@
       },
       "duration": "permanent",
       "inheritOnTransform": true
+    },
+    "PF1_R52_ENCH": {
+      "id": "PF1_R52_ENCH",
+      "attachesTo": "hero",
+      "mods": {
+        "armor": 6
+      },
+      "retaliation": 3,
+      "duration": "end_of_round"
     }
   }
 }

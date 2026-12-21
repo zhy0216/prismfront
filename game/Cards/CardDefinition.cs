@@ -18,8 +18,11 @@ internal sealed record Trigger(string On, TriggerFilter Filter, EffectAction[] A
 internal sealed record Interceptor(TriggerFilter Filter, EffectAction[] Then);
 internal sealed record Aura(Selector Affects, Modifier Bonus);
 internal sealed record Modifier(UnitStats Stats, UnitFlag[] Flags);
-internal sealed record Enchantment(string Id, string Duration, Modifier Bonus, bool SetsDirection, bool InheritOnTransform)
+internal sealed record Enchantment(string Id, string Duration, Modifier Bonus, bool SetsDirection, bool InheritOnTransform,
+    int Retaliation)
 {
+    internal EffectAction[] OnStruck { get; } = Retaliation > 0
+        ? [new EffectAction.Hit(new Selector.Event(EventField.Source), new(Retaliation), Piercing: false)] : [];
     internal bool Harmful => Bonus.Flags.Any(f => f is UnitFlag.Feeble or UnitFlag.Stunned or UnitFlag.Silenced)
         || Bonus.Stats is { Attack: < 0 } or { Health: < 0 } or { Armor: < 0 };
 }

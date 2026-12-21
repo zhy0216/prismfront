@@ -10,7 +10,7 @@ public static partial class EffectsTests
         ReturnCurrent();
         BouncedHero();
         RiftProvost();
-        SiegeAndDuel();
+        DuelReactions();
         TauntAndDraw();
         AfterCombatGarden();
         SilenceAndDestroy();
@@ -128,7 +128,7 @@ public static partial class EffectsTests
             "only the owner can see the returned card in hand");
     }
 
-    private static void SiegeAndDuel()
+    private static void DuelReactions()
     {
         var game = new GameMatch();
         var nexus = game.Entities[game.Players[1].BaseId];
@@ -143,10 +143,12 @@ public static partial class EffectsTests
         Cast(game, "G11", hunter.Id, enemy.Id);
         Check(hand.Count == before + 1 && hunter.Slot == null, "a lethal duel with a minion still draws a card");
 
-        var siege = Place(game, "R50", 0, 4);
+        var khan = Place(game, "HERO_BULL", 0, 4);
         var minion = Place(game, "G13", 1, 6);
-        Cast(game, "G11", siege.Id, minion.Id);
-        Check(nexus.Damage == 2, "a duel triggers siege before normal combat");
+        Cast(game, "R52", khan.Id);
+        Cast(game, "R54", khan.Id, minion.Id);
+        Check(nexus.Damage == 2 && minion.Damage == 4 && khan.ArmorLeft == 6,
+            "the blocked reply triggers both retaliation and the khan's passive before combat");
     }
 
     private static void TauntAndDraw()

@@ -60,7 +60,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         foreach (var (id, _) in enchantments)
         {
             var enchantment = Object(enchantments, id);
-            Only(enchantment, "id", "duration", "attachesTo", "mods", "flags", "inheritOnTransform");
+            Only(enchantment, "id", "duration", "attachesTo", "mods", "flags", "inheritOnTransform", "retaliation");
             Require(Text(enchantment, "id") == id && !cards.ContainsKey(id), enchantment, "魔咒 ID 不匹配或与卡牌重名");
             Require(Text(enchantment, "attachesTo") is "minion" or "hero", enchantment, "魔咒对象无效");
             Require(Text(enchantment, "duration") is "permanent" or "end_of_round" or "end_of_combat",
@@ -69,6 +69,9 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 Require(enchantment["inheritOnTransform"] is JsonValue inherit && inherit.TryGetValue<bool>(out _) &&
                     Text(enchantment, "duration") == "permanent" && Text(enchantment, "attachesTo") == "minion",
                     enchantment, "转化继承仅适用于永久小兵魔咒");
+            if (enchantment.ContainsKey("retaliation"))
+                Require(Int(enchantment, "retaliation") > 0 && enchantment["mods"]?["direction"] == null,
+                    enchantment, "反伤值须为正，且不能附在斜攻指令上");
             Grants(enchantment);
         }
         foreach (var (id, _) in cards)
@@ -224,8 +227,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         if (script["target"] != null)
         {
             Selector(Object(script, "target"), scope);
-            scope |= Scope.Target;
             Require(script.ContainsKey("play"), script, "指定 target 时需要 play");
+            // Group actions have a range, but no individually bound first target.
+            if (!JsonNode.DeepEquals(script["target"], Items(script, "play")[0]!["target"]))
+                scope |= Scope.Target;
         }
         if (script.ContainsKey("play")) Actions(Items(script, "play"), scope, cardColor);
         if (script.ContainsKey("chooseOne"))
@@ -533,8 +538,15 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     break;
                 case "act.hit" or "act.heal":
                     if (node["amount"] is JsonObject value)
-                        Require(op == "act.hit" && scope.HasFlag(Scope.Counted) && Op(value) == "num.trigger_count",
-                            node, "触发次数只能用于有每轮上限或整场计数的伤害");
+                    {
+                        Only(value, "op");
+                        if (Op(value) == "num.target_armor")
+                            Require(op == "act.hit" && scope.HasFlag(Scope.Target),
+                                node, "按剩余护甲造成伤害须先选择单个目标");
+                        else
+                            Require(op == "act.hit" && scope.HasFlag(Scope.Counted) && Text(value, "op") == "num.trigger_count",
+                                node, "触发次数只能用于有每轮上限或整场计数的伤害");
+                    }
                     else Require(Int(node, "amount") > 0, node, "伤害或治疗量须为正");
                     if (node.ContainsKey("piercing"))
                         Require(op == "act.hit" && node["piercing"] is JsonValue p && p.TryGetValue<bool>(out _),

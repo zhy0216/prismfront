@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 19,
+        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 20,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -154,6 +154,9 @@ public static class CardToolsTests
         Reject("转移伤势", (b, _, _) => b["cards"]!["PF1_R37"]!["script"]!["target"]!["damaged"] = false);
         Reject("后续入场", (b, _, _) => b["cards"]!["PF1_G33"]!["script"]!["play"]![0]!["target"]!["kind"] = "hero");
         Reject("转化继承", (b, _, _) => b["enchantments"]!["PF1_JADE_ENCH"]!["duration"] = "end_of_round");
+        Reject("反伤", (b, _, _) => b["enchantments"]!["PF1_R52_ENCH"]!["retaliation"] = 0);
+        Reject("剩余护甲", (b, _, _) => b["cards"]!["PF1_B09"]!["script"]!["play"]![0]!["amount"] =
+            new JsonObject { ["op"] = "num.target_armor" });
         Reject("未知动作", (b, _, _) => b["cards"]!["PF1_B02"]!["script"]!["play"]![0]!["op"] = "act.missing");
         Reject("opsUsed", (b, _, _) => b["opsUsed"]!.AsArray().RemoveAt(0));
         Reject("PF1_G01", (_, _, d) => d.Remove("PF1_G01"));

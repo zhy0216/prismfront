@@ -67,6 +67,10 @@ public partial class Front
                 : (bool?)flags?[flag.Name()] == true;
             if (present) yield return mark;
         }
+        if (unit?["enchants"] is JsonArray enchants)
+            foreach (var key in enchants)
+                if (GameMatch.EnchantmentDefinitions[(string)key!].Retaliation is > 0 and var damage)
+                    yield return new(Glyph.Duel, Gold, $"本轮每受一次攻击，对攻击者反伤{damage}。");
         int direction = (int?)unit?["tags"]?["direction"] ?? 0;
         if (direction == 0) yield break;
         var aim = new Vector2(direction, (int?)unit?["owner"] == Seat ? -1 : 1);

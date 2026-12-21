@@ -129,7 +129,8 @@ public sealed partial class EffectExecutor(GameMatch game)
                 RefreshSkill(source, unit, refresh.Rounds);
                 break;
             case EffectAction.Hit hit:
-                ApplyHit(new Strike(source, unit.Id, hit.Amount ?? game.Entities[source].PassiveUses), piercing: hit.Piercing);
+                int damage = hit.Amount.Resolve(game, context);
+                if (damage > 0) ApplyHit(new Strike(source, unit.Id, damage), piercing: hit.Piercing);
                 break;
             case EffectAction.ChainHit chain:
                 ChainHit(game.Entities[source], unit, context.Direction, chain.Amount);

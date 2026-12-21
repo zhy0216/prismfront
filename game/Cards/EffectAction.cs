@@ -1,9 +1,17 @@
 namespace Prismfront;
 
-// PF1 numbers are literals or a reference to the amount of the triggering strike.
-internal readonly record struct EffectAmount(int? Literal)
+internal enum AmountSource { Literal, Strike, TriggerCount, TargetArmor }
+
+internal readonly record struct EffectAmount(int Literal, AmountSource Source = AmountSource.Literal)
 {
-    internal int Resolve(EffectContext context) => Literal ?? context.Hit?.Amount ?? 0;
+    internal int Resolve(GameMatch game, EffectContext context) => Source switch
+    {
+        AmountSource.Literal => Literal,
+        AmountSource.Strike => context.Hit!.Amount,
+        AmountSource.TriggerCount => game.Entities[context.Source].PassiveUses,
+        AmountSource.TargetArmor => game.Entities[context.Target!.Value].ArmorLeft,
+        _ => throw new ArgumentOutOfRangeException()
+    };
 }
 
 internal abstract record EffectAction
@@ -25,7 +33,7 @@ internal abstract record EffectAction
     // Resolve the entire target set before applying the first change.
     internal abstract record Targeted(Selector Target) : EffectAction;
     internal sealed record RefreshSkill(Selector Target, int? Rounds) : Targeted(Target);
-    internal sealed record Hit(Selector Target, int? Amount, bool Piercing) : Targeted(Target);
+    internal sealed record Hit(Selector Target, EffectAmount Amount, bool Piercing) : Targeted(Target);
     internal sealed record ChainHit(Selector Target, int Amount) : Targeted(Target);
     internal sealed record Recruit(Selector Target, Selector From) : Targeted(Target);
     internal sealed record RemoveCopy(Selector Target) : Targeted(Target);

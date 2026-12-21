@@ -9,6 +9,8 @@ public static partial class EffectsTests
         ScarsAndHealing();
         MovingHeroesAndMinions();
         HoldingTheLine();
+        MoltenShieldBash();
+        OneAgainstAThousand();
         SpentArmorAuras();
         SeedsAndLightning();
         FullRowSeeds();
@@ -87,6 +89,77 @@ public static partial class EffectsTests
         Check(bull.SkillCooldown == 1, "the adjacent keeper cools the skill before natural recovery");
         Cast(game, "B52", bull.Id);
         Check(!bull.SkillUsed && bull.SkillCooldown == 0, "the hourglass clears the last round without banking a charge");
+    }
+
+    private static void MoltenShieldBash()
+    {
+        var empty = new GameMatch();
+        Place(empty, "HERO_BULL", 0, 4);
+        Check(!empty.Effects.HasTargets(empty.Create(0, "PF1_R50", "hand").Id),
+            "a shield bash cannot be played just for armor without an enemy");
+
+        var game = SkillField("BULL");
+        var khan = game.Entities[63];
+        var enemy = Place(game, "G13", 1, 7);
+        Place(game, "G01", 0, 0);
+        Cast(game, "G16", khan.Id);
+        khan.SpendArmor(1);
+        Play(game, "R50");
+        Check(Options(game).SequenceEqual([63, 64]), "only friendly heroes can supply armor");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = khan.Id });
+        Check(Options(game).SequenceEqual([66, enemy.Id, 67]) && khan.ArmorLeft == 2,
+            "choose an enemy unit before granting armor");
+        var preview = GameMatch.Predict(game.View(0), choice: enemy.Id)!;
+        Check(preview.BeforeCombat.Any(e => (string?)e["name"] == "damaged" &&
+            (int?)e["target"] == enemy.Id && (int?)e["amount"] == 1) && enemy.Damage == 0,
+            "preview uses two unspent armor plus two against three armor");
+        var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = enemy.Id });
+        Check(enemy.Damage == 1 && enemy.ArmorLeft == 0 && khan.ArmorLeft == 4 &&
+            game.Players[0].Crystals == 3 && game.Priority == 1 && !events.Any(e => (string?)e!["name"] == "struck"),
+            "the bash is spell damage and spends no armor");
+        game.Effects.Expire("end_of_round");
+        Check(khan.Armor == 0, "bash armor lasts one round");
+    }
+
+    private static void OneAgainstAThousand()
+    {
+        var game = SkillField("BULL");
+        var khan = game.Entities[63];
+        var left = Place(game, "G03", 1, 3);
+        var right = Place(game, "G02", 1, 5);
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
+        var wall = game.Create(0, "PF1_R52", "hand");
+        var forecast = GameMatch.Predict(game.View(0), wall.Id, choice: khan.Id)!;
+        Check(forecast.BaseDamage[1] == 6 && forecast.Fallen.Contains(right.Id) && !forecast.Fallen.Contains(left.Id),
+            "taunt draws both flanks and the center, retaliation kills the smaller flanker");
+        Step(game, 0, new() { ["t"] = "play_card", ["card"] = wall.Id });
+        Check(Options(game).SequenceEqual([63, 64]), "any friendly hero can hold the line");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = khan.Id });
+        Check(khan.ArmorLeft == 6 && khan.HasTaunt && game.Players[0].Crystals == 0 &&
+            GameMatch.Predict(game.View(1))!.Fallen.SetEquals(forecast.Fallen),
+            "the opposing preview reconstructs the enchanted hero");
+        game.ResolveRound();
+        Check(khan.Armor == 0 && !khan.HasTaunt && khan.Damage == 3 && left.Damage == 3 && right.Slot == null &&
+            game.Entities[game.Players[1].BaseId].Damage == 6 &&
+            game.EventLog.Count(e => (string?)e!["name"] == "skill_triggered" && (int?)e["source"] == khan.Id) == 3,
+            "each attacker suffers three damage, only the khan's own passive announces a skill");
+        game.Effects.ResolveStrikes([new(left.Id, khan.Id, 1)]);
+        Check(left.Damage == 3, "temporary retaliation expires with the armor");
+
+        game = new GameMatch();
+        var hero = Place(game, "HERO_FROST", 0, 0);
+        var attacker = Place(game, "G04", 1, 0);
+        hero.PassiveCooldown = 1;
+        Cast(game, "R52", hero.Id);
+        game.Effects.ResolveStrikes([new(attacker.Id, hero.Id, hero.CurrentHealth + hero.ArmorLeft)]);
+        Check(hero.Slot == null && attacker.Damage == 3, "lethal attacks still trigger the grant during passive cooldown");
+        var other = Place(game, "HERO_RED", 0, 1);
+        Cast(game, "R52", other.Id);
+        var silence = game.Create(1, "PF1_B03", "graveyard");
+        game.Effects.Play(silence.Id);
+        game.Effects.Respond(other.Id);
+        game.Effects.ResolveStrikes([new(attacker.Id, other.Id, 1)]);
+        Check(other.Damage == 1 && !other.HasTaunt && attacker.Damage == 3, "silence dispels armor and retaliation");
     }
 
     private static void SeedsAndLightning()

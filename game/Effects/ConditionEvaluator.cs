@@ -20,7 +20,7 @@ internal static class ConditionEvaluator
         {
             Condition.And all => all.Parts.All(Check),
             Condition.Or any => any.Parts.Any(Check),
-            Condition.GreaterThan gt => gt.Left.Resolve(context) > gt.Right.Resolve(context),
+            Condition.GreaterThan gt => gt.Left.Resolve(game, context) > gt.Right.Resolve(game, context),
             Condition.Exists exists => TargetSelector.Select(game, context, exists.Of).Length > 0,
             Condition.HasFlag flag => AllSelected(flag.Of, unit => unit.Flags.Contains(flag.Flag)),
             Condition.IsKind kind => AllSelected(kind.Of, unit => unit.Definition?.Kind == kind.Kind),

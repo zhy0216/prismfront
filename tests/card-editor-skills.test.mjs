@@ -9,6 +9,15 @@ import {
 const { bundle } = loadCards();
 const copy = id => structuredClone(bundle.cards[id]);
 
+test('盾击伤害依赖第一目标的剩余护甲，不能改为整组或自动施放', () => {
+  const { script } = copy('PF1_R50');
+  assert.equal(script.play.at(-1).amount.op, 'num.target_armor');
+  for (const mode of ['group', 'auto']) {
+    assert.match(changeTargetMode(script, mode), /剩余护甲/);
+    assert.deepEqual(script, bundle.cards.PF1_R50.script);
+  }
+});
+
 test('蓄雷可在整场累计、累计并冷却和每轮计数间切换，保留伤害公式', () => {
   const { script } = copy('PF1_HERO_TEMPEST');
   assert.equal(script.active, undefined);

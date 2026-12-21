@@ -1233,3 +1233,25 @@ SIEGEBREAKER ASSAULT. From inside the fortress looking out, at the instant the g
 ```text
 SHATTERING ROAR. A kinetic, tightly cropped bust in strong LEFT-facing profile, chin raised, the rhino king planted on the RIGHT side of the square, mouth wide open roaring a deafening war cry across an entire enemy line. The upcurved ivory horn, glowing eye, wide-open blunt herbivore muzzle and golden hoop are strikingly clear, centered and large. A PAIR of immense translucent crescent pressure waves of pale luminous gold, arcing like ripples through windblown red dust, expands from his open mouth across the LEFT half of the picture. In the bottom left foreground, a few small backlit enemy helmets and battered blue-black round shields with spreading gold hairline cracks, pushed back by the sound. Above them distant rows of bent spears in dusty red haze. His deep red cape tears away in the wind to the right. Near-black plum and charcoal storm clouds behind the bright sweeping crescents, brilliant amber rim light outlining his ivory horn and rugged face. Give the weight of a supernatural roar through curved wind and rippling dust, never fire breath or a laser, no concentric graphic target rings. No castle, no gate, no weapons in his hands, no canine fangs.
 ```
+
+## 铜角可汗的盾牌法术
+
+以[铜角可汗立绘](../assets/heroes/PF1_HERO_BULL.webp)为角色和画风参考，使用内置 imagegen 分别生成两张方图。每次在共同提示词后追加对应场景。保留完整画幅，缩放至 [outliers 图集](../assets/cards/outliers.png)的原格位，另用原图更新[图鉴第四页](英雄与专属卡.pdf#page=4)。
+
+### 共同提示词
+
+```text
+Use the uploaded hero portrait as the exact character model and painterly reference for ONE new full bleed square fantasy card painting, no typography, no borders, no lettering, no labels or watermark. He is the Bronzehorn Khan, a stocky powerful dwarf king with broad weathered features, great red brows, long copper-red moustache, TWO thick russet beard braids with golden cuffs, iron helm with two huge sweeping upcurved polished bronze horns, scarlet wind-blown cloak, blackened plate edged in bronze and a large battered round copper shield with a raised diamond boss. His face is human, helmet horns metallic. Classic fantasy oil painting with strong silhouettes, bold areas of color, warm directional highlights, deep shadows, tactile brushwork and dramatic perspective. Center the action inside the middle 80% for legibility as a small thumbnail.
+```
+
+### R50 熔铜盾击 · 第二行第三格
+
+```text
+MOLTEN SHIELD BASH. Dynamic close up from the side, a strong diagonal from upper left to lower right. On the LEFT the Khan leans forward in a ferocious charge, in right-facing profile, his fierce face, beard and horns clear. He is slamming his heavy round shield sideways into a single opposing steel helmet on the RIGHT. The glowing orange-hot copper rim strikes with an explosive fan of sparks at center-right, liquid gold flying in a bright arc against a deep smoky cool blue-black backdrop. His round convex shield is tilted toward us across the lower center, foreshortened so we see the front, with its three-dimensional gleaming diamond boss and a concentric band of incandescent hammered copper. The opponent is seen from the back, cropped by the right edge, knocked away. Kinetic and physical, no extra arms, no sword, no gore.
+```
+
+### R52 万夫莫开 · 第三行第一格
+
+```text
+ONE AGAINST A THOUSAND. A centered, frontal low-angle view from across a mountain fortress bridge. The Khan alone stands fast with legs braced under a luminous pale gold storm sky. He rises behind a massive, upright circular burnished dark bronze shield aimed straight at us, its golden boss in relief and a ridge of long imposing forged bronze spikes blazing with light around the edge. His head, eyes, two beard braids and two beautiful bronze helmet horns large and sharply readable above it; his scarlet cloak blows dramatically to the right. Three distinct dark enemy spear shafts thrust from the edges of the foreground inward toward the shield from both sides, their steel heads visibly splintering against the glowing spiked rim, amber pressure ripples and flying splinters shoot back along their paths, conveying retaliation. Shoulder-high ruined parapets frame him. Monumental and defiant, symmetrical iconic composition, against the light, no other faces or figures, no text.
+```

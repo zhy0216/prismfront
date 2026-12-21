@@ -6,9 +6,10 @@ import {
 const json = JSON.stringify;
 const $ = selector => document.querySelector(selector);
 const durations = { permanent: '永久', end_of_combat: '本次战斗', end_of_round: '本轮' };
-function enchantmentName({ duration, mods, flags: granted = [], inheritOnTransform }) {
+function enchantmentName({ duration, mods, flags: granted = [], inheritOnTransform, retaliation }) {
   const values = Object.entries(mods ?? {}).map(([key, value]) => key === 'direction'
     ? (value === -1 ? '左斜攻' : '右斜攻') : stats[key] + (value > 0 ? '+' : '') + value);
+  if (retaliation) values.push('反伤' + retaliation);
   return durations[duration] + ' · ' + values.concat(granted.map(f => flags[f])).join(' ') +
     (inheritOnTransform ? '（扎根继承一层）' : '');
 }
@@ -177,12 +178,14 @@ export function renderSkills(panel, card, bundle, ui) {
         break;
       }
       case 'act.hit': {
-        const counted = action.amount?.op === 'num.trigger_count';
-        if (context.counter) box.append(dropdown('伤害方式', counted ? 'count' : 'fixed',
-          { fixed: '固定伤害', count: context.counter === 'match' ? '等于整场触发次数' : '等于本轮触发次数' }, key => {
-            action.amount = key === 'count' ? { op: 'num.trigger_count' } : 1;
+        const formula = action.amount?.op;
+        const modes = { fixed: '固定伤害' };
+        if (context.counter) modes['num.trigger_count'] = context.counter === 'match' ? '等于整场触发次数' : '等于本轮触发次数';
+        if (context.target) modes['num.target_armor'] = '等于第一目标的剩余护甲';
+        if (context.counter || context.target) box.append(dropdown('伤害方式', formula ?? 'fixed', modes, key => {
+            action.amount = key === 'fixed' ? 1 : { op: key };
           }));
-        box.append(counted ? target() : row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
+        box.append(formula ? target() : row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
           on => { if (on) action.piercing = true; else delete action.piercing; }));
         if (action.target?.op === 'sel.opposite' && action.target.fallbackBase)
           box.append(el('p', 'hint', `${selectorName(action.target.of, tokens)}各打正面。每个无人防守的正面都单独命中基地一次。`));

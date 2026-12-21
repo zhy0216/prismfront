@@ -154,6 +154,13 @@ public static partial class EffectsTests
         game.Effects.Expire("end_of_round");
         Check(herald.Armor == herald.BaseStats.Armor + bonus && !right.IsFeeble,
             "the herald keeps its support armor after the weakness expires");
+
+        var guard = Place(game, "R51", 0, 6);
+        var hero = Place(game, "HERO_BULL", 0, 7);
+        game.Effects.ResolveStrikes([new(right.Id, hero.Id, 1)]);
+        game.Effects.Expire("end_of_round");
+        Check(guard.Armor == guard.BaseStats.Armor + bonus && hero.Armor == 0 && right.Damage == 1,
+            "green permanently armors the companion, which retaliates with or without support");
     }
 
     private static void GreenSupport(bool supported)

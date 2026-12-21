@@ -277,6 +277,8 @@ export function changeTargetMode(rule, mode) {
   // PF1 infers a group from equality with the first action's selector.
   // Keep nested references bound when switching from a single target to a group.
   const first = rule.play[0];
+  if ((mode === 'auto' || mode === 'group') && usesSelector(rule.play, 'num.target_armor'))
+    return '按剩余护甲造成伤害需要选择第一目标。';
   if (mode !== 'group' && first.op === 'act.strike_units') return '按当前方向攻击敌军须作用于整组友军。';
   if (mode !== 'auto' && (usesSelector(rule.play, 'slot.chosen') || first.placement === 'chosen'))
     return '请先更改选空格的效果。';

@@ -257,14 +257,16 @@ public static partial class EffectsTests
             .SequenceEqual(["unit_died", "damaged", "unit_died"]), "legacy thorns event timing");
         var left = Place(game, "G02", 1, 0);
         var right = Place(game, "G03", 1, 2);
-        var siege = Place(game, "R50", 0, 0);
+        var hunter = Place(game, "G19", 0, 0);
+        var hand = game.Zones["p0:hand"];
+        int before = hand.Count;
         var enemyBase = game.Entities[game.Players[1].BaseId];
         var hero = Place(game, "HERO_RED", 1, 1);
-        game.Effects.ResolveStrikes([new(siege.Id, right.Id, 1), new(siege.Id, hero.Id, 1), new(siege.Id, enemyBase.Id, 1)]);
-        Check(enemyBase.Damage == 3, "siege bonus applies only against minions");
+        game.Effects.ResolveStrikes([new(hunter.Id, right.Id, 1), new(hunter.Id, hero.Id, 1), new(hunter.Id, enemyBase.Id, 1)]);
+        Check(hand.Count == before + 1 && enemyBase.Damage == 1, "the hunter draws only against minions");
         var guard = Place(game, "G06", 1, 3);
-        game.Effects.ResolveStrikes([new(siege.Id, guard.Id, 1), new(left.Id, game.Players[0].BaseId, game.Rules.BaseHp)]);
-        Check(game.Winner is 1 && siege.Damage == 0 && enemyBase.Damage == 3, "no reactions after game over");
+        game.Effects.ResolveStrikes([new(hunter.Id, guard.Id, 1), new(left.Id, game.Players[0].BaseId, game.Rules.BaseHp)]);
+        Check(game.Winner is 1 && hunter.Damage == 0 && hand.Count == before + 1, "no reactions after game over");
     }
 
     private static void DrawAndGrowthUseTheirDeclaredTiming()

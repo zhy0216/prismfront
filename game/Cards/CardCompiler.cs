@@ -31,7 +31,7 @@ internal static partial class CardCompiler
     internal static Enchantment ReadEnchantment(JsonElement node) =>
         new(Text(node, "id"), Text(node, "duration"), ReadModifier(node),
             node.TryGetProperty("mods", out var mods) && mods.TryGetProperty("direction", out _),
-            OptionalBool(node, "inheritOnTransform") ?? false);
+            OptionalBool(node, "inheritOnTransform") ?? false, OptionalInt(node, "retaliation") ?? 0);
 
     internal static CardDefinition ReadCard(JsonElement card)
     {
@@ -82,8 +82,13 @@ internal static partial class CardCompiler
     private static EffectAmount ReadAmount(JsonElement node)
     {
         if (node.ValueKind == JsonValueKind.Number) return new(node.GetInt32());
-        if (Text(node, "op") == "num.field" && Text(node, "field") == "amount") return new(null);
-        throw new InvalidDataException($"Unknown PF1 number {node}");
+        return Text(node, "op") switch
+        {
+            "num.field" when Text(node, "field") == "amount" => new(0, AmountSource.Strike),
+            "num.trigger_count" => new(0, AmountSource.TriggerCount),
+            "num.target_armor" => new(0, AmountSource.TargetArmor),
+            _ => throw new InvalidDataException($"Unknown PF1 number {node}")
+        };
     }
 
     private static EffectAction[] ReadActions(JsonElement node, string key) => ReadList(node, key, ReadAction);
@@ -116,9 +121,7 @@ internal static partial class CardCompiler
             "act.strike_units" => new EffectAction.StrikeUnits(Subject()),
             "act.duel" => new EffectAction.Attack(Subject("attacker"), Subject(), Duel: true),
             "act.refresh_skill" => new EffectAction.RefreshSkill(Subject(), OptionalInt(node, "amount")),
-            "act.hit" => new EffectAction.Hit(Subject(),
-                node.GetProperty("amount") is { ValueKind: JsonValueKind.Object } amount &&
-                    Text(amount, "op") == "num.trigger_count" ? null : Number("amount"),
+            "act.hit" => new EffectAction.Hit(Subject(), ReadAmount(node.GetProperty("amount")),
                 OptionalBool(node, "piercing") ?? false),
             "act.heal" => new EffectAction.Heal(Subject(), Number("amount")),
             "act.destroy" => new EffectAction.Destroy(Subject()),
