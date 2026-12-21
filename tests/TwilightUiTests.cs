@@ -132,7 +132,7 @@ public partial class Front
         Place(0, "B19", 6);
         Place(0, "WOLF", 7);
         Place(0, "G51", 0);
-        var guard = Place(1, "R13", 5);
+        var guard = Place(1, "G05", 5);
         guard.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_FEEBLE_ENCH"], guard.Id));
         game.Effects.RefreshStats();
         game.EventLog.Clear();
@@ -152,7 +152,7 @@ public partial class Front
         int cold = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_B25");
         Check(game.Submit(0, new() { ["t"] = "use_skill", ["hero"] = hunter.Id, ["chosen"] = target }).Ok &&
             game.Submit(1, new() { ["t"] = "pass" }).Ok, "gain quickstrike and put the hunter's skill on cooldown");
-        Frame("金盾抵挡一次伤害，紫色锁链表示沉默。第 6 格的铁鬃战魁同时嘲讽和虚弱。");
+        Frame("金盾抵挡一次伤害，紫色锁链表示沉默。第 6 格的擎天古木同时嘲讽和虚弱。");
         Frame("寒星命中棘冠亡后。星环表示晕眩，冰泉也随之触发。",
             new() { ["t"] = "play_card", ["card"] = cold }, new() { ["t"] = "respond", ["chosen"] = target });
         Frame("净化解除了晕眩。出击时，绯影猎姬的快攻会先结算。",

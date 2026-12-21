@@ -107,7 +107,7 @@ public static partial class EffectsTests
     private static void RiftProvost()
     {
         var game = SkillField("VOID");
-        var guard = Place(game, "R13", 1, 2);
+        var guard = Place(game, "G05", 1, 2);
         Play(game, "B03");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = guard.Id });
         Pass(game);
@@ -266,7 +266,7 @@ public static partial class EffectsTests
         game = SkillField("FROST");
         game.Players[0].Crystals = game.Players[0].CrystalCap = 8;
         var card = game.Create(0, "PF1_B23", "hand");
-        var guard = Place(game, "R13", 1, 3);
+        var guard = Place(game, "G05", 1, 3);
         game.EventLog.Clear();
         var preview = GameMatch.Predict(game.View(0), card.Id, 3)!;
         var events = Step(game, 0, new() { ["t"] = "play_card", ["card"] = card.Id, ["slot"] = 3 });

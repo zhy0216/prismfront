@@ -206,7 +206,7 @@ public partial class Front
         Place(0, "G13", 6);
         Place(1, "B12", 0);
         Place(0, "R12", 5);
-        Place(1, "R13", 4);
+        Place(1, "G53", 4);
         Place(0, "R14", 4);
         int guard = game.Slots[1][4]!.Value;
         game.EventLog.Clear();
@@ -214,7 +214,7 @@ public partial class Front
         while (Age < .65f) yield return 0;
         yield return 0;
         Check(_forecast!.Attacks.Where(a => a.Seat == 0 && a.Slot + a.Direction == 4)
-            .Select(a => a.Overflow).SequenceEqual([0, 3, 3]) &&
+            .Select(a => a.Overflow).SequenceEqual([0, 4, 3]) &&
             _forecast.Attacks.Any(a => a is { Seat: 1, Slot: 8, Overflow: 1 }) &&
             _forecast.Fallen.Contains(wolf.Id) && _forecast.Summons.Count == 0,
             "forecast the wolf's death and distinguish the guard's overflow from the newly deployed envoy's");

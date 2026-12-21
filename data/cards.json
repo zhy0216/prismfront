@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@7d01bd8819dd5132",
+  "bundleId": "pf1@efbebd788611de26",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1914,31 +1914,40 @@
       "set": "breakthrough",
       "data": {
         "name": {
-          "zh": "铁鬃战魁",
-          "en": "Ironmane Champion"
+          "zh": "破军怒吼",
+          "en": "Shattering Roar"
         },
         "text": {
-          "zh": "护甲2。嘲讽。"
+          "zh": "全体敌军本轮虚弱。"
         },
-        "kind": "minion",
-        "cost": 4,
+        "kind": "spell",
+        "cost": 2,
         "colors": [
           "red"
         ],
         "rarity": "epic",
-        "art": "pf1/r13-ironmane-champion",
+        "art": "pf1/r13-shattering-roar",
         "collectible": true,
-        "hero": "PF1_HERO_BREACH",
-        "tags": {
-          "atk": 3,
-          "health": 4,
-          "armor": 2
-        },
-        "flags": [
-          "taunt"
-        ]
+        "hero": "PF1_HERO_BREACH"
       },
-      "script": {}
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "ench": "PF1_FEEBLE_ENCH"
+          }
+        ]
+      }
     },
     "PF1_R14": {
       "id": "PF1_R14",

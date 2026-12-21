@@ -15,6 +15,7 @@ public static partial class EffectsTests
         QuickRetainsPriority();
         DiagonalNeedsDefender();
         TauntAndOverflow();
+        BreachRoar();
         TauntOnlyAffectsCurrentAttackers();
         ReplacingDirectionOrders();
         TauntExpiresAfterCombat();
@@ -32,17 +33,23 @@ public static partial class EffectsTests
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "every lesson step is explained and projected for the viewer");
             var battles = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "combat_began")).ToList();
-            Check(battles.Count == 4 && (int)battles[0].View["entities"]!["2"]!["damage"]! == 9,
-                "demo first combat matches the caption");
+            var roar = frames.Single(f => f.Events.Any(e => (string?)e!["cardId"] == "PF1_R13" &&
+                (string?)e["name"] == "card_played"));
+            var targets = roar.View["slots"]![0]!.AsArray().OfType<JsonValue>().ToArray();
+            Check(targets.Length == 3 && targets.All(id =>
+                (bool?)roar.View["entities"]![id.ToString()]!["flags"]!["feeble"] == true),
+                "the roar weakens both heroes and the herald");
+            Check(battles.Count == 4 && (int)battles[0].View["entities"]!["1"]!["damage"]! == 9 &&
+                (int)battles[0].View["entities"]!["2"]!["damage"]! == 9, "each side takes eight direct and one overflow");
             Check((int?)battles[0].View["initiative"] == 1 && (int?)battles[1].View["initiative"] == 0,
-                "normal responses supersede earlier passes even without a quickcast");
-            var focus = GameMatch.Predict(frames[frames.IndexOf(battles[0]) - 1].View)!;
-            Check(focus.Attacks.Where(a => a.Overflow > 0).Select(a => a.Overflow).SequenceEqual([3, 3]),
-                "demo shows both overflow numbers");
+                "the first of the two closing passes determines next round's initiative");
+            var focus = GameMatch.Predict(frames[frames.IndexOf(battles[1]) - 1].View)!;
+            Check(focus.Attacks.Where(a => a.Seat == 0 && a.Slot + a.Direction == 4)
+                .Select(a => a.Overflow).SequenceEqual([0, 3, 3]), "three attackers overflow twice onto the base");
             var casts = frames.Where(f => f.Events.Any(e => (string?)e!["name"] == "skill_used")).ToArray();
             int copy = (int)casts[0].View["slots"]![0]![2]!;
             Check(casts.Length == 2 && casts[0].View["entities"]![copy.ToString()]!["heroCopy"] != null &&
-                (int)casts[0].View["slots"]![0]![7]! == 64, "mirror and copy occupy different lanes");
+                (int)casts[0].View["slots"]![0]![5]! == 64, "mirror and copy occupy different lanes");
             var pack = GameMatch.Predict(frames[frames.IndexOf(battles[^1]) - 1].View)!;
             Check(pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }) &&
                 !pack.BeforeCombat.Any(e => (bool?)e["piercing"] == true), "the adept only attacks on its first turn");
@@ -90,7 +97,7 @@ public static partial class EffectsTests
     private static void ArmorAndPiercing()
     {
         var game = new GameMatch();
-        var guard = Place(game, "R13", 1, 3);
+        var guard = Place(game, "G05", 1, 3);
         Cast(game, "B61", guard.Id);
         Check(guard.ArmorLeft == 0 && guard.Damage == 1, "first hit uses the two points of armor");
         game.Move(guard.Id, "board", 4);
@@ -204,10 +211,10 @@ public static partial class EffectsTests
     private static void TauntAndOverflow()
     {
         var game = Field();
-        Place(game, "R12", 0, 3);
-        Place(game, "WOLF", 0, 4);
+        Place(game, "R14", 0, 3);
+        Place(game, "R12", 0, 4);
         Place(game, "R12", 0, 5);
-        var guard = Place(game, "R13", 1, 4);
+        var guard = Place(game, "G50", 1, 4);
         game.EventLog.Clear();
         Play(game, "B13");
         var prediction = GameMatch.Predict(game.View(0), choice: guard.Id)!;
@@ -234,9 +241,36 @@ public static partial class EffectsTests
         Check(enemy.Slot == null && game.Entities[2].Damage == 0, "spell overkill never spills");
         var pup = Place(game, "WOLF", 1, 2);
         var duelist = Place(game, "R12", 0, 3);
-        Place(game, "R13", 1, 3);
+        Place(game, "G05", 1, 3);
         Cast(game, "G11", duelist.Id, pup.Id);
         Check(game.Entities[2].Damage == 1 && pup.Slot == null, "duel bypasses taunt and still overflows");
+    }
+
+    private static void BreachRoar()
+    {
+        var game = SkillField("BREACH", "RED");
+        Place(game, "G03", 0, 0);
+        var scout = Place(game, "R01", 1, 0);
+        Place(game, "G03", 0, 2);
+        var blocker = Place(game, "G03", 1, 2);
+        var roar = game.Create(0, "PF1_R13", "hand");
+        var preview = GameMatch.Predict(game.View(0), roar.Id)!;
+        Check(preview.BaseDamage.SequenceEqual([0, 2]) && !scout.IsFeeble,
+            "the roar previews overflow outside the rhino's lane without changing the board");
+        Step(game, 0, new() { ["t"] = "play_card", ["card"] = roar.Id });
+        Check(game.Players[0].Crystals == 3 && game.Priority == 1 && game.PendingInput == null,
+            "the two-mana roar needs no target and passes priority");
+        Check(game.Zones["p1:board"].All(id => game.Entities[id].IsFeeble) &&
+            game.Zones["p0:board"].All(id => !game.Entities[id].IsFeeble),
+            "the roar weakens all enemy heroes and minions, never allies");
+        Check(!Place(game, "G03", 1, 6).IsFeeble, "reinforcements arriving after the roar are unaffected");
+        Pass(game);
+        var events = Pass(game);
+        Check(events.Any(e => (int?)e!["overflowFrom"] == scout.Id && (int?)e["amount"] == 2) &&
+            game.Entities[game.Players[1].BaseId].Damage == 2, "the scout's excess damage reaches the base");
+        Check(blocker.Slot == 2 && !blocker.IsFeeble && game.Entities[67].Slot == 8 &&
+            !game.Entities[67].IsFeeble && game.Entities[66].IsFeeble,
+            "the roar expires for surviving minions and heroes while the frontal aura remains");
     }
 
     private static void TauntOnlyAffectsCurrentAttackers()
@@ -244,7 +278,7 @@ public static partial class EffectsTests
         var game = new GameMatch();
         var blocker = Place(game, "G03", 1, 3);
         var original = Place(game, "G03", 0, 3);
-        var guard = Place(game, "R13", 1, 4);
+        var guard = Place(game, "G05", 1, 4);
         Check(ForecastAttack(game, 0, 3).Direction == 1, "taunt redirects an existing attacker");
         Cast(game, "B16", original.Id);
         var replacement = Place(game, "G03", 0, 3);
@@ -259,9 +293,9 @@ public static partial class EffectsTests
 
         game = new GameMatch();
         Place(game, "G03", 1, 4);
-        Place(game, "R13", 0, 3);
+        Place(game, "G05", 0, 3);
         Check(ForecastAttack(game, 1, 4).Direction == -1, "taunt also redirects the other seat");
-        guard = Place(game, "R13", 0, 5);
+        guard = Place(game, "G05", 0, 5);
         var other = Place(game, "G03", 0, 6);
         Check(ForecastAttack(game, 1, 4).Direction == 1, "a later taunt replaces the earlier order");
         Cast(game, "B01", guard.Id, other.Id);
@@ -272,7 +306,7 @@ public static partial class EffectsTests
         var attacker = Place(game, "G03", 0, 1);
         Place(game, "B12", 0, 0);
         blocker = Place(game, "G03", 1, 1);
-        guard = Place(game, "R13", 1, 0);
+        guard = Place(game, "G05", 1, 0);
         guard.Damage = guard.MaxHealth - 2;
         Place(game, "G14", 1, 4);
         var forecast = GameMatch.Predict(game.View(0))!;
@@ -291,7 +325,7 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var attacker = Place(game, "G02", 1, 4);
-        var guard = Place(game, "R13", 0, 3);
+        var guard = Place(game, "G05", 0, 3);
         game.ResolveRound();
         Check(guard.Damage == attacker.Attack - guard.Armor && !guard.HasTaunt &&
             ForecastAttack(game, 1, 4) is { Direction: 0, Open: true },
@@ -309,7 +343,7 @@ public static partial class EffectsTests
         var game = SkillField("RIDER");
         var bird = Place(game, "R44", 0, 3);
         Check(bird.Direction == 1, "printed diagonal has a target");
-        Place(game, "R13", 1, 3);
+        Place(game, "G05", 1, 3);
         Check(bird.Direction == 0 && ForecastAttack(game, 0, 3).Direction == 0,
             "a frontal taunt overrides the printed diagonal");
     }

@@ -1768,11 +1768,11 @@ public partial class Front
                     Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");
                     Capture($"alliance-{_index}");
                 }
-                if (replay.Name == "breakthrough" && _index is 6 or 19)
+                if (replay.Name == "breakthrough" && _index is 6 or 19 or 29)
                 {
                     yield return 0;
                     Check(_forecast != null && Hint() == LessonCaption, "forecast and caption in lesson");
-                    Capture(_index == 6 ? "lesson-taunt" : "lesson-skills");
+                    Capture(_index switch { 6 => "lesson-roar", 19 => "lesson-taunt", _ => "lesson-skills" });
                 }
                 NextStep();
                 yield return 0;

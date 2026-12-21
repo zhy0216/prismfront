@@ -165,7 +165,7 @@ public static class CardToolsTests
         Reject("可构筑", (_, p, _) => p["spread"]![0] = "UNKNOWN");
         Reject("预构筑", (_, p, _) => p["mixed"]!.AsArray().RemoveAt(0));
         Reject("可构筑", (_, p, _) => p["breakthrough"]![10] = "PF1_WOLF");
-        Reject("护甲", (b, _, _) => b["cards"]!["PF1_R13"]!["data"]!["tags"]!["armor"] = -1);
+        Reject("护甲", (b, _, _) => b["cards"]!["PF1_G05"]!["data"]!["tags"]!["armor"] = -1);
         Reject("护甲", (b, _, _) => b["enchantments"]!["PF1_G15_ENCH"]!["mods"]!["armor"] = -1);
         Reject("出手方向", (b, _, _) => b["cards"]!["PF1_R44"]!["data"]!["tags"]!["direction"] = -2);
         Reject("斜攻", (b, _, _) => b["enchantments"]!["PF1_DRUM_ENCH"]!["mods"]!["direction"] = 2);
