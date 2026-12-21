@@ -129,6 +129,7 @@ internal sealed class CardLibrary
         ["sunrise"] = [null, null, "G26", "G27"],
         ["briars"] = ["G28", "G29", "G30", "G31"],
         ["verdure"] = ["G32", "G33", "G34", "G35"],
+        ["vitality"] = ["G71", "G72", "G73", null],
         ["orrery"] = ["B26", "B27", "B28", "B29"],
         ["undertow"] = ["B30", "B31", "B32", "B33"],
         ["glacier"] = ["B34", "B35"],

@@ -273,7 +273,9 @@ public partial class Front
                 Click(1196, 59);
                 yield return 0;
                 Check(_battlePanel == BattlePanel.Decks && View["actionSecondsLeft"] != null &&
-                    _hits.Count(hit => hit.Card?.Collectible == true) == 42, "ranked tracker is complete on reconnect");
+                    _hits.Count(hit => hit.Card?.Collectible == true) ==
+                        View["deckLists"]!.AsArray().Sum(deck => deck!["cards"]!.AsObject().Count),
+                    "ranked tracker is complete on reconnect");
                 Capture("ranked-tracker");
                 Back();
                 yield return 0;

@@ -12,6 +12,7 @@ public static partial class EffectsTests
         RiftProvost();
         DuelReactions();
         TauntAndDraw();
+        TargetedHealthGrowth();
         AfterCombatGarden();
         SilenceAndDestroy();
         SilenceExpires();
@@ -175,6 +176,36 @@ public static partial class EffectsTests
         game.ResolveRound();
         Check(kite.Slot == null && hand.Count == before + 4 && kite.Armor == 1 && !kite.HasTaunt,
             "a lethal volley still draws once per strike and only the permanent armor remains");
+    }
+
+    private static void TargetedHealthGrowth()
+    {
+        var game = SkillField("GREEN", "BRIAR", 6);
+        var hero = game.Entities[63];
+        var guard = Place(game, "G06", 0, 5);
+        var bud = Place(game, "BUD", 0, 2);
+        hero.Damage = 2;
+        foreach (var (code, cost, target) in new[] { ("G71", 2, hero), ("G72", 3, guard), ("G73", 3, guard) })
+        {
+            game.Players[0].Crystals = cost;
+            Play(game, code);
+            Check(Options(game).ToHashSet().SetEquals([hero.Id, guard.Id, bud.Id, 64]),
+                $"{code} offers only friendly deployed heroes, minions and tokens");
+            Step(game, 0, new() { ["t"] = "respond", ["chosen"] = target.Id });
+            Check(game.Players[0].Crystals == 0 && game.Priority == 1, $"{code} spends its cost and passes priority");
+            Pass(game);
+        }
+        Check(guard.HasTaunt && ForecastAttack(game, 1, 4).Direction == 1, "the banner draws an adjacent attacker");
+        game.Effects.Expire("end_of_combat");
+        game.Effects.Expire("end_of_round");
+        Check(!guard.HasTaunt && guard.MaxHealth == guard.BaseStats.Health + 5 &&
+            guard.CurrentHealth == guard.MaxHealth && guard.Attack == guard.BaseStats.Attack,
+            "only taunt expires, both permanent health buffs remain on the full-health minion");
+        Check(hero.MaxHealth == hero.BaseStats.Health + 6 && hero.CurrentHealth == hero.BaseStats.Health + 4 &&
+            hero.Damage == 2, "raising a wounded hero's health cap preserves its damage");
+        Check(game.Entities[64].MaxHealth == game.Entities[64].BaseStats.Health + 2 &&
+            bud.MaxHealth == bud.BaseStats.Health && game.Entities[66].MaxHealth == game.Entities[66].BaseStats.Health,
+            "kindred bloom reaches both direct neighbors only");
     }
 
     private static void AfterCombatGarden()

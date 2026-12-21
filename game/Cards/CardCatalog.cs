@@ -25,8 +25,9 @@ public sealed partial class GameMatch
     internal static readonly string[] ColorPresets = ["red", "green", "blue"];
     internal static readonly string[] PresetNames = [.. MixedPresets, .. ColorPresets];
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
-    public const int RulesVersion = 23;
-    public const int HeroCount = 22, HeroesPerDeck = 3, KindsPerHero = 7, MaxCopies = 3;
+    public const int RulesVersion = 24;
+    public const int HeroCount = 22, HeroesPerDeck = 3, MaxCopies = 3;
+    public const int MinKindsPerHero = 7, MaxKindsPerHero = 8;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
 
     internal static readonly IReadOnlyDictionary<string, CardDefinition> Definitions = Cards.EnumerateObject()
@@ -53,10 +54,12 @@ public sealed partial class GameMatch
 
     internal static IReadOnlyList<string> ExclusiveCards(string hero) => HeroPools[hero];
 
-    // Include every card, then give the cheapest three a second copy.
-    internal static IEnumerable<string> DefaultHeroCards(string hero) =>
-        ExclusiveCards(hero).SelectMany((id, index) =>
-            Enumerable.Repeat(id, index < CardsPerHero - KindsPerHero ? 2 : 1));
+    // Include every card, then double the cheapest cards up to ten.
+    internal static IEnumerable<string> DefaultHeroCards(string hero)
+    {
+        var pool = ExclusiveCards(hero);
+        return pool.SelectMany((id, index) => Enumerable.Repeat(id, index < CardsPerHero - pool.Count ? 2 : 1));
+    }
 
     public static string[] BuildDeck(params string[] heroes)
     {

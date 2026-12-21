@@ -43,7 +43,16 @@ public partial class Front
         else action();
     }
 
-    private static Rect2 EditorCardBox(int index) => Center(new(386 + 128 * index, 633), new(116, 178));
+    private float CardSpacing(bool edit) => (edit ? 896f : 1008f) / _profile.Cards.Length;
+    private Rect2 ExclusiveCardBox(int index, bool edit)
+    {
+        float spacing = CardSpacing(edit);
+        float width = spacing - (edit ? 12 : 14);
+        float x = (edit ? 322 : 60) + spacing * (index + .5f);
+        return Center(new(x, edit ? 633 : 661), new(width, Mathf.Round(width * 1.53f)));
+    }
+
+    private Rect2 EditorCardBox(int index) => ExclusiveCardBox(index, true);
     private static readonly Rect2 EditorAction = new(77, 795, 206, 49);
     private static readonly Rect2 EditorTowerButton = new(1000, 48, 190, 51);
     private static Rect2 DeckTowerRow(int index) => new(394, 248 + index * 74, 812, 62);
@@ -90,7 +99,8 @@ public partial class Front
         {
             int count = _library.Heroes.Count;
             int skills = _library.Heroes.Values.Sum(profile => profile.SkillCount);
-            Text($"{count} 位英雄   ·   {skills} 项技能   ·   {count * GameMatch.KindsPerHero} 种专属卡", 438, 73, 20, Mist, false);
+            int kinds = _library.Heroes.Values.Sum(profile => profile.Cards.Length);
+            Text($"{count} 位英雄   ·   {skills} 项技能   ·   {kinds} 种专属卡", 438, 73, 20, Mist, false);
             if (_profile.Active != null)
             {
                 var hue = MagicColor(ThemeOf(_profile.Hero));
@@ -111,7 +121,7 @@ public partial class Front
         int column = 0;
         foreach (var card in _profile.Cards)
         {
-            var box = edit ? EditorCardBox(column) : Center(new(132 + 144 * column, 661), new(130, 198));
+            var box = ExclusiveCardBox(column, edit);
             column++;
             float x = box.GetCenter().X;
             bool hover = box.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
@@ -123,11 +133,11 @@ public partial class Front
                 float y = (edit ? 757 : 799) + (line - (card.Caption.Length - 1) * .5f) * spacing;
                 var tint = card.Support is { } s && card.Caption[line].StartsWith(s.Label)
                     ? edit && !HasSupport(s) ? Mist : s.Tint : Ivory;
-                Text(card.Caption[line], x, y, 16, tint, false, edit ? 122 : 136);
+                Text(card.Caption[line], x, y, 16, tint, false, CardSpacing(edit) - (edit ? 6 : 8));
             }
             _hits.Add(new(box, () => _detail = card, card, DeckDrag: edit && joined));
             if (!edit) continue;
-            if (joined) CopyControls(card, Center(new(x, 816), new(126, 42)));
+            if (joined) CopyControls(card, Center(new(x, 816), new(CardSpacing(true) - 2, 42)));
             else
             {
                 int count = _composition.SuggestedCopies(hero.Id, card.Id);
@@ -138,7 +148,7 @@ public partial class Front
         if (edit) DeckSummary(full && !joined);
         else GalleryIllustration();
         var focus = At(_pointer)?.Card;
-        string hint = !edit ? "每位英雄有 7 种专属卡   ·   红援、绿援、蓝援在己方对应颜色的英雄在场时生效" :
+        string hint = !edit ? $"{hero.Name}有 {_profile.Cards.Length} 种专属卡   ·   红援、绿援、蓝援在己方对应颜色的英雄在场时生效" :
             !joined ? "将英雄拖入右侧牌组   ·   每位英雄带 10 张专属卡，数量可调整" :
             $"可先加后减，也可拖动换牌   ·   保存时每位英雄须带 {GameMatch.CardsPerHero} 张，同名最多 {GameMatch.MaxCopies} 张";
         if (focus != null) hint = $"{focus.Name}   ·   {focus.Text}";

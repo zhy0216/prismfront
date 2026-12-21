@@ -66,8 +66,8 @@ public partial class Front
             Check(rows.SelectMany(CardKeywords.Find).Select(k => k.Word).SequenceEqual(expected),
                 $"keywords stay intact in {id} captions: {string.Join(" / ", rows)}");
         }
-        Check(cards.All.Values.Count(c => c.Collectible) == GameMatch.HeroCount * GameMatch.KindsPerHero &&
-            cards.Heroes.Values.All(h => h.Cards.Length == GameMatch.KindsPerHero &&
+        Check(cards.All.Values.Count(c => c.Collectible) == 157 &&
+            cards.Heroes.Values.All(h => h.Cards.Length is 7 or 8 &&
                 h.Cards.Count(c => c.Support != null && c.Spell) == 1 &&
                 h.Cards.Where(c => c.Support != null).Select(c => c.Support!.Faction).Order()
                     .SequenceEqual(Factions.Where(f => f != h.Hero.Faction).Order())),
@@ -248,22 +248,23 @@ public partial class Front
         Check(DeckHoverCard() == _library.Heroes[_roster[0]].Cards[2], "row portrait previews the matching card");
         Capture("deck-hover");
 
-        for (int i = 0; i < GameMatch.KindsPerHero; i++) { Wheel(MouseButton.WheelDown); yield return 0; }
+        for (int i = 0; i < LastDeckRow; i++) { Wheel(MouseButton.WheelDown); yield return 0; }
         seen.UnionWith(VisibleCards());
         Check(!DeckChanged && CopyRowBox(0, 6) == default && seen.SetEquals(_roster.SelectMany(GameMatch.ExclusiveCards)),
             "scrolling reaches every exclusive card without changing the deck");
-        var last = _library.Heroes[_roster[2]].Cards[6];
-        _GuiInput(new InputEventMouseMotion { Position = new(1278, CopyRowBox(2, 6).GetCenter().Y) });
+        var last = _library.Heroes[_roster[2]].Cards[^1];
+        int lastIndex = _library.Heroes[_roster[2]].Cards.Length - 1;
+        _GuiInput(new InputEventMouseMotion { Position = new(1278, CopyRowBox(2, lastIndex).GetCenter().Y) });
         yield return 0;
         Check(DeckHoverCard() == last, "hover follows the last visible row");
         Capture("deck-scrolled");
         int copies = _composition.Copies(last.Id);
-        AdjustRow(2, 6, -1);
+        AdjustRow(2, lastIndex, -1);
         yield return 0;
         Check(_composition.Copies(last.Id) == copies - 1, "decrement the last card after scrolling");
-        AdjustRow(2, 6, 1);
+        AdjustRow(2, lastIndex, 1);
         yield return 0;
-        for (int i = 0; i < GameMatch.KindsPerHero; i++) { Wheel(MouseButton.WheelUp); yield return 0; }
+        for (int i = 0; i < LastDeckRow; i++) { Wheel(MouseButton.WheelUp); yield return 0; }
         Check(!DeckChanged && CopyRowBox(0, 0) != default, "restore the draft and scroll back to the first card");
     }
 
@@ -1072,6 +1073,21 @@ public partial class Front
             yield return 0;
             Check(IsPreset && Presets[_deckIndex] == Factions[i] && SelectedHeroes().All(h => h.Faction == Factions[i]),
                 "each color button loads its own three heroes");
+            if (Factions[i] == "green")
+            {
+                Check(_profile.Cards.Length == 8 && LastDeckRow + VisibleRows == 24,
+                    "the green preset includes all eight cards from each hero");
+                Click(EditorCardBox(7).GetCenter().X + 36, 816);
+                yield return 0;
+                Check(_composition.Copies(_profile.Cards[7].Id) == 2, "adjust the eighth card in the editor");
+                AdjustRow(0, 7, -1);
+                yield return 0;
+                Check(!DeckChanged, "the eighth summary row controls the same card");
+                ScrollDeck(LastDeckRow);
+                yield return 0;
+                Check(At(new(1278, CopyRowBox(2, 7).GetCenter().Y))?.Card == _library.Heroes[_roster[2]].Cards[7],
+                    "the last card is reachable in a 24-row deck");
+            }
         }
 
         _seed = 510; // Rime Star, Starlit Guidance, Astral Tide and Frostglass Storm.
@@ -1606,7 +1622,8 @@ public partial class Front
                 yield return 0;
                 Check((At(new(1265, 74)) != null) == (_profile.Active != null),
                     "only heroes with an active skill offer a preview");
-                Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == 7, "seven exclusive cards visible");
+                Check(_hits.Count(h => h.Card?.HeroId == _profile.Hero.Id) == _profile.Cards.Length,
+                    "all exclusive cards visible");
                 Check(_hits.Where(h => h.Box.Position.X > HeroRow.End.X && h.Card != null)
                     .Select(h => h.Card).SequenceEqual([_profile.Hero, .. _profile.Tokens]),
                     "gallery sidebar shows the selected hero and its own tokens");

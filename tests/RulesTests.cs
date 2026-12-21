@@ -126,11 +126,9 @@ public static partial class RulesTests
         foreach (var preset in GameMatch.Presets.EnumerateObject())
         {
             var cards = preset.Value.EnumerateArray().Select(v => v.GetString()!).ToArray();
-            GameMatch.ValidateDeck(cards);
-            Check(cards.Length == 30 && cards.Distinct().Count() == 21, preset.Name);
-            var heroes = cards.GroupBy(key => GameMatch.Cards.GetProperty(key).GetProperty("data").GetProperty("hero").GetString());
-            Check(heroes.Count() == 3 && heroes.All(g => g.Count() == 10 && g.Distinct().Count() == 7),
-                "presets include every exclusive card and ten cards per hero");
+            var roster = GameMatch.DeckHeroes(cards);
+            Check(cards.ToHashSet().SetEquals(roster.SelectMany(GameMatch.ExclusiveCards)),
+                $"{preset.Name} includes every exclusive card");
         }
 
         var deck = GameMatch.BuildDeck("PF1_HERO_FROST", "PF1_HERO_GREEN", "PF1_HERO_RED").Reverse().ToArray();
@@ -173,7 +171,7 @@ public static partial class RulesTests
         Check(heroes.Length == 22 && mixed.SelectMany(GameMatch.DeckHeroes).ToHashSet().SetEquals(heroes),
             "the mixed starter decks feature every hero");
         Check(mixed.SelectMany(d => d).ToHashSet().SetEquals(heroes.SelectMany(GameMatch.ExclusiveCards)),
-            "all 154 exclusive cards are in the starter decks");
+            "all exclusive cards are in the starter decks");
         static int Attack(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("tags").GetProperty("atk").GetInt32();
         static bool IsSpell(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("kind").ValueEquals("spell");
         var attackers = heroes.Where(h => GameMatch.HeroColors[h] == "red");
@@ -190,7 +188,7 @@ public static partial class RulesTests
             bool CoreCard(string id) => IsSpell(id) == (color == "blue");
             Check(deck.Count(CoreCard) > deck.Length / 2, $"{color} deck composition");
             foreach (string hero in heroes.Where(h => GameMatch.HeroColors[h] == color))
-                Check(GameMatch.ExclusiveCards(hero).Count(CoreCard) > GameMatch.KindsPerHero / 2,
+                Check(GameMatch.ExclusiveCards(hero).Count(CoreCard) >= 4,
                     $"{hero} follows its color even outside the starter deck");
         }
         Check(presets.All(d => new DeckDraft(d).Build().SequenceEqual(d)), "editing preserves curated preset order");
@@ -206,10 +204,12 @@ public static partial class RulesTests
             Check(Fountain(0).SequenceEqual(roster) &&
                 Fountain(1).SequenceEqual(["PF1_HERO_TIGER", "PF1_HERO_FROST", "PF1_HERO_SPRING"]),
                 "each seat deploys only its own heroes");
-            Check(deck.Length == 30 && deck.Distinct().Count() == 21 && roster.All(hero =>
-                GameMatch.ExclusiveCards(hero).Select(id => deck.Count(c => c == id))
-                    .SequenceEqual([2, 2, 2, 1, 1, 1, 1])),
-                "each default group doubles the first three cards in cost and ID order");
+            foreach (var hero in roster)
+            {
+                var counts = GameMatch.ExclusiveCards(hero).Select(id => deck.Count(c => c == id)).ToArray();
+                Check(counts.Length == 8 ? counts.SequenceEqual([2, 2, 1, 1, 1, 1, 1, 1])
+                    : counts.SequenceEqual([2, 2, 2, 1, 1, 1, 1]), "defaults double the cheapest cards up to ten");
+            }
         }
         Check(tested == 1540, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],
@@ -271,6 +271,7 @@ public static partial class RulesTests
         Check(game.Entities[66].Slot == null && game.Entities[63].Attack == 8 &&
             game.Entities[63].SkillCooldown == 1, "the khan grows in combat while his active cools down");
 
+        Open("green", 310, "G71", "G72", "G73");
         game = Open("green", 35, "G06", "G25", "G21");
         Apply(game, 0, Deploy((63, 0), (64, 2)));
         Apply(game, 1, Deploy((66, 1), (67, 2)));

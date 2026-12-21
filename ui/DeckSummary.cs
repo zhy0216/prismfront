@@ -11,11 +11,19 @@ public partial class Front
     private float _deckScroll;
     private float? _deckScrollGrab;
     private int FirstDeckRow => Mathf.RoundToInt(_deckScroll);
-    private int LastDeckRow => Math.Max(0, _roster.Count * GameMatch.KindsPerHero - VisibleRows);
+    private int LastDeckRow => Math.Max(0, GroupStart(_roster.Count) - VisibleRows);
     private bool ShowDeckErrors => _deckDialog == DeckDialog.None && _deckError != "";
 
     // Scroll only card rows. All three headers stay available as drag targets.
-    private int RowsBefore(int group) => Math.Clamp(group * GameMatch.KindsPerHero - FirstDeckRow, 0, VisibleRows);
+    private int GroupStart(int group)
+    {
+        int rows = 0;
+        for (int i = 0; i < group && i < _roster.Count; i++)
+            rows += _library.Heroes[_roster[i]].Cards.Length;
+        return rows;
+    }
+
+    private int RowsBefore(int group) => Math.Clamp(GroupStart(group) - FirstDeckRow, 0, VisibleRows);
 
     private Rect2 HeroGroupBox(int index)
     {
@@ -33,7 +41,7 @@ public partial class Front
 
     private Rect2 CopyRowBox(int index, int row)
     {
-        int visible = index * GameMatch.KindsPerHero + row - FirstDeckRow;
+        int visible = GroupStart(index) + row - FirstDeckRow;
         if (visible is < 0 or >= VisibleRows) return default;
         float y = DeckRows.Position.Y + index * (GroupHeader + GroupGap) + GroupHeader + visible * RowHeight;
         return new(DeckRows.Position.X + 2, y, DeckRows.Size.X - 4, RowHeight);
@@ -192,8 +200,9 @@ public partial class Front
         Text(count.ToString(), mid.X, mid.Y - 1, small ? 16 : 22, count == 0 ? Mist : Ivory, width: 40);
         foreach (int delta in new[] { -1, 1 })
         {
-            var center = mid + Vector2.Right * delta * (small ? 44 : 42);
-            var hit = Center(center, new(small ? 40 : 42, box.Size.Y));
+            float width = small ? 40 : box.Size.X / 3;
+            var center = mid + Vector2.Right * delta * (small ? 44 : width);
+            var hit = Center(center, new(width, box.Size.Y));
             bool enabled = _composition.CanAdjust(hero, card.Id, delta);
             bool hover = enabled && hit.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
             var hue = hover ? Ivory : enabled ? Aqua : Alpha(Mist, .39f);

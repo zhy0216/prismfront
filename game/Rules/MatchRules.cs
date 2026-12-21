@@ -15,7 +15,8 @@ public sealed class MatchRules(string initiative = MatchRules.ActionOrder)
     public int ActionSeconds => 30;
     public int ReconnectSeconds => 90;
     public HeroRules Heroes { get; } = new(GameMatch.HeroesPerDeck, DeploySchedule: [2, 1], RespawnDelay: 1,
-        AllowDuplicates: false, CardsPerHero: GameMatch.CardsPerHero, KindsPerHero: GameMatch.KindsPerHero);
+        AllowDuplicates: false, CardsPerHero: GameMatch.CardsPerHero,
+        MinKindsPerHero: GameMatch.MinKindsPerHero, MaxKindsPerHero: GameMatch.MaxKindsPerHero);
 }
 
 public sealed record BoardRules(int Slots);
@@ -26,4 +27,4 @@ public sealed record CrystalRules(int Initial, int Growth, int CapMax)
 public sealed record PassRules(int CombatAfterConsecutivePasses);
 public sealed record DeckRules(int Size, int MaxCopies, int StartingHand, int DrawPerRound, bool Fatigue);
 public sealed record HeroRules(int PerDeck, IReadOnlyList<int> DeploySchedule, int RespawnDelay,
-    bool AllowDuplicates, int CardsPerHero, int KindsPerHero);
+    bool AllowDuplicates, int CardsPerHero, int MinKindsPerHero, int MaxKindsPerHero);

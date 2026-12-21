@@ -1258,3 +1258,16 @@ The fraction of a second she wins a duel on speed alone. Kinetic chest-up action
 
 An instant of gorgeous warm golden dawn on distant rooftops against a smoky indigo sky, dramatic light gilding her cheek and scarlet mask. Old master fantasy oil on panel with tactile brushwork, strong chiaroscuro and spare impasto highlights. Saturated oxblood and vermilion, deep blue shadows, honey light. Full square image, no text, no letters, no watermark, no frame or UI, no flags, no ribbons around weapons, no moon, no duplicate blades or extra limbs.
 ```
+
+### G71 · G72 · G73
+
+`vitality.png` 由内置 imagegen 生成。左上为古树之心，右上为棘血战旗，左下为繁花共生。右下角的种荚未分配给卡牌。
+
+```text
+Use case: stylized-concept. Create ONE new square full-bleed game art atlas for Prismfront, EXACT 2x2 grid of separate square fantasy oil paintings with edges touching exactly at the 50% centerlines. Each painting has a different subject. NO gutter, margins, grid lines, borders, frames, UI, lettering, text, watermarks, labels or signatures anywhere.
+Art direction: Museum-quality old master fantasy still life oil on linen, quiet and dramatic, unmistakably painted, chiaroscuro with powerful contemporary brush economy. Deep near-black forest-green backgrounds and warm honey gold highlights. One shaft of pearly light rakes from upper left. Broad luminous dark masses, sensual pigment and spare impasto at the point of focus. Strong iconic silhouette, one subject fills each square, clear centered focal points for postage stamp use. Restrained magic. No people, no digital VFX, no busy details.
+UPPER LEFT: Heart of the Elder Tree. Extreme close-up of the trunk of a mighty ancient oak. Thick sculptural roots curl around a single large egg-like jewel of rich golden amber glowing from within the living wood. A tender green oak sprout unfurls at its top. Majestic, warm, vital.
+UPPER RIGHT: Bloodthorn Banner. A torn crimson battle standard on a diagonal spear in a shadowy emerald forest. One massive black hooked thorn vine coils around it with piercing gold tips. A simple pale gold wild rose emblem on the billowing cloth. Defiant and bold.
+LOWER LEFT: Kindred Bloom. Three luminous ivory peonies with small warm gold centers on a single arching green-gold branch. One large, fully open blossom at center, two smaller flowers on either side, linked by the same sunlit stem, jade leaves, deep dark pine ground. Brilliant cascading afternoon sunlight.
+LOWER RIGHT: A single unopened moss-green seed pod hanging from a golden twig in shadow, muted green moss ground.
+```

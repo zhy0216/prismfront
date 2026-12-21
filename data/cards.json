@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@028219f0b6c22ffe",
+  "bundleId": "pf1@def0f5e92689aaca",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -9453,6 +9453,137 @@
         ]
       },
       "script": {}
+    },
+    "PF1_G71": {
+      "id": "PF1_G71",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "古树之心",
+          "en": "Elder Heart"
+        },
+        "text": {
+          "zh": "一名友军生命上限永久+4。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g71-elder-heart",
+        "collectible": true,
+        "hero": "PF1_HERO_GREEN"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G71_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G72": {
+      "id": "PF1_G72",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "棘血战旗",
+          "en": "Bloodthorn Banner"
+        },
+        "text": {
+          "zh": "友军生命上限永久+3，嘲讽一次。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g72-bloodthorn-banner",
+        "collectible": true,
+        "hero": "PF1_HERO_BRIAR"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G72_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_TAUNT_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G73": {
+      "id": "PF1_G73",
+      "set": "pf1",
+      "data": {
+        "name": {
+          "zh": "繁花共生",
+          "en": "Kindred Bloom"
+        },
+        "text": {
+          "zh": "友军及近邻生命上限永久+2。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "art": "pf1/g73-kindred-bloom",
+        "collectible": true,
+        "hero": "PF1_HERO_SPRING"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G12_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "ench": "PF1_G12_ENCH"
+          }
+        ]
+      }
     }
   },
   "enchantments": {
@@ -9630,6 +9761,22 @@
         "atk": 4
       },
       "duration": "end_of_round"
+    },
+    "PF1_G71_ENCH": {
+      "id": "PF1_G71_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "health": 4
+      },
+      "duration": "permanent"
+    },
+    "PF1_G72_ENCH": {
+      "id": "PF1_G72_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "health": 3
+      },
+      "duration": "permanent"
     }
   }
 }

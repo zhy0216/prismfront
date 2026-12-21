@@ -28,7 +28,7 @@ export const actions = {
 
 // Keep game terms together when the browser's Chinese word breaker would split them.
 const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-const cardTerms = /(快速施法|快速部署|快攻|收编|吞噬|牺牲|蓄雷|雷能|树卫|残影|战斗目标|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|友方英雄|当前方向|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
+const cardTerms = /(快速施法|快速部署|快攻|收编|吞噬|牺牲|蓄雷|雷能|树卫|残影|战斗目标|生命上限|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|友方英雄|当前方向|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
 
 export function* cardWords(text) {
   for (const [i, part] of text.split(cardTerms).entries()) {

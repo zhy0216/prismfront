@@ -134,7 +134,7 @@ async function testSite(browser) {
   assert.equal((await pdf.body()).subarray(0, 5).toString(), '%PDF-');
 
   await find('nav a[href="#guide"]').click();
-  await expect(find('[data-shot="deck-editor"] p')).toContainText('7 种专属卡');
+  await expect(find('[data-shot="deck-editor"] p')).toContainText('7 至 8 种专属卡');
   for (const step of await find('.steps details').all()) {
     if (!await step.evaluate(element => element.open)) await step.locator('summary').click();
     const path = 'images/' + await step.getAttribute('data-shot') + '.webp';

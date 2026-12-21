@@ -155,9 +155,9 @@ public partial class Front
         if (_composition.CountError is { } error)
         {
             SelectHero(_library.Heroes[error.Hero]);
-            // Bring all seven controls for this hero into view without moving visible groups.
-            int start = _roster.IndexOf(error.Hero) * GameMatch.KindsPerHero;
-            ScrollDeck(Math.Clamp(FirstDeckRow, start + GameMatch.KindsPerHero - VisibleRows, start));
+            // Bring the whole group into view without moving already visible groups.
+            int group = _roster.IndexOf(error.Hero);
+            ScrollDeck(Math.Clamp(FirstDeckRow, GroupStart(group + 1) - VisibleRows, GroupStart(group)));
             string name = _library.Get(error.Card ?? error.Hero).Name;
             int limit = error.Card == null ? GameMatch.CardsPerHero : GameMatch.MaxCopies;
             _deckError = error.Difference > 0

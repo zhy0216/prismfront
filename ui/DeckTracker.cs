@@ -69,15 +69,16 @@ public partial class Front
         if (mine) Hud("手牌", x + 410, 184, 15, Gold);
         Hud(mine ? "牌库" : "余牌", x + 472, 184, 15, accent);
 
-        // Three heroes with at most seven distinct cards each fit on one screen.
+        var cards = deck["cards"]!.AsObject();
+        float rowHeight = Math.Min(30, 630f / cards.Count);
         int row = 0;
-        foreach (var (id, entry) in deck["cards"]!.AsObject())
+        foreach (var (id, entry) in cards)
         {
             var card = _library.Get(id);
             int total = (int)entry!["total"]!, remaining = (int)entry["remaining"]!;
             int held = mine ? (int)entry["inHand"]! : 0;
             int left = remaining - held;
-            var box = new Rect2(x, 201 + row * 30, width, 30);
+            var box = new Rect2(x, 201 + row * rowHeight, width, rowHeight);
             float y = box.GetCenter().Y;
             bool hover = _detail == null && box.HasPoint(_pointer);
             bool related = focus == card.HeroId;
@@ -88,7 +89,7 @@ public partial class Front
             else if (related)
             {
                 GradientBar(box, Alpha(hue, .22f), Alpha(hue, .06f));
-                DrawRect(new(x, box.Position.Y + 1, 4, 28), hue);
+                DrawRect(new(x, box.Position.Y + 1, 4, rowHeight - 2), hue);
             }
             else if (row % 2 == 0) DrawRect(box, Alpha(Ink, .43f));
             Diamond(new(x + 26, y), 12, hue.Darkened(.72f), hue, 1.07f);

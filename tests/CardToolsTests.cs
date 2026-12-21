@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 180 && bundle["enchantments"]!.AsObject().Count == 21,
+        Check(bundle["cards"]!.AsObject().Count == 183 && bundle["enchantments"]!.AsObject().Count == 23,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -37,7 +37,8 @@ public static class CardToolsTests
         Reject("PF1_G02", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_BLUE");
         Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_G01");
         Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "UNKNOWN");
-        Reject("7 种专属卡", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_MOON");
+        Reject("7 至 8 种专属卡", (b, _, _) => b["cards"]!["PF1_G16"]!["data"]!["hero"] = "PF1_HERO_DUEL");
+        Reject("7 至 8 种专属卡", (b, _, _) => b["cards"]!["PF1_G71"]!["data"]!["hero"] = "PF1_HERO_BRIAR");
         var shared = bundle.DeepClone().AsObject();
         shared["cards"]!["PF1_HERO_BLUE"]!["data"]!["theme"] =
             shared["cards"]!["PF1_HERO_FROST"]!["data"]!["theme"]!.DeepClone();
@@ -202,9 +203,9 @@ public static class CardToolsTests
             "print shared summon dependency once");
 
         var garden = CardTools.Select(bundle, descriptions, ["PF1_HERO_SPRING", "PF1_G24"]);
-        Check(garden["cards"]!.AsObject().Count == 9 && garden["cards"]!["PF1_G25"] != null &&
+        Check(garden["cards"]!.AsObject().Count == 10 && garden["cards"]!["PF1_G73"] != null &&
             garden["descriptions"]!["PF1_BUD"] != null && garden["enchantments"]!["PF1_G08_ENCH"] != null,
-            "a hero expands into its seven exclusive cards and their dependencies");
+            "a hero expands into all eight exclusive cards and their dependencies");
 
         var renewed = CardTools.Select(bundle, descriptions, ["PF1_HERO_BLUE", "PF1_HERO_STAG", "PF1_HERO_RIDER"]);
         Check(renewed["descriptions"]!["PF1_ECHO"] != null && renewed["cards"]!["PF1_TREE"] != null &&
