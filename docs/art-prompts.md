@@ -1211,3 +1211,25 @@ Bring this lone sorceress IN from the right corner, keeping her recognizable sil
 ```text
 The single blue-hooded clock keeper opens one immense midnight blue volume. A torrent of bright ivory pages spirals up and away to the right past his raised hand. Move the elderly wizard's entire face down and a little INWARD, keep his bright round blue monocle just left of center, at 40% across and 40% down, clearly in view. Bright expressive brows and flowing white beard dramatically lit by the book. Keep his gesture, weathered hands with accurate anatomy, the open book prominently lit at 65% height, the distant shadowed brass clockwork in the upper background and deep indigo shadows. Blank paper without writing or markings.
 ```
+
+## 破军犀王的攻城法术
+
+以[破军犀王立绘](../assets/heroes/PF1_HERO_BREACH.webp)为角色和画风参考，用内置 imagegen 分别生成两张 1254 × 1254 方图。每次在共同提示词后追加对应的场景描述。完整画幅缩至 627 × 627，写入原图集位置，并同步更新[图鉴首页](英雄与专属卡.pdf#page=1)。
+
+### 共同提示词
+
+```text
+Use the supplied hero portrait strictly as character model and painterly art direction. Create ONE new, full-bleed, square fantasy trading card illustration. Same individual as the reference: a colossally heavy bipedal anthropomorphic rhinoceros king with deeply wrinkled warm grey hide, a great single curved ivory nasal horn and a much smaller second horn behind it, dark amber eyes, one heavy engraved gold hoop on his ear, broad ancient chased gold gorget with a round sunburst clasp and voluminous deep vermilion cloak. Keep this precise rhinoceros face, humanlike shoulders and solid mass. Classic hand-painted fantasy oil on panel, precise sculptural brushwork, dramatic chiaroscuro, rich saturated oxblood reds, copper, old gold, deep shadows, warm atmospheric perspective. Strong simple silhouettes legible at small sizes; face, horn and primary action inside central 80% for card cropping. A single unified composition. No borders, layout, UI, lettering, watermark or typography anywhere. No bovine side horns, no tusks, no helmet on the rhino, no animal mane, no extra horns, no blood or gore.
+```
+
+### [R32 万军破城](../assets/cards/breach.png) · 左下
+
+```text
+SIEGEBREAKER ASSAULT. From inside the fortress looking out, at the instant the gates explode inward around him: the rhinoceros king leads an army and smashes through a towering double gate of iron-bound oak between two weathered stone towers. Medium-wide heroic action view from below, three-quarter frontal, his head lowered in fierce, controlled determination, horn thrust toward the viewer, massive bare grey shoulder forward as the battering ram. His head and shoulders dominate the center. Broad scarlet cloak streams back. His feet are planted with crushing momentum. Two huge broken halves of the iron-banded gate and a few artfully placed timber splinters fly toward the viewer framing both sides at the edges, jagged dark stone arch above; clear daylight pours through the jagged breach. Behind him a disciplined legion of much smaller armored allies charging in through the opening with long spears and fluttering triangular red standards, beneath a brilliant luminous pale golden sunrise and dusty sky. Distinct foreground, hero, distant army, with the strongest contrast on the rhino's face. Monumental weight and teamwork. No magic rings, no lightning, no fist pounding the ground, no roaring.
+```
+
+### [R13 破军怒吼](../assets/cards/stampede.png) · 右上
+
+```text
+SHATTERING ROAR. A kinetic, tightly cropped bust in strong LEFT-facing profile, chin raised, the rhino king planted on the RIGHT side of the square, mouth wide open roaring a deafening war cry across an entire enemy line. The upcurved ivory horn, glowing eye, wide-open blunt herbivore muzzle and golden hoop are strikingly clear, centered and large. A PAIR of immense translucent crescent pressure waves of pale luminous gold, arcing like ripples through windblown red dust, expands from his open mouth across the LEFT half of the picture. In the bottom left foreground, a few small backlit enemy helmets and battered blue-black round shields with spreading gold hairline cracks, pushed back by the sound. Above them distant rows of bent spears in dusty red haze. His deep red cape tears away in the wind to the right. Near-black plum and charcoal storm clouds behind the bright sweeping crescents, brilliant amber rim light outlining his ivory horn and rugged face. Give the weight of a supernatural roar through curved wind and rippling dust, never fire breath or a laser, no concentric graphic target rings. No castle, no gate, no weapons in his hands, no canine fangs.
+```
