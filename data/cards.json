@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@def0f5e92689aaca",
+  "bundleId": "pf1@6d6ad590fdbace86",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -207,7 +207,7 @@
           "en": "Forced Refraction"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 3,
         "colors": [
           "blue"
         ],
@@ -1107,7 +1107,7 @@
           "en": "Verdant Blessing"
         },
         "kind": "spell",
-        "cost": 1,
+        "cost": 2,
         "colors": [
           "green"
         ],
@@ -1499,7 +1499,6 @@
                   "op": "sel.self"
                 }
               },
-              "cooldown": 1,
               "do": [
                 {
                   "op": "act.summon",
@@ -3161,7 +3160,7 @@
           "en": "Meadow Tide"
         },
         "text": {
-          "zh": "己方全体小兵永久获得+1/+1。"
+          "zh": "己方全体小兵永久获得+2/+2。"
         },
         "kind": "spell",
         "cost": 3,
@@ -3195,7 +3194,7 @@
               },
               "kind": "minion"
             },
-            "ench": "PF1_G08_ENCH"
+            "ench": "PF1_G10_ENCH"
           }
         ]
       }
@@ -7158,7 +7157,7 @@
           "en": "Late Bloom"
         },
         "text": {
-          "zh": "受伤友方小兵永久+3/+3。"
+          "zh": "受伤友方小兵永久+3/+4。"
         },
         "kind": "spell",
         "cost": 3,
@@ -7198,6 +7197,13 @@
               "op": "sel.target"
             },
             "ench": "PF1_G08_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G34_ENCH"
           }
         ]
       }

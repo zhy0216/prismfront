@@ -1271,3 +1271,15 @@ UPPER RIGHT: Bloodthorn Banner. A torn crimson battle standard on a diagonal spe
 LOWER LEFT: Kindred Bloom. Three luminous ivory peonies with small warm gold centers on a single arching green-gold branch. One large, fully open blossom at center, two smaller flowers on either side, linked by the same sunlit stem, jade leaves, deep dark pine ground. Brilliant cascading afternoon sunlight.
 LOWER RIGHT: A single unopened moss-green seed pod hanging from a golden twig in shadow, muted green moss ground.
 ```
+
+## [B11 逐光信使](../assets/cards/reflections.png) · 左上
+
+用内置 imagegen 重绘，第一张参考图是原版逐光信使，第二张是[镜海龙驹](../assets/cards/undertow.png)（左下）。保留金印信封，让海面折光凝成的燕子衔信飞起。将 1254 × 1254 原画缩至 627 × 627 写回原格位，并同步更新[图鉴第三页](英雄与专属卡.pdf#page=3)。
+
+```text
+Use case: stylized-concept. Repaint image 1 as ONE new full-bleed SQUARE oil painting for the same fantasy card, Lightfoot Courier. Replace the entire human messenger with a swift, ethereal spirit of light in the shape of a swallow. Keep the distinctive cream envelope with a round antique gold seal, the midnight blue palette and the old-master paint handling. Image 2 is a reference only for the Mirror Sea faction's deep blue light, painterly surfaces and fantasy creatures.
+
+Close, dynamic view. A single luminous swallow banks upwards to the right just above a dark mirror sea, chasing a slant of pearly light. It is made of refracted moonlight and translucent seawater. A sleek cobalt head with one bright dark eye in profile, a pearl-white breast, two elegant swept wings with long translucent silver-blue flight feathers, their edges dissolving into curling strokes of light. Its long forked tail streams away to the lower left like the crest of a breaking wave. In its short beak it firmly grips the upper corner of ONE small folded ivory envelope, its triangular flap and warm gold seal facing us, silhouetted clearly against dark blue. Make the connection between beak and paper unmistakable. An intimate, arresting silhouette, full of grace and speed. Head just right of center at 40% height, letter just below, both within the central two thirds. Fill the square with the bird, wings sweeping towards the edges. Simple deep indigo atmospheric ground, a few broad strokes of dark rippling sea below.
+
+Classical fantasy oil on linen, tactile brush marks, luminous glazes, dramatic chiaroscuro, spare impasto on the feathers and seal. Restrained and magical, legible even as a tiny thumbnail. No human figures, no other creatures, no clothing, no floating symbols, no glitter, no digital effects or neon, no text, no frame, no watermark, no UI, no collage.
+```
