@@ -144,8 +144,8 @@ public static partial class RulesTests
             Start(game);
             Check(game.Phase == "actions" && game.Priority == first, "the opening picker acts first");
             Check(game.Entities.Values.Where(e => e.IsHero).All(hero =>
-                hero.SkillCooldown == (hero.Definition!.Active?.Cooldown ?? 0) && !hero.SkillUsed),
-                "draft rounds do not reduce the initial cooldown");
+                hero.SkillCooldown == (hero.Definition!.Active?.Cooldown - 1 ?? 0) && !hero.SkillUsed),
+                "only the first battle round ticks cooldowns after the draft");
             Pass(game);
             Pass(game);
             for (int seat = 0; seat < 2; seat++)

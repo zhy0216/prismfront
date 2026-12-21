@@ -79,27 +79,33 @@ public static partial class RulesTests
     {
         var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_HERBALIST", "PF1_HERO_BULL", "PF1_HERO_STAR"));
         Check(game.Entities.Values.Where(e => e.IsHero).All(hero =>
-            hero.SkillCooldown == hero.Definition!.Active!.Cooldown && !hero.SkillUsed && hero.PassiveCooldown == 0),
-            "both teams including reserves start on full active cooldown");
+            hero.SkillCooldown == hero.Definition!.Active!.Cooldown - 1 && !hero.SkillUsed && hero.PassiveCooldown == 0),
+            "round one ticks active cooldowns for both teams including reserves before deployment");
         Apply(game, 0, Deploy((63, 0), (64, 1)));
         Apply(game, 1, Deploy((66, 6), (67, 7)));
         JsonObject bull = new() { ["t"] = "use_skill", ["hero"] = 64 };
         Reject(game, 0, bull, "skill_cooldown");
-        Check(GameMatch.Predict(game.View(0), skill: 64) == null &&
-            game.Legal(0)["useSkill"]!.AsArray().All(row => (string?)row!["reason"] == "skill_cooldown"),
-            "neither forecasts nor the action list allow an early cast");
+        var skills = game.Legal(0)["useSkill"]!.AsArray().ToDictionary(row => (int)row!["hero"]!);
+        Check(GameMatch.Predict(game.View(0), skill: 64) == null && (string?)skills[64]!["reason"] == "skill_cooldown" &&
+            (bool)skills[63]!["legal"]! && GameMatch.Predict(game.View(0), skill: 63, choice: 63) != null,
+            "only the one-round skill is ready to preview and cast on round one");
+        Apply(game, 0, new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 63 });
+        Check(game.Entities[63].SkillCooldown == 1 && game.Entities[63].SkillUsed,
+            "casting on round one restarts the full cooldown");
         Pass(game);
         Pass(game);
         Apply(game, 0, Deploy((65, 2)));
         Apply(game, 1, Deploy((68, 8)));
-        Check(game.Entities[63].SkillCooldown == 0 && game.Entities[64].SkillCooldown == 1 &&
-            game.Entities[65].SkillCooldown == 2, "debut and starting heroes all tick from the same round");
-        Reject(game, 0, bull, "skill_cooldown");
-        Pass(game);
+        Check(game.Entities[63].SkillCooldown == 0 && game.Entities[64].SkillCooldown == 0 &&
+            game.Entities[65].SkillCooldown == 1, "debut and starting heroes all tick from the same round");
         Pass(game);
         Apply(game, 0, bull);
-        Check(game.Round == 3 && game.Entities[64].SkillUsed && game.Entities[64].SkillCooldown == 2,
+        Check(game.Round == 2 && game.Entities[64].SkillUsed && game.Entities[64].SkillCooldown == 2,
             "casting restarts the full cooldown");
+        Pass(game);
+        Pass(game);
+        Check(game.Round == 3 && game.Entities[64].SkillCooldown == 1 && game.Entities[65].SkillCooldown == 0,
+            "the three-round skill is ready while the recast timer has ticked once");
     }
 
     private static void LegacyRandomStream()
@@ -263,7 +269,7 @@ public static partial class RulesTests
         Pass(game);
         Pass(game);
         Check(game.Entities[66].Slot == null && game.Entities[63].Attack == 8 &&
-            game.Entities[63].SkillCooldown == 2, "the khan grows in combat while his active cools down");
+            game.Entities[63].SkillCooldown == 1, "the khan grows in combat while his active cools down");
 
         game = Open("green", 35, "G06", "G25", "G21");
         Apply(game, 0, Deploy((63, 0), (64, 2)));

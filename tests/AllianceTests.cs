@@ -308,15 +308,15 @@ public static partial class EffectsTests
             JsonNode Mantis(int frame) => frames[frame].View["entities"]!["14"]!;
             Check(frames.All(f => !string.IsNullOrEmpty(f.Caption) && (int)f.Legal["player"]! == seat),
                 "alliance lesson has a caption and legal projection at every step");
-            Check((int)Mantis(2)["armorLeft"]! == 1 && (int)Hero(3)["skillCooldown"]! == 2 &&
+            Check((int)Mantis(2)["armorLeft"]! == 1 && (int)Hero(3)["skillCooldown"]! == 1 &&
                 (int)Mantis(5)["damage"]! == 2 && (int)Mantis(5)["tags"]!["atk"]! == 6 && (int)Hero(5)["tags"]!["atk"]! == 3,
                 "red support absorbs one damage and the mantis grows twice during the opening cooldown");
-            Check((int)Hero(7)["skillCooldown"]! == 1 && (int)Hero(9)["skillCooldown"]! == 0 &&
-                (int)Mantis(9)["tags"]!["health"]! == 9 && (int)Mantis(11)["tags"]!["atk"]! == 8 &&
-                (int)Hero(11)["skillCooldown"]! == 2 &&
-                (int)Hero(12)["skillCooldown"]! == 1 && (bool)Hero(12)["skillUsed"]! &&
-                (int)Hero(14)["skillCooldown"]! == 0 && (int)frames[^1].View["round"]! == 3,
-                "blue support enables the first cast, red support saves one round after the cast");
+            Check((int)Hero(7)["skillCooldown"]! == 0 && (int)Hero(8)["skillCooldown"]! == 2 &&
+                (int)Mantis(8)["tags"]!["atk"]! == 8 && (int)Mantis(10)["tags"]!["health"]! == 9 &&
+                (int)Hero(10)["skillCooldown"]! == 1 && (bool)Hero(10)["skillUsed"]! &&
+                (int)Hero(12)["skillCooldown"]! == 0 && !(bool)Hero(12)["skillUsed"]! &&
+                (int)frames[^1].View["round"]! == 3,
+                "the skill is ready on round two, then blue and red support refresh it together");
             Check((int?)frames[12].View["priority"] == 0 && (int?)frames[13].View["priority"] == 1 &&
                 (int?)frames[14].View["initiative"] == 0, "the opponent passes last after the quickcast chain");
         }

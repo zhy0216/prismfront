@@ -267,7 +267,7 @@ public static partial class RulesTests
         Pass(game);
         Apply(game, 0, Deploy((65, 4)));
         Apply(game, 1, Deploy((68, 4)));
-        Check(game.Entities[65].SkillCooldown == 1, "the third hero has cooled down while awaiting deployment");
+        Check(game.Entities[65].SkillCooldown == 0, "the third hero has cooled down while awaiting deployment");
         Pass(game);
         Pass(game);
         for (int seat = 0; seat < 2; seat++)

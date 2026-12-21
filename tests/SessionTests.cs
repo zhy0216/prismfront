@@ -166,7 +166,7 @@ internal static partial class SessionTests
         host.Session.Tick(long.MaxValue);
         Check(host.View["phase"]!.ToString() == "actions", "deploy timeout");
         PumpUntil(() => (string?)guest.View["phase"] == "actions", host, guest);
-        Check((int)guest.View["entities"]!["63"]!["skillCooldown"]! == 2, "guest sees the initial cooldown");
+        Check((int)guest.View["entities"]!["63"]!["skillCooldown"]! == 1, "guest sees the round-one cooldown tick");
         PassUntilRoundThree(host, guest);
         host.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 63, ["chosen"] = 66 });
         PumpUntil(() => guest.MyTurn, host, guest);

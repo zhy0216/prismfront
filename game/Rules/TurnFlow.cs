@@ -78,9 +78,9 @@ public sealed partial class GameMatch
             // Only round-limited passives spend uses that need replenishing.
             if (unit.Definition?.Triggers is [{ Limit: > 0 }]) unit.PassiveUses = 0;
             if (unit.PassiveCooldown > 0) unit.PassiveCooldown--;
-            // All three heroes start cooling down together, before the first deployment.
+            // The opening round counts as the first tick, even for reserves.
             if (Round == 1 && unit.Definition?.Active is { } skill) unit.SkillCooldown = skill.Cooldown;
-            else if (unit.SkillCooldown > 0) unit.SkillCooldown--;
+            if (unit.SkillCooldown > 0) unit.SkillCooldown--;
             if (unit.Slot != null) unit.RefillArmor();
         }
     }

@@ -1116,8 +1116,8 @@ public partial class Front
         yield return 0;
         Check(_quick && !_handover && Seat == 0 && CanPass && (int)View["players"]![0]!["crystals"]! == 5 &&
             _history[^1].Title.Contains("回1魔力"), "quick tide restores mana, records the refund and retains priority");
-        Check((string?)SkillOption(64)!["reason"] == "skill_cooldown" && SkillReason(SkillOption(64)).Contains("第 4 轮恢复"),
-            "the archivist starts the match on full cooldown");
+        Check((string?)SkillOption(64)!["reason"] == "skill_cooldown" && SkillReason(SkillOption(64)).Contains("第 3 轮恢复"),
+            "the archivist's three-round cooldown includes round one");
         _session.ArrangeUiTest(game => game.Entities[64].SkillCooldown = 0);
         yield return 0;
         var starlight = _hits.Single(hit => hit.Skill && hit.Card?.Id == "PF1_HERO_STAR").Box.GetCenter();
@@ -1762,7 +1762,7 @@ public partial class Front
             while (_index < replay.Frames.Count - 1)
             {
                 Advance(3);
-                if (replay.Name == "alliance" && _index is 3 or 9 or 12)
+                if (replay.Name == "alliance" && _index is 3 or 10 or 12)
                 {
                     yield return 0;
                     Check(_forecast != null && Hint() == LessonCaption, "support and cooldown lesson");

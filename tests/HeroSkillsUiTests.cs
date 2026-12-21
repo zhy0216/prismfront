@@ -275,7 +275,7 @@ public partial class Front
         var khan = ButtonFor("燎火汗王");
         Click(khan.X, khan.Y);
         yield return 0;
-        Check(!MyPrompt && (int)View["seq"]! == before && _notice.Contains("第 4 轮恢复"),
+        Check(!MyPrompt && (int)View["seq"]! == before && _notice.Contains("第 3 轮恢复"),
             "clicking a cooling skill shows its opening availability without spending an action");
         _session.ArrangeUiTest(game => game.Entities[63].SkillCooldown = 0);
         yield return 0;
