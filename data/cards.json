@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@d9dd5f6f2ede12eb",
+  "bundleId": "pf1@92a57fd1a1ed78c9",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1840,7 +1840,7 @@
           "en": "Flame Stance"
         },
         "text": {
-          "zh": "一名友方英雄本轮+2攻、+2甲。"
+          "zh": "一名友方英雄本轮+2攻。"
         },
         "kind": "spell",
         "cost": 1,
@@ -1869,13 +1869,6 @@
               "op": "sel.target"
             },
             "ench": "PF1_R16_ENCH"
-          },
-          {
-            "op": "act.buff",
-            "target": {
-              "op": "sel.target"
-            },
-            "ench": "PF1_B15_ENCH"
           }
         ]
       }
@@ -6552,14 +6545,15 @@
           "zh": "一名友方单位本轮获得快攻。"
         },
         "kind": "spell",
-        "cost": 3,
+        "cost": 2,
         "colors": [
           "red"
         ],
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_LIONESS",
-        "art": "pf1/r65-strike-first"
+        "art": "pf1/r65-strike-first",
+        "quick": true
       },
       "script": {
         "target": {
