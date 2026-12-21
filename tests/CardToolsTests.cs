@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 20,
+        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 21,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -48,6 +48,9 @@ public static class CardToolsTests
         Reject("不能与卡牌同色", (b, _, _) => Aid(b)["color"] = "red");
         Reject("至多有一种援色", (b, _, _) => Aid(b).Parent!.AsArray().Add(Aid(b).DeepClone()));
         Reject("援色只能", (b, _, _) => Aid(b)["do"]![0] = Aid(b).DeepClone());
+        Reject("吞噬须", (b, _, _) => b["cards"]!["PF1_R44"]!["script"]!["target"]!["exclude"]!["op"] = "sel.controller");
+        Reject("牺牲须", (b, _, _) => b["cards"]!["PF1_R47"]!["script"]!["target"]!["side"] = "enemy");
+        Reject("须先牺牲", (b, _, _) => b["cards"]!["PF1_R47"]!["script"]!["play"]!.AsArray().RemoveAt(0));
         static JsonObject Assault(JsonObject b) => b["cards"]!["PF1_R32"]!["script"]!.AsObject();
         Reject("单步法术", (b, _, _) => Assault(b)["play"]!.AsArray().Add(Assault(b)["play"]![0]!.DeepClone()));
         Reject("整组选取", (b, _, _) => Assault(b)["play"]![0]!["target"]!["kind"] = "minion");

@@ -9,7 +9,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
     private enum Scope
     {
         None = 0, Target = 1, Chosen = 2, Hit = 4, Play = 8, Skill = 16, EventTarget = 32,
-        Passive = 64, Counted = 128, Vacated = 256, Death = 512, SpellResolved = 1024
+        Passive = 64, Counted = 128, Vacated = 256, Death = 512, SpellResolved = 1024, Sacrificed = 2048
     }
     private readonly SortedSet<string> _ops = new(StringComparer.Ordinal);
 
@@ -482,6 +482,19 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                         (string?)copy["op"] == "sel.filter" && JsonNode.DeepEquals(copy["copy"], true),
                         node, "移除分身须指定己方英雄分身");
                     break;
+                case "act.sacrifice" or "act.devour":
+                    Only(node, "op", "target");
+                    bool devour = op == "act.devour";
+                    Require(CardPlay(devour ? "minion" : "spell") && scope.HasFlag(Scope.Target) &&
+                        node == actions[0] && Text(Object(node, "target"), "op") == "sel.target" &&
+                        actions.Parent?["target"] is JsonObject victim && (devour
+                            ? (string?)victim["op"] == "sel.minus" && FriendlyBoard(victim) &&
+                                (string?)victim["exclude"]?["op"] == "sel.self"
+                            : FriendlyRow(victim)), node, devour
+                            ? "吞噬须为小兵出牌第一步，指定自身以外的一名友军"
+                            : "牺牲须为法术第一步，指定一名友军");
+                    if (!devour) scope |= Scope.Sacrificed;
+                    break;
                 case "act.transfer_damage":
                     Only(node, "op", "target", "amount");
                     var hero = Object(actions.Parent!, "target");
@@ -543,6 +556,9 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                         if (Op(value) == "num.target_armor")
                             Require(op == "act.hit" && scope.HasFlag(Scope.Target),
                                 node, "按剩余护甲造成伤害须先选择单个目标");
+                        else if (Text(value, "op") == "num.sacrificed_attack")
+                            Require(op == "act.hit" && scope.HasFlag(Scope.Sacrificed),
+                                node, "按牺牲前攻击力造成伤害须先牺牲友军");
                         else
                             Require(op == "act.hit" && scope.HasFlag(Scope.Counted) && Text(value, "op") == "num.trigger_count",
                                 node, "触发次数只能用于有每轮上限或整场计数的伤害");

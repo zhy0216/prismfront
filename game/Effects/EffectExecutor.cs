@@ -4,7 +4,7 @@ namespace Prismfront;
 
 internal readonly record struct EffectContext(int Source, int? Target = null, int? Chosen = null,
     Strike? Hit = null, int? HitSlot = null, int? EventTarget = null, int? FromSlot = null,
-    int? Slot = null, int Direction = 0, int? TargetSlot = null, int Amount = 0);
+    int? Slot = null, int Direction = 0, int? TargetSlot = null, int Amount = 0, int? SacrificedAttack = null);
 
 /// <summary>Runs compiled card actions against one authoritative match or planning copy.</summary>
 public sealed partial class EffectExecutor(GameMatch game)
@@ -17,6 +17,16 @@ public sealed partial class EffectExecutor(GameMatch game)
         {
             switch (actions[i])
             {
+                case EffectAction.Sacrifice sacrifice:
+                    // Death removes positional bonuses. Lock the live stats before vacating the lane.
+                    var victim = game.Entities[context.Target!.Value];
+                    var caster = game.Entities[context.Source];
+                    if (victim.Slot == null || victim.Owner != caster.Owner || victim == caster) return;
+                    context = context with { SacrificedAttack = victim.Attack };
+                    var growth = sacrifice.Devour ? Enchantment.Devoured(victim.Attack, victim.CurrentHealth) : null;
+                    Destroy(caster.Id, victim, sacrifice.Devour ? "devour" : "sacrifice");
+                    if (growth != null) Attach(caster.Id, caster, growth);
+                    break;
                 case EffectAction.SelectTarget prompt:
                     var options = Select(context, prompt.From);
                     if (options.Length == 0) continue;
@@ -114,6 +124,14 @@ public sealed partial class EffectExecutor(GameMatch game)
         }
     }
 
+    private void Destroy(int source, Entity unit, string? reason = null)
+    {
+        unit.Damage = Math.Max(unit.Damage, unit.MaxHealth);
+        var entry = new JsonObject { ["name"] = "destroyed", ["source"] = source, ["target"] = unit.Id };
+        if (reason != null) entry["reason"] = reason;
+        game.EventLog.Add(entry);
+    }
+
     private void ApplyToUnit(EffectContext context, Entity unit, EffectAction.Targeted action)
     {
         // A bound target may already have died or returned to hand during this script.
@@ -168,8 +186,7 @@ public sealed partial class EffectExecutor(GameMatch game)
                 Heal(source, unit, heal.Amount);
                 break;
             case EffectAction.Destroy:
-                unit.Damage = Math.Max(unit.Damage, unit.MaxHealth);
-                game.EventLog.Add(new JsonObject { ["name"] = "destroyed", ["source"] = source, ["target"] = unit.Id });
+                Destroy(source, unit);
                 break;
             case EffectAction.Bounce:
                 game.Bounce(source, unit);

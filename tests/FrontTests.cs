@@ -1243,21 +1243,41 @@ public partial class Front
 
         game = new GameMatch("spread", opponentPreset: "gale");
         _mode = "pve";
-        var duel = game.Create(0, "PF1_R47", "hand");
-        Step(0, MatchBot.Fallback(game.View(0), game.Legal(0)));
-        Step(1, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
-            new JsonObject { ["hero"] = 66, ["slot"] = 6 }, new JsonObject { ["hero"] = 67, ["slot"] = 8 }) });
+        var siege = game.Create(0, "PF1_R47", "hand");
+        for (int seat = 0; seat < 2; seat++)
+            Step(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
         Advance(3);
-        Step(0, PlayAt(duel));
+        Step(0, PlayAt(siege));
         Advance(3);
+        Check(PromptHint().Contains("牺牲"), "siege asks for a sacrifice");
         Step(0, new() { ["t"] = "respond", ["chosen"] = 63 });
+        Check(_cues.Any(c => c.Kind == "destroyed" && c.Label == "牺牲"), "sacrifice impact");
         Advance(3);
-        Step(0, new() { ["t"] = "respond", ["chosen"] = 66 });
+        string detail = _history.Single(h => h.Card?.Id == siege.CardId).Detail;
+        Check(detail.Contains($"牺牲{Face(63).Name} · 第 1 格") && detail.Contains("基地受4伤") &&
+            game.Entities[63].RespawnAt == 2, "siege records the fallen hero and actual base damage");
+        Go(Page.Home);
+
+        game = new GameMatch("gale", 434);
+        _mode = "pve";
+        var eagle = game.Entities[game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_R44")];
+        for (int seat = 0; seat < 2; seat++)
+            Step(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
         Advance(3);
-        string duelDetail = _history.Single(h => h.Card?.Id == duel.CardId).Detail;
-        Check(duelDetail == $"{Face(63).Name} · 第 1 格  →  {Face(66).Name} · 第 7 格" &&
-            game.Entities[63].RespawnAt == 2 && game.Entities[66].RespawnAt == 2,
-            $"the duel records both positions even when both heroes die, got {duelDetail}");
+        Step(0, PlayAt(eagle, 4));
+        Advance(3);
+        Check(PromptHint().Contains("吞噬") && !Target(eagle.Id), "devour targets another ally");
+        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 0).GetCenter() });
+        yield return 0;
+        Check(ShowPrediction && _forecast!.Fallen.Contains(63) &&
+            _forecast.Attacks.Any(a => a is { Seat: 0, Slot: 4, Amount: 6 }), "devour previews the captured attack");
+        Step(0, new() { ["t"] = "respond", ["chosen"] = 63 });
+        Check(_cues.Any(c => c.Kind == "buffed" && c.Label == "+4/+4") &&
+            _cues.Any(c => c.Kind == "destroyed" && c.Label == "吞噬"), "one combined devour grant");
+        Advance(3);
+        yield return 0;
+        Check(_history.Single(h => h.Card?.Id == eagle.CardId).Detail.Contains($"吞噬{Face(63).Name}"),
+            "devour records the sacrificed unit");
         Go(Page.Home);
 
         foreach (string code in new[] { "B40", "B21", "B59", "B55", "B60", "B24" })

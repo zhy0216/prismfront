@@ -86,7 +86,9 @@ public partial class Front
         if (source.Id == "PF1_G47") return second ? "选择另一名友方小兵换位" : "选择第一名友方小兵";
         if (source.Id == "PF1_G11") return second ? "选择与之战斗的敌军" : "选择发起战斗的小兵";
         if (source.Id == "PF1_R50") return second ? "选择承受盾击的敌军" : "选择获得护甲的友方英雄";
-        if (source.Id is "PF1_R47" or "PF1_R54") return second ? "选择与之战斗的敌军" : "选择发起战斗的英雄";
+        if (source.Id == "PF1_R44") return "选择要吞噬的另一名友军";
+        if (source.Id == "PF1_R47") return "选择要牺牲的友军";
+        if (source.Id == "PF1_R54") return second ? "选择与之战斗的敌军" : "选择发起战斗的英雄";
         if ((string?)prompt["kind"] == "choose_one") return "选择效果";
         var targets = prompt["options"]!.AsArray().Select(o => Entity((int)o!)).ToArray();
         bool allies = targets.Any(e => (int)e["owner"]! == Seat);
@@ -385,17 +387,25 @@ public partial class Front
         _ => CardKeywords.Bounce
     };
 
+    private static string DestroyLabel(JsonObject effect) => (string?)effect["reason"] switch
+    {
+        "devour" => "吞噬",
+        "sacrifice" => "牺牲",
+        _ => CardKeywords.Slay
+    };
+
     private void CollectEffect(JsonObject effect)
     {
         if ((int?)effect["target"] is not int id) return;
         string? kind = (string?)effect["name"];
+        var grant = kind == "buffed" ? Enchantment.FromSnapshot(effect["ench"]!) : null;
         string value = kind switch
         {
             "damaged" when (bool?)effect["piercing"] == true => $"{CardKeywords.Piercing}−{effect["amount"]}",
             "damaged" => $"−{effect["amount"]}",
             "armor_absorbed" => $"甲−{effect["amount"]}",
             "healed" => $"+{effect["amount"]}",
-            "buffed" => BuffLabel((string)effect["ench"]!),
+            "buffed" => BuffLabel(grant!),
             "skill_refreshed" or "skill_cooled" => CooldownLabel(effect),
             "unit_recruited" => "收编",
             "unit_removed" => "移除分身",
@@ -403,7 +413,7 @@ public partial class Front
             "stunned" => CardKeywords.Stun,
             "silenced" => "沉默",
             "purified" => (int)Entity(id)["owner"]! == Seat ? "净化" : "驱散",
-            "destroyed" => CardKeywords.Slay,
+            "destroyed" => DestroyLabel(effect),
             "unit_bounced" when Recalling => "",
             "unit_bounced" => BounceLabel((string)effect["destination"]!),
             "shield_broken" => "破盾",
@@ -418,13 +428,11 @@ public partial class Front
             _ => Coral
         };
         if (!_previewLabels.TryGetValue(id, out var labels)) _previewLabels[id] = labels = [];
-        var grant = kind == "buffed" ? GameMatch.EnchantmentDefinitions[(string)effect["ench"]!] : null;
         labels.Add((value, hue, EffectMark(kind, grant)));
     }
 
-    private static string BuffLabel(string key)
+    private static string BuffLabel(Enchantment enchantment)
     {
-        var enchantment = GameMatch.EnchantmentDefinitions[key];
         var flags = enchantment.Bonus.Flags;
         var stats = enchantment.Bonus.Stats;
         if (enchantment.Retaliation > 0) return $"+{stats.Armor}甲 反伤{enchantment.Retaliation}";

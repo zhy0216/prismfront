@@ -526,11 +526,13 @@ public partial class Front
         Capture("forecast-vacancy");
         Back();
         yield return 0;
-        BeginDrag(Held("PF1_R45"), Lane(true, 5).GetCenter());
+        var charge = Held("PF1_R45");
+        Click(charge.X, charge.Y);
+        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 4).GetCenter() });
         yield return 0;
-        Check(ShowPrediction && _forecast!.Landing == 5 && _forecast.Attacks.Any(a =>
-                a is { Seat: 0, Slot: 4, Amount: 5 }) && _forecast.Resources[0].Drawn == 0,
-            "the herald stays beside the vanguard and previews his additional attack without drawing");
+        Check(AimingSpell && ShowPrediction && _forecast!.Attacks.Any(a =>
+                a is { Seat: 0, Slot: 4, Amount: 8 }) && _forecast.Resources[0].Drawn == 0,
+            "charge previews four additional attack on the chosen hero");
         Back();
         yield return 0;
         foreach (var (code, slot, label) in new[] { ("G43", 5, "左移 1 格"), ("G45", 7, "右移 1 格") })

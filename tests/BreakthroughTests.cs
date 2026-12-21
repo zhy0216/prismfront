@@ -181,8 +181,8 @@ public static partial class EffectsTests
     {
         var game = new GameMatch();
         var blocker = Place(game, "G03", 1, 8);
-        var edge = Place(game, "R44", 0, 8);
-        var open = Place(game, "R44", 0, 2);
+        var edge = Place(game, "G03", 0, 8, direction: 1);
+        var open = Place(game, "G03", 0, 2, direction: 1);
         Check(ForecastAttack(game, 0, 8) is { Direction: 0, Open: false } &&
             ForecastAttack(game, 0, 2) is { Direction: 0, Open: true },
             "an off-board or empty diagonal falls back to the opposite slot");
@@ -194,7 +194,7 @@ public static partial class EffectsTests
         Place(game, "G03", 1, 3);
         blocker = Place(game, "G03", 1, 4);
         var flank = Place(game, "G03", 1, 5);
-        var eagle = Place(game, "R44", 0, 4);
+        var flanker = Place(game, "G03", 0, 4, direction: 1);
         Check(ForecastAttack(game, 0, 4) is { Direction: 1, Open: false }, "a real flanking target can be chosen");
         var preview = GameMatch.Predict(game.View(1), flank.Id, 6)!;
         Check(preview.Attacks.Any(a => a is { Seat: 0, Slot: 4, Direction: 0, Open: false }),
@@ -205,7 +205,7 @@ public static partial class EffectsTests
             "filling the vacated diagonal does not restore the old order");
         Pass(game);
         Pass(game);
-        Check(blocker.Damage == eagle.Attack && substitute.Damage == 0 && game.Entities[game.Players[1].BaseId].Damage == 0,
+        Check(blocker.Damage == flanker.Attack && substitute.Damage == 0 && game.Entities[game.Players[1].BaseId].Damage == 0,
             "the attack hits the opposite defender even when both flanks are occupied");
     }
 
@@ -399,10 +399,10 @@ public static partial class EffectsTests
     private static void ReplacingDirectionOrders()
     {
         var game = SkillField("RIDER");
-        var bird = Place(game, "R44", 0, 3);
-        Check(bird.Direction == 1, "printed diagonal has a target");
+        var flanker = Place(game, "G03", 0, 3, direction: 1);
+        Check(flanker.Direction == 1, "printed diagonal has a target");
         Place(game, "G05", 1, 3);
-        Check(bird.Direction == 0 && ForecastAttack(game, 0, 3).Direction == 0,
+        Check(flanker.Direction == 0 && ForecastAttack(game, 0, 3).Direction == 0,
             "a frontal taunt overrides the printed diagonal");
     }
 

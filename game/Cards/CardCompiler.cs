@@ -87,6 +87,7 @@ internal static partial class CardCompiler
             "num.field" when Text(node, "field") == "amount" => new(0, AmountSource.Strike),
             "num.trigger_count" => new(0, AmountSource.TriggerCount),
             "num.target_armor" => new(0, AmountSource.TargetArmor),
+            "num.sacrificed_attack" => new(0, AmountSource.SacrificedAttack),
             _ => throw new InvalidDataException($"Unknown PF1 number {node}")
         };
     }
@@ -101,6 +102,8 @@ internal static partial class CardCompiler
         return Text(node, "op") switch
         {
             "act.select_target" => new EffectAction.SelectTarget(Subject("from")),
+            "act.sacrifice" => new EffectAction.Sacrifice(Devour: false),
+            "act.devour" => new EffectAction.Sacrifice(Devour: true),
             "act.support" => new EffectAction.Support(Text(node, "color"), ReadActions(node, "do")),
             "act.when" => new EffectAction.When(ReadCondition(node.GetProperty("cond")),
                 ReadActions(node, "then"), ReadActions(node, "else")),

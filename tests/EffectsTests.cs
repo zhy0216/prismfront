@@ -37,9 +37,10 @@ public static partial class EffectsTests
         if (!ok) throw new InvalidOperationException($"PF1 script failure: {reason}");
     }
 
-    private static Entity Place(GameMatch game, string code, int side, int index)
+    private static Entity Place(GameMatch game, string code, int side, int index, int? direction = null)
     {
         var unit = game.Create(side, $"PF1_{code}", "hand");
+        if (direction is int aim) unit.BaseStats = unit.BaseStats with { Direction = aim };
         Check(game.Move(unit.Id, "board", index), $"fixture {code} at {side}/{index}");
         game.Effects.RefreshStats();
         game.Effects.Play(unit.Id);
@@ -290,11 +291,11 @@ public static partial class EffectsTests
         var game = new GameMatch();
         Place(game, "G03", 0, 2);
         Place(game, "G03", 1, 2);
-        var unit = Place(game, "R44", 1, 1);
+        var unit = Place(game, "G03", 1, 1, direction: 1);
         Check(unit.Direction == 1, "printed diagonal direction");
         Cast(game, "B03", unit.Id);
         Check(unit.IsSilenced && unit.Direction == 0, "silence resets direction");
-        var other = Place(game, "R44", 0, 1);
+        var other = Place(game, "G03", 0, 1, direction: 1);
         Check(other.Direction == 1, "right direction");
     }
 }

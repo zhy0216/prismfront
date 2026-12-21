@@ -94,7 +94,7 @@ public sealed partial class GameMatch
             foreach (var flag in visible["flags"]!.AsObject()) unit.BaseFlags.Add(UnitFlags.Parse(flag.Key));
         if (visible["enchants"] is JsonArray enchants)
             foreach (var key in enchants)
-                unit.Enchantments.Add(new(EnchantmentDefinitions[(string)key!], id));
+                unit.Enchantments.Add(new(Enchantment.FromSnapshot(key!), id));
         Entities.Add(id, unit);
         Zones[zone].Add(id);
         if (unit.Slot is int slot) Slots[unit.Owner][slot] = id;

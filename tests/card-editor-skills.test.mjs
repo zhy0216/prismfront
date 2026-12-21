@@ -3,7 +3,7 @@ import test from 'node:test';
 import { loadCards } from '../scripts/card-editor/storage.mjs';
 import {
   actions, addSkill, allowedActions, availableSkills, cardWords, changeTargetMode, changeTriggerMode, flags, groupPlay, newAction,
-  removeSkill, ruleNames, selectorChoices, selectorName, skillList, timing, usesSelector, zone,
+  damageModes, removeSkill, ruleNames, sacrificeTarget, selectorChoices, selectorName, skillList, timing, usesSelector, zone,
 } from '../scripts/card-editor/skills.mjs';
 
 const { bundle } = loadCards();
@@ -15,6 +15,39 @@ test('盾击伤害依赖第一目标的剩余护甲，不能改为整组或自�
   for (const mode of ['group', 'auto']) {
     assert.match(changeTargetMode(script, mode), /剩余护甲/);
     assert.deepEqual(script, bundle.cards.PF1_R50.script);
+  }
+});
+
+test('吞噬和牺牲限定卡牌类型、第一步和单个友军目标', () => {
+  for (const [id, op, label, range] of [
+    ['PF1_R44', 'act.devour', '吞噬', '友方单位（除自身）'],
+    ['PF1_R47', 'act.sacrifice', '牺牲', '友方单位'],
+  ]) {
+    const { data, script } = copy(id);
+    const context = { spell: data.kind === 'spell', play: true, target: true, first: true };
+    assert.equal(actions[op], label);
+    assert.ok([...cardWords(data.text.zh)].includes(label));
+    assert.ok(allowedActions(context).includes(op));
+    for (const invalid of [{ spell: !context.spell }, { spell: false, hero: true }, { play: false },
+      { first: false }, { target: false }, { chosen: true }])
+      assert.ok(!allowedActions({ ...context, ...invalid }).includes(op));
+    assert.deepEqual(newAction(op, context, bundle), script.play[0]);
+    assert.deepEqual(sacrificeTarget(op), script.target);
+    assert.equal(selectorName(script.target), range);
+    for (const mode of ['auto', 'double', 'group']) assert.match(changeTargetMode(script, mode), /单个目标/);
+    assert.deepEqual(script, bundle.cards[id].script);
+  }
+});
+
+test('牺牲后新增伤害默认按牺牲前攻击力伤敌方基地，其他伤害不提供此公式', () => {
+  const formula = 'num.sacrificed_attack';
+  const spell = { spell: true, play: true, target: true };
+  const after = { ...spell, sacrificed: true };
+  assert.equal(damageModes(after)[formula], '等于牺牲前的攻击力');
+  assert.deepEqual(newAction('act.hit', after, bundle), bundle.cards.PF1_R47.script.play[1]);
+  for (const context of [spell, { ...spell, spell: false }, { counter: 'match' }]) {
+    assert.equal(damageModes(context)[formula], undefined);
+    assert.equal(newAction('act.hit', context, bundle).amount, 1);
   }
 });
 
@@ -157,7 +190,7 @@ test('读取全卡表不改写脚本，逐个删除技能后不留空数组或�
 });
 
 test('可重复添加触发和灵气，删除其中一个不会改变其他技能或模板', () => {
-  const card = copy('PF1_R44');
+  const card = copy('PF1_G44');
   const second = addSkill(card, 'triggers');
   addSkill(card, 'auras');
   addSkill(card, 'play');

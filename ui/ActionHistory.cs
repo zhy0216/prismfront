@@ -57,6 +57,14 @@ public partial class Front
         {
             int target = (int)choice["target"]!;
             detail = HistoryTarget(target);
+            if (play.Seat is int caster && batch.Any(e => (int?)e?["source"] == source && (string?)e?["reason"] == "sacrifice"))
+            {
+                int nexus = (int)View["players"]![1 - caster]!["baseId"]!;
+                int damage = batch.OfType<JsonObject>().Where(e => (int?)e["source"] == source &&
+                    (string?)e["name"] == "damaged" && (int?)e["target"] == nexus)
+                    .Sum(e => (int)e["amount"]!);
+                detail = $"牺牲{detail} · {BaseName(1 - caster)}受{damage}伤";
+            }
             if (choice["second"] is { } second) detail += $"  →  {HistoryTarget((int)second)}";
             var removal = batch.OfType<JsonObject>().FirstOrDefault(e =>
                 (int?)e["source"] == source && (int?)e["target"] == target &&
@@ -171,6 +179,13 @@ public partial class Front
                         }
                     }
                     Add(profile.Hero, $"{profile.Hero.Name} · {profile.Active?.Name ?? "主动技能"}", effect);
+                    break;
+                case "destroyed" when (string?)e["reason"] == "devour":
+                    var eater = Face((int)e["source"]!);
+                    int devourer = _history.FindLastIndex(item => item.Card == eater);
+                    if (devourer >= 0)
+                        _history[devourer] = _history[devourer] with
+                            { Detail = $"{_history[devourer].Detail} · 吞噬{HistoryTarget((int)e["target"]!)}" };
                     break;
                 case "unit_recruited":
                     var recruit = Face((int)e["target"]!);

@@ -61,9 +61,9 @@ public partial class Front
                 "damaged" when mine => $"将受到 {effect["amount"]} 点{((bool?)effect["piercing"] == true ? "透甲" : "")}伤害",
                 "armor_absorbed" when mine => $"将失去 {effect["amount"]} 点护甲",
                 "shield_broken" when mine => "将失去圣盾",
-                "destroyed" when mine => "将被杀戮",
-                "buffed" when !mine && (string?)effect["ench"] is { } key &&
-                    !GameMatch.EnchantmentDefinitions[key].Harmful => $"将获得{BuffLabel(key)}",
+                "destroyed" when mine => $"将被{DestroyLabel(effect)}",
+                "buffed" when !mine && effect["ench"] is { } key &&
+                    Enchantment.FromSnapshot(key) is { Harmful: false } grant => $"将获得{BuffLabel(grant)}",
                 "healed" when !mine => $"将恢复 {effect["amount"]} 点生命",
                 "skill_refreshed" when !mine => $"将刷新{SkillKind(effect)}技能",
                 "skill_cooled" when !mine => $"的{SkillKind(effect)}技能将加速 {effect["amount"]} 轮",

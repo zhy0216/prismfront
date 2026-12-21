@@ -167,13 +167,13 @@ public partial class Front
             int source = (int?)e["source"] ?? 0;
             Cue Add(float begin, float span, string? effect = null, int? from = null, int via = 0)
             {
-                var grant = kind == "buffed" && (string?)e["ench"] is string ench
-                    ? GameMatch.EnchantmentDefinitions.GetValueOrDefault(ench) : null;
+                var grant = kind == "buffed" && e["ench"] is { } ench ? Enchantment.FromSnapshot(ench) : null;
                 string label = kind == "unit_removed" ? "graveyard" : kind == "unit_bounced" ? (string)e["destination"]! :
+                    kind == "destroyed" ? DestroyLabel(e) :
                     kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
                     kind is "skill_refreshed" or "skill_cooled" ? CooldownLabel(e) :
                     e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
-                    grant != null ? BuffLabel(grant.Id) : "";
+                    grant != null ? BuffLabel(grant) : "";
                 var summon = kind == "unit_summoned" && e["attack"] != null
                     ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
                 var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
@@ -833,7 +833,7 @@ public partial class Front
             "purified" => (int)Entity(cue.Source)["owner"]! == (int)Entity(cue.Id)["owner"]! ? "净化" : "驱散",
             "stunned" => CardKeywords.Stun,
             "shield_broken" => "抵挡",
-            "destroyed" => CardKeywords.Slay,
+            "destroyed" => cue.Label,
             "healed" => $"+{cue.Amount}",
             _ => $"{cue.Label}−{cue.Amount}"
         };

@@ -9,9 +9,9 @@ public static partial class EffectsTests
         ScarsAndHealing();
         MeteorRain();
         MovingHeroesAndMinions();
-        SiegeEagle();
-        MountedHerald();
-        BloodDuel();
+        DevouringEagle();
+        ChargeOrder();
+        SacrificialSiege();
         HoldingTheLine();
         MoltenShieldBash();
         OneAgainstAThousand();
@@ -97,82 +97,93 @@ public static partial class EffectsTests
         Check(rider.Slot == 2 && rider.Attack == 4, "a blocked shift gives no movement bonus");
     }
 
-    private static void SiegeEagle()
+    private static void DevouringEagle()
     {
-        var game = new GameMatch();
-        Place(game, "HERO_RIDER", 0, 4);
-        var guard = Place(game, "G03", 1, 4);
-        var eagle = Place(game, "R44", 0, 3);
-        Place(game, "HERO_RED", 0, 2);
-        Place(game, "HERO_GREEN", 1, 2);
-        Place(game, "HERO_STAR", 0, 8);
-        Place(game, "G03", 1, 8);
-        var preview = GameMatch.Predict(game.View(0))!;
-        Check(eagle.Direction == 1 && preview.Fallen.Contains(guard.Id) && preview.BaseDamage[1] == 2,
-            "the eagle joins the vanguard's attack on the right and predicts one siege hit");
-        game.ResolveRound();
-        Check(guard.Slot == null && game.Entities[game.Players[1].BaseId].Damage == 2,
-            "neither the neighboring hero hitting a hero nor the distant hero hitting a minion adds siege");
+        var game = SkillField("RIDER");
+        var turtle = Place(game, "G13", 0, 1);
+        turtle.Damage = 2;
+        Play(game, "R45");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = turtle.Id });
+        Play(game, "R44", 3);
+        var eagle = game.Entities[game.Slots[0][3]!.Value];
+        Check(game.Players[0].Crystals == 0 && Options(game).SequenceEqual([turtle.Id, 63, 64]) &&
+            game.Submit(0, new() { ["t"] = "respond", ["chosen"] = eagle.Id }).Reason == "invalid_choice" &&
+            game.Submit(0, new() { ["t"] = "respond" }).Reason == "invalid_choice",
+            "the eagle must devour a different friendly unit");
+        var preview = GameMatch.Predict(game.View(0), choice: turtle.Id)!;
+        Check(preview.Fallen.Contains(turtle.Id) && preview.Resources[0].Drawn == 1 &&
+            preview.Attacks.Any(a => a is { Seat: 0, Slot: 3, Amount: 8, Open: true }),
+            "the preview includes the sacrifice, support draw and empowered frontal attack");
+        var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = turtle.Id });
+        game.Effects.Expire("end_of_round");
+        Check(turtle.Zone == "p0:graveyard" && eagle is { Attack: 8, CurrentHealth: 6, Armor: 0, Direction: 0 } &&
+            events.Count(e => (string?)e!["name"] == "card_drawn") == 1,
+            "the eagle keeps current attack and remaining health, excluding armor");
+        var copy = new GameMatch(game.View(1)).Entities[eagle.Id];
+        Check(copy.Attack == 8 && copy.MaxHealth == 6, "the opponent sees the permanent growth");
+        var silence = game.Create(1, "PF1_B03", "graveyard");
+        game.Effects.Play(silence.Id);
+        game.Effects.Respond(eagle.Id);
+        Check(eagle.Attack == 2 && eagle.MaxHealth == 2, "silence removes devoured stats");
+
+        game = SkillField("RIDER");
+        Play(game, "R44", 3);
+        events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 64 });
+        Check(game.Entities[64].RespawnAt == 3 && !events.Any(e => (string?)e!["name"] == "card_drawn"),
+            "devouring the only blue hero loses support before the draw");
+
+        game = SkillField("RIDER");
+        Play(game, "R44", 3);
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
+        Check(game.Entities[63].RespawnAt == 2 && game.Entities[63].DeploymentBuff != null,
+            "devouring the vanguard triggers rapid return");
     }
 
-    private static void MountedHerald()
+    private static void ChargeOrder()
     {
-        var game = SkillField("RIDER", "STAR", 6);
-        var rider = game.Entities[63];
-        var star = game.Entities[64];
-        rider.PassiveCooldown = 1;
-        star.SkillCooldown = 2;
-        game.Move(66, "board", 1);
-        var khan = Place(game, "HERO_RED", 1, 4);
-        Play(game, "R45", 5);
-        Check(rider.Attack == 5 && rider.PassiveCooldown == 0 && star.Attack == star.BaseStats.Attack + 1 &&
-            star.SkillCooldown == 1, "blue support accelerates both neighbors alongside the attack grant");
-        Pass(game);
-        Pass(game);
-        Check(rider.RespawnAt == 2 && khan.RespawnAt == 3, "the refreshed passive wins the race back");
-        game.DeployHero(rider, 4);
-        game.ResolveDeaths();
-        Check(rider.Attack == 7, "the herald's permanent attack stacks with the rapid return");
-
-        game = SkillField("RIDER", "HERON");
-        var minion = Place(game, "G03", 0, 2);
-        game.Entities[63].PassiveCooldown = 1;
-        Play(game, "R45", 3);
-        Check(game.Entities[63].Attack == 5 && game.Entities[63].PassiveCooldown == 1 &&
-            minion.Attack == minion.BaseStats.Attack && game.Entities[64].Attack == game.Entities[64].BaseStats.Attack,
-            "without blue only the neighboring hero gains attack, with no cooldown change");
+        var game = SkillField("RIDER");
+        var minion = Place(game, "G03", 0, 1);
+        Play(game, "R45");
+        Check(Options(game).SequenceEqual([minion.Id, 63, 64]), "charge can target any friendly unit");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = minion.Id });
+        Check(game.Players[0].Crystals == 3 && game.Priority == 0 && minion.Attack == 7 && game.Entities[63].Attack == 4,
+            "two mana grants four attack to the selected unit and keeps priority");
+        game.Effects.Expire("end_of_round");
+        Check(minion.Attack == 3, "charge expires at round end");
     }
 
-    private static void BloodDuel()
+    private static void SacrificialSiege()
     {
         var game = SkillField("RIDER");
         var rider = game.Entities[63];
-        var enemy = Place(game, "G04", 1, 1);
-        Place(game, "G03", 0, 1);
-        game.Entities[64].BaseFlags.Add(UnitFlag.Stunned);
-        game.Effects.RefreshStats();
-        Play(game, "R47");
-        Check(Options(game).SequenceEqual([rider.Id]), "only a friendly hero able to strike can start the duel");
+        var nexus = game.Entities[game.Players[1].BaseId];
+        var guard = Place(game, "G07", 0, 1);
+        nexus.Damage = nexus.MaxHealth - 8;
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
+        Play(game, "R45");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = rider.Id });
-        Check(Options(game).SequenceEqual([enemy.Id, 66, 67]), "any enemy unit can be challenged across lanes");
-        var preview = GameMatch.Predict(game.View(0), choice: enemy.Id)!;
-        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = enemy.Id });
-        Check(game.Players[0].Crystals == 1 && enemy.Damage == 4 && rider.RespawnAt == 2 &&
-            preview.Fallen.Contains(rider.Id) && preview.BaseDamage[1] == 3 &&
-            game.Entities[game.Players[1].BaseId].Damage == 3, "a lethal reply triggers rapid return and three base damage");
+        Play(game, "R47");
+        Check(Options(game).SequenceEqual([guard.Id, rider.Id, 64]) &&
+            game.Submit(0, new() { ["t"] = "respond" }).Reason == "invalid_choice" &&
+            game.Submit(0, new() { ["t"] = "respond", ["chosen"] = 66 }).Reason == "invalid_choice",
+            "siege requires a friendly sacrifice");
+        var preview = GameMatch.Predict(game.View(0), choice: rider.Id)!;
+        Check(preview.Fallen.Contains(rider.Id) && preview.BaseDamage[1] == 8 && preview.Attacks.Count == 0,
+            "the buffed sacrifice predicts lethal before combat");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = rider.Id });
+        Check(game.Players[0].Crystals == 0 && rider.RespawnAt == 2 && nexus.IsDead && game.Winner is 0,
+            "the vanguard dies and triggers rapid return even on lethal siege");
 
         game = SkillField("RIDER");
-        enemy = Place(game, "G02", 1, 1);
-        Cast(game, "R47", 63, enemy.Id);
-        Check(enemy.Slot == null && game.Entities[63].CurrentHealth == 1 && game.Entities[game.Players[1].BaseId].Damage == 0,
-            "the enemy dying alone does not damage the base");
-
-        game = SkillField("RIDER");
-        Place(game, "R44", 0, 3);
-        enemy = Place(game, "G06", 1, 1);
-        Cast(game, "R47", 63, enemy.Id);
-        Check(enemy.Slot == null && game.Entities[63].RespawnAt == 2 && game.Entities[game.Players[1].BaseId].Damage == 5,
-            "the eagle deals two siege damage and lethal retaliation earns the duel's three damage");
+        guard = Place(game, "G07", 0, 1);
+        Place(game, "G09", 0, 2);
+        Cast(game, "R47", guard.Id);
+        nexus = game.Entities[game.Players[1].BaseId];
+        Check(guard.Zone == "p0:graveyard" && guard.Attack == 3 && nexus.Damage == 4,
+            "sacrifice bypasses shields and captures the aura bonus before leaving the lane");
+        var echo = Place(game, "ECHO", 0, 0);
+        Cast(game, "R47", echo.Id);
+        Check(echo.Slot == null && nexus.Damage == 4, "zero attack still pays the sacrifice and deals no damage");
     }
 
     private static void HoldingTheLine()

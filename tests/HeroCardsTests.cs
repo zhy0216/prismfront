@@ -38,7 +38,7 @@ public static partial class EffectsTests
         Check(enemy.Slot == 7, "push on entry");
         Cast(game, "B08", enemy.Id);
         Check(enemy.Slot == 6, "pull the blocker back");
-        Place(game, "R44", 0, 8);
+        Place(game, "G03", 0, 8, direction: 1);
         var line = GameMatch.Predict(game.View(0))!.Attacks.Single(l => l.Seat == 0 && l.Slot == 8);
         Check(line.Open && line.Direction == 0, "a rightward attack over the edge goes straight to the base");
     }

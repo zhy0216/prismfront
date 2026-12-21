@@ -29,7 +29,7 @@ public sealed partial class EffectExecutor
         if (enchantment.Bonus.Flags.Contains(UnitFlag.Taunt)) game.Taunt(unit);
         game.EventLog.Add(new JsonObject
         {
-            ["name"] = "buffed", ["source"] = source, ["target"] = unit.Id, ["ench"] = enchantment.Id
+            ["name"] = "buffed", ["source"] = source, ["target"] = unit.Id, ["ench"] = enchantment.Snapshot()
         });
     }
 

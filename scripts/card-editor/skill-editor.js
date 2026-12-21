@@ -1,6 +1,6 @@
 import {
-  actions, addSkill, allowedActions, availableSkills, buffOnly, changeTargetMode, changeTriggerMode, flags, groupPlay,
-  newAction, removeSkill, selectorChoices, selectorName, sides, skillList, stats, timing, usesSelector, zone,
+  actions, addSkill, allowedActions, availableSkills, buffOnly, changeTargetMode, changeTriggerMode, damageModes, flags, groupPlay,
+  newAction, removeSkill, sacrificeTarget, selectorChoices, selectorName, sides, skillList, stats, timing, usesSelector, zone,
 } from './skills.mjs';
 
 const json = JSON.stringify;
@@ -157,6 +157,14 @@ export function renderSkills(panel, card, bundle, ui) {
         break;
       case 'act.transform': box.append(options('变为衍生小兵', action, 'card', tokens)); break;
       case 'act.recruit': box.append(el('p', 'hint', '牺牲第一目标，将第二目标收编到牺牲小兵的原格。')); break;
+      case 'act.devour':
+        box.append(el('p', 'hint', '所选友军阵亡。吞噬者永久获得它当时的攻击力和剩余生命值，不继承护甲。'));
+        break;
+      case 'act.sacrifice':
+        box.append(el('p', 'hint', '所选友军阵亡。后续伤害可以使用它牺牲前的攻击力。'));
+        if (context.needsSacrifice)
+          box.append(el('p', 'hint', '如需替换或删除牺牲，请先更改后续效果中依赖牺牲的伤害方式。'));
+        break;
       case 'act.remove_copy': box.append(el('p', 'hint', '移除所选友方分身。分身不会阵亡或返回泉水。')); break;
       case 'act.transfer_damage':
         box.append(number('接过伤势的上限', action, 'amount', 1, null, 3),
@@ -179,12 +187,10 @@ export function renderSkills(panel, card, bundle, ui) {
       }
       case 'act.hit': {
         const formula = action.amount?.op;
-        const modes = { fixed: '固定伤害' };
-        if (context.counter) modes['num.trigger_count'] = context.counter === 'match' ? '等于整场触发次数' : '等于本轮触发次数';
-        if (context.target) modes['num.target_armor'] = '等于第一目标的剩余护甲';
-        if (context.counter || context.target) box.append(dropdown('伤害方式', formula ?? 'fixed', modes, key => {
-            action.amount = key === 'fixed' ? 1 : { op: key };
-          }));
+        const modes = damageModes(context);
+        if (Object.keys(modes).length > 1) box.append(dropdown('伤害方式', formula ?? 'fixed', modes, key => {
+          action.amount = key === 'fixed' ? 1 : { op: key };
+        }));
         box.append(formula ? target() : row(target(), amount('伤害')), toggle('透甲', !!action.piercing,
           on => { if (on) action.piercing = true; else delete action.piercing; }));
         if (action.target?.op === 'sel.opposite' && action.target.fallbackBase)
@@ -257,18 +263,21 @@ export function renderSkills(panel, card, bundle, ui) {
     }
     const allowed = allowedActions({ ...context, first: false,
       support: context.support && !list.some(a => a.op === 'act.support') });
+    const following = list[0]?.op === 'act.sacrifice' ? { ...context, sacrificed: true } : context;
     const heading = el('h4', '', title);
     const single = context.on === 'self_died' || list[0]?.placement === 'vacated' ||
       ['act.copy_hero', 'act.transfer_damage', 'act.strike_units'].includes(list[0]?.op);
     if (!single) heading.append(button('添加效果', 'add', 'add', () =>
       pick('添加效果', Object.fromEntries(allowed.map(op => [op, actions[op]])), op => {
-        const action = newAction(op, context, bundle);
+        const action = newAction(op, following, bundle);
         (owner[key] ??= []).push(action);
         redraw(action);
       })));
     container.append(heading);
     for (let i = first; i < list.length; i++) {
       const action = list[i], box = el('div', 'effect');
+      const step = i === 0 ? context : following;
+      const needsSacrifice = action.op === 'act.sacrifice' && usesSelector(list, 'num.sacrificed_attack');
       nodes.set(action, box);
       const bar = el('div', 'effect-bar');
       const type = el('select');
@@ -282,11 +291,14 @@ export function renderSkills(panel, card, bundle, ui) {
             !(list.length > 1 && (context.on === 'unit_moved' && op === 'act.summon' || op === 'act.transfer_damage')))
           type.add(new Option(name, op));
       type.value = action.op;
+      type.disabled = needsSacrifice;
       const grouped = key === 'play' && i === 0 && groupPlay(owner);
       type.onchange = () => {
-        const next = newAction(type.value, context, bundle);
+        const next = newAction(type.value, step, bundle);
         const replace = () => {
-          if (next.op === 'act.strike_units') owner.target = structuredClone(next.target);
+          const victim = sacrificeTarget(next.op);
+          if (victim) owner.target = victim;
+          else if (next.op === 'act.strike_units') owner.target = structuredClone(next.target);
           else if (action.target && next.target && !next.attacker &&
               !['act.chain_hit', 'act.transform', 'act.recruit', 'act.remove_copy', 'act.transfer_damage'].includes(next.op))
             next.target = action.target;
@@ -305,7 +317,7 @@ export function renderSkills(panel, card, bundle, ui) {
         } else replace();
       };
       bar.append(el('span', '', String(i + 1 - first).padStart(2, '0')), type);
-      if (list.length - first > 1 || key === 'else') {
+      if (!needsSacrifice && (list.length - first > 1 || key === 'else')) {
         bar.append(trash('效果', () => confirmRemove('效果', '移除「' + actions[action.op] + '」及其参数。', () => {
           list.splice(i, 1);
           if (!list.length) delete owner[key];
@@ -314,7 +326,7 @@ export function renderSkills(panel, card, bundle, ui) {
         })));
       }
       box.append(bar);
-      actionFields(box, action, { ...context,
+      actionFields(box, action, { ...step, needsSacrifice,
         roundBuff: scope.spell && key === 'play' && owner === script && !owner.target,
         pickSummonSlot: scope.spell && key === 'play' && owner === script && !owner.target && i === 0,
         pickSlot: scope.hero && key === 'play' && owner === script.active && !owner.target && i === 0 });
@@ -348,7 +360,9 @@ export function renderSkills(panel, card, bundle, ui) {
     if (first.op === 'act.select_target') delete modes.auto;
     const current = first.op === 'act.select_target' ? 'double' : group ? 'group' : skill.target ? 'single' : 'auto';
     const mode = dropdown('施放方式', current, modes, value => changeTargetMode(skill, value));
-    if (skill.target) {
+    if (sacrificeTarget(first.op)) {
+      box.append(el('p', 'hint', '选择单个目标 · ' + selectorName(skill.target, tokens)));
+    } else if (skill.target) {
       const sameRange = first.from?.op === 'sel.minus' && first.from.exclude?.op === 'sel.target' &&
         json(first.from.of) === json(skill.target);
       const range = selector(group ? '整组范围' : '可选范围', skill, 'target', { ...scope, strikeUnits }, {

@@ -1,12 +1,13 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@2a9b6ab19ad6c2ee",
+  "bundleId": "pf1@5efc782822d13b37",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
     "act.buff",
     "act.copy_hero",
     "act.destroy",
+    "act.devour",
     "act.draw",
     "act.duel",
     "act.heal",
@@ -17,6 +18,7 @@
     "act.refresh_skill",
     "act.remove_copy",
     "act.restore_crystals",
+    "act.sacrifice",
     "act.select_target",
     "act.set_flag",
     "act.shift",
@@ -35,6 +37,7 @@
     "cond.has_flag",
     "cond.is_kind",
     "num.field",
+    "num.sacrificed_attack",
     "num.target_armor",
     "num.trigger_count",
     "sel.adjacent",
@@ -5600,11 +5603,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "破城金雕",
-          "en": "Siege Eagle"
+          "zh": "吞天金雕",
+          "en": "Sky Devourer"
         },
         "text": {
-          "zh": "优先右斜攻。近邻英雄攻城2。"
+          "zh": "出牌时吞噬一名友军。蓝援抽1张。"
         },
         "kind": "minion",
         "cost": 3,
@@ -5614,48 +5617,41 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_RIDER",
+        "art": "pf1/r44-sky-devourer",
         "tags": {
-          "atk": 3,
-          "health": 3,
-          "direction": 1
-        },
-        "art": "pf1/r44-siege-eagle"
+          "atk": 2,
+          "health": 2
+        }
       },
       "script": {
-        "triggers": [
+        "target": {
+          "op": "sel.minus",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "exclude": {
+            "op": "sel.self"
+          }
+        },
+        "play": [
           {
-            "on": "struck",
-            "zone": "board",
-            "filter": {
-              "source": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.adjacent",
-                  "of": {
-                    "op": "sel.self"
-                  }
-                },
-                "kind": "hero"
-              },
-              "target": {
-                "op": "sel.filter",
-                "of": {
-                  "op": "sel.zone",
-                  "side": "enemy",
-                  "zone": "board"
-                },
-                "kind": "minion"
-              }
-            },
+            "op": "act.devour",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
             "do": [
               {
-                "op": "act.hit",
-                "target": {
-                  "op": "sel.zone",
-                  "side": "enemy",
-                  "zone": "base"
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
                 },
-                "amount": 2
+                "count": 1
               }
             ]
           }
@@ -5667,61 +5663,36 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "传令骑手",
-          "en": "Mounted Herald"
+          "zh": "冲锋号令",
+          "en": "Charge Order"
         },
         "text": {
-          "zh": "出牌时近邻英雄+1攻。蓝援加速1轮。"
+          "zh": "快速施法。一名友军本轮+4攻。"
         },
-        "kind": "minion",
-        "cost": 5,
+        "kind": "spell",
+        "cost": 2,
         "colors": [
           "red"
         ],
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_RIDER",
-        "tags": {
-          "atk": 5,
-          "health": 4
-        },
-        "art": "pf1/r45-mounted-herald"
+        "art": "pf1/r45-charge-order",
+        "quick": true
       },
       "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
         "play": [
           {
             "op": "act.buff",
             "target": {
-              "op": "sel.filter",
-              "of": {
-                "op": "sel.adjacent",
-                "of": {
-                  "op": "sel.self"
-                }
-              },
-              "kind": "hero"
+              "op": "sel.target"
             },
-            "ench": "PF1_SUN_ENCH"
-          },
-          {
-            "op": "act.support",
-            "color": "blue",
-            "do": [
-              {
-                "op": "act.refresh_skill",
-                "target": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.adjacent",
-                    "of": {
-                      "op": "sel.self"
-                    }
-                  },
-                  "kind": "hero"
-                },
-                "amount": 1
-              }
-            ]
+            "ench": "PF1_R45_ENCH"
           }
         ]
       }
@@ -5780,11 +5751,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "血战黄沙",
-          "en": "Last Stand in the Sands"
+          "zh": "以身破城",
+          "en": "Sacrificial Siege"
         },
         "text": {
-          "zh": "友方英雄决斗，阵亡则敌方基地受3伤。"
+          "zh": "牺牲一名友军，按其攻击力伤敌方基地。"
         },
         "kind": "spell",
         "cost": 4,
@@ -5794,63 +5765,31 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_RIDER",
-        "art": "pf1/r47-last-stand-in-the-sands"
+        "art": "pf1/r47-sacrificial-siege"
       },
       "script": {
         "target": {
-          "op": "sel.filter",
-          "of": {
-            "op": "sel.zone",
-            "side": "friendly",
-            "zone": "board"
-          },
-          "kind": "hero"
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
         },
         "play": [
           {
-            "op": "act.select_target",
-            "from": {
+            "op": "act.sacrifice",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.hit",
+            "target": {
               "op": "sel.zone",
               "side": "enemy",
-              "zone": "board"
-            }
-          },
-          {
-            "op": "act.duel",
-            "attacker": {
-              "op": "sel.target"
+              "zone": "base"
             },
-            "target": {
-              "op": "sel.chosen"
+            "amount": {
+              "op": "num.sacrificed_attack"
             }
-          },
-          {
-            "op": "act.when",
-            "cond": {
-              "op": "cond.exists",
-              "of": {
-                "op": "sel.minus",
-                "of": {
-                  "op": "sel.target"
-                },
-                "exclude": {
-                  "op": "sel.zone",
-                  "side": "friendly",
-                  "zone": "board"
-                }
-              }
-            },
-            "then": [
-              {
-                "op": "act.hit",
-                "target": {
-                  "op": "sel.zone",
-                  "side": "enemy",
-                  "zone": "base"
-                },
-                "amount": 3
-              }
-            ]
           }
         ]
       }
@@ -10122,6 +10061,14 @@
         "armor": 6
       },
       "retaliation": 3,
+      "duration": "end_of_round"
+    },
+    "PF1_R45_ENCH": {
+      "id": "PF1_R45_ENCH",
+      "attachesTo": "minion",
+      "mods": {
+        "atk": 4
+      },
       "duration": "end_of_round"
     }
   }

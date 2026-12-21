@@ -20,6 +20,7 @@ export const actions = {
   'act.shift': '移动', 'act.move_to': '移至指定位置', 'act.set_tag': '调整攻击方向',
   'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署', 'act.copy_hero': '复制英雄自身',
   'act.recruit': '收编敌方小兵', 'act.transform': '变为衍生小兵',
+  'act.devour': '吞噬', 'act.sacrifice': '牺牲',
   'act.remove_copy': '移除分身', 'act.transfer_damage': '接过伤势',
   'act.swap': '换位', 'act.strike': '发动攻击', 'act.strike_units': '按当前方向攻击敌军', 'act.duel': '战斗',
   'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
@@ -27,7 +28,7 @@ export const actions = {
 
 // Keep game terms together when the browser's Chinese word breaker would split them.
 const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-const cardTerms = /(快速施法|快速部署|快攻|收编|蓄雷|雷能|树卫|残影|战斗目标|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|友方英雄|当前方向|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
+const cardTerms = /(快速施法|快速部署|快攻|收编|吞噬|牺牲|蓄雷|雷能|树卫|残影|战斗目标|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|友方英雄|当前方向|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
 
 export function* cardWords(text) {
   for (const [i, part] of text.split(cardTerms).entries()) {
@@ -122,6 +123,19 @@ export function removeSkill(script, { key, index }) {
 
 export const buffOnly = on => on === 'unit_moved' || on === 'stunned';
 
+export function sacrificeTarget(op) {
+  if (op === 'act.devour') return { op: 'sel.minus', of: zone('friendly'), exclude: self() };
+  if (op === 'act.sacrifice') return zone('friendly');
+}
+
+export function damageModes({ counter, target, sacrificed }) {
+  const modes = { fixed: '固定伤害' };
+  if (counter) modes['num.trigger_count'] = counter === 'match' ? '等于整场触发次数' : '等于本轮触发次数';
+  if (target) modes['num.target_armor'] = '等于第一目标的剩余护甲';
+  if (sacrificed) modes['num.sacrificed_attack'] = '等于牺牲前的攻击力';
+  return modes;
+}
+
 export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first, copyHero, singleSpell }) {
   if (intercept) return ['act.set_flag'];
   if (on === 'self_died') return ['act.rapid_deploy'];
@@ -136,8 +150,8 @@ export function allowedActions({ on, intercept, play, support, spell, target, ch
     if (op === 'act.chain_hit') return hero && play && target && first && !chosen;
     if (op === 'act.recruit') return hero && play && target && chosen;
     if (op === 'act.transform') return hero && play && target;
-    if (op === 'act.remove_copy') return spell && play && target && first && !chosen;
-    if (op === 'act.transfer_damage') return !spell && !hero && play && target && first && !chosen;
+    if (op === 'act.remove_copy' || op === 'act.sacrifice') return spell && play && target && first && !chosen;
+    if (op === 'act.transfer_damage' || op === 'act.devour') return !spell && !hero && play && target && first && !chosen;
     if (op === 'act.swap') return chosen || (!spell && target);
     if (op === 'act.strike' || op === 'act.duel') return play && (!spell || target);
     // This binding is handled separately, before any effects.
@@ -145,7 +159,7 @@ export function allowedActions({ on, intercept, play, support, spell, target, ch
   });
 }
 
-export function newAction(op, { target, chosen, spell, color, on }, bundle) {
+export function newAction(op, { target, chosen, spell, color, on, sacrificed }, bundle) {
   const friend = target ? selected() : spell ? zone('friendly') : self();
   const enemy = target ? selected() : spell ? zone('enemy') : opposite(self());
   switch (op) {
@@ -161,7 +175,7 @@ export function newAction(op, { target, chosen, spell, color, on }, bundle) {
     case 'act.rapid_deploy': return { op, ench: 'PF1_KINDLE_ENCH' };
     case 'act.copy_hero': return { op, to: { op: 'slot.chosen' } };
     case 'act.recruit': return { op, target: selected(), from: { op: 'sel.chosen' } };
-    case 'act.remove_copy': return { op, target: selected() };
+    case 'act.remove_copy': case 'act.devour': case 'act.sacrifice': return { op, target: selected() };
     case 'act.transfer_damage': return { op, target: selected(), amount: 3 };
     case 'act.buff': return { op, target: friend, ench: Object.keys(bundle.enchantments)[0] };
     case 'act.heal': case 'act.refresh_skill': return { op, target: friend, amount: 1 };
@@ -175,7 +189,8 @@ export function newAction(op, { target, chosen, spell, color, on }, bundle) {
       return { op, attacker: friend, target: chosen ? { op: 'sel.chosen' } : opposite(structuredClone(friend)) };
     case 'act.support': return { op, color: Object.keys(sides).find(c => c !== color), do: [draw()] };
     case 'act.when': return { op, cond: { op: 'cond.exists', of: enemy }, then: [draw()] };
-    case 'act.hit': return hit(enemy);
+    case 'act.hit': return sacrificed
+      ? { op, target: zone('enemy', 'base'), amount: { op: 'num.sacrificed_attack' } } : hit(enemy);
     default: return { op, target: enemy };
   }
 }
@@ -283,7 +298,7 @@ export function changeTargetMode(rule, mode) {
   if (mode !== 'auto' && (usesSelector(rule.play, 'slot.chosen') || first.placement === 'chosen'))
     return '请先更改选空格的效果。';
   if (mode !== 'auto' && rule.play.some(a => a.includeEntering)) return '请先关闭后续入场加成。';
-  if (mode !== 'single' && ['act.remove_copy', 'act.transfer_damage'].includes(first.op))
+  if (mode !== 'single' && (sacrificeTarget(first.op) || ['act.remove_copy', 'act.transfer_damage'].includes(first.op)))
     return '该效果需要选择单个目标。';
   if (mode !== 'single' && first.op === 'act.chain_hit') return '传导伤害需要先选择一个目标。';
   if ((mode === 'auto' || mode === 'group') &&

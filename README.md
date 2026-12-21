@@ -275,7 +275,7 @@ godot --headless --export-release Windows
 | 目录 | 内容 |
 | --- | --- |
 | [game](game) | [规则引擎导读](docs/规则引擎.md#从哪里读代码)、[对局状态](game/State)、[回合与战斗](game/Rules)、[卡牌定义](game/Cards)、[卡效执行](game/Effects)和[玩家视图与预判](game/Projection) |
-| [data](data) | [PF1 卡表、文案和预构筑](docs/卡表.md)。当前执行器实现 PF1 实际使用的 48 个 IR 操作，历史 DSL 文档中的其他操作属于设计资料 |
+| [data](data) | [PF1 卡表、文案和预构筑](docs/卡表.md)。当前执行器实现 PF1 实际使用的 51 个 IR 操作，历史 DSL 文档中的其他操作属于设计资料 |
 | [net](net) | 共用对局裁判、排位客户端、局域网联机、重连、机器人与批量模拟 |
 | [server](server) | 独立排位服务器、持久化积分榜与 [systemd 和 Caddy 配置](server/deploy) |
 | [ui](ui) | [主场景](ui/main.tscn)、菜单、图鉴、战场、输入与[按事件播放的动画](ui/Choreography.cs) |
@@ -285,4 +285,4 @@ godot --headless --export-release Windows
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 
-界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 22 版和相同的卡包指纹。
+界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 23 版和相同的卡包指纹。

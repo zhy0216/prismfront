@@ -1,6 +1,6 @@
 namespace Prismfront;
 
-internal enum AmountSource { Literal, Strike, TriggerCount, TargetArmor }
+internal enum AmountSource { Literal, Strike, TriggerCount, TargetArmor, SacrificedAttack }
 
 internal readonly record struct EffectAmount(int Literal, AmountSource Source = AmountSource.Literal)
 {
@@ -10,6 +10,7 @@ internal readonly record struct EffectAmount(int Literal, AmountSource Source = 
         AmountSource.Strike => context.Hit!.Amount,
         AmountSource.TriggerCount => game.Entities[context.Source].PassiveUses,
         AmountSource.TargetArmor => game.Entities[context.Target!.Value].ArmorLeft,
+        AmountSource.SacrificedAttack => context.SacrificedAttack!.Value,
         _ => throw new ArgumentOutOfRangeException()
     };
 }
@@ -17,6 +18,7 @@ internal readonly record struct EffectAmount(int Literal, AmountSource Source = 
 internal abstract record EffectAction
 {
     internal sealed record SelectTarget(Selector From) : EffectAction;
+    internal sealed record Sacrifice(bool Devour) : EffectAction;
     internal sealed record Support(string Color, EffectAction[] Actions) : EffectAction;
     internal sealed record When(Condition Condition, EffectAction[] Then, EffectAction[] Else) : EffectAction;
 
