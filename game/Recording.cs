@@ -73,7 +73,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         // Pick a target that shows the whole effect.
         var action = hero switch
         {
-            "PF1_HERO_HERBALIST" or "PF1_HERO_HERON" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL"
+            "PF1_HERO_HERBALIST" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL"
                 => choices.First(a => (int?)a["chosen"] == game.Slots[0][3]),
             "PF1_HERO_SPRING" => choices.First(a => (int?)a["chosen"] == partner.Id),
             "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" => choices.First(a => (int?)a["chosen"]?["slot"] == 7),

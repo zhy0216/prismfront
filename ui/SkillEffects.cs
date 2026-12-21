@@ -6,12 +6,11 @@ public partial class Front
 {
     // Spells and summoned units inherit their hero's visual theme. This only
     // chooses the artwork. Sources, targets and timing come from public events.
-    private enum Motif { Flame, Forge, Wing, Hunt, Bloom, Thorn, Moon, Frost, Storm, Prism, Void, Stars, Tide, Clock }
+    private enum Motif { Flame, Forge, Hunt, Bloom, Thorn, Moon, Frost, Storm, Prism, Void, Stars, Tide, Clock }
 
     private static Motif ThemeOf(Card card) => (card.HeroId ?? card.Id) switch
     {
         "PF1_HERO_BULL" or "PF1_HERO_BREACH" => Motif.Forge,
-        "PF1_HERO_HERON" => Motif.Wing,
         "PF1_HERO_LIONESS" or "PF1_HERO_TIGER" => Motif.Hunt,
         "PF1_HERO_DUEL" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL" or "PF1_HERO_STAG" => Motif.Thorn,
         "PF1_HERO_MOON" or "PF1_WOLF" => Motif.Moon,
@@ -30,7 +29,7 @@ public partial class Front
 
     private static Color MagicColor(Motif motif) => new(motif switch
     {
-        Motif.Flame => "ff641c", Motif.Forge => "ffaa32", Motif.Wing => "ffda74",
+        Motif.Flame => "ff641c", Motif.Forge => "ffaa32",
         Motif.Hunt => "ff3960", Motif.Bloom => "64ff96", Motif.Thorn => "b2e84c", Motif.Moon => "9fffd9",
         Motif.Frost => "53dfff", Motif.Storm => "9270ff", Motif.Prism => "53abff",
         Motif.Void => "cf65ff", Motif.Stars => "8eabff", Motif.Tide => "1ce9ec", _ => "ffd680"
@@ -147,7 +146,6 @@ public partial class Front
             Seal(focus, motif, radius, angle, light);
             if (motif == Motif.Clock) ClockHands(focus, radius, t, light);
             if (motif == Motif.Stars) Constellation(focus, t, light);
-            if (motif == Motif.Wing) Wings(focus, hue, t);
             if (motif == Motif.Forge) Sparks(focus, hue, t, 155, 32);
             if (motif == Motif.Moon)
             {

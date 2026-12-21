@@ -363,7 +363,7 @@ RIGHT: A heavy six-pointed geometric ice crystal of translucent pale blue frost 
 
 ## 新英雄与专属卡 · Rising
 
-内置 imagegen 生成的 8 张图集各有 4 行 4 列。每张图集使用下面的共同提示词，加上各自的场景描述。按行从左到右列出启用的 15 张卡，最后一格留空不用。游戏用 [CardLibrary](../ui/CardLibrary.cs) 取样，官网用同一张英雄图集的 WebP 副本。
+内置 imagegen 生成的 8 张图集各有 4 行 4 列。每张图集使用下面的共同提示词，加上各自的场景描述。下方按行保留原始构图顺序，停用的格位不参与取样。游戏用 [CardLibrary](../ui/CardLibrary.cs) 取样，官网用同一张英雄图集的 WebP 副本。
 
 ```text
 Create one square high-resolution card-art atlas for Prismfront, an original fantasy game. EXACT 4 columns by 4 rows, SIXTEEN SEPARATE equal square oil paintings edge to edge. Edges touch precisely at 25%, 50%, 75% of the canvas, perfectly aligned rectangular lattice, zero gutters. No lettering, numbering, frames, text, captions, borders, signatures or UI. Every square has just one bold subject, dramatic close crop, centered focal point readable at thumbnail size, no overlap. Museum-quality classical oil paintings on linen. Old master chiaroscuro, deep near-black grounds, rich warm side-light from upper left, sculptural believable anatomy, expressive and dignified. Luminous dark shadows, impasto glints at the focus, elegant broad brushstrokes. Each is a different composition. No cartoon or 3D CGI. In reading order, left to right:
@@ -371,7 +371,7 @@ Create one square high-resolution card-art atlas for Prismfront, an original fan
 
 ### [rising](../assets/cards/rising.png)
 
-HERO_TIGER · HERO_RIDER · HERO_BULL · HERO_KITE · HERO_LIONESS · HERO_HERBALIST · HERO_HERON · HERO_SHELL · HERO_STAG · HERO_PANTHER · HERO_ECLIPSE · HERO_SURF · HERO_CLOCK · HERO_TEMPEST · HERO_WHALE
+HERO_TIGER · HERO_RIDER · HERO_BULL · HERO_KITE · HERO_LIONESS · HERO_HERBALIST · — · HERO_SHELL · HERO_STAG · HERO_PANTHER · HERO_ECLIPSE · HERO_SURF · HERO_CLOCK · HERO_TEMPEST · HERO_WHALE
 
 ```text
 Fifteen magnificent, very distinct fantasy HERO bust portraits and one magical relic. Eyes and face near center, crop at shoulders.
@@ -407,7 +407,7 @@ Row 4: silhouette of lioness leaping at the sunset; a blazing breach in the gate
 
 ### [woodland](../assets/cards/woodland.png)
 
-G36 · G37 · G38 · G43 · G44 · G45 · G50 · G51 · G52 · G57 · G58 · G59 · G64 · G65 · G66
+G36 · G37 · G38 · — · — · — · G50 · G51 · G52 · G57 · G58 · G59 · G64 · G65 · G66
 
 ```text
 Sixteen creatures and allies of a woodland court. Moss green and honey gold, rain-dark ancient forest. Each is a different close portrait.
@@ -419,7 +419,7 @@ Row 4: spotted mist leopard; wary black badger; lithe masked elven scout under l
 
 ### [orchard](../assets/cards/orchard.png)
 
-G39 · G40 · G41 · G46 · G47 · G48 · G53 · G54 · G55 · G60 · G61 · G62 · G67 · G68 · G69
+G39 · G40 · G41 · — · — · — · G53 · G54 · G55 · G60 · G61 · G62 · G67 · G68 · G69
 
 ```text
 Sixteen fantasy scenes of green woodland court, dark evergreen grounds with rich honeyed light. Portraits of creatures or distinct iconic visions of magic and objects.
@@ -455,7 +455,7 @@ Row 4: single silver shell full of sea water; ribbon of pale blue water folding 
 
 ### [omens](../assets/cards/omens.png)
 
-R42 · R49 · R56 · R63 · R70 · G42 · G49 · G56 · G63 · G70 · B42 · B49 · B56 · B63 · B70
+R42 · R49 · R56 · R63 · R70 · G42 · — · G56 · G63 · G70 · B42 · B49 · B56 · B63 · B70
 
 ```text
 Sixteen distinct magical SPELL illustrations. Isolated iconic objects or simple dramatic landscapes.
@@ -541,13 +541,12 @@ BOTTOM LEFT — White-headed vulture king with hooked beak, red feather ruff and
 BOTTOM RIGHT — A golden lioness queen with a slim golden crown and ruby earring bursts forward through golden dawn light, her long scarlet cape sweeping up to one side, one paw reaching high overhead in victory. Face turned up and left, seen from below. Clear peach sunrise behind.
 ```
 
-### [苔谷药师](../assets/heroes/PF1_HERO_HERBALIST.webp) · [碧汀白鹭](../assets/heroes/PF1_HERO_HERON.webp) · [玄甲长老](../assets/heroes/PF1_HERO_SHELL.webp) · [花角鹿王](../assets/heroes/PF1_HERO_STAG.webp)
+### [苔谷药师](../assets/heroes/PF1_HERO_HERBALIST.webp) · [玄甲长老](../assets/heroes/PF1_HERO_SHELL.webp) · [花角鹿王](../assets/heroes/PF1_HERO_STAG.webp)
 
-头像取自 [rising](../assets/cards/rising.png) 按行读取的第 6 至 9 格。
+头像取自 [rising](../assets/cards/rising.png) 按行读取的第 6、8、9 格。
 
 ```text
 TOP LEFT — A wise and kind elderly woman in a moss green hood with gray braid bends low, carefully pouring a drop of brilliant golden medicine from an amber vial onto the bandaged orange forearm of a tiger with black stripes entering from below. Just the paw of her patient. Quiet close-up in deep forest shadow, warm reflected light on her smile.
-TOP RIGHT — The white heron with its jade crest and one long jade ribbon turns in a graceful dance, its sinuous S-neck and broad sweeping wing mirrored by the smaller soft silhouette of a second heron farther away. Restrained luminous white against cool deep jade mist.
 BOTTOM LEFT — A giant elderly tortoise with a mossy craggy shell and amber eye, planting one huge forefoot before us. The rim of the shell lights with a single arc of emerald magic. Intimate low angle, pale mint mist, colossal yet benevolent.
 BOTTOM RIGHT — The regal golden stag with flowering antlers and deep green velvet cloak bows his head down in profile to touch his nose to two little luminous golden acorns nestled together on moss. Antlers framing the upper edge. One large white blossom. Warm amber against calm dark green.
 ```
@@ -918,7 +917,7 @@ Make one square, full bleed fantasy trading card illustration in the exact elega
 
 ## 英雄参与的专属法术
 
-从每位英雄的 7 种专属卡中各挑出两张法术重绘，覆盖 23 位英雄，共 46 张。插画沿用所属英雄立绘中的相貌、服饰和配色，用动作表现法术效果。例如，苔谷药师和采药兔一起调制琥珀膏，镜界行者借回流术穿过镜面，留下残影。
+从每位英雄的 7 种专属卡中各挑出两张法术重绘，覆盖 22 位英雄，共 44 张。插画沿用所属英雄立绘中的相貌、服饰和配色，用动作表现法术效果。例如，苔谷药师和采药兔一起调制琥珀膏，镜界行者借回流术穿过镜面，留下残影。
 
 用内置 imagegen 为每位英雄生成一组左右相接的方形插画。下方按左、右顺序列出卡号和牌名，省略 `PF1_` 前缀。每组以标题中的英雄立绘为第一张参考图，其他参考图依次列在标题下。共同提示词后换行追加各组描述。
 
@@ -1037,16 +1036,6 @@ RIGHT square, Springtide. Change the angle and scale: a wider low angle view, a 
 Image 1 is the herbalist for BOTH: a mature woman with freckles, copper braid and a bold streak of white hair, dark moss-green hood, modest linen tunic, bronze leaf brooch. Image 2 is the gatherer rabbit for LEFT only. Keep the texture of a hand painted still life.
 LEFT square, Amber Balm. Close interior, a small woodland apothecary. In the foreground, a single prominent round glass jar of brilliantly luminous translucent amber salve. Seen at table height. Her concentrated face behind it, lit warmly from below, as she stirs the thick golden ointment with a simple wooden paddle. A little white rabbit from image 2 peeks over the counter, offering her a sprig of fragrant lavender. Amber glass and a long hanging honeyed drop in focus. Quiet rich green and brown shadows. No tiger or bandages.
 RIGHT square, New Life in Dead Wood. Outside, beautiful green shafts of light in forest mist. From the edge at right, the hooded herbalist leans intently toward an ancient, black, cracked dead tree; her gentle hand resting on the rugged bark causes one enormous radiant GOLDEN YELLOW LILY and two fresh green leaves to unfold out of the fissure between them. Her face in profile, a glint of amazement in her eyes, one stray silver lock. Flower faces us, most luminous at the center. No bottle or rabbit.
-```
-
-### [碧汀白鹭](../assets/heroes/PF1_HERO_HERON.webp) · [G48 溪流引路](../assets/cards/orchard.png) / [G49 一叶渡](../assets/cards/omens.png)
-
-同时参考[G43 翠羽鱼鹰](../assets/cards/woodland.png)、[G45 翡翠蜻蜓](../assets/cards/woodland.png)。
-
-```text
-Image 1: keep the same white heron with a head ornament of oval jade leaves set in gold, amber eyes, elegant white plumes and a long pale celadon ribbon in BOTH paintings. Image 2 is her little kingfisher companion on the LEFT only. Image 3 the dragonfly on the RIGHT only. Keep heads clear of top 22 percent.
-LEFT square, Guide the Stream. Sweeping wider landscape. Side view of the crowned heron in majestic flight to the RIGHT, ivory wings lifted, nearly skimming a bending river, ribbon streaming left. A small jewel-blue orange kingfisher follows closely behind. Below them, two echoing curves of golden morning light on rushing water point right through a deep emerald forest valley. The sense of guiding another bird downstream. Strong white silhouette against deep green.
-RIGHT square, Leaf Ferry. Close water-level view, very different. The jade-crowned heron's head and arched neck sweep down from the right. Its long beak gently nudges the stem of an enormous luminous green leaf floating like a boat toward the LEFT, carrying a single little golden-winged emerald dragonfly from image 3. Make the sunlit leaf and dragonfly prominent, centered, a curling ripple and the distant soft shadow of reeds in still dark teal water. Cool jade light on the white bird. No other birds or overhead flight.
 ```
 
 ### [玄甲长老](../assets/heroes/PF1_HERO_SHELL.webp) · [G55 龟息](../assets/cards/orchard.png) / [G56 藤甲阵](../assets/cards/omens.png)

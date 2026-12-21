@@ -476,7 +476,7 @@ public partial class Front
 
     private IEnumerable<int> ExerciseForecastPositions()
     {
-        string[] swaps = ["B01", "B27", "R49", "G47"];
+        string[] swaps = ["B01", "B27", "R49"];
         Start("hotseat");
         _session.ArrangeUiTest(game =>
         {
@@ -485,7 +485,7 @@ public partial class Front
                 foreach (int id in game.Zones[zone].ToArray()) game.Move(id, "graveyard");
             void Place(int seat, string code, int slot) =>
                 Check(game.Move(game.Create(seat, "PF1_" + code, "hand").Id, "board", slot), code);
-            Place(0, "G44", 1);
+            Place(0, "G03", 1);
             Place(0, "R43", 2);
             Place(0, "HERO_BLUE", 3);
             Place(0, "HERO_RIDER", 4);
@@ -493,12 +493,12 @@ public partial class Front
             Place(1, "HERO_MOON", 0);
             Place(1, "HERO_RED", 1);
             Place(1, "G14", 7);
-            foreach (string code in swaps.Concat(["B05", "R45", "G43", "G45"]))
+            foreach (string code in swaps.Concat(["B05", "R45", "B26", "R66"]))
                 game.Create(0, "PF1_" + code, "hand");
             game.Effects.RefreshStats();
         });
         while (Age < .7f) yield return 0;
-        int egret = (int)View["slots"]![0]![1]!, courier = (int)View["slots"]![0]![2]!;
+        int behemoth = (int)View["slots"]![0]![1]!, courier = (int)View["slots"]![0]![2]!;
         foreach (string code in swaps)
         {
             var spell = Held("PF1_" + code);
@@ -508,10 +508,10 @@ public partial class Front
             _GuiInput(new InputEventMouseMotion { Position = Lane(true, 2).GetCenter() });
             yield return 0;
             Check(AimingSpell && ShowPrediction && PreviewCards().Contains((courier, Lane(true, 1))) &&
-                PreviewCards().Contains((egret, Lane(true, 2))) && _forecast!.Fallen.Contains(courier) &&
-                !_forecast.Fallen.Contains(egret) && ForecastSlot(courier) == Lane(true, 1),
+                PreviewCards().Contains((behemoth, Lane(true, 2))) && _forecast!.Fallen.Contains(courier) &&
+                !_forecast.Fallen.Contains(behemoth) && ForecastSlot(courier) == Lane(true, 1),
                 $"{code} shows the casualty on the swapped portrait");
-            if (code == "G47") Capture("forecast-swap");
+            if (code == "R49") Capture("forecast-swap");
             Back();
             yield return 0;
         }
@@ -535,12 +535,13 @@ public partial class Front
             "charge previews four additional attack on the chosen hero");
         Back();
         yield return 0;
-        foreach (var (code, slot, label) in new[] { ("G43", 5, "左移 1 格"), ("G45", 7, "右移 1 格") })
+        int mother = (int)View["slots"]![1]![7]!;
+        foreach (var (code, slot, label) in new[] { ("B26", 6, "左移 1 格"), ("R66", 8, "右移 1 格") })
         {
-            BeginDrag(Held("PF1_" + code), Lane(true, 6).GetCenter());
+            BeginDrag(Held("PF1_" + code), Lane(true, 7).GetCenter());
             yield return 0;
-            Check(ShowPrediction && _forecast!.Landing == slot && LandingLabel(Face(_selected).Id, slot - _previewSlot) == label,
-                $"preview {code} as a single step");
+            Check(ShowPrediction && _forecast!.Landing == 7 && ForecastSlot(mother) == Lane(false, slot) &&
+                LandingLabel(Face(_selected).Id, slot - 7) == label, $"preview {code} displacing the opposing minion");
             Back();
             yield return 0;
         }

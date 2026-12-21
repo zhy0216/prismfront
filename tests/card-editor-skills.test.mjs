@@ -190,7 +190,7 @@ test('读取全卡表不改写脚本，逐个删除技能后不留空数组或�
 });
 
 test('可重复添加触发和灵气，删除其中一个不会改变其他技能或模板', () => {
-  const card = copy('PF1_G44');
+  const card = copy('PF1_G19');
   const second = addSkill(card, 'triggers');
   addSkill(card, 'auras');
   addSkill(card, 'play');

@@ -9,7 +9,7 @@ const portraits = {
   council: ['DUEL', 'BRIAR', 'MOON', 'SPRING'], grove: ['GREEN'],
   rising: [
     'TIGER', 'RIDER', 'BULL', null, 'LIONESS',
-    'HERBALIST', 'HERON', 'SHELL', 'STAG', null,
+    'HERBALIST', null, 'SHELL', 'STAG', null,
     'ECLIPSE', null, 'CLOCK', 'TEMPEST', null,
   ],
 };

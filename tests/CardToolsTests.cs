@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 188 && bundle["enchantments"]!.AsObject().Count == 21,
+        Check(bundle["cards"]!.AsObject().Count == 180 && bundle["enchantments"]!.AsObject().Count == 21,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -130,7 +130,7 @@ public static class CardToolsTests
                 ["op"] = "act.chain_hit", ["target"] = new JsonObject { ["op"] = "sel.target" }, ["amount"] = 2
             }));
         Reject("衍生小兵", (b, _, _) => Skills(b, "STAG")["active"]!["play"]![0]!["card"] = "PF1_R01");
-        Reject("23 位英雄", (b, _, d) =>
+        Reject($"{GameMatch.HeroCount} 位英雄", (b, _, d) =>
         {
             var cards = b["cards"]!.AsObject();
             cards["EXTRA"] = cards["PF1_HERO_BLUE"]!.DeepClone();

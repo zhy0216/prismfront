@@ -83,7 +83,6 @@ public partial class Front
         if (source.Id == "PF1_HERO_LIONESS") return "选择正面无守军的敌方英雄";
         if (source.Id == "PF1_R69") return "选择正面有敌方英雄的友方英雄";
         if (source.Id is "PF1_B01" or "PF1_B27" or "PF1_R49") return second ? "选择另一名友军换位" : "选择第一名友军";
-        if (source.Id == "PF1_G47") return second ? "选择另一名友方小兵换位" : "选择第一名友方小兵";
         if (source.Id == "PF1_G11") return second ? "选择与之战斗的敌军" : "选择发起战斗的小兵";
         if (source.Id == "PF1_R50") return second ? "选择承受盾击的敌军" : "选择获得护甲的友方英雄";
         if (source.Id == "PF1_R44") return "选择要吞噬的另一名友军";

@@ -135,7 +135,7 @@ internal sealed class CardLibrary
         ["echoes"] = ["ECHO", "TREE"],
         ["rising"] = [
             "HERO_TIGER", "HERO_RIDER", "HERO_BULL", null, "HERO_LIONESS",
-            "HERO_HERBALIST", "HERO_HERON", "HERO_SHELL", "HERO_STAG", null,
+            "HERO_HERBALIST", null, "HERO_SHELL", "HERO_STAG", null,
             "HERO_ECLIPSE", null, "HERO_CLOCK", "HERO_TEMPEST", null
         ],
         ["outliers"] = [
@@ -147,11 +147,11 @@ internal sealed class CardLibrary
             null, null, null, "R67", "R68", "R69"
         ],
         ["woodland"] = [
-            "G36", "G37", "G38", "G43", "G44", "G45", "G50", "G51", "G52",
+            "G36", "G37", "G38", null, null, null, "G50", "G51", "G52",
             "G57", "G58", "G59", null, null, null
         ],
         ["orchard"] = [
-            "G39", "G40", "G41", "G46", "G47", "G48", "G53", "G54", "G55",
+            "G39", "G40", "G41", null, null, null, "G53", "G54", "G55",
             "G60", "G61", "G62", null, null, null
         ],
         ["seers"] = [
@@ -163,7 +163,7 @@ internal sealed class CardLibrary
             "B60", "B61", "B62", null, null, null
         ],
         ["omens"] = [
-            "R42", "R49", "R56", null, "R70", "G42", "G49", "G56", "G63",
+            "R42", "R49", "R56", null, "R70", "G42", null, "G56", "G63",
             null, "B42", null, "B56", "B63", null
         ]
     };

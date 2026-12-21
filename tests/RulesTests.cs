@@ -170,10 +170,10 @@ public static partial class RulesTests
             p.Value.EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
         var mixed = GameMatch.MixedPresets.Select(name => GameMatch.Presets.GetProperty(name)
             .EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
-        Check(heroes.Length == 23 && mixed.SelectMany(GameMatch.DeckHeroes).ToHashSet().SetEquals(heroes),
+        Check(heroes.Length == 22 && mixed.SelectMany(GameMatch.DeckHeroes).ToHashSet().SetEquals(heroes),
             "the mixed starter decks feature every hero");
         Check(mixed.SelectMany(d => d).ToHashSet().SetEquals(heroes.SelectMany(GameMatch.ExclusiveCards)),
-            "all 161 exclusive cards are in the starter decks");
+            "all 154 exclusive cards are in the starter decks");
         static int Attack(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("tags").GetProperty("atk").GetInt32();
         static bool IsSpell(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data").GetProperty("kind").ValueEquals("spell");
         var attackers = heroes.Where(h => GameMatch.HeroColors[h] == "red");
@@ -211,7 +211,7 @@ public static partial class RulesTests
                     .SequenceEqual([2, 2, 2, 1, 1, 1, 1])),
                 "each default group doubles the first three cards in cost and ID order");
         }
-        Check(tested == 1771, "every possible roster");
+        Check(tested == 1540, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],
             [heroes[0], heroes[1], "UNKNOWN"], [heroes[0], heroes[1], "PF1_G01"] })
         {
@@ -242,7 +242,7 @@ public static partial class RulesTests
         Open("breakthrough", 84, "B33", "R12", "R33");
         Open("frostfire", 27, "B35", "R40", "R36");
         Open("scars", 2, "R40", "B36", "B38");
-        Open("gale", 47, "G43", "G44", "G47");
+        Open("gale", 47, "G14", "G17", "G32", "B01", "B01");
         Open("bastion", 5, "R53", "G53");
         Open("thunder", 5, "G61", "G63", "B57");
         Open("dawn", 14, "R67", "R69", "R64");

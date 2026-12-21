@@ -26,7 +26,7 @@ public sealed partial class GameMatch
     internal static readonly string[] PresetNames = [.. MixedPresets, .. ColorPresets];
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
     public const int RulesVersion = 23;
-    public const int HeroCount = 23, HeroesPerDeck = 3, KindsPerHero = 7, MaxCopies = 3;
+    public const int HeroCount = 22, HeroesPerDeck = 3, KindsPerHero = 7, MaxCopies = 3;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
 
     internal static readonly IReadOnlyDictionary<string, CardDefinition> Definitions = Cards.EnumerateObject()

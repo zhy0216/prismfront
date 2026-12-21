@@ -106,17 +106,17 @@ public static partial class EffectsTests
 
     private static void MovingHeroesAndMinions()
     {
-        var game = SkillField("RIDER", "HERON");
+        var game = SkillField("RIDER", "MOON");
         var rider = game.Entities[63];
-        var egret = Place(game, "G44", 0, 2);
-        Step(game, 0, new() { ["t"] = "shift", ["unit"] = rider.Id, ["slot"] = egret.Slot });
-        Check(game.Priority == 1 && rider.Slot == 2 && rider.Attack == 4 && egret.Slot == 4 &&
-            egret.Attack == 3 && egret.Armor == 1, "a swap into an empty lane still triggers both minion movement bonuses");
-        game.Effects.Expire("end_of_round");
-        Check(rider.Attack == 4 && egret.Attack == 3 && egret.MaxHealth == 5, "only the minion growth lasts");
+        var wolf = Place(game, "WOLF", 0, 2);
+        Step(game, 0, new() { ["t"] = "shift", ["unit"] = rider.Id, ["slot"] = wolf.Slot });
+        Check(game.Priority == 1 && rider.Slot == 2 && wolf.Slot == 4 && wolf.ArmorLeft == 1,
+            "the wolf keeps its armor aura when swapped with the vanguard");
         Place(game, "G01", 0, 3);
         Cast(game, "R46", rider.Id);
-        Check(rider.Slot == 2 && rider.Attack == 4, "a blocked shift gives no movement bonus");
+        Check(rider.Slot == 2 && rider.ArmorLeft == 1, "a blocked shift still grants armor");
+        game.Effects.Expire("end_of_round");
+        Check(rider.ArmorLeft == 0 && wolf.ArmorLeft == 1, "only the spell armor expires");
     }
 
     private static void DevouringEagle()
