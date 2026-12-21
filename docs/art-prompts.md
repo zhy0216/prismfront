@@ -955,7 +955,7 @@ LEFT square, Rending Claw. Oblique side view. The tiger sweeps his powerful stri
 RIGHT square, Victorious Toast. A quiet human moment after the battle. His expression soft, proud. In three-quarter view turned left, tiger raises a broad beaten golden bowl of glowing amber wine to toast his men by firelight; his great striped paw supports the cup from below. A single gentle wave of luminous wine at the rim. His face lit from below by the resplendent cup; hazy tent opening and a few distant standards in the dusk behind, rich wine red cloth and inky plum shadows. No claws or slashes.
 ```
 
-### [不灭先锋](../assets/heroes/PF1_HERO_RIDER.webp) · [R47 扬沙](../assets/cards/pact.png) / [R48 飞渡](../assets/cards/pact.png)
+### [不灭先锋](../assets/heroes/PF1_HERO_RIDER.webp) · [R47 血战黄沙](../assets/cards/pact.png) / [R48 飞渡](../assets/cards/pact.png)
 
 ```text
 The immortal vanguard is a majestic dark charcoal ram-headed warrior with two huge curled horns, golden eyes, bound beard, brass armor and red cloak, just like the supplied hero.

@@ -1241,7 +1241,26 @@ public partial class Front
             "blue support records the extra piercing hit on the chosen hero");
         Go(Page.Home);
 
-        foreach (string code in new[] { "R47", "B40", "B21", "B59", "B55", "B60", "B24" })
+        game = new GameMatch("spread", opponentPreset: "gale");
+        _mode = "pve";
+        var duel = game.Create(0, "PF1_R47", "hand");
+        Step(0, MatchBot.Fallback(game.View(0), game.Legal(0)));
+        Step(1, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
+            new JsonObject { ["hero"] = 66, ["slot"] = 6 }, new JsonObject { ["hero"] = 67, ["slot"] = 8 }) });
+        Advance(3);
+        Step(0, PlayAt(duel));
+        Advance(3);
+        Step(0, new() { ["t"] = "respond", ["chosen"] = 63 });
+        Advance(3);
+        Step(0, new() { ["t"] = "respond", ["chosen"] = 66 });
+        Advance(3);
+        string duelDetail = _history.Single(h => h.Card?.Id == duel.CardId).Detail;
+        Check(duelDetail == $"{Face(63).Name} · 第 1 格  →  {Face(66).Name} · 第 7 格" &&
+            game.Entities[63].RespawnAt == 2 && game.Entities[66].RespawnAt == 2,
+            $"the duel records both positions even when both heroes die, got {duelDetail}");
+        Go(Page.Home);
+
+        foreach (string code in new[] { "B40", "B21", "B59", "B55", "B60", "B24" })
         {
             game = new GameMatch("dawn", opponentPreset: "gale");
             _mode = "pve";

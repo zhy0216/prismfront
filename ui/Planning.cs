@@ -86,7 +86,7 @@ public partial class Front
         if (source.Id == "PF1_G47") return second ? "选择另一名友方小兵换位" : "选择第一名友方小兵";
         if (source.Id == "PF1_G11") return second ? "选择与之战斗的敌军" : "选择发起战斗的小兵";
         if (source.Id == "PF1_R50") return second ? "选择承受盾击的敌军" : "选择获得护甲的友方英雄";
-        if (source.Id == "PF1_R54") return second ? "选择与之战斗的敌军" : "选择发起战斗的英雄";
+        if (source.Id is "PF1_R47" or "PF1_R54") return second ? "选择与之战斗的敌军" : "选择发起战斗的英雄";
         if ((string?)prompt["kind"] == "choose_one") return "选择效果";
         var targets = prompt["options"]!.AsArray().Select(o => Entity((int)o!)).ToArray();
         bool allies = targets.Any(e => (int)e["owner"]! == Seat);

@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@92a57fd1a1ed78c9",
+  "bundleId": "pf1@2a9b6ab19ad6c2ee",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -5600,11 +5600,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "长风金雕",
-          "en": "Gale Eagle"
+          "zh": "破城金雕",
+          "en": "Siege Eagle"
         },
         "text": {
-          "zh": "优先右斜攻。每次移动后永久+1攻。"
+          "zh": "优先右斜攻。近邻英雄攻城2。"
         },
         "kind": "minion",
         "cost": 3,
@@ -5616,28 +5616,46 @@
         "hero": "PF1_HERO_RIDER",
         "tags": {
           "atk": 3,
-          "health": 4,
+          "health": 3,
           "direction": 1
         },
-        "art": "pf1/r44-gale-eagle"
+        "art": "pf1/r44-siege-eagle"
       },
       "script": {
         "triggers": [
           {
-            "on": "unit_moved",
+            "on": "struck",
             "zone": "board",
             "filter": {
+              "source": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.adjacent",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "kind": "hero"
+              },
               "target": {
-                "op": "sel.self"
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "board"
+                },
+                "kind": "minion"
               }
             },
             "do": [
               {
-                "op": "act.buff",
+                "op": "act.hit",
                 "target": {
-                  "op": "sel.self"
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "base"
                 },
-                "ench": "PF1_SUN_ENCH"
+                "amount": 2
               }
             ]
           }
@@ -5649,11 +5667,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "飞沙骑手",
-          "en": "Dune Rider"
+          "zh": "传令骑手",
+          "en": "Mounted Herald"
         },
         "text": {
-          "zh": "出牌效果，右移一格。蓝援抽1张。"
+          "zh": "出牌时近邻英雄+1攻。蓝援加速1轮。"
         },
         "kind": "minion",
         "cost": 5,
@@ -5665,29 +5683,43 @@
         "hero": "PF1_HERO_RIDER",
         "tags": {
           "atk": 5,
-          "health": 5
+          "health": 4
         },
-        "art": "pf1/r45-dune-rider"
+        "art": "pf1/r45-mounted-herald"
       },
       "script": {
         "play": [
           {
-            "op": "act.shift",
+            "op": "act.buff",
             "target": {
-              "op": "sel.self"
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "hero"
             },
-            "delta": 1
+            "ench": "PF1_SUN_ENCH"
           },
           {
             "op": "act.support",
             "color": "blue",
             "do": [
               {
-                "op": "act.draw",
-                "player": {
-                  "op": "sel.controller"
+                "op": "act.refresh_skill",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.adjacent",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "kind": "hero"
                 },
-                "count": 1
+                "amount": 1
               }
             ]
           }
@@ -5748,11 +5780,11 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "扬沙",
-          "en": "Dust Wall"
+          "zh": "血战黄沙",
+          "en": "Last Stand in the Sands"
         },
         "text": {
-          "zh": "敌军近邻各受4伤，再右推目标一格。"
+          "zh": "友方英雄决斗，阵亡则敌方基地受3伤。"
         },
         "kind": "spell",
         "cost": 4,
@@ -5762,31 +5794,63 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_RIDER",
-        "art": "pf1/r47-dust-wall"
+        "art": "pf1/r47-last-stand-in-the-sands"
       },
       "script": {
         "target": {
-          "op": "sel.zone",
-          "side": "enemy",
-          "zone": "board"
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
         },
         "play": [
           {
-            "op": "act.hit",
-            "target": {
-              "op": "sel.adjacent",
-              "of": {
-                "op": "sel.target"
-              }
-            },
-            "amount": 4
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            }
           },
           {
-            "op": "act.shift",
-            "target": {
+            "op": "act.duel",
+            "attacker": {
               "op": "sel.target"
             },
-            "delta": 1
+            "target": {
+              "op": "sel.chosen"
+            }
+          },
+          {
+            "op": "act.when",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.minus",
+                "of": {
+                  "op": "sel.target"
+                },
+                "exclude": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                }
+              }
+            },
+            "then": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.zone",
+                  "side": "enemy",
+                  "zone": "base"
+                },
+                "amount": 3
+              }
+            ]
           }
         ]
       }

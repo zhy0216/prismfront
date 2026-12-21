@@ -526,7 +526,14 @@ public partial class Front
         Capture("forecast-vacancy");
         Back();
         yield return 0;
-        foreach (var (code, slot, label) in new[] { ("R45", 7, "右移 1 格"), ("G43", 5, "左移 1 格"), ("G45", 7, "右移 1 格") })
+        BeginDrag(Held("PF1_R45"), Lane(true, 5).GetCenter());
+        yield return 0;
+        Check(ShowPrediction && _forecast!.Landing == 5 && _forecast.Attacks.Any(a =>
+                a is { Seat: 0, Slot: 4, Amount: 5 }) && _forecast.Resources[0].Drawn == 0,
+            "the herald stays beside the vanguard and previews his additional attack without drawing");
+        Back();
+        yield return 0;
+        foreach (var (code, slot, label) in new[] { ("G43", 5, "左移 1 格"), ("G45", 7, "右移 1 格") })
         {
             BeginDrag(Held("PF1_" + code), Lane(true, 6).GetCenter());
             yield return 0;

@@ -9,6 +9,9 @@ public static partial class EffectsTests
         ScarsAndHealing();
         MeteorRain();
         MovingHeroesAndMinions();
+        SiegeEagle();
+        MountedHerald();
+        BloodDuel();
         HoldingTheLine();
         MoltenShieldBash();
         OneAgainstAThousand();
@@ -92,6 +95,84 @@ public static partial class EffectsTests
         Place(game, "G01", 0, 3);
         Cast(game, "R46", rider.Id);
         Check(rider.Slot == 2 && rider.Attack == 4, "a blocked shift gives no movement bonus");
+    }
+
+    private static void SiegeEagle()
+    {
+        var game = new GameMatch();
+        Place(game, "HERO_RIDER", 0, 4);
+        var guard = Place(game, "G03", 1, 4);
+        var eagle = Place(game, "R44", 0, 3);
+        Place(game, "HERO_RED", 0, 2);
+        Place(game, "HERO_GREEN", 1, 2);
+        Place(game, "HERO_STAR", 0, 8);
+        Place(game, "G03", 1, 8);
+        var preview = GameMatch.Predict(game.View(0))!;
+        Check(eagle.Direction == 1 && preview.Fallen.Contains(guard.Id) && preview.BaseDamage[1] == 2,
+            "the eagle joins the vanguard's attack on the right and predicts one siege hit");
+        game.ResolveRound();
+        Check(guard.Slot == null && game.Entities[game.Players[1].BaseId].Damage == 2,
+            "neither the neighboring hero hitting a hero nor the distant hero hitting a minion adds siege");
+    }
+
+    private static void MountedHerald()
+    {
+        var game = SkillField("RIDER", "STAR", 6);
+        var rider = game.Entities[63];
+        var star = game.Entities[64];
+        rider.PassiveCooldown = 1;
+        star.SkillCooldown = 2;
+        game.Move(66, "board", 1);
+        var khan = Place(game, "HERO_RED", 1, 4);
+        Play(game, "R45", 5);
+        Check(rider.Attack == 5 && rider.PassiveCooldown == 0 && star.Attack == star.BaseStats.Attack + 1 &&
+            star.SkillCooldown == 1, "blue support accelerates both neighbors alongside the attack grant");
+        Pass(game);
+        Pass(game);
+        Check(rider.RespawnAt == 2 && khan.RespawnAt == 3, "the refreshed passive wins the race back");
+        game.DeployHero(rider, 4);
+        game.ResolveDeaths();
+        Check(rider.Attack == 7, "the herald's permanent attack stacks with the rapid return");
+
+        game = SkillField("RIDER", "HERON");
+        var minion = Place(game, "G03", 0, 2);
+        game.Entities[63].PassiveCooldown = 1;
+        Play(game, "R45", 3);
+        Check(game.Entities[63].Attack == 5 && game.Entities[63].PassiveCooldown == 1 &&
+            minion.Attack == minion.BaseStats.Attack && game.Entities[64].Attack == game.Entities[64].BaseStats.Attack,
+            "without blue only the neighboring hero gains attack, with no cooldown change");
+    }
+
+    private static void BloodDuel()
+    {
+        var game = SkillField("RIDER");
+        var rider = game.Entities[63];
+        var enemy = Place(game, "G04", 1, 1);
+        Place(game, "G03", 0, 1);
+        game.Entities[64].BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
+        Play(game, "R47");
+        Check(Options(game).SequenceEqual([rider.Id]), "only a friendly hero able to strike can start the duel");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = rider.Id });
+        Check(Options(game).SequenceEqual([enemy.Id, 66, 67]), "any enemy unit can be challenged across lanes");
+        var preview = GameMatch.Predict(game.View(0), choice: enemy.Id)!;
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = enemy.Id });
+        Check(game.Players[0].Crystals == 1 && enemy.Damage == 4 && rider.RespawnAt == 2 &&
+            preview.Fallen.Contains(rider.Id) && preview.BaseDamage[1] == 3 &&
+            game.Entities[game.Players[1].BaseId].Damage == 3, "a lethal reply triggers rapid return and three base damage");
+
+        game = SkillField("RIDER");
+        enemy = Place(game, "G02", 1, 1);
+        Cast(game, "R47", 63, enemy.Id);
+        Check(enemy.Slot == null && game.Entities[63].CurrentHealth == 1 && game.Entities[game.Players[1].BaseId].Damage == 0,
+            "the enemy dying alone does not damage the base");
+
+        game = SkillField("RIDER");
+        Place(game, "R44", 0, 3);
+        enemy = Place(game, "G06", 1, 1);
+        Cast(game, "R47", 63, enemy.Id);
+        Check(enemy.Slot == null && game.Entities[63].RespawnAt == 2 && game.Entities[game.Players[1].BaseId].Damage == 5,
+            "the eagle deals two siege damage and lethal retaliation earns the duel's three damage");
     }
 
     private static void HoldingTheLine()
