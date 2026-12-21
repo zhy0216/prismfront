@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@deb8276ce9af2fc4",
+  "bundleId": "pf1@937be541ad0548ef",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -8793,10 +8793,10 @@
           "en": "Meteor Rain"
         },
         "text": {
-          "zh": "全体敌军受2伤，幸存伤员再受2透甲。"
+          "zh": "对一个单位造成4次1点伤害。"
         },
         "kind": "spell",
-        "cost": 6,
+        "cost": 3,
         "colors": [
           "blue"
         ],
@@ -8808,32 +8808,37 @@
       "script": {
         "target": {
           "op": "sel.zone",
-          "side": "enemy",
+          "side": "both",
           "zone": "board"
         },
         "play": [
           {
             "op": "act.hit",
             "target": {
-              "op": "sel.zone",
-              "side": "enemy",
-              "zone": "board"
+              "op": "sel.target"
             },
-            "amount": 2
+            "amount": 1
           },
           {
             "op": "act.hit",
             "target": {
-              "op": "sel.filter",
-              "of": {
-                "op": "sel.zone",
-                "side": "enemy",
-                "zone": "board"
-              },
-              "damaged": true
+              "op": "sel.target"
             },
-            "amount": 2,
-            "piercing": true
+            "amount": 1
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1
           }
         ]
       }

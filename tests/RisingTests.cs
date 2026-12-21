@@ -7,6 +7,7 @@ public static partial class EffectsTests
     private static void Rising()
     {
         ScarsAndHealing();
+        MeteorRain();
         MovingHeroesAndMinions();
         HoldingTheLine();
         MoltenShieldBash();
@@ -55,6 +56,26 @@ public static partial class EffectsTests
         Check(victim.Slot == null && other.Damage == 2 && game.Entities[66].Damage == 0 &&
             armored.Damage == 1 && armored.ArmorLeft == 2,
             "pre-round eclipse hits all wounded enemies once, respecting armor and sparing healthy units");
+    }
+
+    private static void MeteorRain()
+    {
+        var game = SkillField("ECLIPSE");
+        var shield = Place(game, "G07", 0, 3);
+        var target = Place(game, "G03", 1, 3);
+        game.Players[0].Crystals = 3;
+        Play(game, "B39");
+        Check(Options(game).ToHashSet().SetEquals([shield.Id, 63, 64, target.Id, 66, 67]),
+            "meteor rain can target heroes and minions on either side, but not bases");
+        var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = target.Id });
+        var hits = events.Where(e => (string?)e!["name"] == "damaged").ToArray();
+        Check(game.Players[0].Crystals == 0 && target.Damage == 4 && hits.Length == 4 &&
+            hits.All(e => (int?)e!["target"] == target.Id && (int?)e["amount"] == 1),
+            "three mana buys four separate hits on the chosen unit");
+
+        Cast(game, "B39", shield.Id);
+        Check(!shield.HasDivineShield && shield.Slot == null && shield.Damage == 2 && target.Damage == 4,
+            "the shield stops one hit and the remaining hits do not retarget after lethal damage");
     }
 
     private static void MovingHeroesAndMinions()
