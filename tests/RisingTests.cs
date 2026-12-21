@@ -15,7 +15,7 @@ public static partial class EffectsTests
         SpentArmorAuras();
         SeedsAndLightning();
         FullRowSeeds();
-        DaybreakHerald();
+        StrikeFirst();
         ClearingALane();
         LateGameSpells();
     }
@@ -274,7 +274,7 @@ public static partial class EffectsTests
             "a stunned blue hero still enables the draw on a full row");
     }
 
-    private static void DaybreakHerald()
+    private static void StrikeFirst()
     {
         var game = SkillField("LIONESS");
         var ally = Place(game, "G02", 0, 2);
@@ -282,7 +282,7 @@ public static partial class EffectsTests
         game.Players[0].Crystals = 3;
         Play(game, "R65");
         Check(Options(game).ToHashSet().SetEquals([63, 64, ally.Id]),
-            "daybreak herald offers only friendly heroes and minions");
+            "Strike First offers only friendly heroes and minions");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = ally.Id });
         Check(game.Players[0].Crystals == 0 && game.Priority == 1 && ally.HasQuickstrike &&
             !game.Entities[63].HasQuickstrike && !game.Entities[64].HasQuickstrike && !enemy.HasQuickstrike,

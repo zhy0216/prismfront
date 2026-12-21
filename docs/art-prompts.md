@@ -1255,3 +1255,17 @@ MOLTEN SHIELD BASH. Dynamic close up from the side, a strong diagonal from upper
 ```text
 ONE AGAINST A THOUSAND. A centered, frontal low-angle view from across a mountain fortress bridge. The Khan alone stands fast with legs braced under a luminous pale gold storm sky. He rises behind a massive, upright circular burnished dark bronze shield aimed straight at us, its golden boss in relief and a ridge of long imposing forged bronze spikes blazing with light around the edge. His head, eyes, two beard braids and two beautiful bronze helmet horns large and sharply readable above it; his scarlet cloak blows dramatically to the right. Three distinct dark enemy spear shafts thrust from the edges of the foreground inward toward the shield from both sides, their steel heads visibly splintering against the glowing spiked rim, amber pressure ripples and flying splinters shoot back along their paths, conveying retaliation. Shoulder-high ruined parapets frame him. Monumental and defiant, symmetrical iconic composition, against the light, no other faces or figures, no text.
 ```
+
+## 绯影猎姬的快攻法术
+
+### [R65 先发制人](../assets/cards/outliers.png) · 第四行第二格
+
+以[绯影猎姬立绘](../assets/heroes/PF1_HERO_LIONESS.webp)为角色和画风参考，用内置 imagegen 生成 1254 × 1254 方图。保留完整画幅，缩至 314 × 314 写入原格位，另用原图更新[图鉴第四页](英雄与专属卡.pdf#page=4)。
+
+```text
+Use case: stylized-concept. Create ONE full-bleed square fantasy spell card painting for Prismfront, "Strike First". Use the supplied image strictly for the identity of the huntress and the painted art style. The exact same adult woman with warm dark brown skin, vivid crimson metal feline half-mask with two sharp ear points and fine gold trim framing intense amber eyes, heavy windblown black braids, round gold earrings, scarlet cloak and dark fitted leather. Paint a NEW moment, with a completely new pose and composition.
+
+The fraction of a second she wins a duel on speed alone. Kinetic chest-up action close-up, the masked huntress explodes from LEFT to RIGHT in a low forward dash. Her striking, resolute three-quarter profile looking RIGHT, eyes razor focused on her opponent, face large and fully in frame just left of center, eye at 42% height. Heavy braids and rich red cloak streaming straight back to the left. With ONE naturally gripped short curved silver dagger she has already swept a brilliant fast rising diagonal across the center, her knife's tip just about to reach the dark visor of a surprised armored opponent. Only the slim cropped edge of this one opponent's blue-black steel helmet at the extreme right in shadow, his sword still being drawn at the lower edge, much too late. One elegant luminous arcing streak of hot pale gold follows her blade from lower left to center right like the swift stroke of a brush. No blade clash, no contact, no wound, no blood. Important: keep the huntress's face, the dagger and its bright edge clear and unobstructed, all within the central 75% of the square. Simple unmistakable silhouette at postage stamp size.
+
+An instant of gorgeous warm golden dawn on distant rooftops against a smoky indigo sky, dramatic light gilding her cheek and scarlet mask. Old master fantasy oil on panel with tactile brushwork, strong chiaroscuro and spare impasto highlights. Saturated oxblood and vermilion, deep blue shadows, honey light. Full square image, no text, no letters, no watermark, no frame or UI, no flags, no ribbons around weapons, no moon, no duplicate blades or extra limbs.
+```

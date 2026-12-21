@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@73f045cde86d2288",
+  "bundleId": "pf1@d9dd5f6f2ede12eb",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -6545,8 +6545,8 @@
       "set": "rising",
       "data": {
         "name": {
-          "zh": "黎明旗手",
-          "en": "Daybreak Herald"
+          "zh": "先发制人",
+          "en": "Strike First"
         },
         "text": {
           "zh": "一名友方单位本轮获得快攻。"
@@ -6559,7 +6559,7 @@
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_LIONESS",
-        "art": "pf1/r65-daybreak-herald"
+        "art": "pf1/r65-strike-first"
       },
       "script": {
         "target": {
