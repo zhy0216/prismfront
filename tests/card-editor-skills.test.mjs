@@ -196,6 +196,26 @@ test('整组、单体与自动结算切换会同步首个动作和嵌套引用',
   assert.deepEqual(conditional.play[0].cond.of, zone('enemy'));
 });
 
+test('万军破城只在法术的单步效果中可选，出手范围限于整组友军', () => {
+  const op = 'act.strike_units';
+  const context = { spell: true, play: true, first: true, singleSpell: true };
+  assert.equal(actions[op], '按当前方向攻击敌军');
+  assert.ok(allowedActions(context).includes(op));
+  assert.ok(!allowedActions({ ...context, first: false }).includes(op));
+  assert.ok(!allowedActions({ ...context, singleSpell: false }).includes(op));
+  assert.ok(!allowedActions({ on: 'struck' }).includes(op));
+  const choices = selectorChoices({ strikeUnits: true }, {});
+  assert.deepEqual(choices.map(s => selectorName(s)), ['友方单位', '友方英雄', '友方小兵']);
+  const action = newAction(op, context, bundle);
+  assert.deepEqual(action.target, choices[1]);
+  const script = { target: structuredClone(action.target), play: [action] };
+  assert.ok(groupPlay(script));
+  for (const mode of ['auto', 'single', 'double']) assert.ok(changeTargetMode(script, mode));
+  assert.deepEqual(script, bundle.cards.PF1_R32.script);
+  const words = [...cardWords('全体友方英雄按当前方向攻击敌军一次。')];
+  assert.ok(words.includes('友方英雄') && words.includes('当前方向'));
+});
+
 test('第二目标先于效果绑定，仍被引用时不能移除', () => {
   const { script } = copy('PF1_B01');
   assert.match(changeTargetMode(script, 'single'), /第二目标/);

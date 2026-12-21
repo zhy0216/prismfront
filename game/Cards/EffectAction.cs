@@ -20,6 +20,7 @@ internal abstract record EffectAction
     internal sealed record RestoreCrystals(int Amount) : EffectAction;
     internal sealed record Swap(Selector First, Selector Second) : EffectAction;
     internal sealed record Attack(Selector Attacker, Selector Defender, bool Duel) : EffectAction;
+    internal sealed record StrikeUnits(Selector Attackers) : EffectAction;
 
     // Resolve the entire target set before applying the first change.
     internal abstract record Targeted(Selector Target) : EffectAction;

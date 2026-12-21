@@ -225,6 +225,9 @@ export function renderSkills(panel, card, bundle, ui) {
       case 'act.strike': case 'act.duel':
         box.append(row(selector('攻击者', action, 'attacker', context), target()));
         break;
+      case 'act.strike_units':
+        box.append(el('p', 'hint', '整组友军按当前方向各攻击一次。晕眩、攻击为0或只能直攻基地的单位不会出手。'));
+        break;
       case 'act.when':
         condition(box, action, context);
         effects(box, action, 'then', { ...context, play: false, support: false }, '满足时');
@@ -253,7 +256,7 @@ export function renderSkills(panel, card, bundle, ui) {
       support: context.support && !list.some(a => a.op === 'act.support') });
     const heading = el('h4', '', title);
     const single = context.on === 'self_died' || list[0]?.placement === 'vacated' ||
-      ['act.copy_hero', 'act.transfer_damage'].includes(list[0]?.op);
+      ['act.copy_hero', 'act.transfer_damage', 'act.strike_units'].includes(list[0]?.op);
     if (!single) heading.append(button('添加效果', 'add', 'add', () =>
       pick('添加效果', Object.fromEntries(allowed.map(op => [op, actions[op]])), op => {
         const action = newAction(op, context, bundle);
@@ -268,6 +271,7 @@ export function renderSkills(panel, card, bundle, ui) {
       const type = el('select');
       const choices = i === 0 ? allowedActions({ ...context, first: true,
         copyHero: key === 'play' && owner === script.active && !owner.target && list.length === 1,
+        singleSpell: scope.spell && key === 'play' && owner === script && list.length === 1,
         support: context.support && !list.some(a => a.op === 'act.support') }) : allowed;
       type.setAttribute('aria-label', '效果类型 ' + (i + 1 - first));
       for (const [op, name] of Object.entries(actions))
@@ -279,7 +283,8 @@ export function renderSkills(panel, card, bundle, ui) {
       type.onchange = () => {
         const next = newAction(type.value, context, bundle);
         const replace = () => {
-          if (action.target && next.target && !next.attacker &&
+          if (next.op === 'act.strike_units') owner.target = structuredClone(next.target);
+          else if (action.target && next.target && !next.attacker &&
               !['act.chain_hit', 'act.transform', 'act.recruit', 'act.remove_copy', 'act.transfer_damage'].includes(next.op))
             next.target = action.target;
           if (next.op === 'act.remove_copy')
@@ -333,7 +338,8 @@ export function renderSkills(panel, card, bundle, ui) {
     }
     const first = skill.play[0];
     const group = groupPlay(skill);
-    const modes = { auto: first.to?.op === 'slot.chosen' || first.placement === 'chosen' ? '选择己方空格' : '自动结算',
+    const strikeUnits = first.op === 'act.strike_units';
+    const modes = strikeUnits ? {} : { auto: first.to?.op === 'slot.chosen' || first.placement === 'chosen' ? '选择己方空格' : '自动结算',
       single: '选择单个目标', double: '选择两个目标' };
     if (first.target && first.op !== 'act.strike' && first.op !== 'act.duel') modes.group = '作用于整组';
     if (first.op === 'act.select_target') delete modes.auto;
@@ -342,7 +348,7 @@ export function renderSkills(panel, card, bundle, ui) {
     if (skill.target) {
       const sameRange = first.from?.op === 'sel.minus' && first.from.exclude?.op === 'sel.target' &&
         json(first.from.of) === json(skill.target);
-      const range = selector(group ? '整组范围' : '可选范围', skill, 'target', scope, {
+      const range = selector(group ? '整组范围' : '可选范围', skill, 'target', { ...scope, strikeUnits }, {
         change: () => {
           if (group) first.target = structuredClone(skill.target);
           if (sameRange) first.from.of = structuredClone(skill.target);

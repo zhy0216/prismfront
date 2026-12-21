@@ -36,6 +36,8 @@ public sealed partial class EffectExecutor
     {
         var context = new EffectContext(source);
         var options = Select(context, play.Target!);
+        if (play.Actions is [EffectAction.StrikeUnits])
+            return options.Where(id => game.PlanStrike(id, allowBase: false) != null).ToArray();
         if (play.Actions.Any(action => action is EffectAction.Attack { Attacker: Selector.Target }))
             options = options.Where(id => game.Entities[id].CanStrike).ToArray();
         if (play.Actions.Any(action => action is EffectAction.Transform or EffectAction.Recruit))

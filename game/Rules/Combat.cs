@@ -47,16 +47,20 @@ public sealed partial class GameMatch
         {
             foreach (int? id in Slots[seat])
             {
-                if (id == null) continue;
-                var attacker = Entities[id.Value];
-                if (attacker.CanStrike)
-                {
-                    int target = CombatTarget(attacker);
-                    strikes.Add(new(attacker.Id, target, attacker.StrikePower(Entities[target])));
-                }
+                if (id is int unit && PlanStrike(unit, allowBase: true) is { } strike)
+                    strikes.Add(strike);
             }
         }
         return strikes;
+    }
+
+    internal Strike? PlanStrike(int id, bool allowBase)
+    {
+        var attacker = Entities[id];
+        if (attacker.Slot == null || !attacker.CanStrike) return null;
+        var defender = Entities[CombatTarget(attacker)];
+        if (defender.IsBase && !allowBase) return null;
+        return new(id, defender.Id, attacker.StrikePower(defender));
     }
 
     internal int CombatTarget(Entity attacker)

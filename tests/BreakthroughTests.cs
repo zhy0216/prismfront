@@ -16,6 +16,7 @@ public static partial class EffectsTests
         DiagonalNeedsDefender();
         TauntAndOverflow();
         BreachRoar();
+        HeroAssault();
         TauntOnlyAffectsCurrentAttackers();
         ReplacingDirectionOrders();
         TauntExpiresAfterCombat();
@@ -273,6 +274,63 @@ public static partial class EffectsTests
             "the roar expires for surviving minions and heroes while the frontal aura remains");
     }
 
+    private static void HeroAssault()
+    {
+        var game = SkillField("BREACH", "MIRROR", 3);
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 8;
+        var copy = game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(3, 4, 0, 0)));
+        game.Move(copy.Id, "board", 5);
+        Place(game, "G15", 1, 3); // One armor on the six-health defender.
+        Place(game, "HERO_RED", 0, 0); // Open lane.
+        Place(game, "G03", 0, 8); // A minion facing a hero.
+        Use(game, 66);
+        Pass(game);
+        var card = game.Create(0, "PF1_R32", "hand");
+        var preview = GameMatch.Predict(game.View(0), card.Id)!;
+        var events = Step(game, 0, new() { ["t"] = "play_card", ["card"] = card.Id });
+        var strikes = events.Where(e => (string?)e!["name"] == "struck").ToArray();
+        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && game.PendingInput == null &&
+            strikes.Length == 3 && strikes.All(e => (int)e!["target"]! == 66) &&
+            strikes.Select(e => (int)e!["source"]!).ToHashSet().SetEquals([63, 64, copy.Id]),
+            "seven mana sends only the encircling heroes, including a copy, at their current target");
+        Check(events.Where(e => (int?)e!["overflowFrom"] == 66).Select(e => (int)e!["amount"]!).SequenceEqual([1, 3]) &&
+            game.Entities[2].Damage == 4 && game.Entities[66].Slot == null,
+            "the last strike still overflows after lethal and the open lane never hits the base");
+        var remaining = GameMatch.Predict(game.View(1))!;
+        Check(preview.GroupTargets.ToHashSet().SetEquals([63, 64, copy.Id]) &&
+            preview.Fallen.Contains(66) && preview.Attacks.SequenceEqual(remaining.Attacks) &&
+            preview.BaseDamage[1] == remaining.BaseDamage[1] + 4,
+            "the forecast includes immediate overflow and the subsequent combat");
+
+        game = SkillField("BREACH", "RED", 0);
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 8;
+        game.Move(66, "board", 3);
+        Place(game, "G03", 0, 3);
+        var briar = Place(game, "HERO_BRIAR", 1, 4);
+        briar.Damage = 2;
+        var weak = game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(0, 4, 0, 0)));
+        game.Move(weak.Id, "board", 8);
+        game.Entities[63].BaseFlags.Add(UnitFlag.Stunned);
+        game.Effects.RefreshStats();
+        card = game.Create(0, "PF1_R32", "hand");
+        var before = game.View(0);
+        var cast = new JsonObject { ["t"] = "play_card", ["card"] = card.Id };
+        Check(GameMatch.Predict(before, card.Id) == null && game.Submit(0, cast).Reason == "no_target" &&
+            JsonNode.DeepEquals(before, game.View(0)),
+            "open lanes, minions, stunned heroes and zero attack cannot enable the assault");
+
+        game.Entities[63].BaseFlags.Remove(UnitFlag.Stunned);
+        game.Entities[64].BaseFlags.Add(UnitFlag.Quickstrike);
+        game.Move(64, "board", 5);
+        game.Effects.RefreshStats();
+        Use(game, briar.Id);
+        Pass(game);
+        var quick = Step(game, 0, cast).Single(e => (string?)e!["name"] == "struck")!;
+        Check((int)quick["source"]! == 64 && (bool?)quick["quickstrike"] == true && briar.Slot == null &&
+            game.Entities[64].Damage == 2 && game.Entities[2].Damage == 0,
+            "a lethal quickstrike triggers thorns and cancels the slower attack on the fallen defender");
+    }
+
     private static void TauntOnlyAffectsCurrentAttackers()
     {
         var game = new GameMatch();
@@ -363,10 +421,19 @@ public static partial class EffectsTests
             game.Entities[id].IsFeeble),
             "summoned wolves gain the adjacent aura and printed feeble");
         var hero = game.Entities[63];
-        Cast(game, "R16", hero.Id);
-        Check(pups.All(id => game.Entities[id].Attack == 3) && hero.Attack == hero.BaseStats.Attack + 3 &&
-            hero.ArmorLeft == hero.BaseStats.Armor + 2,
-            "the anthem rewards a hero and leaves tokens unchanged");
+        var partner = game.Entities[64];
+        Pass(game);
+        game.Players[0].Crystals = 3;
+        Play(game, "R16");
+        Check(Options(game).ToHashSet().SetEquals([hero.Id, partner.Id]), "the anthem targets only friendly heroes");
+        var anthem = GameMatch.Predict(game.View(0), choice: hero.Id)!;
+        Check(anthem.Attacks.Any(a => a is { Seat: 0, Slot: 0, Amount: 9, Overflow: 3 }),
+            "the boosted rhino breaks through one armor and five health");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = hero.Id });
+        Check(game.Players[0].Crystals == 0 && hero.Attack == hero.BaseStats.Attack + 4 &&
+            hero.ArmorLeft == hero.BaseStats.Armor + 2 && partner.Attack == partner.BaseStats.Attack &&
+            partner.ArmorLeft == partner.BaseStats.Armor && pups.All(id => game.Entities[id].Attack == 3),
+            "three mana boosts only the chosen hero and leaves the wolves unchanged");
         game.Effects.Expire("end_of_round");
         Check(hero.Attack == hero.BaseStats.Attack && hero.ArmorLeft == hero.BaseStats.Armor, "the anthem expires");
         Cast(game, "G25");

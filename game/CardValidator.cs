@@ -403,9 +403,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
     {
         bool CardPlay(string kind) => scope.HasFlag(Scope.Play) && actions.Parent?.Parent is JsonObject card &&
             (string?)card["data"]?["kind"] == kind;
-        static bool FriendlyBoard(JsonObject filter) => filter["of"] is JsonObject zone &&
+        static bool FriendlyRow(JsonObject zone) =>
             (string?)zone["op"] == "sel.zone" && (string?)zone["side"] == "friendly" &&
             JsonNode.DeepEquals(zone["zone"], "board");
+        static bool FriendlyBoard(JsonObject filter) => filter["of"] is JsonObject zone && FriendlyRow(zone);
         bool hasSupport = false;
         foreach (var entry in actions)
         {
@@ -518,6 +519,14 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Actions(Items(node, "then"), scope & ~(Scope.Play | Scope.Skill));
                     if (node.ContainsKey("else")) Actions(Items(node, "else"), scope & ~(Scope.Play | Scope.Skill));
                     continue;
+                case "act.strike_units":
+                    Only(node, "op", "target");
+                    var attackers = Object(node, "target");
+                    Require(CardPlay("spell") && actions.Count == 1 &&
+                        JsonNode.DeepEquals(actions.Parent?["target"], attackers) &&
+                        (FriendlyRow(attackers) || Text(attackers, "op") == "sel.filter" && FriendlyBoard(attackers)),
+                        node, "按方向攻击须是单步法术，整组选取己方战线上的出手者");
+                    break;
                 case "act.strike" or "act.duel":
                     Require((scope & (Scope.Play | Scope.Skill)) != 0, node, "触发出手可能形成循环");
                     Selector(Object(node, "attacker"), scope);

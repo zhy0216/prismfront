@@ -21,13 +21,13 @@ export const actions = {
   'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署', 'act.copy_hero': '复制英雄自身',
   'act.recruit': '收编敌方小兵', 'act.transform': '变为衍生小兵',
   'act.remove_copy': '移除分身', 'act.transfer_damage': '接过伤势',
-  'act.swap': '换位', 'act.strike': '发动攻击', 'act.duel': '战斗',
+  'act.swap': '换位', 'act.strike': '发动攻击', 'act.strike_units': '按当前方向攻击敌军', 'act.duel': '战斗',
   'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
 };
 
 // Keep game terms together when the browser's Chinese word breaker would split them.
 const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-const cardTerms = /(快速施法|快速部署|快攻|收编|蓄雷|雷能|树卫|残影|战斗目标|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
+const cardTerms = /(快速施法|快速部署|快攻|收编|蓄雷|雷能|树卫|残影|战斗目标|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|友方英雄|当前方向|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
 
 export function* cardWords(text) {
   for (const [i, part] of text.split(cardTerms).entries()) {
@@ -122,7 +122,7 @@ export function removeSkill(script, { key, index }) {
 
 export const buffOnly = on => on === 'unit_moved' || on === 'stunned';
 
-export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first, copyHero }) {
+export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first, copyHero, singleSpell }) {
   if (intercept) return ['act.set_flag'];
   if (on === 'self_died') return ['act.rapid_deploy'];
   if (hero && on === 'unit_moved' && first) return ['act.buff', 'act.summon'];
@@ -131,6 +131,7 @@ export function allowedActions({ on, intercept, play, support, spell, target, ch
     if (op === 'act.support') return support;
     if (op === 'act.rapid_deploy') return false;
     if (op === 'act.copy_hero') return copyHero && first;
+    if (op === 'act.strike_units') return singleSpell && first;
     if (op === 'act.charge') return hero && on === 'spell_resolved';
     if (op === 'act.chain_hit') return hero && play && target && first && !chosen;
     if (op === 'act.recruit') return hero && play && target && chosen;
@@ -169,6 +170,7 @@ export function newAction(op, { target, chosen, spell, color, on }, bundle) {
     case 'act.shift': return { op, target: friend, delta: 1 };
     case 'act.move_to': return { op, target: friend, to: { op: 'slot.first_empty', side: 'friendly' } };
     case 'act.swap': return { op, a: friend, b: chosen ? { op: 'sel.chosen' } : self() };
+    case 'act.strike_units': return { op, target: { op: 'sel.filter', of: zone('friendly'), kind: 'hero' } };
     case 'act.strike': case 'act.duel':
       return { op, attacker: friend, target: chosen ? { op: 'sel.chosen' } : opposite(structuredClone(friend)) };
     case 'act.support': return { op, color: Object.keys(sides).find(c => c !== color), do: [draw()] };
@@ -200,7 +202,9 @@ export function usesSelector(value, op, field) {
     Object.values(value).some(child => usesSelector(child, op, field));
 }
 
-export function selectorChoices({ target, chosen, on, spell, player, hero }, tokens) {
+export function selectorChoices({ target, chosen, on, spell, player, hero, strikeUnits }, tokens) {
+  if (strikeUnits) return [zone('friendly'), ...['hero', 'minion'].map(kind =>
+    ({ op: 'sel.filter', of: zone('friendly'), kind }))];
   if (player) return [controller(), zone('enemy', 'base')];
   const choices = [];
   if (target) choices.push(selected(), adjacent(selected()), opposite(selected()));
@@ -273,6 +277,7 @@ export function changeTargetMode(rule, mode) {
   // PF1 infers a group from equality with the first action's selector.
   // Keep nested references bound when switching from a single target to a group.
   const first = rule.play[0];
+  if (mode !== 'group' && first.op === 'act.strike_units') return '按当前方向攻击敌军须作用于整组友军。';
   if (mode !== 'auto' && (usesSelector(rule.play, 'slot.chosen') || first.placement === 'chosen'))
     return '请先更改选空格的效果。';
   if (mode !== 'auto' && rule.play.some(a => a.includeEntering)) return '请先关闭后续入场加成。';

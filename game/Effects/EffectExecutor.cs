@@ -87,6 +87,14 @@ public sealed partial class EffectExecutor(GameMatch game)
                 if (Select(context, attack.Attacker) is [var from] && Select(context, attack.Defender) is [var to])
                     Attack(game.Entities[from], game.Entities[to], attack.Duel);
                 break;
+            case EffectAction.StrikeUnits assault:
+                // Lock the whole wave so heroes focusing the same defender share its remaining life.
+                var plan = Select(context, assault.Attackers).Select(id => game.PlanStrike(id, allowBase: false))
+                    .OfType<Strike>().ToList();
+                var fired = ResolveStrikes(plan);
+                if (game.ProjectedGroup is { } group && group.Source == context.Source)
+                    foreach (var strike in fired) group.Units.Add(strike.Attacker);
+                break;
             case EffectAction.Buff { IncludeEntering: true } buff:
                 int seat = game.Entities[context.Source].Owner;
                 var grant = new RoundBuff(context.Source, buff.Enchantment, []);

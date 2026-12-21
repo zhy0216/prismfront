@@ -145,11 +145,15 @@ public static partial class EffectsTests
 
         game = SupportBoard(supported);
         var right = Place(game, "G03", 1, 5);
-        var bison = Place(game, "R32", 0, 5);
-        Cast(game, "R33", right.Id);
-        Check(bison.HasTaunt && bison.Attack == bison.BaseStats.Attack + bonus &&
-            bison.MaxHealth == bison.BaseStats.Health + bonus && right.IsFeeble &&
-            right.IsStunned == supported, "bison gets green growth and rift adds blue stun");
+        var herald = Place(game, "R14", 0, 5);
+        Check(right.IsFeeble && herald.ArmorLeft == herald.BaseStats.Armor + bonus,
+            "the herald weakens its opponent and gains armor with green support");
+        var flanker = Place(game, "G03", 1, 3);
+        Cast(game, "R33", flanker.Id);
+        Check(flanker.IsFeeble && flanker.IsStunned == supported, "rift adds blue stun");
+        game.Effects.Expire("end_of_round");
+        Check(herald.Armor == herald.BaseStats.Armor + bonus && !right.IsFeeble,
+            "the herald keeps its support armor after the weakness expires");
     }
 
     private static void GreenSupport(bool supported)

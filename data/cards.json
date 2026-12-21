@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@efbebd788611de26",
+  "bundleId": "pf1@e92d7a900d6ec4f9",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -22,6 +22,7 @@
     "act.shift",
     "act.silence",
     "act.strike",
+    "act.strike_units",
     "act.summon",
     "act.support",
     "act.swap",
@@ -1958,7 +1959,7 @@
           "en": "Breach Herald"
         },
         "text": {
-          "zh": "出牌效果，弱化正面敌军。"
+          "zh": "出牌时弱化正面敌军。绿援永久+1甲。"
         },
         "kind": "minion",
         "cost": 3,
@@ -1986,6 +1987,19 @@
               }
             },
             "ench": "PF1_FEEBLE_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G15_ENCH"
+              }
+            ]
           }
         ]
       }
@@ -2051,7 +2065,7 @@
           "en": "Anthem of the Steppes"
         },
         "text": {
-          "zh": "一名友方英雄本轮+3攻、+2甲。"
+          "zh": "一名友方英雄本轮+4攻、+2甲。"
         },
         "kind": "spell",
         "cost": 3,
@@ -3817,43 +3831,44 @@
       "set": "alliance",
       "data": {
         "name": {
-          "zh": "铁鬃野牛",
-          "en": "Ironmane Bison"
+          "zh": "万军破城",
+          "en": "Siegebreaker Assault"
         },
         "text": {
-          "zh": "嘲讽。绿援出牌时获得+1/+1。"
+          "zh": "全体友方英雄按当前方向攻击敌军一次。"
         },
-        "kind": "minion",
+        "kind": "spell",
         "cost": 7,
         "colors": [
           "red"
         ],
         "rarity": "common",
-        "art": "pf1/r32-ironmane-bison",
+        "art": "pf1/r32-siegebreaker-assault",
         "collectible": true,
-        "hero": "PF1_HERO_BREACH",
-        "tags": {
-          "atk": 5,
-          "health": 8
-        },
-        "flags": [
-          "taunt"
-        ]
+        "hero": "PF1_HERO_BREACH"
       },
       "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
         "play": [
           {
-            "op": "act.support",
-            "color": "green",
-            "do": [
-              {
-                "op": "act.buff",
-                "target": {
-                  "op": "sel.self"
-                },
-                "ench": "PF1_G08_ENCH"
-              }
-            ]
+            "op": "act.strike_units",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "kind": "hero"
+            }
           }
         ]
       }
@@ -10012,7 +10027,7 @@
       "id": "PF1_ANTHEM_ENCH",
       "attachesTo": "hero",
       "mods": {
-        "atk": 3,
+        "atk": 4,
         "armor": 2
       },
       "duration": "end_of_round"

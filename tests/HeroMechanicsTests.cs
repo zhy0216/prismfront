@@ -98,6 +98,8 @@ public static partial class EffectsTests
         var envoy = game.Entities[63];
         Cast(game, "R17", envoy.Id);
         Cast(game, "R16", envoy.Id);
+        const int copiedAttack = 9; // Envoy 3, permanent drum +2, temporary anthem +4.
+        Check(envoy.Attack == copiedAttack, "the drum and anthem stack before copying");
         envoy.Damage = 2;
         envoy.ArmorSpent = 1;
         static JsonObject Slot(int lane) => new() { ["slot"] = lane };
@@ -108,31 +110,32 @@ public static partial class EffectsTests
         var preview = GameMatch.Predict(before, skill: 63, choice: Slot(0))!;
         var (id, projected) = preview.PreviewUnits.Single();
         Check((int)projected["heroCopy"]!["number"]! == 1 &&
-            preview.Attacks.Any(a => a is { Seat: 0, Slot: 0, Amount: 8 }) &&
+            preview.Attacks.Any(a => a is { Seat: 0, Slot: 0, Amount: copiedAttack }) &&
             JsonNode.DeepEquals(before, game.View(0)), "preview copies the boosted attack without spending a cast");
         var mirror = Use(game, Slot(0));
         Check(mirror.All(e => (string?)e!["name"] != "pre_round"), "creating a hero copy never repeats pre-round");
         var copy = game.Entities[id];
         Check(game.Players[0].Crystals == 1 && envoy.SkillCooldown == 3 && game.Priority == 1 &&
-            copy.IsHero && copy.Slot == 0 && envoy.Slot == 4 && copy.Attack == 8 && copy.MaxHealth == 5 &&
+            copy.IsHero && copy.Slot == 0 && envoy.Slot == 4 && copy.Attack == copiedAttack && copy.MaxHealth == 5 &&
             copy.CurrentHealth == 3 && copy.Armor == 2 && copy.ArmorLeft == 1 &&
             JsonNode.DeepEquals(projected, game.View(1)["entities"]![id.ToString()]),
             "four mana copies health, wounds and armor including spent armor, visible to both seats");
         var planning = new GameMatch(game.View(1));
-        Check(planning.Entities[id].Attack == 8 && planning.Entities[id].Definition!.Active == null,
+        Check(planning.Entities[id].Attack == copiedAttack && planning.Entities[id].Definition!.Active == null,
             "public planning copies keep the new hero's stats and lack of skills");
         Pass(game);
         Check(!game.Legal(0)["useSkill"]!.AsArray().Any(row => (int)row!["hero"]! == id) &&
             !game.Submit(0, Skill(id, Slot(1))).Ok, "a copy cannot copy itself");
         Cast(game, "R17", id);
-        Check(copy.Attack == 10 && envoy.Attack == 8, "the new hero can be buffed independently");
+        Check(copy.Attack == copiedAttack + 2 && envoy.Attack == copiedAttack, "the new hero can be buffed independently");
         var silence = game.Create(1, "PF1_B03", "graveyard");
         game.Effects.Play(silence.Id);
         game.Effects.Respond(id);
-        Check(copy.IsSilenced && copy.Attack == 8, "silence immediately dispels the copy's own enchantment");
+        Check(copy.IsSilenced && copy.Attack == copiedAttack, "silence immediately dispels the copy's own enchantment");
         game.Effects.Expire("end_of_round");
-        Check(!copy.IsSilenced && copy.Slot == 0 && copy.Attack == 8 && copy.CurrentHealth == 3 &&
-            envoy.Attack == 5, "silence removes later enchantments but leaves the copied stats intact");
+        Check(!copy.IsSilenced && copy.Slot == 0 && copy.Attack == copiedAttack && copy.CurrentHealth == 3 &&
+            copy.Armor == 2 && envoy.Attack == 5 && envoy.Armor == 0,
+            "only the original loses the anthem's attack and armor at round end");
         envoy.Damage = envoy.MaxHealth;
         game.ResolveDeaths();
         Check(game.HasHeroColor(0, "blue"), "the copy independently unlocks blue cards");
@@ -149,7 +152,7 @@ public static partial class EffectsTests
             if (game.Priority == 1) Pass(game);
         }
         AdvanceTo(3);
-        Check(copy.CurrentHealth == 5 && copy.ArmorLeft == 2 && copy.Attack == 8 && !copy.IsSilenced &&
+        Check(copy.CurrentHealth == 5 && copy.ArmorLeft == 2 && copy.Attack == copiedAttack && !copy.IsSilenced &&
             copy.Slot != null && copy.Definition!.Active == null, "redeployment heals the same skillless hero");
         Check(envoy.Attack == 5 && envoy.CurrentHealth == 5 && envoy.Armor == 0,
             "returning from death keeps the permanent drum and loses the temporary combat buff");

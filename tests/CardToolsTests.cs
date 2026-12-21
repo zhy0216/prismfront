@@ -48,6 +48,14 @@ public static class CardToolsTests
         Reject("不能与卡牌同色", (b, _, _) => Aid(b)["color"] = "red");
         Reject("至多有一种援色", (b, _, _) => Aid(b).Parent!.AsArray().Add(Aid(b).DeepClone()));
         Reject("援色只能", (b, _, _) => Aid(b)["do"]![0] = Aid(b).DeepClone());
+        static JsonObject Assault(JsonObject b) => b["cards"]!["PF1_R32"]!["script"]!.AsObject();
+        Reject("单步法术", (b, _, _) => Assault(b)["play"]!.AsArray().Add(Assault(b)["play"]![0]!.DeepClone()));
+        Reject("整组选取", (b, _, _) => Assault(b)["play"]![0]!["target"]!["kind"] = "minion");
+        Reject("己方战线", (b, _, _) =>
+        {
+            Assault(b)["target"]!["of"]!["side"] = "enemy";
+            Assault(b)["play"]![0]!["target"] = Assault(b)["target"]!.DeepClone();
+        });
         Reject("加速轮数", (b, _, _) => b["cards"]!["PF1_B28"]!["script"]!["play"]![0]!["amount"] = 0);
         Reject("回复魔力", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["amount"] = 0);
         Reject("己方魔力", (b, _, _) => b["cards"]!["PF1_B10"]!["script"]!["play"]![0]!["player"]!["op"] = "sel.self");

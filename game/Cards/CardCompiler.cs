@@ -113,6 +113,7 @@ internal static partial class CardCompiler
             "act.restore_crystals" => new EffectAction.RestoreCrystals(Number("amount")),
             "act.swap" => new EffectAction.Swap(Subject("a"), Subject("b")),
             "act.strike" => new EffectAction.Attack(Subject("attacker"), Subject(), Duel: false),
+            "act.strike_units" => new EffectAction.StrikeUnits(Subject()),
             "act.duel" => new EffectAction.Attack(Subject("attacker"), Subject(), Duel: true),
             "act.refresh_skill" => new EffectAction.RefreshSkill(Subject(), OptionalInt(node, "amount")),
             "act.hit" => new EffectAction.Hit(Subject(),

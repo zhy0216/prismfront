@@ -457,7 +457,7 @@ public partial class Front
             !CurrentDeck.Cards.Contains("PF1_R12"), "two red heroes, draft isolated");
         Check(_profile.Cards.Select(c => _composition.Copies(c.Id)).SequenceEqual([2, 2, 2, 1, 1, 1, 1]),
             "new heroes start with all seven cards, doubling the first three");
-        Check(HasSupport(_library.Get("PF1_R33").Support!) && !HasSupport(_library.Get("PF1_R32").Support!),
+        Check(HasSupport(_library.Get("PF1_R33").Support!) && !HasSupport(_library.Get("PF1_R14").Support!),
             "deck support follows the replacement hero's color");
         _GuiInput(new InputEventMouseMotion { Position = EditorCardBox(1).GetCenter() });
         yield return 0;
