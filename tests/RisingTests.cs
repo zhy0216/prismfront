@@ -15,6 +15,7 @@ public static partial class EffectsTests
         SpentArmorAuras();
         SeedsAndLightning();
         FullRowSeeds();
+        DaybreakHerald();
         ClearingALane();
         LateGameSpells();
     }
@@ -271,6 +272,24 @@ public static partial class EffectsTests
             events.Count(e => (string?)e!["name"] == "card_drawn") == 1 &&
             !events.Any(e => (string?)e!["name"] == "unit_summoned"),
             "a stunned blue hero still enables the draw on a full row");
+    }
+
+    private static void DaybreakHerald()
+    {
+        var game = SkillField("LIONESS");
+        var ally = Place(game, "G02", 0, 2);
+        var enemy = Place(game, "G02", 1, 2);
+        game.Players[0].Crystals = 3;
+        Play(game, "R65");
+        Check(Options(game).ToHashSet().SetEquals([63, 64, ally.Id]),
+            "daybreak herald offers only friendly heroes and minions");
+        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = ally.Id });
+        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && ally.HasQuickstrike &&
+            !game.Entities[63].HasQuickstrike && !game.Entities[64].HasQuickstrike && !enemy.HasQuickstrike,
+            "three mana grants quickstrike to just the chosen ally and passes priority");
+        game.ResolveRound();
+        Check(enemy.Slot == null && ally.Slot == 2 && ally.Damage == 0 && !ally.HasQuickstrike,
+            "the minion kills its opponent before it can hit back and loses quickstrike at round end");
     }
 
     private static void ClearingALane()

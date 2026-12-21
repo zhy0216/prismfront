@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@937be541ad0548ef",
+  "bundleId": "pf1@73f045cde86d2288",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -6549,47 +6549,31 @@
           "en": "Daybreak Herald"
         },
         "text": {
-          "zh": "回合前未受反抗的近邻英雄永久+1攻。"
+          "zh": "一名友方单位本轮获得快攻。"
         },
-        "kind": "minion",
-        "cost": 5,
+        "kind": "spell",
+        "cost": 3,
         "colors": [
           "red"
         ],
         "rarity": "common",
         "collectible": true,
         "hero": "PF1_HERO_LIONESS",
-        "tags": {
-          "atk": 5,
-          "health": 5
-        },
         "art": "pf1/r65-daybreak-herald"
       },
       "script": {
-        "triggers": [
+        "target": {
+          "op": "sel.zone",
+          "side": "friendly",
+          "zone": "board"
+        },
+        "play": [
           {
-            "on": "pre_round",
-            "zone": "board",
-            "do": [
-              {
-                "op": "act.buff",
-                "target": {
-                  "op": "sel.filter",
-                  "of": {
-                    "op": "sel.filter",
-                    "of": {
-                      "op": "sel.adjacent",
-                      "of": {
-                        "op": "sel.self"
-                      }
-                    },
-                    "kind": "hero"
-                  },
-                  "blocked": false
-                },
-                "ench": "PF1_SUN_ENCH"
-              }
-            ]
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_QUICKSTRIKE_ENCH"
           }
         ]
       }

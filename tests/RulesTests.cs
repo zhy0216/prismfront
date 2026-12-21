@@ -616,39 +616,39 @@ public static partial class RulesTests
         var game = new GameMatch(firstPlayer: 1);
         Apply(game, 0, Deploy((63, 2), (64, 8)));
         Apply(game, 1, Deploy((66, 5), (67, 7)));
-        var herald = game.Create(0, "PF1_R65", "hand");
+        var matriarch = game.Create(0, "PF1_G14", "hand");
         var doe = game.Create(0, "PF1_G39", "hand");
         var scholar = game.Create(0, "PF1_B37", "hand");
-        game.Move(herald.Id, "board", 3);
+        game.Move(matriarch.Id, "board", 3);
         game.Move(doe.Id, "board", 6);
         game.Move(scholar.Id, "board", 7);
         game.EventLog.Clear();
 
         var preview = GameMatch.Predict(game.View(0))!;
-        Check(!preview.BeforeCombat.Any(e => (int?)e["source"] == herald.Id || (int?)e["source"] == doe.Id),
-            "combat previews never repeat pre-round grants");
+        Check(!preview.BeforeCombat.Any(e => (int?)e["source"] == matriarch.Id || (int?)e["source"] == doe.Id),
+            "combat previews never repeat pre-round effects");
         Pass(game);
         var battle = Pass(game);
         int cards = game.Zones["p0:hand"].Count;
-        Check(game.Phase == "deploy" && cards == 7 && game.Entities[63].Attack == 5 &&
+        Check(game.Phase == "deploy" && cards == 7 && game.Slots[0][0] == null &&
             scholar.Damage > 0 && scholar.Armor == 0 && battle.All(e => (string?)e!["name"] != "pre_round"),
             "ordinary draw and combat do not fire pre-round effects while deployment is pending");
-        Check(Apply(game, 0, Deploy((65, 4))).Count == 0 && game.Slots[0][4] == null,
-            "no buffs or bonus draw on a private pick");
+        Check(Apply(game, 0, Deploy((65, 0))).Count == 0 && game.Slots[0][0] == null,
+            "no summon or bonus draw on a private pick");
         var reveal = Apply(game, 1, Deploy((68, 2)));
         Check(reveal.Select(e => (string)e!["name"]!).SequenceEqual(
-            ["hero_deployed", "hero_deployed", "pre_round", "buffed", "buffed", "card_drawn"]) &&
+            ["hero_deployed", "hero_deployed", "pre_round", "unit_summoned", "buffed", "card_drawn"]) &&
             game.Phase == "actions" && game.Priority == 1 && game.ConsecutivePasses == 0,
             "both heroes enter before pre-round, then initiative gets the first action");
-        Check(game.Entities[63].Attack == 5 && game.Entities[65].Attack == 4 &&
+        Check(game.Slots[0][0] == 65 && game.Entities[game.Slots[0][1]!.Value].CardId == "PF1_WOLF" &&
             scholar.ArmorLeft == 1 && doe.ArmorLeft == 0 && game.Zones["p0:hand"].Count == cards + 1,
-            "the herald sees the new blocker and the new hero, the doe and scholar see wounds");
+            "the wolf skips the newly deployed hero, the doe and scholar see wounds");
         var hidden = game.ProjectEvents(1, reveal)[^1]!;
         Check(hidden["cardId"] == null && (int)hidden["target"]! < 0, "the scholar's draw stays private");
 
         Pass(game);
         var next = Pass(game);
-        Check(game.Round == 3 && game.Phase == "actions" && game.Entities[65].Attack == 5 &&
+        Check(game.Round == 3 && game.Phase == "actions" && game.Entities[game.Slots[0][4]!.Value].CardId == "PF1_WOLF" &&
             next.Count(e => (string?)e!["name"] == "pre_round") == 1 &&
             next.TakeWhile(e => (string?)e!["name"] != "pre_round").Count(e => (string?)e!["name"] == "card_drawn") == 4,
             "an empty deployment runs pre-round once after both regular draws");

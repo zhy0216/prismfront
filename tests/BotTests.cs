@@ -62,11 +62,19 @@ internal static class BotTests
             "different seeds vary deployment");
 
         game = Position("R65");
+        Check(game.Submit(0, Choose(game)).Ok && (int?)Choose(game)["chosen"] == 63 &&
+            game.Submit(0, Choose(game)).Ok && game.Entities[63].HasQuickstrike,
+            "the bot gives the khan quickstrike to win a lethal trade");
+
+        game = Position("G13");
+        game.Move(game.Create(1, "PF1_G14", "hand").Id, "board", 4);
         Check(game.Submit(0, new() { ["t"] = "play_card", ["card"] = game.Zones["p0:hand"].Single(), ["slot"] = 4 }).Ok &&
             game.Submit(1, new() { ["t"] = "pass" }).Ok && game.Submit(0, new() { ["t"] = "pass" }).Ok,
-            "the herald survives to the next deployment");
-        Check((int?)Choose(game)["picks"]![0]!["slot"] is 3 or 5 && game.Entities[65].Slot == null,
-            "the bot anticipates the herald's pre-round bonus without revealing its pick");
+            "the opposing matriarch survives to the next deployment");
+        var nexus = game.Entities[game.Players[0].BaseId];
+        nexus.Damage = nexus.MaxHealth - 2;
+        Check((int?)Choose(game)["picks"]![0]!["slot"] == 0 && game.Entities[65].Slot == null,
+            "the bot blocks the upcoming pre-round wolf without revealing its pick");
 
         game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_BREACH", "PF1_HERO_STAR"));
         foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
