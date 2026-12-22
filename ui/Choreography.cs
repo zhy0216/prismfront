@@ -1,21 +1,18 @@
 using Godot;
+using static Prismfront.BattleTimeline;
 using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
 public partial class Front
 {
-    private const float StrikeContact = .19f, StrikeSpan = .39f, ManaFlight = .32f, ManaStagger = .05f;
-    private static float ManaTravel(int crystals) => ManaFlight + ManaStagger * (crystals - 1);
-
     private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane, string Label,
         Reinforcement? Summon = null, int Via = 0, Enchantment? Grant = null)
     {
         public float End => Begin + Span;
         public float ManaArrival => Begin + ManaTravel(Amount);
         public float Progress(float time) => Clamp((time - Begin) / Span);
-        public bool Impact => Kind is "damaged" or "healed" or "buffed" or "skill_refreshed" or "skill_cooled" or "silenced"
-            or "purified" or "stunned" or "destroyed" or "shield_broken" or "armor_absorbed";
+        public bool Impact => IsImpact(Kind);
     }
     private readonly List<Cue> _cues = [];
     private readonly PriorityQueue<Sound, float> _sounds = new();
@@ -151,197 +148,26 @@ public partial class Front
     private bool Returning(int id) => Busy && _cues.Any(c => c.Id == id && c.End > _elapsed &&
         c.Kind is "hero_died" or "unit_bounced");
 
-    // A server batch may span an attack wave, reactions, deaths and the next
-    // draw. Only the presentation is delayed, never the simulation or network.
-    private void Schedule(JsonArray events, JsonObject? replacement)
+    private void Schedule(JsonArray events, BattleTimeline timeline, int caster)
     {
         _cues.Clear();
-        _elapsed = _duration = 0;
-        _preRoundAt = float.PositiveInfinity;
-        _combat = false;
+        _elapsed = 0;
+        _duration = timeline.Duration;
+        _preRoundAt = timeline.PreRoundAt;
+        _combat = timeline.Combat;
         if (_previous == null && !Watching) _sounds.Enqueue(Sound.Deal, 0);
-        float strike = 0, impact = 0, reveal = 0, draw = 0, afterCombat = 0;
-        int caster = (int?)_previous?.View["pendingInput"]?["source"] ?? 0;
         // Keep the public card visible across multi-step target selections.
         static string Played(Card card) => $"打出  ·  {card.Name}    {card.Text}";
         _action = caster > 0 && Entity(caster)?["cardId"] != null ? Played(Face(caster)) : "";
         _quick = caster > 0 && (int?)Entity(caster)?["owner"] == (int?)View["priority"];
-        bool beforeStrikes = false, quickWave = false;
-        int attacker = 0, defender = 0, chainCaster = 0;
-        Cue? previousLink = null;
         foreach (var e in events.OfType<JsonObject>())
         {
-            string kind = (string)e["name"]!;
-            int id = (int?)(kind == "crystal_gained" ? e["player"] : e["target"]) ?? 0;
-            int source = (int?)e["source"] ?? 0;
-            Cue Add(float begin, float span, string? effect = null, int? from = null, int via = 0)
+            switch ((string)e["name"]!)
             {
-                var grant = kind == "buffed" && e["ench"] is { } ench ? Enchantment.FromSnapshot(ench) : null;
-                string label = kind == "unit_removed" ? "graveyard" : kind == "unit_bounced" ? (string)e["destination"]! :
-                    kind == "destroyed" ? DestroyLabel(e) :
-                    kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
-                    kind is "skill_refreshed" or "skill_cooled" ? CooldownLabel(e) :
-                    e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
-                    grant != null ? BuffLabel(grant) : "";
-                var summon = kind == "unit_summoned" && e["attack"] != null
-                    ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
-                var cue = new Cue(effect ?? kind, id, from ?? source, begin, span,
-                    (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? (int?)e["slot"] ?? 0,
-                    (int?)e["fromSlot"] ?? (int?)e["slot"] ?? -1, label, summon, via, grant);
-                _cues.Add(cue);
-                if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
-                _duration = Math.Max(_duration, cue.End);
-                return cue;
-            }
-
-            switch (kind)
-            {
-                case "combat_began":
-                    _combat = beforeStrikes = true;
-                    break;
-                case "combat_ended":
-                    // A post-combat summon can occupy a slot just vacated by a casualty.
-                    afterCombat = _duration;
-                    break;
                 case "skill_used":
                     var owner = _library.Heroes[(string)e["cardId"]!];
                     _quick = (bool?)e["quick"] == true;
                     _action = $"{owner.Hero.Name}   ·   {owner.Active?.Name ?? "主动技能"}    {owner.Active?.Text}";
-                    caster = source;
-                    if (GameMatch.Definitions[owner.Hero.Id].Active?.Play.Actions.Any(a => a is EffectAction.ChainHit) == true)
-                        chainCaster = caster;
-                    Add(0, .78f);
-                    reveal = impact = .16f;
-                    break;
-                case "skill_triggered":
-                    // A spell can move a unit before a passive such as Embers fires.
-                    if (strike == 0 && _cues.FindLast(c => c.Kind == "unit_moved") is { } movement)
-                        impact = Math.Max(impact, movement.End);
-                    // Simultaneous hits can invoke the same passive several times.
-                    float begin = Math.Max(afterCombat, Math.Max(impact, reveal));
-                    if (!_cues.Any(c => c.Kind == kind && c.Source == source && c.End > begin))
-                        Add(begin, .58f);
-                    break;
-                case "struck":
-                    bool fast = (bool?)e["quickstrike"] == true;
-                    if (beforeStrikes || quickWave && !fast)
-                    {
-                        strike = Math.Max(.12f, _duration);
-                        beforeStrikes = false;
-                    }
-                    else if (strike == 0) strike = reveal;
-                    quickWave = fast;
-                    foreach (var move in _cues)
-                        if (move.Kind == "unit_moved" && (move.Id == source || move.Id == id))
-                            strike = Math.Max(strike, move.End);
-                    Add(strike, StrikeSpan);
-                    impact = strike + StrikeContact;
-                    strike += .085f;
-                    (attacker, defender) = (source, id);
-                    break;
-                case "purified":
-                    Add(0, .58f);
-                    break;
-                case "destroyed" when e == replacement:
-                    // Shatter the old minion in place before the new one lands in the same lane.
-                    Add(0, .50f);
-                    reveal = .34f;
-                    break;
-                case "shield_broken":
-                case "armor_absorbed":
-                case "damaged":
-                case "healed":
-                case "buffed":
-                case "skill_refreshed":
-                case "skill_cooled":
-                case "silenced":
-                case "stunned":
-                case "destroyed":
-                    float hit = Math.Max(impact, afterCombat);
-                    if (source == id && kind == "buffed" && _cues.FindLast(c => c.Kind == "unit_moved" && c.Id == id) is { } dash)
-                        hit = Math.Max(hit, dash.End);
-                    if (e["overflowFrom"] is { } via)
-                        hit = Add(impact, .24f, "overflow", (int)via).End;
-                    else if (source > 0 && source != id && (source != attacker || id != defender))
-                    {
-                        // All reactions fly together after the last strike. A heal
-                        // and a buff from the same source share one projectile.
-                        float start = Math.Max(afterCombat, strike > 0 ? impact + .04f : reveal);
-                        if (_cues.FindLast(c => c.Kind == "skill_triggered" && c.Source == source) is { } trigger)
-                            start = Math.Max(start, trigger.Begin + .06f);
-                        // Post-spell damage uses the new position of both the
-                        // caster and its target, after a swap or displacement.
-                        if (strike == 0 && kind is "damaged" or "armor_absorbed" or "shield_broken")
-                            foreach (var move in _cues)
-                                if (move.Kind == "unit_moved" && (move.Id == source || move.Id == id))
-                                    start = Math.Max(start, move.End);
-                        // A later reaction from the same hero can target the same
-                        // unit again. Only reuse a bolt from the current wave.
-                        var bolt = _cues.FindLast(c => c.Kind == "bolt" && c.Id == id && c.Source == source && c.Begin >= start);
-                        if (bolt == null)
-                        {
-                            // Follow the actual chain, including blocked hits. Keep the hero
-                            // as Source so armor and damage share one link and one sound.
-                            bolt = source == chainCaster && previousLink != null
-                                ? Add(previousLink.End, .105f, "bolt", via: previousLink.Id)
-                                : Add(start, .25f, "bolt");
-                            if (source == chainCaster) previousLink = bolt;
-                        }
-                        hit = bolt.End;
-                        if (strike == 0) impact = Math.Max(impact, hit);
-                    }
-                    Add(hit, .58f);
-                    // The rest of a partially blocked strike lands at the same instant.
-                    if (kind != "armor_absorbed") attacker = defender = 0;
-                    break;
-                case "hero_died":
-                case "unit_died":
-                    Add(Math.Max(impact, _cues.FindLast(c => c.Id == id && c.Impact)?.Begin ?? 0) + .15f,
-                        kind == "hero_died" ? .56f : .41f);
-                    break;
-                case "unit_bounced":
-                    Add(Math.Max(impact, reveal), .56f);
-                    break;
-                case "unit_removed":
-                    reveal = Add(Math.Max(impact, reveal), .4f, "unit_bounced").End;
-                    break;
-                case "unit_transformed":
-                    reveal = Add(Math.Max(impact, reveal), .31f).Begin + .16f;
-                    break;
-                case "hero_deployed":
-                case "unit_summoned":
-                    reveal = Math.Max(reveal, afterCombat);
-                    // Give the outgoing hero time to clear this slot before revealing the replacement.
-                    bool replacing = kind == "hero_deployed" && _cues.Any(c => c.Kind == "unit_bounced" && c.Source == id);
-                    Add(reveal + (replacing ? .28f : 0), .43f);
-                    reveal += kind == "hero_deployed" ? .07f : .29f;
-                    if ((int?)replacement?["source"] == id) impact = reveal;
-                    break;
-                case "unit_moved":
-                    Add(Math.Max(impact, reveal), .36f, from: caster);
-                    break;
-                case "unit_recruited":
-                    Add(Math.Max(impact, reveal) + .15f, .46f, "unit_moved");
-                    break;
-                case "direction_changed":
-                    Add(reveal, .36f);
-                    break;
-                case "crystal_gained" when source > 0 && (int?)e["amount"] is > 0 and int gained:
-                    Add(Math.Max(impact, reveal), ManaTravel(gained) + .20f);
-                    break;
-                case "card_drawn":
-                    Add(Math.Max(impact + .26f, reveal) + draw, .42f);
-                    draw += .07f;
-                    break;
-                case "round_began":
-                    Add(Math.Max(impact + .31f, _duration - .32f), .56f);
-                    break;
-                case "pre_round":
-                    // Wait for the reveal, or for the previous battle and draw if no one deployed.
-                    // An empty window adds no animation or delay.
-                    _preRoundAt = reveal = impact = _duration;
-                    strike = draw = 0;
-                    attacker = defender = 0;
                     break;
                 case "rejected":
                     _action = "缺少同色英雄，出牌被拒绝";
@@ -354,21 +180,33 @@ public partial class Front
                 case "action_taken" when (string?)e["skill"] is string skill:
                     _quick = (bool?)e["quick"] == true;
                     _action = $"塔技能 · {TowerInfo(skill).Name} · {e["cost"]} 魔力";
-                    if (skill == "initiative") Add(0, .38f, "initiative", (int)e["player"]!);
                     break;
                 case "action_taken" when (string?)e["kind"] == "shift": _action = "调遣"; break;
                 case "card_played":
                     Card card = _library.Get((string)e["cardId"]!);
                     _quick = (bool?)e["quick"] == true;
                     _action = (string?)e["cardId"] == card.Id ? Played(card) : $"打出  ·  {card.Name}";
-                    if (card.Spell)
-                    {
-                        caster = id;
-                        Add(0, .51f);
-                        reveal = .28f;
-                    }
                     break;
             }
+        }
+        foreach (var beat in timeline.Beats)
+        {
+            var (e, effect, id, source, begin, span, via) = beat;
+            string kind = (string)e["name"]!;
+            var grant = kind == "buffed" && e["ench"] is { } ench ? Enchantment.FromSnapshot(ench) : null;
+            string label = kind == "unit_removed" ? "graveyard" : kind == "unit_bounced" ? (string)e["destination"]! :
+                kind == "destroyed" ? DestroyLabel(e) :
+                kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
+                kind is "skill_refreshed" or "skill_cooled" ? CooldownLabel(e) :
+                e["overflowFrom"] != null ? "溢伤" : (bool?)e["piercing"] == true ? CardKeywords.Piercing :
+                grant != null ? BuffLabel(grant) : "";
+            var summon = kind == "unit_summoned" && e["attack"] != null
+                ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
+            var cue = new Cue(effect, id, source, begin, span,
+                (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? (int?)e["slot"] ?? 0,
+                (int?)e["fromSlot"] ?? (int?)e["slot"] ?? -1, label, summon, via, grant);
+            _cues.Add(cue);
+            if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
         }
         if (View["winner"] is { } winner && _previous?.View["winner"] == null)
         {

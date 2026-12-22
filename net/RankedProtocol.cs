@@ -9,7 +9,7 @@ internal sealed record RankedMatchInfo(Standing Me, Standing Opponent, int? Chan
 
 internal static class RankedProtocol
 {
-    public const int Version = GameMatch.RulesVersion, Port = 27356, MaxName = 12, TopCount = 10;
+    public const int Version = MatchAuthority.ProtocolVersion, Port = 27356, MaxName = 12, TopCount = 10;
     public const string Path = "/pvp";
     public const string NameHint = "昵称限 1 至 12 个汉字、英文字母、数字、短横线或下划线";
 

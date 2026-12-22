@@ -40,6 +40,8 @@ dotnet run --project server -c Release
 
 服务器能同时主持多场对局，结算后可以继续匹配。初始 1000 分，首场结束后上榜。大厅显示本服前十名以及自己的名次、积分和胜负平战绩。人机和局域网房间都不计分。
 
+**排位和局域网对战**中，每人开局有 2 分 30 秒，从第二回合起每回合再加 30 秒。每次行动限 30 秒，前 5 秒不扣个人时间。例如用 12 秒行动，只会扣掉 7 秒。行动超时会自动让过，后续每次行动限 10 秒，手动完成一次行动或让过后恢复。个人时间用完立即判负。战场左下角显示双方余时，悬停可查看[完整计时规则](docs/联机与模拟.md#行动时间和重连)。
+
 自建服务默认只接受本机连接。其他设备接入、账号备份、Linux 部署及加密连接见[排位服务器说明](docs/联机与模拟.md#排位服务器)。
 
 ## 英雄与专属卡
@@ -290,4 +292,4 @@ godot --headless --export-release Windows
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 
-界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 26 版和相同的卡包指纹。
+界面字体是 Noto Serif CJK SC Bold 和 Noto Sans CJK SC Regular 的项目用字子集。玩家昵称的备用字体取自 GNU Unifont 15.1.01，覆盖 U+4E00 至 U+9FFF。字体遵循 [SIL Open Font License 1.1](assets/fonts/OFL.txt)。添加新文案时请检查字形覆盖。旧版 Bun、Phaser、Colyseus 工程已移除，联机双方和排位服务器需使用协议第 27 版和相同的卡包指纹。

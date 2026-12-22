@@ -249,8 +249,9 @@ public partial class Front
                 while (other.Ranked.Pending) yield return 0;
                 Click(427, 681);
                 while (_page != Page.Match || Age < 1 || Busy) yield return 0;
-                Check(_rankedInfo?.Opponent.Name == "云帆" && _rankedInfo.Me.Rating == 1000 && Deploying,
-                    "opponent visible and ready for deployment");
+                Check(_rankedInfo?.Opponent.Name == "云帆" && _rankedInfo.Me.Rating == 1000 && Deploying &&
+                    _current?.Clock is { Actor: -1, Seat0.Millis: 150_000, Seat1.Millis: 150_000 },
+                    "opponent and both clocks visible during ranked deployment");
                 Capture("ranked-deploy");
                 ClickBox(MenuButton);
                 yield return 0;
@@ -464,6 +465,27 @@ public partial class Front
             yield return 0;
             Check((string?)TowerOption["skill"] == "recall" && DeploymentOrder.Select(id => Face(id).Id)
                 .SequenceEqual(order.Take(2)), "the host timeout honors the guest's locked setup");
+            host.Tick(long.MaxValue);
+            while ((string?)View["phase"] != "actions" || Busy) yield return 0;
+            host.Tick(long.MaxValue);
+            while (!CanPass || Busy) yield return 0;
+            _GuiInput(new InputEventMouseMotion { Position = Vector2.Zero });
+            yield return 0;
+            Check(_current?.Clock is { Actor: 1, Seat0.Millis: 125_000, Seat0.Shortened: true,
+                Seat1.Millis: 150_000, ActionMs: > 29_000, GraceMs: > 4000 }, "LAN clock follows the acting seat");
+            Capture("battle-clock");
+            _GuiInput(new InputEventMouseMotion { Position = BattleClockBox.GetCenter() });
+            for (int i = 0; i < 9; i++) yield return 0;
+            Capture("battle-clock-help");
+            _GuiInput(new InputEventMouseMotion { Position = Vector2.Zero });
+            host.Tick(long.MaxValue);
+            while ((int?)View["round"] != 2 || Busy) yield return 0;
+            host.Tick(long.MaxValue);
+            while ((string?)View["phase"] != "actions" || Busy || ClockAge < _current!.Clock!.Value.DelayMs) yield return 0;
+            yield return 0;
+            Check(_current?.Clock is { Actor: 0, Seat0.Millis: 155_000, Seat1.Millis: 155_000,
+                ActionMs: 10_000, GraceMs: 5000 }, "the next round shows the bonus and the shortened clock");
+            Capture("battle-clock-short");
             ClickBox(MenuButton);
             yield return 0;
             Click(800, 546);

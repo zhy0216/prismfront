@@ -109,6 +109,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
         var frames = new List<ReplayFrame>();
         var game = Replay(record, (state, _, events) =>
             frames.Add(new(state.View(seat), state.Legal(seat), state.ProjectEvents(seat, events))));
+        if ((string?)record["reason"] == "clock_timeout") frames[^1].View["endReason"] = "clock_timeout";
         return new($"match-{record["seed"]}", $"本地战报 · {game.Round} 回合", frames);
     }
 

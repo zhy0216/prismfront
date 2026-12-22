@@ -1,4 +1,5 @@
 using Godot;
+using static Prismfront.BattleTimeline;
 
 namespace Prismfront;
 

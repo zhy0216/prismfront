@@ -6,7 +6,11 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private record PositionFrame(JsonObject View, JsonObject Legal, int Seat, JsonArray Events, float Received);
+    private record PositionFrame(JsonObject View, JsonObject Legal, int Seat, JsonArray Events, long Received)
+    {
+        public BattleClock? Clock { get; } = View["battleClock"]?.Deserialize<BattleClock>(JsonSerializerOptions.Web);
+    }
+    private long? _clockPausedAt;
     private readonly Queue<PositionFrame> _pending = [];
     private PositionFrame? _current, _previous;
     private RankedMatchInfo? _rankedInfo;
@@ -49,6 +53,7 @@ public partial class Front
     {
         _pending.Clear();
         _current = _previous = null;
+        _clockPausedAt = null;
         _rankedInfo = null;
         _plannedSpell = null;
         _previewOn = false;
@@ -71,7 +76,9 @@ public partial class Front
     {
         _roomSeat = null;
         if (_page != Page.Match) Go(Page.Match);
-        _pending.Enqueue(new(view, legal, seat, events, _clock));
+        long now = System.Environment.TickCount64;
+        _clockPausedAt = _session.CanSubmit ? null : now;
+        _pending.Enqueue(new(view, legal, seat, events, now));
         if (!Busy) Advance(0);
         if (_plannedSpell != null) SubmitPlannedChoice(view, seat);
     }
@@ -117,12 +124,10 @@ public partial class Front
         _drag = false;
         _hits.Clear();
         if (View["winner"] != null || _session.CanSubmit || Watching) _notice = "";
-        // A manual devour arrives in a separate response, after the minion is already in play.
-        var replacement = next.Events.OfType<JsonObject>().FirstOrDefault(e =>
-            (string?)e["name"] == "destroyed" && (string?)e["reason"] is "replace" or "devour" &&
-            next.Events.Any(s => (string?)s!["name"] == "unit_summoned" && (int?)s["target"] == (int?)e["source"]));
-        Schedule(next.Events, replacement);
-        RecordActions(next.Events, replacement);
+        int caster = (int?)_previous?.View["pendingInput"]?["source"] ?? 0;
+        var timeline = BattleTimeline.Plan(next.Events, caster, id => _library.Get(id).Spell);
+        Schedule(next.Events, timeline, caster);
+        RecordActions(next.Events, timeline.Replacement);
     }
 
     private void Send(JsonObject intent, PlannedSpell? planned = null)
@@ -346,7 +351,12 @@ public partial class Front
         }
         if (Watching)
         {
-            if (View["winner"] is { } result) return result.ToString() == "draw" ? "平局" : $"玩家 {(int)result + 1} 获胜";
+            if (View["winner"] is { } result)
+            {
+                if (result.ToString() == "draw") return "平局";
+                string outcome = $"玩家 {(int)result + 1} 获胜";
+                return (string?)View["endReason"] == "clock_timeout" ? $"玩家 {2 - (int)result} 时间耗尽 · {outcome}" : outcome;
+            }
             if (View["pendingInput"] is { } request)
                 return (string?)request["kind"] == "discover" ? "等待玩家发现卡牌" : "等待玩家选择目标";
             return _action.Length > 0 ? _action : _recording!.Scenario;

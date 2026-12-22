@@ -78,6 +78,7 @@ public partial class Front : Control
             _session.Status += message =>
             {
                 if (message.Length > 0) _plannedSpell = null;
+                if (!_session.CanSubmit) _clockPausedAt ??= System.Environment.TickCount64;
                 Notify(message, 90);
             };
             _address = TextField(new(552, 409, 496, 52), "主机地址", 255);
@@ -402,6 +403,7 @@ public partial class Front : Control
         }
         if (_deckDialog != DeckDialog.None) DrawDeckDialog();
         DrawCardHelp();
+        if (_page == Page.Match) DrawBattleClock();
         if (Age < 0.35f) DrawRect(ScreenRect, Alpha(Ink, 1 - Age / .35f));
     }
 }

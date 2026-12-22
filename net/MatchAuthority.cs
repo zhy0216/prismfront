@@ -3,10 +3,13 @@ using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
-/// <summary>One rules instance and its private per-seat clocks and sequence numbers.
+/// <summary>One rules instance with authoritative clocks and per-seat sequence numbers.
 /// The caller binds seats to connections and routes only the supplied projections.</summary>
-internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot = null)
+internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot = null, Func<long>? milliseconds = null)
 {
+    // Earlier clients cannot show the time bank or warn about a time forfeit.
+    // Recorded actions still use the same GameMatch.RulesVersion.
+    public const int ProtocolVersion = 27;
     public event Action<int, JsonObject>? Output;
     // Record each validated action before the final snapshots, so a ranked result
     // can be committed and included in both terminal projections.
@@ -17,30 +20,41 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
     private bool Timed => mode is "server" or "host";
     private readonly int[] _lastSeq = [-1, -1];
     private readonly Dictionary<int, long> _missing = [];
-    private long _due, _remaining;
+    private BattleClock _clock = BattleClock.Start(game);
+    private long _clockAt, _botDue;
+    private string? _endReason;
     private int _localSeat;
     private bool _active;
-    private static long Now => Environment.TickCount64;
+    private long Now => milliseconds?.Invoke() ?? Environment.TickCount64;
+    private BattleClock ClockAt(long now) => _active ? _clock.Elapse(now - _clockAt) : _clock;
 
     public void Begin()
     {
-        if (_missing.Count != 0) return;
-        _active = game.Winner == null;
+        if (_missing.Count != 0 || game.Winner != null) return;
+        if (!_active) _clockAt = Now;
+        _active = true;
         Broadcast([]);
     }
 
     public void Lost(int seat)
     {
         if (game.Winner != null || _missing.ContainsKey(seat)) return;
-        if (_active) _remaining = Math.Max(1, _due - Now);
+        long now = Now;
+        if (_active && Timed)
+        {
+            Expire(now);
+            if (game.Winner != null) return;
+            _clock = ClockAt(now);
+        }
         _active = false;
         int seconds = game.Rules.ReconnectSeconds;
-        _missing[seat] = Now + seconds * 1000;
+        _missing[seat] = now + seconds * 1000;
         Notify(1 - seat, $"对手掉线，等待重连（{seconds} 秒）");
     }
 
     public void Resumed(int seat)
     {
+        if (_missing.Count != 0) Tick(Now);
         _missing.Remove(seat);
         if (_missing.Count == 0 || game.Winner != null) return;
         SendSnapshot(seat, []);
@@ -49,13 +63,17 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
 
     public void Receive(int seat, JsonObject message)
     {
+        long now = Now;
         if (!_active) Notify(seat, "对局尚未开始、已暂停或已结束");
+        // A message arriving between the deadline and the next periodic tick
+        // cannot save an expired clock or act on behalf of the next turn.
+        else if (Timed && Expire(now)) return;
         else if (!IsInt(message["seq"], _lastSeq[seat]))
         {
             Notify(seat, "局面已变化，请重新选择");
             SendSnapshot(seat, []);
         }
-        else if (message["intent"] is JsonObject intent) Apply(seat, intent);
+        else if (message["intent"] is JsonObject intent) Apply(seat, intent, now);
         else Notify(seat, "无效操作");
     }
 
@@ -140,55 +158,69 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
         return action;
     }
 
-    private void Apply(int seat, JsonObject intent, string? reason = null)
+    private bool Apply(int seat, JsonObject intent, long now, string? reason = null)
     {
         var action = Bind(seat, intent);
         if (action == null)
         {
             Notify(seat, "无效操作");
-            return;
+            return false;
         }
+        int previousRound = game.Round;
+        int caster = (int?)game.PendingInput?["source"] ?? 0;
         var result = game.Submit(seat, action);
         if (!result.Ok)
         {
             Notify(seat, "操作无效 · " + result.Reason);
-            return;
+            return false;
         }
         bool finished = game.Winner != null;
+        // A private confirmation must not reset the other player's choices or clock.
+        bool privateChoice = Timed && game.Phase is "deploy" or "draft_setup" && (string?)action["t"] == game.Phase;
+        if (Timed && !privateChoice)
+        {
+            int delay = finished ? 0 : BattleTimeline.Plan(result.Events, caster).DurationMs;
+            _clock = ClockAt(now).AfterMove(game, previousRound, reason == "timeout", delay);
+            _clockAt = Now;
+        }
         if (finished)
         {
             _active = false;
             reason ??= action["t"]!.ToString() == "concede" ? "concede" : "base_destroyed";
+            _endReason = reason;
         }
         Accepted?.Invoke(action, reason);
-        // A private confirmation must not reset the other player's choices or clock.
-        if (Timed && game.Phase is "deploy" or "draft_setup" && (string?)action["t"] == game.Phase)
-            SendSnapshot(seat, []);
+        if (privateChoice) SendSnapshot(seat, []);
         else Broadcast(result.Events);
         if (finished) Finished?.Invoke();
+        return true;
     }
 
     private void Broadcast(JsonArray events)
     {
-        _due = 0;
         if (Timed)
         {
-            if (_active) _due = Now + (_remaining > 0 ? _remaining : game.Rules.ActionSeconds * 1000);
-            _remaining = 0;
-            SendSnapshot(1, events);
-            SendSnapshot(0, events);
+            var clock = ClockAt(Now);
+            SendSnapshot(1, events, clock);
+            SendSnapshot(0, events, clock);
             return;
         }
         int actor = MatchBot.Actor(game);
-        if (bot != null && actor == 1) _due = Now + BotDelayMs;
+        _botDue = bot != null && actor == 1 ? Now + BotDelayMs : 0;
         if (mode == "hotseat" && actor >= 0) _localSeat = actor;
         SendSnapshot(_localSeat, events);
     }
 
-    private void SendSnapshot(int seat, JsonArray events)
+    private void SendSnapshot(int seat, JsonArray events, BattleClock? snapshot = null)
     {
         var view = game.View(seat);
-        if (Timed) view["actionSecondsLeft"] = (int)Math.Max(0, (_due - Now + 999) / 1000);
+        if (Timed)
+        {
+            var clock = snapshot ?? ClockAt(Now);
+            view["actionSecondsLeft"] = clock.SecondsLeft();
+            view["battleClock"] = JsonSerializer.SerializeToNode(clock, JsonSerializerOptions.Web);
+            if (_endReason != null) view["endReason"] = _endReason;
+        }
         _lastSeq[seat] = game.Seq;
         Output?.Invoke(seat, new()
         {
@@ -203,24 +235,37 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
         foreach (var (seat, deadline) in _missing)
             if (now >= deadline)
             {
-                Apply(seat, new() { ["t"] = "concede" }, "disconnect_timeout");
+                Apply(seat, new() { ["t"] = "concede" }, now, "disconnect_timeout");
                 return;
             }
-        if (!_active || _due == 0 || now < _due) return;
-        _due = 0;
-        if (bot != null)
+        if (!_active) return;
+        if (Timed) Expire(now);
+        else if (bot != null && _botDue != 0 && now >= _botDue)
+            Apply(1, bot.Choose(game.View(1), game.Legal(1)), now);
+    }
+
+    private bool Expire(long now)
+    {
+        if (now - _clockAt < _clock.DelayMs + _clock.RemainingMs()) return false;
+        var clock = ClockAt(now);
+        // Losing on time takes precedence over a simultaneous automatic pass.
+        if (clock.Actor >= 0 && clock.Bank(clock.Actor).Millis == 0)
         {
-            Apply(1, bot.Choose(game.View(1), game.Legal(1)));
-            return;
+            Apply(clock.Actor, new() { ["t"] = "concede" }, now, "clock_timeout");
+            return true;
         }
-        void Timeout()
+        bool Timeout()
         {
             int actor = MatchBot.Actor(game);
-            Apply(actor, MatchBot.Fallback(game.View(actor), game.Legal(actor)), "timeout");
+            return Apply(actor, MatchBot.Fallback(game.View(actor), game.Legal(actor)), now, "timeout");
         }
         // Setup and deployment each have one shared deadline for both players.
         string phase = game.Phase;
-        Timeout();
+        if (!Timeout()) return true;
         if (phase is "deploy" or "draft_setup" && game.Phase == phase) Timeout();
+        // Auto-complete every remaining target of the same committed play.
+        while (game.PendingInput != null && MatchBot.Actor(game) == clock.Actor)
+            if (!Timeout()) break;
+        return true;
     }
 }

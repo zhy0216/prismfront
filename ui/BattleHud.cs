@@ -94,11 +94,73 @@ public partial class Front
         Hud(hint, 800, 109, 18, Cyan, 620);
     }
 
+    private long ClockAge => Math.Max(0, (_clockPausedAt ?? System.Environment.TickCount64) - _current!.Received);
+
+    // Draft and setup have independent deadlines and only need a compact counter.
     private void ActionClock(float x, float y)
     {
         if (View["actionSecondsLeft"] is not { } seconds || View["winner"] != null) return;
-        int left = Math.Max(0, (int)seconds - (int)(_clock - _current!.Received));
+        if (ShowBattleClock) return;
+        int left = _current!.Clock?.Elapse(ClockAge).SecondsLeft() ?? Math.Max(0, (int)seconds - (int)(ClockAge / 1000));
         Hud(_session.CanSubmit ? $"{left} 秒" : "暂停", x, y, 17, left <= 8 ? Coral : Muted);
+    }
+
+    private bool ShowBattleClock => _current?.Clock != null && View["draft"] == null && View["winner"] == null && !Watching;
+    private Rect2 BattleClockBox => _battlePanel == BattlePanel.Decks ? new(12, 608, 224, 72) : new(45, 608, 270, 72);
+
+    private void DrawBattleClock()
+    {
+        if (!ShowBattleClock) return;
+        var clock = _current!.Clock!.Value.Elapse(ClockAge);
+        var rules = View["rules"]!;
+        bool paused = !_session.CanSubmit, resolving = clock.DelayMs > 0 || Busy;
+        bool deploy = clock.Actor < 0;
+        int left = clock.SecondsLeft();
+        bool shortTurn = !deploy && clock.Bank(clock.Actor).Shortened;
+        int limit = (int)rules[shortTurn ? "shortActionSeconds" : "actionSeconds"]!;
+        bool urgent = !paused && !resolving && left <= 5;
+        var accent = urgent ? Coral : deploy ? Cyan : clock.Actor == Seat ? Ally : Foe;
+        var box = BattleClockBox;
+        float x = box.GetCenter().X, w = box.Size.X;
+        Plate(box, new("0b1c2afa"), new("426074"));
+        void Bank(int side, float center)
+        {
+            var bank = clock.Bank(side);
+            int total = (bank.Millis + 999) / 1000;
+            bool acting = clock.Actor == side && !paused && !resolving;
+            var color = side == Seat ? Ally : Foe;
+            if (acting)
+                GradientBar(new(center - w / 4 + 2, 611, w / 2 - 4, 29), Alpha(color, .19f), Alpha(color, .04f));
+            Hud(side == Seat ? "我方" : "对手", center - 30, 625, 16, color);
+            Hud($"{total / 60}:{total % 60:00}", center + 20, 624, 22,
+                total <= 15 ? Coral : acting ? Bright : Muted, 61, true);
+        }
+        Bank(Seat, x - w / 4);
+        Bank(1 - Seat, x + w / 4);
+        DrawLine(new(x, 616), new(x, 634), SlateEdge);
+
+        string label = deploy ? "部署" : shortTurn ? "限时" : "行动";
+        string status = paused ? "暂停" : resolving ? "结算中" :
+            deploy ? "双方共用" : clock.Bank(clock.Actor).Millis + clock.GraceMs <= clock.ActionMs ? "余时将尽" :
+            !shortTurn && clock.Actor != Seat && clock.Bank(Seat).Shortened ? $"下次限 {rules["shortActionSeconds"]} 秒" :
+            clock.GraceMs > 0 ? $"免计 {(clock.GraceMs + 999) / 1000} 秒" :
+            shortTurn && clock.Actor == Seat ? "操作后恢复" : "计时中";
+        Hud($"{label}  {left} 秒", x - w / 4, 656, 18, urgent || shortTurn ? Gold : Bright, w / 2 - 8, true);
+        Hud(status, x + w / 4, 656, 16, urgent ? Coral : Muted, w / 2 - 8);
+        var rail = new Rect2(box.Position.X + 10, 672, w - 20, 4);
+        DrawRect(rail, SlateEdge);
+        DrawRect(new(rail.Position, new(rail.Size.X * Clamp(clock.RemainingMs() / (1000f * limit)), 4)),
+            paused || resolving ? Slate : accent);
+        if (BattleModal || _drag || _popover != null || !box.HasPoint(_pointer) || _hoverTime < .22f) return;
+        var tip = new Rect2(box.Position.X, box.Position.Y - 150, 394, 140);
+        DrawStyleBox(_cardShadow, tip);
+        Plate(tip, new("102234"), new("568485"));
+        void Line(int row, string text, Color color) =>
+            Hud(text, tip.Position.X + 16, tip.Position.Y + 26 + row * 29, 17, color, tip.Size.X - 32, alignment: HorizontalAlignment.Left);
+        Line(0, $"每人 {rules["initialBankSeconds"]} 秒，第二回合起每回合 +{rules["roundBonusSeconds"]} 秒", Cyan);
+        Line(1, $"行动限 {rules["actionSeconds"]} 秒，前 {rules["actionGraceSeconds"]} 秒不扣时。时间用完判负。", Bright);
+        Line(2, $"超时自动让过，后续行动限 {rules["shortActionSeconds"]} 秒。", Gold);
+        Line(3, "主动操作或让过后恢复。部署单独计时。", Muted);
     }
 
     private void OpenMatchMenu()

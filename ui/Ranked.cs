@@ -299,7 +299,7 @@ public partial class Front
         else if (_emailProfile != null)
             Text($"仅在可信服务器上输入验证码    ·    {_emailProfile.Address}", 800, 852, 18, Mist, false, 1350);
         else if (board != null)
-            Text($"已连接   ·   {_rankedAddress.Text}      /      {(_draftMode ? "轮抽选将" : "自选牌组")}   ·   每次行动限时 30 秒",
+            Text($"已连接   ·   {_rankedAddress.Text}      /      {(_draftMode ? "轮抽选将" : "自选牌组")}   ·   每人 2:30，每回合 +30 秒   ·   每次行动 30 秒，前 5 秒不扣时",
                 800, 852, 18, Mist, false, 1350);
     }
 

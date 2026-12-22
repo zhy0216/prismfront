@@ -237,6 +237,12 @@ public partial class Front
             }
 
         var box = PopoverBox(hit, 68 + 29 * lines.Count);
+        if (_page == Page.Match && ShowBattleClock && box.Intersects(BattleClockBox))
+        {
+            var above = new Rect2(box.Position.X, BattleClockBox.Position.Y - box.Size.Y - 10, box.Size.X, box.Size.Y);
+            box = above.Position.Y >= 14 && !above.Intersects(hit.Box) ? above :
+                new Rect2(Math.Max(BattleClockBox.End.X, hit.Box.End.X) + 10, box.Position.Y, box.Size.X, box.Size.Y);
+        }
         float x = box.Position.X, y = box.Position.Y + 25, width = box.Size.X;
         DrawStyleBox(_cardShadow, box);
         Plate(box, new("102234"), new("568485"));

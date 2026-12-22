@@ -235,8 +235,7 @@ round_end:
 注意 pass **不锁定**：一方 pass 后对手做了 action，pass 方下轮可继续行动
 （`consecutivePasses` 被清零）。
 
-计时提示（server 层）：行动交替制意味着**每 action 一个计时器**，
-不是每回合一个。超时视同 pass。
+联机主机为每位玩家保留个人时间，为每次行动单独限时。出牌和后续选择共用时限。个人时间耗尽判负，其余超时处理见[行动时间和重连](联机与模拟.md#行动时间和重连)。
 
 ### 4.2 战斗阶段算法（全场同时结算）
 
@@ -318,7 +317,11 @@ interface RulesConfig {
   // maxCopies 2 → 3（2026-08-08，决策 #12）
   deck: { size: 30; maxCopies: 3; startingHand: 4; drawPerRound: 1; fatigue: true };
   playerActions: ("play_card" | "move_unit" | "set_direction")[];  // 开放问题的开关
+  initialBankSeconds: 150;
+  roundBonusSeconds: 30;
   actionSeconds: 30;
+  actionGraceSeconds: 5;
+  shortActionSeconds: 10;
   reconnectSeconds: 90;
 }
 ```

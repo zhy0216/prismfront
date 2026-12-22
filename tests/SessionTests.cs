@@ -329,7 +329,7 @@ internal static partial class SessionTests
     {
         using var host = new Peer();
         host.Session.Start("host", "concentrated", 7001, $"127.0.0.1:{port}", towerSkill: "initiative");
-        var hello = new JsonObject { ["version"] = GameMatch.RulesVersion, ["bundle"] = GameMatch.BundleId, ["hello"] = "" };
+        var hello = new JsonObject { ["version"] = MatchAuthority.ProtocolVersion, ["bundle"] = GameMatch.BundleId, ["hello"] = "" };
         using var guest = new ENetMultiplayerPeer();
         guest.PeerConnected += id =>
         {
@@ -458,6 +458,7 @@ internal static partial class SessionTests
     public static void Run()
     {
         RoundRobinScores();
+        BattleClocks();
         Local("pve");
         Local("hotseat");
         Local("pve", draft: true);

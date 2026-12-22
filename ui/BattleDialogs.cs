@@ -143,14 +143,15 @@ public partial class Front
         DrawLine(new(602, 425), new(998, 425), SlateEdge);
         string stage = View["draft"] == null ? $"第 {View["round"]} 回合" :
             View["draft"]!["setup"] != null ? "轮抽备战" : "轮抽选将";
+        string reason = ((string?)View["endReason"] ?? _rankedInfo?.Reason) switch
+        {
+            "clock_timeout" => winner == Seat.ToString() ? "对手时间耗尽" : "我方时间耗尽",
+            "concede" => winner == Seat.ToString() ? "对手认输" : "我方认输",
+            "disconnect_timeout" => "掉线超时",
+            _ => "对局结束"
+        };
         if (_rankedInfo is { } ranked)
         {
-            string reason = ranked.Reason switch
-            {
-                "concede" => winner == Seat.ToString() ? "对手认输" : "我方认输",
-                "disconnect_timeout" => "掉线超时",
-                _ => "对局结束"
-            };
             Hud($"{stage}   ·   {reason}", 800, 454, 19, Muted);
             string score = ranked.Reason == "storage_error" ? "积分更新异常，请稍后查看战绩" :
                 $"积分  {ranked.Me.Rating}  ({ranked.Change:+0;-0;0})     ·     {RankText(ranked.Me)}";
@@ -159,7 +160,7 @@ public partial class Front
             CommandButton(new(822, 548, 258, 60), "返回主菜单", () => Go(Page.Home));
             return;
         }
-        Hud($"{stage}   ·   对局结束", 800, 476, 22, Muted);
+        Hud($"{stage}   ·   {reason}", 800, 476, 22, Muted);
         if (_mode is "hotseat" or "pve")
         {
             CommandButton(new(520, 536, 258, 64), _practice == null ? "再来一局" : "再练一次", () => Start(_mode, _practice), true);

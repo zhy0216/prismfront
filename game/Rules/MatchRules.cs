@@ -13,6 +13,10 @@ public sealed class MatchRules(string initiative = MatchRules.ActionOrder)
         StartingHand: 3, DrawPerRound: 2, Fatigue: true);
     public IReadOnlyList<string> PlayerActions { get; } = ["play_card", "shift", "tower_skill", "use_skill"];
     public int ActionSeconds => 30;
+    public int InitialBankSeconds => 150;
+    public int RoundBonusSeconds => 30;
+    public int ActionGraceSeconds => 5;
+    public int ShortActionSeconds => 10;
     public int ReconnectSeconds => 90;
     public HeroRules Heroes { get; } = new(GameMatch.HeroesPerDeck, DeploySchedule: [2, 1], RespawnDelay: 1,
         AllowDuplicates: false, CardsPerHero: GameMatch.CardsPerHero,
