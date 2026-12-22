@@ -314,15 +314,17 @@ public static partial class EffectsTests
         var game = SkillField("BLUE");
         var mage = game.Entities[63];
         var keeper = game.Entities[64];
+        bool EchoAt(int slot) => game.Slots[0][slot] is int id && game.Entities[id].CardId == "PF1_ECHO";
         Check(game.Submit(0, Skill(63, new JsonObject { ["slot"] = 8 })).Reason == "invalid_choice",
             "cannot blink onto an ally");
         game.Move(66, "board", 5);
         Use(game, new JsonObject { ["slot"] = 5 });
-        Check(mage.Slot == 5 && game.Entities[66].Damage == 2 && game.Entities[game.Slots[0][4]!.Value].CardId == "PF1_ECHO" &&
+        Check(mage.Slot == 5 && game.Entities[66].Damage == 2 && EchoAt(4) &&
             game.Players[0].TowerUses == 0, "blink damages the new opponent and leaves an afterimage without spending shift");
         Pass(game);
         Step(game, 0, new() { ["t"] = "shift", ["unit"] = 63, ["slot"] = 3 });
-        Check(game.Slots[0][5] == null, "the second move has no afterimage");
+        Check(mage.Slot == 3 && mage.PassiveCooldown == 0 && EchoAt(4) && EchoAt(5),
+            "moving again in the same round leaves a second afterimage");
         Pass(game);
         int hand = game.Zones["p0:hand"].Count;
         var events = Use(game, hero: 64);
@@ -529,12 +531,18 @@ public static partial class EffectsTests
 
     private static void PassiveCooldownAndRefresh()
     {
-        var game = SkillField("FROST");
+        static GameMatch FrostOnCooldown()
+        {
+            var game = SkillField("FROST", "CLOCK");
+            Play(game, "B25");
+            Answer(game, 66);
+            Use(game, 66);
+            Pass(game);
+            return game;
+        }
+
+        var game = FrostOnCooldown();
         var frost = game.Entities[63];
-        Play(game, "B25");
-        Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
-        Use(game, 67);
-        Pass(game);
         var guide = game.Create(0, "PF1_B18", "hand");
         var preview = GameMatch.Predict(game.View(0), guide.Id, choice: frost.Id)!;
         Check(preview.Resources[0] == new ResourcePreview(1, 2, 3) &&
@@ -551,19 +559,18 @@ public static partial class EffectsTests
             game.Players[0].Crystals == 3 && events.Count(e => (string?)e!["name"] == "skill_triggered") == 1,
             "the refresh spell itself triggers the refund once and restarts its cooldown");
 
-        game = SkillField("BLUE", "CLOCK");
-        var walker = game.Entities[63];
-        Use(game, new JsonObject { ["slot"] = 5 });
-        Pass(game);
-        events = Use(game, walker.Id, hero: 64);
-        Check(walker.SkillUsed && walker.SkillCooldown == 1 && walker.PassiveCooldown == 0 &&
+        game = FrostOnCooldown();
+        frost = game.Entities[63];
+        events = Use(game, frost.Id, hero: 64);
+        Check(frost.SkillUsed && frost.SkillCooldown == 1 && frost.PassiveCooldown == 0 &&
             events.Any(e => (string?)e!["name"] == "skill_cooled" && (bool?)e["passive"] != true) &&
             events.Any(e => (string?)e!["name"] == "skill_refreshed" && (bool?)e["passive"] == true),
             "a one-round reduction can refresh the passive while the active remains spent");
         Pass(game);
-        Step(game, 0, new() { ["t"] = "shift", ["unit"] = walker.Id, ["slot"] = 6 });
-        Check(walker.PassiveCooldown == 1 && game.Entities[game.Slots[0][5]!.Value].CardId == "PF1_ECHO",
-            "a refreshed afterimage triggers on the next move into an empty slot");
+        Play(game, "B25");
+        Answer(game, 67);
+        Check(frost.PassiveCooldown == 1 && game.Players[0].Crystals == 2,
+            "the refreshed passive refunds the next spell in the same round");
     }
 
     private static void NaturalRecovery()

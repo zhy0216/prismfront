@@ -424,14 +424,14 @@ public static partial class EffectsTests
         var game = SkillField("LIONESS");
         var ally = Place(game, "G02", 0, 2);
         var enemy = Place(game, "G02", 1, 2);
-        game.Players[0].Crystals = 3;
+        game.Players[0].Crystals = 2;
         Play(game, "R65");
         Check(Options(game).ToHashSet().SetEquals([63, 64, ally.Id]),
             "Strike First offers only friendly heroes and minions");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = ally.Id });
-        Check(game.Players[0].Crystals == 0 && game.Priority == 1 && ally.HasQuickstrike &&
+        Check(game.Players[0].Crystals == 0 && game.Priority == 0 && ally.HasQuickstrike &&
             !game.Entities[63].HasQuickstrike && !game.Entities[64].HasQuickstrike && !enemy.HasQuickstrike,
-            "three mana grants quickstrike to just the chosen ally and passes priority");
+            "two mana grants quickstrike to just the chosen ally and retains priority");
         game.ResolveRound();
         Check(enemy.Slot == null && ally.Slot == 2 && ally.Damage == 0 && !ally.HasQuickstrike,
             "the minion kills its opponent before it can hit back and loses quickstrike at round end");

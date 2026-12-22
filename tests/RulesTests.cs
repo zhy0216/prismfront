@@ -280,13 +280,13 @@ public static partial class RulesTests
         Apply(game, 0, Play(guard, 1));
         Pass(game);
         Apply(game, 0, Play(Held("G25")));
-        Check(game.Entities[guard].MaxHealth == 5 && game.Entities[guard].Attack == 3 &&
+        Check(game.Entities[guard].MaxHealth == 6 && game.Entities[guard].Attack == 4 &&
             game.Players[0].Crystals == 0, "green uses all five crystals to strengthen the guard");
         Pass(game);
         var battle = Pass(game);
         Check(battle.Any(e => (string?)e!["name"] == "struck" && (int?)e["target"] == guard) &&
             game.Entities[guard].Slot == 1 && game.Entities[guard].Damage == 1 &&
-            game.Entities[guard].Attack == 3, "the adjacent keeper heals the strengthened guard after combat");
+            game.Entities[guard].Attack == 4, "the adjacent keeper heals the strengthened guard after combat");
 
         game = Open("blue", 34, "B25", "B10", "B09");
         Start(game);

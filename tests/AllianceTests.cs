@@ -79,10 +79,12 @@ public static partial class EffectsTests
         game = SkillField("FROST", "BLUE", third: "STAR");
         Play(game, "B04");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 66 });
+        Check(game.Players[0].Crystals == 4 && game.Entities[63].PassiveCooldown == 1,
+            "the three-mana shove refunds two mana");
         Pass(game);
         Use(game, 66);
-        Check(game.Entities[66].Slot == 5 && game.Entities[66].Damage == 4 && game.Players[0].Crystals == 3 &&
-            game.Entities[63].PassiveCooldown == 1, "the shove sets up a damaging cast and triggers one mana refund");
+        Check(game.Entities[66].Slot == 5 && game.Entities[66].Damage == 4 && game.Players[0].Crystals == 2,
+            "the follow-up skill damages the stunned target without a second refund");
     }
 
     private static void PartialCooldown()
@@ -219,7 +221,7 @@ public static partial class EffectsTests
         Check(wolves.Count == 2 && wolves.All(w => w.Attack == 2 + 2 * bonus) &&
             tracker.Attack == tracker.BaseStats.Attack, "red buffs both old and newly summoned wolves");
         Cast(game, "G33");
-        Check(wolves.All(w => w.ArmorLeft == 2) && tracker.ArmorLeft == 2 && game.Zones["p0:hand"].Count == hand + bonus,
+        Check(wolves.All(w => w.ArmorLeft == 3) && tracker.ArmorLeft == 3 && game.Zones["p0:hand"].Count == hand + bonus,
             "vigil protects the team and draws with blue");
         game.Effects.Expire("end_of_round");
         Check(wolves.All(w => w.ArmorLeft == 0 && w.Attack == 2), "wolf attack and armor expire together");
@@ -233,9 +235,10 @@ public static partial class EffectsTests
         left.Damage = 5;
         right.Damage = 2;
         Cast(game, "G35");
-        Check(left.MaxHealth == left.BaseStats.Health + 1 && right.MaxHealth == right.BaseStats.Health + 1 && left.Damage == 2 && right.Damage == 0 &&
+        Check(left.MaxHealth == left.BaseStats.Health + 1 && right.MaxHealth == right.BaseStats.Health + 1 &&
+            left.Damage == 1 && right.Damage == 0 &&
             game.Entities.Values.Count(u => u.CardId == "PF1_BUD" && u.Slot != null) == bonus,
-            "bear grows its neighbors, rain heals up to three and blue summons a bud");
+            "bear grows its neighbors, rain heals up to four and blue summons a bud");
     }
 
     private static void BlueSupport(bool supported)

@@ -1158,11 +1158,10 @@ public partial class Front
     {
         var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_BLUE", "PF1_HERO_GREEN"),
             opponentDeck: GameMatch.BuildDeck("PF1_HERO_GREEN", "PF1_HERO_BLUE", "PF1_HERO_RED"));
-        game.Players[0].Crystals = game.Players[0].CrystalCap = 7;
         void Step(int side, JsonObject intent)
         {
             var batch = game.Submit(side, intent);
-            Check(batch.Ok, batch.Reason);
+            Check(batch.Ok, $"P{side} {intent.ToJsonString()} · {batch.Reason}");
             Receive(game.View(0), game.Legal(0), 0, game.ProjectEvents(0, batch.Events));
         }
         _mode = "pve";
@@ -1170,6 +1169,8 @@ public partial class Front
         var ward = game.Create(1, "PF1_G07", "hand");
         var stun = game.Create(1, "PF1_B04", "hand");
         var buff = game.Create(0, "PF1_R17", "hand");
+        game.Players[0].Crystals = game.Players[0].CrystalCap = storm.Cost + buff.Cost;
+        game.Players[1].Crystals = game.Players[1].CrystalCap = ward.Cost + stun.Cost;
         Step(0, MatchBot.Fallback(game.View(0), game.Legal(0)));
         Step(1, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
             new JsonObject { ["hero"] = 66, ["slot"] = 3 }, new JsonObject { ["hero"] = 67, ["slot"] = 6 }) });

@@ -180,6 +180,7 @@ public static partial class EffectsTests
 
     private static void VigilAndTortoise()
     {
+        const int armorPerVigil = 3;
         var game = SkillField("MOON");
         int hand = game.Zones["p0:hand"].Count;
         Play(game, "G33");
@@ -187,16 +188,17 @@ public static partial class EffectsTests
         var mother = Place(game, "G14", 0, 3);
         var turtle = Place(game, "G13", 0, 1);
         var enemy = Place(game, "G03", 1, 0);
-        Check(mother.Armor == 2 && turtle.Armor == 5 && GameMatch.Predict(game.View(1))!.Summons.Count == 0,
+        Check(mother.Armor == armorPerVigil && turtle.Armor == turtle.BaseStats.Armor + armorPerVigil &&
+            GameMatch.Predict(game.View(1))!.Summons.Count == 0,
             "vigil covers later minions but the new matriarch does not summon yet");
         game.Effects.TriggerEvent("combat_began");
         Check(!turtle.HasTaunt && enemy.Direction == 0 && game.Slots[0][0] == null,
             "without a wolf there is no combat taunt");
         game.Move(mother.Id, "board", 2);
         game.Effects.RefreshStats();
-        Check(mother.Armor == 2, "movement does not renew the grant");
+        Check(mother.Armor == armorPerVigil, "movement does not renew the grant");
         Cast(game, "G33");
-        Check(mother.Armor == 4 && game.Entities[63].Armor == 1, "different vigils stack on minions only");
+        Check(mother.Armor == 2 * armorPerVigil && game.Entities[63].Armor == 1, "different vigils stack on minions only");
         game.Effects.Expire("end_of_round");
         game.Effects.TriggerEvent("pre_round");
         var wolf = game.Entities[game.Slots[0][0]!.Value];
@@ -204,7 +206,7 @@ public static partial class EffectsTests
             "the new wolf gets moon armor but arrived after the tortoise checked its neighbors");
         Cast(game, "G33");
         var forecast = GameMatch.Predict(game.View(1))!;
-        Check(wolf.Armor == 3 && forecast.Attacks.Any(a => a is { Seat: 1, Slot: 0, Direction: 0 }),
+        Check(wolf.Armor == 1 + armorPerVigil && forecast.Attacks.Any(a => a is { Seat: 1, Slot: 0, Direction: 0 }),
             "vigil protects the wolf without a late taunt in the combat preview");
         game.Effects.TriggerEvent("combat_began");
         Check(!turtle.HasTaunt && enemy.Direction == 0, "combat does not recheck the adjacent wolf");

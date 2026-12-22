@@ -437,7 +437,7 @@ public static partial class EffectsTests
         game.Effects.Expire("end_of_round");
         Check(hero.Attack == hero.BaseStats.Attack && hero.ArmorLeft == hero.BaseStats.Armor, "the anthem expires");
         Cast(game, "G25");
-        Check(pups.All(id => game.Entities[id].Attack == 4) && hero.Attack == hero.BaseStats.Attack,
+        Check(pups.All(id => game.Entities[id].Attack == preview.Summons[id].Attack + 2) && hero.Attack == hero.BaseStats.Attack,
             "the green group spell grows both tokens and spares the hero");
 
         game = Field(green: true);

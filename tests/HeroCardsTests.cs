@@ -228,7 +228,8 @@ public static partial class EffectsTests
         var bud = game.Entities[game.Slots[0][0]!.Value];
         Check(bud.CardId == "PF1_BUD" && bud.Attack == 1 && bud.MaxHealth == 2
             && game.Entities[game.Players[1].BaseId].Damage == total, "the new sprout misses combat and earlier buffs");
-        Check(sower.Damage == 0 && far.Damage == 1 && far.Attack == far.BaseStats.Attack + 1 && far.MaxHealth == far.BaseStats.Health + 1,
+        Check(sower.Damage == 0 && far.Damage == 1 &&
+            far.Attack == far.BaseStats.Attack + 2 && far.MaxHealth == far.BaseStats.Health + 2,
             "adjacent healing and persistent global growth");
         game.ResolveRound();
         Check(game.Entities[game.Players[1].BaseId].Damage == 2 * total + 1 && game.Slots[0][3] != null,
