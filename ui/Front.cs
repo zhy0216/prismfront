@@ -157,7 +157,6 @@ public partial class Front : Control
         if (!IsMenu(_page) || !IsMenu(page)) _entered = _clock;
         _page = page;
         if (page == Page.Home) UpdateAccountLabel();
-        _arena.Visible = page == Page.Match;
         _world.Visible = page != Page.Match;
         _prismSky.Visible = IsMenu(page);
         _detail = null;

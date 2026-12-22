@@ -158,6 +158,7 @@ public partial class Front
 
     private void UpdateBackdrop(float dt)
     {
+        UpdateBattlefield(dt);
         if (!_world.Visible) return;
         if (_prismSky.Visible && !_prismAim.IsEqualApprox(_prismTarget))
         {

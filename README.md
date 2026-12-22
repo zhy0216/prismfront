@@ -162,6 +162,8 @@ npx wrangler@4 login --device
 
 实战与回放使用[「暮光战术」战斗界面](plan-docs/battle-ui.html#d)。上排是对手，下排是己方，中线的 1 至 9 对应双方战位。双方基地的生命值都对齐第 5 格，敌方在屏幕顶部，己方在手牌下方。左上角显示回合数和当前阶段。
 
+战场设在[观星台](docs/art-prompts.md#观星台战场)。交战线两端的 3D 棱镜会随鼠标移动而倾转，换轮时先手方的光束会点亮星盘。部署期间或有多名英雄待命时，左侧星盘会缩小，给撤回区和头像留出空间。
+
 发动主动技能时，手牌上方会闪过英雄特写和技能名。被动技能在触发者身旁亮起。同一次命中的护甲消耗和生命伤害会分行显示。
 
 **看卡面识别战斗状态。** 金色盾光表示圣盾，旋转的星环表示晕眩，紫色锁链表示沉默。嘲讽会在卡牌两侧亮起蓝色护板，虚弱会浮现红色裂纹，快攻会掠过金色光迹。斜箭头指向出击方向。多个状态会同时显示在卡牌边缘，鼠标悬停在图标上时，对应的规则会在浮窗中高亮。
@@ -284,7 +286,7 @@ godot --headless --export-release Windows
 | [ui](ui) | [主场景](ui/main.tscn)、菜单、图鉴、战场、输入与[按事件播放的动画](ui/Choreography.cs) |
 | [web](web) | 2dog WebAssembly 启动程序、网页加载界面与 [Cloudflare Workers 发布脚本](scripts/deploy-web.sh) |
 | [assets/audio](assets/audio) | 主菜单和战场各有一首循环配乐，另有 22 个操作与战斗音效及胜、负、平三段结算曲。素材通过 GenMedia 调用 `elevenlabs/music/v2.5` 生成，经过剪辑、分层混音和响度调整。实战与回放共用[动画时间轴](ui/Choreography.cs) |
-| [assets](assets) | 古典油画风格的 [183 张卡图](assets/cards)、[22 幅英雄场景插画](assets/heroes)、[浮空城](assets/citadel.png)和[暮色战场](assets/arena.png)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
+| [assets](assets) | 古典油画风格的 [183 张卡图](assets/cards)、[22 幅英雄场景插画](assets/heroes)、[浮空城](assets/citadel.png)、[暮色战场](assets/arena.png)和[观星台](assets/observatory.webp)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 

@@ -10,14 +10,10 @@ public partial class Front
     private void Axis()
     {
         const float y = AxisY;
-        foreach (int sign in new[] { -1, 1 })
-        {
-            float start = sign < 0 ? 81 : 800;
-            var edge = new Color("85b7d944");
-            var center = new Color("76b7de99");
-            GradientBar(new(start, y, 719, 1), sign < 0 ? edge : center, sign < 0 ? center : edge);
-            Icon(Glyph.Duel, new(800 + 737 * sign, y), 26, new("99b4c6"));
-        }
+        DrawLine(AxisEnd(-1), AxisEnd(1), new("cea5688c"));
+        DrawAstrolabes();
+        // Keep the fine brass outline continuous on small landscape screens.
+        float trim = Mathf.Clamp(.8f / GetViewport().GetStretchTransform().Scale.X, 1, 2.5f);
         for (int i = 0; i < 9; i++)
         {
             float x = Lane(true, i).GetCenter().X;
@@ -31,8 +27,10 @@ public partial class Front
                 Hud($"{i + 1}   {label}", x, y - 1, 16, replacing ? Gold : Cyan, width - 6);
                 continue;
             }
-            Plate(Center(new(x, y), new(36, 29)), new("122231"), new("46647b"));
-            Figure(i + 1, x, y - 1, 17, new("cde4f3"));
+            var mark = Center(new(x, y), new(36, 30));
+            DrawColoredPolygon(Corners(Offset(mark, 0, 3), 7), Shadow);
+            Panel(mark, new("132433"), new("aa8a58"), 7, trim);
+            Figure(i + 1, x, y - 1, 17, new("f3e4cd"));
         }
     }
 
@@ -178,12 +176,15 @@ public partial class Front
         if (_rankedInfo != null)
         {
             var info = mine ? _rankedInfo.Me : _rankedInfo.Opponent;
-            Hud($"{info.Name}   ·   {info.Rating}", 180, mine ? 700 : 105, 17, mine ? Ally : Foe, 260);
+            float nameY = mine ? 700 : 105;
+            Panel(Center(new(180, nameY), new(276, 27)), Alpha(Ink, .84f), default, 6);
+            Hud($"{info.Name}   ·   {info.Rating}", 180, nameY, 17, mine ? Ally : Foe, 260);
         }
         CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!);
         if ((bool?)player["quickReady"] == true)
         {
             var badge = new Vector2(mine ? 186 : 469, mine ? 739 : 94);
+            if (mine) Panel(Center(badge, new(206, 25)), Alpha(Ink, .84f), default, 6);
             Icon(Glyph.Initiative, badge - new Vector2(80, 0), 17, Gold);
             Hud($"下次行动获{CardKeywords.Quickcast}", badge.X + 7, badge.Y, 16, Gold);
         }

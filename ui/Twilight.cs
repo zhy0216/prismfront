@@ -16,7 +16,6 @@ public partial class Front
         DivineShield, Stun, Silence, Taunt, Feeble, Quickstrike, Hunt, Fleeting, Flame, Lightning, Wellspring
     }
     private Texture2D _icons = null!;
-    private TextureRect _arena = null!;
     private Font _figures = null!;
     private StyleBoxFlat _targetFrame = null!, _aimFrame = null!, _warningFrame = null!, _cardGlow = null!, _cardShadow = null!;
 
@@ -25,14 +24,7 @@ public partial class Front
         _icons = GD.Load<Texture2D>("res://assets/tactics.svg");
         _ribbon = RibbonTexture();
         _figures = new FontVariation { BaseFont = _sans, VariationEmbolden = .85f };
-        _arena = new TextureRect
-        {
-            Texture = GD.Load<Texture2D>("res://assets/arena.png"),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Size = ScreenRect.Size,
-            Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://ui/Twilight.gdshader") },
-            ShowBehindParent = true, MouseFilter = MouseFilterEnum.Ignore, Visible = false
-        };
-        AddChild(_arena);
+        SetupBattlefield();
         _targetFrame = FrameStyle(new("84fff4"), 3, 9, 15);
         _aimFrame = FrameStyle(new("fff39c"), 3, 9, 17);
         _warningFrame = FrameStyle(Foe, 3, 9, 17);
@@ -118,11 +110,16 @@ public partial class Front
         // light so the hero under the cursor stands out from the other eight.
         bool available = target && DeploymentStage && _selected == 0;
         Plate(box, available ? new("10313e96") : target ? new("104e5596") : new("08162591"),
-            available ? new("64d7d37d") : new("91cbe72e"));
-        Color corner = target ? Cyan : new("87b1cf7a");
+            available ? new("64d7d37d") : new("acc9de40"));
+        Color corner = target ? Cyan : new("cfaf7c9c");
         Vector2 x = Vector2.Right * 13, y = Vector2.Down * 13;
         DrawPolyline([box.Position + x, box.Position, box.Position + y], corner, 2);
         DrawPolyline([box.End - x, box.End, box.End - y], corner, 2);
+        if (!target)
+        {
+            DrawPrimitive([box.Position, box.Position + x * .53f, box.Position + y * .53f], [corner], []);
+            DrawPrimitive([box.End, box.End - x * .53f, box.End - y * .53f], [corner], []);
+        }
         Icon(Glyph.Plus, box.GetCenter(), 24, target ? Cyan : new("8bb6ce60"));
         if (target && !available) Highlight(box, hover);
     }
@@ -165,6 +162,7 @@ public partial class Front
         var edge = card.Hero ? hue : new("b2cfeb54");
         var corners = Clipped(box, 15 * k);
         bool stunned = (bool?)unit?["flags"]?["stunned"] == true;
+        DrawStyleBox(_cardShadow, box);
         DrawColoredPolygon(corners, new("182733"));
         var art = new Rect2(p + Vector2.One * k, new(box.Size.X - 2 * k, box.Size.Y * .79f - k));
         Painting(card.Illustration, art, 14 * k, stunned ? .73f : lit ? 1.26f : 1.12f);

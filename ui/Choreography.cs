@@ -759,9 +759,11 @@ public partial class Front
         var center = new Vector2(800, y);
         for (int side = -1; side <= 1; side += 2)
         {
-            var edge = new Vector2(side * 690, 0);
-            Ribbon(center, center + edge, Vector2.Zero, t * t, Ease(t), hue, 19, light);
-            Flare(center + edge * Ease(t), hue, 29, light);
+            var socket = AstrolabeBox(side);
+            var end = socket.GetCenter();
+            Ribbon(center, end, Vector2.Zero, t * t, Ease(t), hue, 19, light);
+            Flare(center.Lerp(end, Ease(t)), hue, 29, light);
+            Glow(end, socket.Size.X, socket.Size.Y, Alpha(hue, .62f * light * Ease(t)));
             var gem = center + Vector2.Right * side * (89 + 32 * Ease(t));
             Facet(gem, Vector2.Up * 13, 7, hue, light);
         }

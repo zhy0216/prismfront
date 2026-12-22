@@ -81,7 +81,6 @@ public partial class Front
         bool hover = !BattleModal && box.HasPoint(_pointer);
         Glow(box.GetCenter(), 433, 500, Alpha(hue, focused || hover ? .38f : .19f));
         Hud($"{FactionNames[Array.IndexOf(Factions, hero.Faction)]}   ·   {profile.Theme}", x, 219, 20, hue);
-        DrawStyleBox(_cardShadow, box);
         UnitCard(hero, box, lit: focused || hover);
         _hits.Add(new(box, () => _detail = hero, hero));
     }
@@ -202,7 +201,6 @@ public partial class Front
             Color tint = i < 2 ? Bright : Gold;
             Hud($"{i + 1}   ·   {(i < 2 ? "首发" : "次轮登场")}", x, 242, 21, tint);
             Glow(box.GetCenter(), 320, 390, Alpha(Tone(hero), hover ? .36f : .16f));
-            DrawStyleBox(_cardShadow, box);
             UnitCard(hero, box, lit: hover, faded: _drag && _pressed?.Card == hero);
             if (_drag && hover && _pressed?.Card != hero) Highlight(box, true);
             _hits.Add(new(box, () => _detail = hero, hero, DeckDrag: editable));

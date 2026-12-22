@@ -887,7 +887,7 @@ public partial class Front
         Start("hotseat");
         _session.ArrangeUiTest(game =>
         {
-            game.Entities[65].RespawnAt = game.Round;
+            game.Entities[65].RespawnAt = game.Entities[68].RespawnAt = game.Round;
             game.Entities[65].Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_DRUM_ENCH"], 63));
             game.Effects.RefreshStats();
             game.Entities[65].Damage = game.Entities[65].MaxHealth;
@@ -900,6 +900,9 @@ public partial class Front
             "deployment offers show permanent growth at full health");
         Check(offers.Length == 3 && offers.All(h => !h.Box.Intersects(Lane(false, 1)) &&
             At(h.Box.GetCenter()) == h), "all three returning heroes are clear of the opponent");
+        var socket = AstrolabeBox(-1);
+        Check(Zone(1 - Seat, "fountain").Length == 3 && _hits.All(h => !h.Box.Intersects(socket)) &&
+            !socket.Intersects(PortraitBox(true, 0, 3).Grow(7)), "three reserve portraits fit on either side of the socket");
         _GuiInput(new InputEventMouseMotion { Position = offers[1].Box.GetCenter() });
         for (int i = 0; i < 9; i++) yield return 0;
         Check(_popover != null && offers.All(h => !_popover.Box.Grow(10).Intersects(h.Box)),
@@ -1402,6 +1405,7 @@ public partial class Front
         Click(352, 697);
         while (Age < .5f) yield return 0;
         Check(_mode == "hotseat" && View["draft"] != null && !HasDeckLists, "both players begin in the public draft");
+        Check(_valley.Visible && !_observatory.Visible, "draft keeps the valley behind the hero offers");
         Capture("draft-opening");
         Click(800, 390);
         yield return 0;
@@ -1656,6 +1660,11 @@ public partial class Front
         Click(800, 788);
         while (Age < 1) yield return 0;
         Check(_page == Page.Match && Required == 2, "initial deployment");
+        Check(_observatory.Visible && !_valley.Visible && _observatory.MouseFilter == MouseFilterEnum.Ignore &&
+            _astrolabe != null, "the observatory sits behind the interactive board");
+        var compact = AstrolabeBox(-1);
+        Check(!compact.Intersects(ReserveArea) && _hits.All(h => !h.Box.Intersects(compact)),
+            "the compact left socket clears the opening portraits and withdrawal area");
         Check(GetNode<AudioStreamPlayer>("Arena").Playing && !GetNode<AudioStreamPlayer>("Citadel").Playing,
             "match music after crossfade");
         var lanes = Enumerable.Range(0, 9).Select(i => (Lane(false, i), Lane(true, i))).ToArray();
@@ -1675,6 +1684,11 @@ public partial class Front
         Check(lanes.SequenceEqual(Enumerable.Range(0, 9).Select(i => (Lane(false, i), Lane(true, i)))) &&
             fan.SequenceEqual(_hits.Where(h => h.Hand).Select(h => (h.Box, h.Rotation))),
             "revealing positions preserves both battle lines and the hand fan");
+        var left = AstrolabeBox(-1);
+        var right = AstrolabeBox(1);
+        Check(left.Size == right.Size && left.Size.X > compact.Size.X &&
+            _hits.All(h => !h.Box.Intersects(left) && !h.Box.Intersects(right)),
+            "both full-size astrolabes clear the board after deployment");
         Capture("match");
         Check(_forecast != null && _forecast.Attacks.Count == 4, "preview deployed heroes");
         var firstPlay = _hits.FirstOrDefault(h => h.Hand && h.Source > 0 && h.Card is { Spell: false });
@@ -1779,11 +1793,13 @@ public partial class Front
         PrimaryAction();
         yield return 0;
         Check(_handover && _hits.Count == 1 && Seat == 1 && _draft.Count == 0 && _projected.Count == 0, "hotseat privacy");
+        Check(_valley.Visible && !_observatory.Visible, "handover hides the battlefield");
         _Input(new InputEventKey { Keycode = Key.D, Pressed = true });
         Check(_battlePanel == BattlePanel.None, "the handover screen keeps the new seat's deck counts private");
         Click(800, 575);
         yield return 0;
         Check(!_handover && _hits.Count > 1, "next seat");
+        Check(_observatory.Visible && !_valley.Visible, "the next seat returns to the observatory");
         foreach (int step in ExerciseReplacementDeployment()) yield return step;
         Go(Page.Home);
         foreach (int step in ExerciseDeferredDeployment()) yield return step;
