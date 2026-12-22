@@ -38,26 +38,29 @@ public partial class Front
 
     private void BattleHeader()
     {
-        if (Busy) Glow(new(800, 99), 1130, 131, Alpha(Ink, .8f));
+        const float x = 180;
         int round = (int)(ResolvingCombat ? _previous?.View["round"] ?? View["round"]! : View["round"]!);
         foreach (int sign in new[] { -1, 1 })
         {
             var edge = new Color("75c6cf50");
-            GradientBar(new(sign < 0 ? 639 : 905, 34, 56, 1), sign < 0 ? default : edge, sign < 0 ? edge : default);
+            GradientBar(new(x + (sign < 0 ? -135 : 105), 32, 30, 1), sign < 0 ? default : edge, sign < 0 ? edge : default);
             for (int i = 0; i < 4; i++)
             {
                 var shade = Alpha(Ally, .56f - .09f * i);
-                GradientBar(new(798 + sign * (64 + i * 10), 28, 5, 12), shade, shade, skew: -2 * sign);
+                GradientBar(new(x - 2 + sign * (64 + i * 10), 26, 5, 12), shade, shade, skew: -2 * sign);
             }
         }
-        Hud("第", 764, 34, 18, Muted);
-        Figure(round, 788, 33, 21, Muted);
-        Hud("回 合", 824, 34, 18, Muted);
+        Hud("第", x - 36, 32, 18, Muted);
+        Figure(round, x - 12, 31, 21, Muted);
+        Hud("回 合", x + 24, 32, 18, Muted);
         string phase = PhaseLabel();
-        Glow(new(800, 76), 257, 69, Alpha(Ally, .095f));
-        Hud(phase.Length <= 6 ? string.Join(" ", phase.ToCharArray()) : phase, 800, 75, 33, Cyan, 324);
+        Glow(new(x, 70), 257, 69, Alpha(Ally, .095f));
+        Hud(phase.Length <= 6 ? string.Join(" ", phase.ToCharArray()) : phase, x, 69, 30, Cyan, 280);
         if (Watching || DeploymentStage)
+        {
+            if (Busy) Glow(new(800, 111), 1130, 44, Alpha(Ink, .8f));
             Hud(Hint(), 800, 111, 18, Bright, 890);
+        }
         else if (!BattleModal) SpellHint();
         ActionClock(1145, 99);
         Utility(PreviewButton, Glyph.Eye, TogglePreview, _previewOn, CanPreview);
@@ -138,38 +141,45 @@ public partial class Front
         }
     }
 
+    private void BaseHealth(bool mine)
+    {
+        int side = mine ? Seat : 1 - Seat;
+        int id = (int)View["players"]![side]!["baseId"]!;
+        var nexus = Nexus(mine);
+        int hp = DisplayHealth(id);
+        int maxHp = (int)Entity(id)["tags"]!["health"]!;
+        var center = nexus.GetCenter();
+        float x = center.X, y = center.Y - 6;
+        bool selectable = Target(id);
+        Color hue = mine ? Ally : Foe;
+        if (Busy) Glow(center, 370, 110, Ink);
+        Glow(center, 310, 87, Alpha(hue, .18f));
+        Figure(hp, x, y - 1, 40, hue);
+        string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : BaseName(side);
+        Icon(Glyph.Tower, new(x - 112, y), 22, hue);
+        Hud(label, x - 65, y, 18, Bright, 70);
+        int loss = ShowPrediction ? _forecast!.BaseDamage[side] : 0;
+        if (loss > 0)
+        {
+            Hud($"→ {Math.Max(0, hp - loss)}", x + 56, y, 19, hue, 50, true);
+            Hud($"−{loss}", x + 104, y, 18, Coral, 40, true);
+        }
+        else Hud($"/ {maxHp}", x + 55, y, 19, Muted);
+        HealthBar(id, nexus, hue, hp, maxHp, loss);
+        if (selectable) Highlight(nexus, nexus.HasPoint(_pointer));
+        if (selectable || AimingSpell) _hits.Add(new(nexus, () => Respond(id)));
+    }
+
     private void StatusRow(bool mine)
     {
         int side = mine ? Seat : 1 - Seat;
         var player = View["players"]![side]!;
-        int id = (int)player["baseId"]!;
-        var nexus = Nexus(mine);
-        int hp = DisplayHealth(id);
-        int maxHp = (int)Entity(id)["tags"]!["health"]!;
-        float y = nexus.GetCenter().Y;
-        bool selectable = Target(id);
-        Color hue = mine ? Ally : Foe;
-        DrawRect(new(50, y - 29, 4, 58), hue);
-        GradientBar(new(54, y - 29, 67, 58), Alpha(mine ? new("00bfb1") : new("ed614e"), .30f), Alpha(hue, 0));
-        Figure(hp, 87, y - 1, 36, hue);
-        string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : BaseName(side);
-        Hud(label, 175, y - 8, 19, Bright);
+        float y = mine ? 832 : Nexus(false).GetCenter().Y;
         if (_rankedInfo != null)
         {
             var info = mine ? _rankedInfo.Me : _rankedInfo.Opponent;
-            Hud($"{info.Name}   ·   {info.Rating}", 180, y + (mine ? -46 : 46), 17, hue, 260);
+            Hud($"{info.Name}   ·   {info.Rating}", 180, mine ? 700 : 105, 17, mine ? Ally : Foe, 260);
         }
-        int loss = 0;
-        if (ShowPrediction && _forecast != null)
-        {
-            loss = _forecast.BaseDamage[side];
-            Hud($"→ {Math.Max(0, hp - loss)}", 258, y - 7, 17, hue, 50, true);
-            Hud($"−{loss}", 296, y - 7, 17, new("ff9480"), 33, true);
-        }
-        else Hud($"/ {maxHp}", 295, y - 7, 16, new("afc5d3"));
-        HealthBar(id, y + 12, hue, hp, maxHp, loss);
-        if (selectable) Highlight(nexus, nexus.HasPoint(_pointer));
-        if (selectable || AimingSpell) _hits.Add(new(nexus, () => Respond(id)));
         CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!);
         if ((bool?)player["quickReady"] == true)
         {
@@ -201,20 +211,19 @@ public partial class Front
         }
         void Count(Glyph icon, string name, string zone, float x)
         {
-            float cy = mine ? 832 : y;
-            Icon(icon, new(x, cy), 23, Slate);
-            Hud(name, x + 35, cy, 16, Muted);
+            Icon(icon, new(x, y), 23, Slate);
+            Hud(name, x + 35, y, 16, Muted);
             int n = (int?)View["zoneCounts"]![$"p{side}:{zone}"] ?? 0;
-            Figure(n, x + 69, cy - 1, 19, Bright);
+            Figure(n, x + 69, y - 1, 19, Bright);
         }
         Count(Glyph.Hand, "手牌", "hand", mine ? 65 : 1060);
         if (HasDeckLists) DeckButton(mine, side);
         else Count(Glyph.Deck, "牌库", "deck", mine ? 231 : 1159);
     }
 
-    private void HealthBar(int id, float y, Color color, int hp, int cap, int loss)
+    private void HealthBar(int id, Rect2 nexus, Color color, int hp, int cap, int loss)
     {
-        const float x = 135, w = 175;
+        float x = nexus.Position.X + 3, y = nexus.End.Y - 11, w = nexus.Size.X - 6;
         float full = w * Clamp((float)hp / cap);
         float remaining = w * Clamp((float)(hp - loss) / cap);
         GradientBar(new(x, y, w, 9), new("303e49"), new("303e49"), skew: 1);

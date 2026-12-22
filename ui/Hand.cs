@@ -4,7 +4,8 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private static readonly Vector2 PalmSize = new(158, 234);
+    private const float HandTop = 612;
+    private static readonly Vector2 PalmSize = new(158, 212);
     private int _hoveredCard;
     private float _liftStarted;
 
@@ -18,18 +19,18 @@ public partial class Front
     private static Rect2 HandBox(int index, int count)
     {
         float offset = HandOffset(index, count);
-        var pivot = new Vector2(800 + offset * 150, 787.5f + offset * offset * 5);
-        return Center(pivot + (Vector2.Up * 58.5f).Rotated(Tilt(index, count)), PalmSize);
+        var pivot = new Vector2(800 + offset * 150, HandTop + PalmSize.Y * .75f + offset * offset * 5);
+        return Center(pivot + (Vector2.Up * (PalmSize.Y * .25f)).Rotated(Tilt(index, count)), PalmSize);
     }
 
     private Rect2 LiftedHand(int i, int count, int id)
     {
         float offset = HandOffset(i, count);
         // Leave the floating heroes and all nine drop targets reachable while inspecting a hand card.
-        if (DeploymentStage) return Center(new(800 + 150 * offset, 738), PalmSize * 1.07f);
+        if (DeploymentStage) return Center(new(800 + 150 * offset, 722), PalmSize * 1.04f);
         // Don't cover the recipient's stats while previewing a whole row.
         bool instant = GameMatch.Definitions.TryGetValue(Face(id).Id, out var card) && card is { Kind: "spell", Play.RequiresChoice: false };
-        return Center(new(800 + 150 * offset, instant ? 718 : 668), PalmSize * 1.22f);
+        return Center(new(800 + 150 * offset, instant ? 698 : 668), PalmSize * 1.22f);
     }
 
     private bool HandSupport(int id, string faction, HashSet<string> colors)
@@ -54,7 +55,7 @@ public partial class Front
             {
                 var box = HandBox(i, hand.Length);
                 if (RotatedHit(box, Tilt(i, hand.Length), _pointer) ||
-                    (_hoveredCard == hand[i] && _pointer.Y < 612 && !Choosing &&
+                    (_hoveredCard == hand[i] && _pointer.Y < HandTop && !Choosing &&
                     LiftedHand(i, hand.Length, hand[i]).HasPoint(_pointer)))
                 {
                     hovered = i;
@@ -134,16 +135,19 @@ public partial class Front
         var hue = Tone(card);
         DrawStyleBox(lit ? _cardGlow : _cardShadow, lit ? box : Offset(box, -4, 5));
         DrawColoredPolygon(corners, new("10212d"));
-        Painting(card.Illustration, new(1, 3, 156, 130), 12);
-        GradientBar(new(1, 86, 156, 48), new("0c0e1000"), new("0c0e10ea"), true);
-        DrawRect(new(1, 116, 156, 32), new("101d28ed"));
-        Hud(card.Name, 79, 131, 19, new("f3f7ff"), 145);
-        GradientBar(new(15, 146, 64, 1), Alpha(hue, 0), hue);
-        GradientBar(new(79, 146, 64, 1), hue, Alpha(hue, 0));
+        // Crop the picture to leave space for the base without shrinking card text.
+        var art = card.Illustration;
+        var crop = Center(art.Region.GetCenter(), art.Region.Size * new Vector2(1, 108f / 130));
+        Painting(new(art.Texture, crop), new(1, 3, 156, 108), 12);
+        GradientBar(new(1, 64, 156, 48), new("0c0e1000"), new("0c0e10ea"), true);
+        DrawRect(new(1, 94, 156, 32), new("101d28ed"));
+        Hud(card.Name, 79, 109, 19, new("f3f7ff"), 145);
+        GradientBar(new(15, 124, 64, 1), Alpha(hue, 0), hue);
+        GradientBar(new(79, 124, 64, 1), hue, Alpha(hue, 0));
         var rows = card.HandCaption;
         for (int line = 0; line < rows.Length; line++)
-            Hud(rows[line], 77, rows.Length == 1 ? 174 : 164 + 20 * line, 15, new("d2e3f0"), 132);
-        if (card.Spell) Icon(Glyph.Flare, new(79, 215), 20, hue);
+            Hud(rows[line], 77, rows.Length == 1 ? 152 : 142 + 20 * line, 15, new("d2e3f0"), 132);
+        if (card.Spell) Icon(Glyph.Flare, new(79, 193), 20, hue);
         else Stats(card, box, hand: true);
         DrawRect(new(1, 3, 37, 42), new("0b101bea"));
         DrawRect(new(1, 43, 37, 2), hue);
@@ -158,13 +162,13 @@ public partial class Front
         }
         DrawPolyline([.. corners, corners[0]], new("789cab73"), 1, true);
         DrawColoredPolygon([new(0, 0), new(143, 0), new(146, 3), new(0, 3)], hue);
-        DrawRect(new(0, 231, 158, 3), new("456071"));
+        DrawRect(new(0, box.End.Y - 3, 158, 3), new("456071"));
         if (dim) DrawColoredPolygon(corners, new("0b18248a"));
         if (lockReason != null)
         {
-            var p = new Vector2(21, 94);
-            Plate(new(5, 78, lit ? 129 : 32, 32), new("0c1f32e6"), SlateEdge);
-            if (lit) Hud(lockReason, 83, 94, 16, Bright, 96);
+            var p = new Vector2(21, 72);
+            Plate(new(5, 56, lit ? 129 : 32, 32), new("0c1f32e6"), SlateEdge);
+            if (lit) Hud(lockReason, 83, p.Y, 16, Bright, 96);
             DrawArc(p + Vector2.Up * 4, 6, Mathf.Pi, Mathf.Tau, 16, Bright, 2.5f, true);
             DrawRect(Center(p + Vector2.Down * 4, new(17, 12)), Bright);
             DrawCircle(p + Vector2.Down * 4, 2, Ink, antialiased: true);

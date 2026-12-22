@@ -231,7 +231,7 @@ public partial class Front
     private const float AxisY = 345, LaneHeight = 181, LaneStep = (1356f + 19) / 9, LaneWidth = LaneStep - 19;
     private static Rect2 Lane(bool mine, int slot) =>
         new(Mathf.Round(122 + LaneStep * slot), mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
-    private static Rect2 Nexus(bool mine) => new(50, mine ? 669 : 30, 260, 58);
+    private static Rect2 Nexus(bool mine) => Center(new(ScreenRect.GetCenter().X, mine ? 862 : 59), new(252, 56));
     private static Rect2 SkillBox(Rect2 card) => new(card.Position.X, card.End.Y + 5, card.Size.X, 35);
 
     private void Battle()
@@ -279,8 +279,9 @@ public partial class Front
         }
         Controls();
         EffectsLayer();
-        // Moving units and the outer edge of a spell can overlap the top
-        // row. Keep the action description and online timer readable.
+        // Keep both totals legible through the flashes at the end of a direct hit.
+        BaseHealth(false);
+        BaseHealth(true);
         BattleHeader();
 
         if (_drag && _selected > 0 && _previewSlot < 0 && _landing == null &&

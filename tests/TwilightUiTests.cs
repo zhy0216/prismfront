@@ -274,6 +274,13 @@ public partial class Front
         Check(!ShowPrediction && _forecast!.BaseDamage.SequenceEqual([6, 8]) && _forecast.Fallen.Count == 3 &&
             _forecast.Fallen.Contains((int)View["slots"]![0]![4]!),
             "twilight starting board with forecasts hidden");
+        foreach (bool mine in new[] { false, true })
+        {
+            var box = Nexus(mine);
+            int id = (int)View["players"]![mine ? Seat : 1 - Seat]!["baseId"]!;
+            Check(box.GetCenter().X == ScreenRect.GetCenter().X && ScreenRect.Encloses(box.Grow(6)) &&
+                Site(id) == box.GetCenter(), "base health, target frame and impact share the center line");
+        }
         Capture("twilight");
         var before = View.DeepClone();
         Press(Key.P);
@@ -444,6 +451,9 @@ public partial class Front
             var edge = hit.Box.GetCenter() + (Vector2.Left * 63).Rotated(hit.Rotation);
             return At(edge) == hit && edge.X > 315 && edge.X < TowerButton.Position.X;
         }), "each card has a reachable edge even with fifteen in hand");
+        var home = Nexus(true);
+        Check(At(home.Position) == null && At(new(home.GetCenter().X, home.Position.Y)) == null &&
+            At(new(home.End.X, home.Position.Y)) == null, "the full hand leaves the base unobstructed");
         Capture("twilight-full-hand");
         before = View.DeepClone();
         var swap = fan[^1].Box.GetCenter();
@@ -651,6 +661,10 @@ public partial class Front
             invalid.Message.Contains("敌方") && invalid.Message.Contains("友方英雄") &&
             JsonNode.DeepEquals(before, View), "dropping a buff on an enemy explains the legal side and keeps aiming");
         Capture("spell-wrong-side");
+        Tap(Nexus(false).GetCenter());
+        yield return 0;
+        Check(AimingSpell && HoveredSpellWarning()?.Message.Contains("敌方基地") == true && JsonNode.DeepEquals(before, View),
+            "clicking the enemy base keeps the buff in hand");
         Tap(Lane(true, 1).GetCenter());
         yield return 0;
         Check(AimingSpell && HoveredSpellWarning()?.Message.Contains("友方英雄") == true, "a friendly minion is not a hero");

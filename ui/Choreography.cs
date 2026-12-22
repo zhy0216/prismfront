@@ -864,8 +864,10 @@ public partial class Front
         }
         if (nexus)
         {
-            p.X += stack == 0 ? 0 : stack == 1 ? -114 : (stack - 1) * 114;
-            p.Y += (p.Y > 90 ? -51 : 51) * Ease(t);
+            // Leave the totals and the replay caption clear, even on the first hit frame.
+            p.X += (stack - (count - 1) * .5f) * Math.Min(114, 960f / count);
+            if (p.Y > AxisY) p.Y -= 54 + 26 * Ease(t);
+            else p.Y += (Watching || DeploymentStage ? 90 : 48) + 10 * Ease(t);
         }
         else
         {
