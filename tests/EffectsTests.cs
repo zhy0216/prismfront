@@ -12,6 +12,7 @@ public static partial class EffectsTests
         SpellsUseTheirActualTargetDomains();
         ShieldIsConsumedOncePerHit();
         PlacementEffectsResolveOnce();
+        ReplaceOnFullRow();
         DamageAndDisplacementRespectPosition();
         AurasAndEnchantmentsAreRecomputed();
         StrikesUseOneCombatSnapshot();
@@ -182,6 +183,25 @@ public static partial class EffectsTests
         game.Effects.Expire("end_of_round");
         Check(other.MaxHealth == other.BaseStats.Health + 1 && hero.Damage == 1 && brute.Attack == brute.BaseStats.Attack,
             "moving away keeps the enchantment and moving in does not grant it");
+    }
+
+    private static void ReplaceOnFullRow()
+    {
+        var game = SkillField("GREEN");
+        var guard = Place(game, "G07", 0, 0);
+        for (int i = 1; i < 8; i++)
+            if (game.Slots[0][i] == null) Place(game, "BUD", 0, i);
+        var squirrel = game.Create(0, "PF1_G58", "hand");
+        game.EventLog.Clear();
+        var offer = game.Legal(0)["playCard"]!.AsArray().Single(p => (int)p!["card"]! == squirrel.Id)!;
+        Check(guard.HasDivineShield && (bool)offer["legal"]! && (int)offer["intent"]!["slot"]! == 0 &&
+            !game.Effects.HasTargets(game.Create(0, "PF1_G18", "hand").Id),
+            "a full row allows the minion but blocks a spell that only summons");
+        var events = Step(game, 0, offer["intent"]!.AsObject());
+        Check(guard.Zone == "p0:graveyard" && squirrel.Slot == 0 && game.Zones["p0:board"].Count == 9 &&
+            events.Count(e => (string?)e!["name"] == "unit_summoned") == 1 &&
+            events.All(e => (string?)e!["name"] is not ("shield_broken" or "damaged")) && game.PendingInput == null,
+            "replacement bypasses shields and the extra summon cannot displace a second minion");
     }
 
     private static void DamageAndDisplacementRespectPosition()

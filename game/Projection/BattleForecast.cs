@@ -113,7 +113,7 @@ public sealed partial class GameMatch
             if (hero.Definition?.Active is { } skill && skill.Cost > before
                 && SkillError(seat, hero, out _) == null) return true;
         }
-        int slot = Array.IndexOf(Slots[seat], null);
+        int slot = MinionSlots(seat).FirstOrDefault();
         string hand = $"p{seat}:hand";
         foreach (var node in view["zones"]![hand]!.AsArray())
         {
@@ -194,7 +194,8 @@ public sealed partial class GameMatch
         // Both halves of a swap can lose auras and attack orders independently.
         var previewUnits = new Dictionary<int, JsonObject>();
         foreach (var effect in copy.EventLog.OfType<JsonObject>())
-            if ((string?)effect["name"] is "unit_moved" or "unit_recruited" or "purified" or "hero_deployed")
+            if ((string?)effect["name"] is "unit_moved" or "unit_recruited" or "purified" or "hero_deployed" ||
+                (string?)effect["name"] == "unit_summoned" && effect["source"] == null)
             {
                 int id = (int)effect["target"]!;
                 previewUnits[id] = VisibleEntity(copy.Entities[id]);

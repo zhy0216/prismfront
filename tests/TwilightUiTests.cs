@@ -214,6 +214,53 @@ public partial class Front
         Go(Page.Home);
     }
 
+    private IEnumerable<int> ExerciseMinionReplacement()
+    {
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            TwilightPosition(game);
+            foreach (int i in Enumerable.Range(0, 9).Where(i => game.Slots[0][i] == null))
+                game.Move(game.Create(0, "PF1_BUD", "hand").Id, "board", i);
+            game.Create(0, "PF1_R12", "hand");
+            game.Create(0, "PF1_R44", "hand");
+            game.Effects.RefreshStats();
+        });
+        while (Age < .7f) yield return 0;
+        var lane = Lane(true, 5);
+        int bud = (int)View["slots"]![0]![5]!;
+        BeginDrag(Held("PF1_R12"), lane.GetCenter());
+        yield return 0;
+        int rider = _selected;
+        Check(Accepts(5) && !Accepts(4) && Hint() == "选择要破坏的己方小兵" && ShowPrediction && _forecast!.Fallen.Contains(bud) &&
+            ForecastSlot(bud) == null && ForecastSlot(rider) == lane && _previewLabels[bud].Single().Text == "破坏",
+            "drag over a full row without marking the new minion as dead or allowing a hero replacement");
+        Capture("minion-replace");
+        Release();
+        Check((int)View["slots"]![0]![5]! == rider && _history[^1].Detail.Contains("破坏灵芽") &&
+            _cues.Single(c => c.Kind == "unit_died").Begin < _cues.Single(c => c.Kind == "unit_summoned").Begin,
+            "the outgoing token shatters before the quick minion arrives");
+        while (Busy) yield return 0;
+        yield return 0;
+        var hand = Held("PF1_R44");
+        Click(hand.X, hand.Y);
+        _GuiInput(new InputEventMouseMotion { Position = lane.GetCenter() });
+        yield return 0;
+        int eagle = _selected;
+        Check(ShowPrediction && Hint() == "选择要吞噬的己方小兵" && ForecastSlot(rider) == null &&
+            _previewLabels[rider].Single().Text == "吞噬" &&
+            (int)_forecast!.PreviewUnits[eagle]["tags"]!["atk"]! == 5 && _forecast.Resources[0].Drawn == 1,
+            "click placement previews the devoured stats and blue draw");
+        Capture("minion-devour");
+        ClickBox(lane);
+        Check(_handover && Prompt == null && (int)View["slots"]![0]![5]! == eagle &&
+            _history[^1].Detail.Contains($"吞噬{Face(rider).Name}") && _history[^1].Title.Contains("蓝援") &&
+            _cues.Single(c => c.Kind == "destroyed").Label == "吞噬" && _cues.Single(c => c.Kind == "buffed").Label == "+3/+3",
+            "one click devours the occupant without another prompt");
+        Go(Page.Home);
+        yield return 0;
+    }
+
     private IEnumerable<int> ExerciseTwilight()
     {
         void Hover(Vector2 p) => _GuiInput(new InputEventMouseMotion { Position = p });
@@ -729,17 +776,23 @@ public partial class Front
         Check(CanPass && Face(AtLane(5)).Id == "PF1_BUD" && (int)View["players"]![0]!["crystals"]! == 6 &&
             _history.Last(h => h.Card?.Id == "PF1_G18").Detail.Contains("第 6 格"),
             "the chosen slot is submitted and the quick spell retains priority");
-        var apprentice = Held("PF1_B06");
-        Click(apprentice.X, apprentice.Y, Lane(true, 7).GetCenter());
+        int bud = AtLane(5), walker = AtLane(4);
+        BeginDrag(Held("PF1_B06"), Lane(true, 5).GetCenter());
+        yield return 0;
+        var planned = GameMatch.Predict(View, _selected, 5, choice: walker)!;
+        Check(!ShowPrediction && Hint() == "选空格或破坏己方小兵" && planned.Fallen.Contains(bud),
+            "the apprentice can replace a bud without previewing the bud's attack while awaiting a choice");
+        Release();
         while (Busy || _pending.Count > 0) yield return 0;
         yield return 0;
-        int walker = AtLane(4);
-        Check(MyPrompt && Target(walker) && Target(AtLane(7)) && !Target((int)View["slots"]![1]![4]!),
-            "the apprentice may move a hero or itself");
+        Check(MyPrompt && Target(walker) && Target(AtLane(5)) && !Target(bud) && !Target((int)View["slots"]![1]![4]!),
+            "the apprentice may move a hero or itself, excluding the replaced minion");
         Hover(Lane(true, 4).GetCenter());
         yield return 0;
         Check(ShowPrediction && (int)_forecast!.PreviewUnits[walker]["slot"]! == 0 &&
-            _forecast.Summons.Single().Value.Slot == 4, "preview the jump and the echo together");
+            _forecast.Summons.Single().Value.Slot == 4 && !_forecast.Fallen.Contains(bud) &&
+            planned.Fallen.SetEquals(_forecast.Fallen.Append(bud)) && planned.Attacks.SequenceEqual(_forecast.Attacks),
+            "preview the jump and echo without counting the bud's death twice");
         Capture("apprentice");
         Tap(Lane(true, 4).GetCenter());
         while (Busy && !_handover) yield return 0;

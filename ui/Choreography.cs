@@ -153,7 +153,7 @@ public partial class Front
 
     // A server batch may span an attack wave, reactions, deaths and the next
     // draw. Only the presentation is delayed, never the simulation or network.
-    private void Schedule(JsonArray events)
+    private void Schedule(JsonArray events, JsonObject? replacement)
     {
         _cues.Clear();
         _elapsed = _duration = 0;
@@ -242,6 +242,11 @@ public partial class Front
                 case "purified":
                     Add(0, .58f);
                     break;
+                case "destroyed" when e == replacement:
+                    // Shatter the old minion in place before the new one lands in the same lane.
+                    Add(0, .50f);
+                    reveal = .34f;
+                    break;
                 case "shield_broken":
                 case "armor_absorbed":
                 case "damaged":
@@ -310,6 +315,7 @@ public partial class Front
                     bool replacing = kind == "hero_deployed" && _cues.Any(c => c.Kind == "unit_bounced" && c.Source == id);
                     Add(reveal + (replacing ? .28f : 0), .43f);
                     reveal += kind == "hero_deployed" ? .07f : .29f;
+                    if ((int?)replacement?["source"] == id) impact = reveal;
                     break;
                 case "unit_moved":
                     Add(Math.Max(impact, reveal), .36f, from: caster);

@@ -1642,6 +1642,7 @@ public partial class Front
         Back();
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;
+        foreach (int step in ExerciseMinionReplacement()) yield return step;
         foreach (int step in ExerciseTwilight()) yield return step;
         foreach (int step in ExerciseSpellWarnings()) yield return step;
         foreach (int step in ExerciseSynergyChoices()) yield return step;

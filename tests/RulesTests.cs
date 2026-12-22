@@ -13,6 +13,7 @@ public static partial class RulesTests
         HeroRosters();
         SharedColorUnlocks();
         StunLocksHandColors();
+        MinionReplacement();
         StarterHands();
         EightCrystalCards();
         HiddenInformation();
@@ -691,6 +692,39 @@ public static partial class RulesTests
         Check(game.Entities[1].Damage == 5 && game.Entities[2].Damage == 5, "empty lanes hit bases");
     }
 
+    private static void MinionReplacement()
+    {
+        var game = new GameMatch();
+        Start(game);
+        Apply(game, 0, Play(21));
+        Apply(game, 0, Respond(2));
+        int bud = game.Slots[0][2]!.Value;
+        var offer = game.Legal(0)["playCard"]!.AsArray().Single(p => (int)p!["card"]! == 4)!;
+        Check((bool)offer["legal"]! && (int)offer["intent"]!["slot"]! == 3 &&
+            offer["slots"]!.AsArray().Select(s => (int)s!).Order().SequenceEqual(Enumerable.Range(2, 7)),
+            "offer empty lanes and friendly minions, preferring an empty lane by default");
+        Reject(game, 0, Play(4, 1), "slot_occupied");
+        Reject(game, 0, Play(27, 2), "color_locked");
+        Reject(game, 0, Play(game.Create(0, "PF1_G05", "hand").Id, 2), "not_enough_crystals");
+        Check(!game.Move(4, "board", 2) && game.Slots[0][2] == bud, "ordinary movement cannot replace a minion");
+
+        var before = game.View(0);
+        var preview = GameMatch.Predict(before, 4, 2)!;
+        Check(preview.Landing == 2 && preview.Fallen.Contains(bud) && !preview.Fallen.Contains(4) &&
+            GameMatch.Predict(before, 4, 1) == null && JsonNode.DeepEquals(before, game.View(0)),
+            "replacement previews only the outgoing minion's death and protects hero slots");
+        int attack = game.Entities[64].Attack;
+        var events = Apply(game, 0, Play(4, 2));
+        Check(events.Select(e => (string?)e!["name"]).SequenceEqual(
+            ["action_taken", "card_played", "destroyed", "unit_died", "unit_summoned", "buffed"]) &&
+            (int)events[2]!["source"]! == 4 && (int)events[2]!["target"]! == bud &&
+            (string?)events[2]!["reason"] == "replace" && (int)events[3]!["slot"]! == 2 &&
+            game.Entities[bud] is { Zone: "p0:graveyard", Slot: null, IsDead: true } &&
+            game.Slots[0][2] == 4 && game.Entities[4].Attack == game.Entities[4].BaseStats.Attack &&
+            game.Entities[64].Attack == attack + 1 && game.Players[0].Crystals == 2 && game.Priority == 1,
+            "one payment, token destruction before entry and one scout effect");
+    }
+
     private static void SpellsAndFullRows()
     {
         var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_BULL");
@@ -703,7 +737,10 @@ public static partial class RulesTests
         var legal = game.Legal(0)["playCard"]!.AsArray();
         var row = legal.Single(a => (int)a!["card"]! == spell.Id)!;
         Check((bool)row["legal"]! && row["slots"]!.AsArray().Count == 0, "spells need no vacancy");
-        Reject(game, 0, Play(4, 4), "slot_occupied");
+        var minion = legal.Single(a => (int)a!["card"]! == 4)!;
+        Check((bool)minion["legal"]! && (int)minion["intent"]!["slot"]! == 2 &&
+            JsonNode.DeepEquals(minion["slots"], new JsonArray(2, 3, 4, 5, 6, 7, 8)),
+            "a full row still offers each minion as a landing slot");
         Apply(game, 0, row["intent"]!.AsObject());
         Check(game.PendingInput != null && spell.Zone == "p0:graveyard", "spell asks for target after payment");
         Reject(game, 0, Respond(-1), "invalid_choice");

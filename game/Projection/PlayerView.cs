@@ -167,18 +167,21 @@ public sealed partial class GameMatch
     {
         var plays = new JsonArray();
         string? gate = ActionError(seat);
-        int[] vacancies = Enumerable.Range(0, Slots[seat].Length).Where(i => Slots[seat][i] == null).ToArray();
-        int slot = vacancies.FirstOrDefault();
+        int[] minionSlots = MinionSlots(seat).ToArray();
+        int[] vacancies = minionSlots.Where(i => Slots[seat][i] == null).ToArray();
         foreach (int id in Zones[$"p{seat}:hand"])
         {
+            var card = Entities[id];
+            var slots = card.Definition!.Kind == "minion" ? minionSlots : vacancies;
+            int slot = slots.FirstOrDefault();
             string[] missing = [];
-            string? reason = gate ?? CardError(Entities[id], slot, out missing);
+            string? reason = gate ?? CardError(card, slot, out missing);
             plays.Add(new JsonObject
             {
                 ["t"] = "play_card",
                 ["card"] = id,
                 ["slot"] = slot,
-                ["slots"] = Json(vacancies),
+                ["slots"] = Json(slots),
                 ["legal"] = reason == null,
                 ["reason"] = reason,
                 ["illegalReason"] = reason,

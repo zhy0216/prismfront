@@ -187,7 +187,10 @@ public partial class Front
             _prediction = key;
             _forecast = GameMatch.Predict(View, mover, _previewSlot, choice, skill, first, tower);
             _completePrediction = _forecast != null;
-            if (_forecast == null && (mover != 0 || skill != 0)) _forecast = GameMatch.Predict(View);
+            // A follow-up choice may still be pending. Do not show the outgoing minion attacking.
+            if (_forecast == null && (mover != 0 || skill != 0) &&
+                (_previewSlot < 0 || View["slots"]![Seat]![_previewSlot] == null))
+                _forecast = GameMatch.Predict(View);
             _previewLabels.Clear();
             _summonReplacements.Clear();
             if (_forecast != null)
@@ -198,7 +201,7 @@ public partial class Front
                 foreach (var effect in _forecast.BeforeCombat)
                 {
                     CollectEffect(effect);
-                    if (_forecast.Summons.Count == 0 || (int?)effect["target"] is not int id) continue;
+                    if ((int?)effect["target"] is not int id) continue;
                     if ((string?)effect["name"] is "unit_died" or "hero_died" && ForecastSlot(id) is Rect2 from)
                         (vacated ??= [])[from] = id;
                     if ((string?)effect["name"] == "unit_summoned" && ForecastSlot(id) is Rect2 to &&
@@ -251,12 +254,14 @@ public partial class Front
                 DrawDashedLine(from, slot.GetCenter(), Cyan, 3, 10);
                 Hud(LandingLabel(Face(_selected).Id, landing - _previewSlot), from.X, from.Y + 27, 19, Cyan);
             }
-            UnitCard(Face(_selected), Moving || Recalling ? slot : slot.Grow(-3), PreviewUnit(_selected), true);
+            var occupant = View["slots"]![Seat]![_previewSlot];
+            UnitCard(Face(_selected), Moving || Recalling || occupant != null ? slot : slot.Grow(-3), PreviewUnit(_selected), true);
             Plate(slot, Alpha(Ally, .12f), Cyan, 2);
-            if ((Moving || Recalling) && View["slots"]![Seat]![landing] is { } occupant)
+            if (occupant != null)
             {
                 string name = Face((int)occupant).Name;
-                Hud(Recalling ? $"顶替{name}" : $"与{name}换位", slot.GetCenter().X, slot.End.Y + 22, 17, Gold, slot.Size.X);
+                string label = Recalling ? $"顶替{name}" : Moving ? $"与{name}换位" : $"{ReplacementVerb}{name}";
+                Hud(label, slot.GetCenter().X, slot.End.Y + 22, 17, Recalling || Moving ? Gold : Coral, slot.Size.X);
             }
         }
         if (!ShowPrediction || _forecast == null) return;
@@ -388,6 +393,7 @@ public partial class Front
 
     private static string DestroyLabel(JsonObject effect) => (string?)effect["reason"] switch
     {
+        "replace" => "破坏",
         "devour" => "吞噬",
         "sacrifice" => "牺牲",
         _ => CardKeywords.Slay

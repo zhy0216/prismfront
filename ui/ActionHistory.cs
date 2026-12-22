@@ -77,7 +77,7 @@ public partial class Front
 
     // Only record public events, never draft picks, draws or an opponent's hand.
     // Store the actor's seat, since the point of view changes in hotseat matches.
-    private void RecordActions(JsonArray batch)
+    private void RecordActions(JsonArray batch, JsonObject? replacement)
     {
         if (_previous == null) _history.Clear();
         if (batch.OfType<JsonObject>().FirstOrDefault(e => (string?)e["name"] == "spell_targeted") is { } choice)
@@ -117,6 +117,8 @@ public partial class Front
                     int id = (int)e["target"]!;
                     var entry = Face(id);
                     string position = $"第 {(int)e["slot"]! + 1} 格";
+                    if ((int?)replacement?["source"] == id)
+                        position += $" · {DestroyLabel(replacement)}{Face((int)replacement["target"]!).Name}";
                     // Replacement precedes deployment, while an entry effect follows the summon.
                     var bounce = batch.OfType<JsonObject>().FirstOrDefault(v =>
                         (string?)v["name"] == "unit_bounced" && (int?)v["source"] == id);
@@ -180,7 +182,7 @@ public partial class Front
                     }
                     Add(profile.Hero, $"{profile.Hero.Name} · {profile.Active?.Name ?? "主动技能"}", effect);
                     break;
-                case "destroyed" when (string?)e["reason"] == "devour":
+                case "destroyed" when e != replacement && (string?)e["reason"] == "devour":
                     var eater = Face((int)e["source"]!);
                     int devourer = _history.FindLastIndex(item => item.Card == eater);
                     if (devourer >= 0)

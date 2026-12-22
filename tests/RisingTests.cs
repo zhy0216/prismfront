@@ -11,6 +11,7 @@ public static partial class EffectsTests
         MeteorRain();
         MovingHeroesAndMinions();
         DevouringEagle();
+        DevourOnPlacement();
         ChargeOrder();
         SacrificialSiege();
         HoldingTheLine();
@@ -159,6 +160,36 @@ public static partial class EffectsTests
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
         Check(game.Entities[63].RespawnAt == 2 && game.Entities[63].DeploymentBuff != null,
             "devouring the vanguard triggers rapid return");
+    }
+
+    private static void DevourOnPlacement()
+    {
+        var game = SkillField("RIDER");
+        var turtle = Place(game, "G13", 0, 1);
+        turtle.Damage = 2;
+        Place(game, "G09", 0, 2);
+        Play(game, "R45");
+        Answer(game, turtle.Id);
+        var eagle = game.Create(0, "PF1_R44", "hand");
+        int attack = turtle.Attack, health = turtle.CurrentHealth;
+        var preview = GameMatch.Predict(game.View(0), eagle.Id, 1)!;
+        Check(preview.Landing == 1 && preview.Fallen.Contains(turtle.Id) && preview.Resources[0].Drawn == 1 &&
+            preview.Attacks.Any(line => line is { Seat: 0, Slot: 1 } && line.Amount == eagle.BaseStats.Attack + attack + 1),
+            "devour on placement captures the victim's live buffs before applying the new unit's aura");
+        var events = Step(game, 0, new() { ["t"] = "play_card", ["card"] = eagle.Id, ["slot"] = 1 });
+        Check(game.PendingInput == null && game.Priority == 1 && game.Players[0].Crystals == 0 &&
+            turtle.Zone == "p0:graveyard" && eagle.Slot == 1 && eagle.Armor == 0 &&
+            events.Count(e => (string?)e!["name"] == "unit_died") == 1 &&
+            events.Count(e => (string?)e!["name"] == "buffed") == 1 &&
+            events.Count(e => (string?)e!["name"] == "card_drawn") == 1 &&
+            (string?)events.Single(e => (string?)e!["name"] == "destroyed")!["reason"] == "devour" &&
+            (int?)events.Single(e => (string?)e!["name"] == "support_activated")!["target"] == turtle.Id,
+            "the occupant is the only target and blue support draws once without a prompt");
+        Check(JsonNode.DeepEquals(preview.PreviewUnits[eagle.Id], game.View(1)["entities"]![eagle.Id.ToString()]),
+            "the preview and the opponent see the same devoured stats");
+        game.Effects.Expire("end_of_round");
+        Check(eagle.Attack == eagle.BaseStats.Attack + attack + 1 && eagle.CurrentHealth == eagle.BaseStats.Health + health,
+            "the devoured attack and remaining health persist");
     }
 
     private static void ChargeOrder()

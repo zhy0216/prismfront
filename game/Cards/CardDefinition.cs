@@ -13,6 +13,7 @@ internal sealed record PlayScript(Selector? Target, bool IsGroup, EffectAction[]
 {
     internal bool SelectsTarget => Target != null && !IsGroup;
     internal bool SelectsSlot => Actions is [EffectAction.Summon { Placement: "chosen" }, ..];
+    internal bool Devours => Actions is [EffectAction.Sacrifice { Devour: true }, ..];
     internal bool RequiresChoice => SelectsTarget || SelectsSlot || Branches.Length > 0;
 }
 internal sealed record Branch(string Id, EffectAction[] Actions);

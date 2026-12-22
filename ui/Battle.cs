@@ -117,8 +117,12 @@ public partial class Front
         _drag = false;
         _hits.Clear();
         if (View["winner"] != null || _session.CanSubmit || Watching) _notice = "";
-        Schedule(next.Events);
-        RecordActions(next.Events);
+        // A manual devour arrives in a separate response, after the minion is already in play.
+        var replacement = next.Events.OfType<JsonObject>().FirstOrDefault(e =>
+            (string?)e["name"] == "destroyed" && (string?)e["reason"] is "replace" or "devour" &&
+            next.Events.Any(s => (string?)s!["name"] == "unit_summoned" && (int?)s["target"] == (int?)e["source"]));
+        Schedule(next.Events, replacement);
+        RecordActions(next.Events, replacement);
     }
 
     private void Send(JsonObject intent, PlannedSpell? planned = null)
@@ -143,7 +147,7 @@ public partial class Front
         "not_enough_crystals" => $"魔力不足，还差 {Face(id).Cost - (int)View["players"]![Seat]!["crystals"]!} 点",
         "no_target" when GameMatch.Definitions[Face(id).Id].Play.Target == null => "战线已满，无法召唤",
         "no_target" => "当前没有符合条件的目标",
-        "slot_occupied" => "战线已满",
+        "slot_occupied" => "小兵不能顶替英雄",
         _ => Deploying ? "请先完成英雄部署" : "当前无法打出这张牌"
     };
 
@@ -175,7 +179,19 @@ public partial class Front
         if (!Active || _selected <= 0 || Face(_selected).Spell) return false;
         if (Moving) return CanShift(_selected, slot);
         if (Recalling) return TowerIntent("recall", _selected, slot) != null;
-        return View["slots"]![Seat]![slot] == null && (bool?)Option(_selected)?["legal"] == true;
+        var option = Option(_selected);
+        return (bool?)option?["legal"] == true && option["slots"]!.AsArray().Any(i => (int)i! == slot);
+    }
+
+    private string ReplacementVerb => GameMatch.Definitions[Face(_selected).Id].Play.Devours ? "吞噬" : "破坏";
+
+    private string PlacementHint()
+    {
+        var row = View["slots"]![Seat]!;
+        var slots = Option(_selected)!["slots"]!.AsArray();
+        if (slots.All(i => row[(int)i!] == null)) return "选择己方空格";
+        return slots.Any(i => row[(int)i!] == null)
+            ? $"选空格或{ReplacementVerb}己方小兵" : $"选择要{ReplacementVerb}的己方小兵";
     }
 
     private void Place(int slot)
@@ -342,7 +358,7 @@ public partial class Front
         if (_towerSkill == "purify") return "解除友军负面效果或驱散敌军增益";
         if (_towerSkill == "bounce") return "选择要弹开的友军";
         if (!CanPass) return _action.Length > 0 ? _action : "等待对手完成行动";
-        if (_selected > 0) return "选择己方空格";
+        if (_selected > 0) return PlacementHint();
         return (int?)View["consecutivePasses"] > 0
             ? "你也让过，下轮对手先动"
             : "若对手也让过，下轮你先动";

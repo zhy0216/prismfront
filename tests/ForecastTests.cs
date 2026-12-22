@@ -17,6 +17,7 @@ internal static class ForecastTests
                 opponentTowerSkill: skills[seed % skills.Length]);
             MatchBot[] bots = [new(seed: seed), new(seed: seed + 75)];
             JsonObject? beforePlay = null;
+            int[] entryDeaths = [];
             int slot = 0;
             while (game.Winner == null && game.Seq < 512)
             {
@@ -48,7 +49,7 @@ internal static class ForecastTests
                     var planned = GameMatch.Predict(beforePlay!, (int)prompt["source"]!, slot, action["chosen"],
                         firstTarget: prompt["firstTarget"]);
                     if ((planned == null) != (preview == null) || planned != null &&
-                        (!planned.Attacks.SequenceEqual(preview!.Attacks) || !planned.Fallen.SetEquals(preview.Fallen) ||
+                        (!planned.Attacks.SequenceEqual(preview!.Attacks) || !planned.Fallen.SetEquals(preview.Fallen.Concat(entryDeaths)) ||
                         !planned.BaseDamage.SequenceEqual(preview.BaseDamage) || !planned.Resources.SequenceEqual(preview.Resources) ||
                         !planned.GroupTargets.SequenceEqual(preview.GroupTargets)))
                         throw new InvalidDataException($"Local choice mismatch {step}");
@@ -69,6 +70,10 @@ internal static class ForecastTests
                 }
                 if (game.PendingInput != null)
                 {
+                    // A replaced minion is already dead when choosing the entry effect's target.
+                    if (kind == "play_card")
+                        entryDeaths = result.Events.OfType<JsonObject>().Where(e => (string?)e["name"] is "unit_died" or "hero_died")
+                            .Select(e => (int)e["target"]!).ToArray();
                     if (preview != null) throw new InvalidDataException($"Predicted unresolved {step}");
                     continue;
                 }

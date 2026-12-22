@@ -12,7 +12,8 @@ public sealed partial class EffectExecutor
     {
         var card = game.Entities[id];
         if (card.IsSilenced || card.Definition?.Play is not { } play) return true;
-        if (SummonBlocked(card, play.Actions)) return false;
+        // A minion can still enter a full row even if its extra summon cannot fit.
+        if (card.Definition.Kind != "minion" && SummonBlocked(card, play.Actions)) return false;
         if (play.Actions is [EffectAction.TransferDamage]) return true;
         return play.Target == null || Targets(id, play).Length > 0;
     }
@@ -110,6 +111,27 @@ public sealed partial class EffectExecutor
             return;
         }
         Run(new(hero.Id, play.Target == null ? null : (int?)choice), actions);
+    }
+
+    internal void PlayFromHand(Entity card, int slot)
+    {
+        var definition = card.Definition!;
+        int? occupant = definition.Kind == "minion" ? game.Slots[card.Owner][slot] : null;
+        Enchantment? growth = null;
+        if (occupant is int id)
+        {
+            var victim = game.Entities[id];
+            if (!card.IsSilenced && definition.Play.Devours) growth = Devour(card.Id, victim);
+            else Destroy(card.Id, victim, "replace");
+            game.ResolveDeaths();
+        }
+
+        game.Move(card.Id, definition.Kind == "spell" ? "graveyard" : "board", slot);
+        if (growth != null) Attach(card.Id, card, growth);
+        RefreshStats();
+        // The occupied lane already supplied and resolved the first (devour) action.
+        if (growth != null) ResolvePlay(new(card.Id, occupant, TargetSlot: slot), definition.Play.Actions, start: 1);
+        else Play(card.Id);
     }
 
     public void Play(int id)

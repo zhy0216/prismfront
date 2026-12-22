@@ -18,14 +18,12 @@ public sealed partial class EffectExecutor(GameMatch game)
             switch (actions[i])
             {
                 case EffectAction.Sacrifice sacrifice:
-                    // Death removes positional bonuses. Lock the live stats before vacating the lane.
                     var victim = game.Entities[context.Target!.Value];
                     var caster = game.Entities[context.Source];
                     if (victim.Slot == null || victim.Owner != caster.Owner || victim == caster) return;
                     context = context with { SacrificedAttack = victim.Attack };
-                    var growth = sacrifice.Devour ? Enchantment.Devoured(victim.Attack, victim.CurrentHealth) : null;
-                    Destroy(caster.Id, victim, sacrifice.Devour ? "devour" : "sacrifice");
-                    if (growth != null) Attach(caster.Id, caster, growth);
+                    if (sacrifice.Devour) Attach(caster.Id, caster, Devour(caster.Id, victim));
+                    else Destroy(caster.Id, victim, "sacrifice");
                     break;
                 case EffectAction.SelectTarget prompt:
                     var options = Select(context, prompt.From);
@@ -122,6 +120,14 @@ public sealed partial class EffectExecutor(GameMatch game)
             default:
                 throw new ArgumentOutOfRangeException(nameof(action));
         }
+    }
+
+    private Enchantment Devour(int source, Entity victim)
+    {
+        // Death removes positional bonuses. Capture the live stats before vacating the lane.
+        var growth = Enchantment.Devoured(victim.Attack, victim.CurrentHealth);
+        Destroy(source, victim, "devour");
+        return growth;
     }
 
     private void Destroy(int source, Entity unit, string? reason = null)
