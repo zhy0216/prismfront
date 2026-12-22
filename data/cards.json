@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@0b80707f839c9326",
+  "bundleId": "pf1@c615ff292bf419a5",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -4368,7 +4368,7 @@
           "en": "Moonwood Vigil"
         },
         "text": {
-          "zh": "本轮小兵+2甲，含新入场。蓝援抽1。"
+          "zh": "本轮小兵+3甲，含新入场。蓝援抽1。"
         },
         "kind": "spell",
         "cost": 3,
@@ -4393,7 +4393,7 @@
               },
               "kind": "minion"
             },
-            "ench": "PF1_B15_ENCH",
+            "ench": "PF1_THICK_ENCH",
             "includeEntering": true
           },
           {
@@ -4482,7 +4482,7 @@
           "en": "Spring Rain"
         },
         "text": {
-          "zh": "全体友军恢复3血。蓝援召唤灵芽。"
+          "zh": "全体友军恢复4血。蓝援召唤灵芽。"
         },
         "kind": "spell",
         "cost": 3,
@@ -4508,7 +4508,7 @@
               "side": "friendly",
               "zone": "board"
             },
-            "amount": 3
+            "amount": 4
           },
           {
             "op": "act.support",
@@ -6985,7 +6985,7 @@
         "hero": "PF1_HERO_HERBALIST",
         "tags": {
           "atk": 5,
-          "health": 8
+          "health": 9
         },
         "art": "pf1/g37-fern-bear"
       },
