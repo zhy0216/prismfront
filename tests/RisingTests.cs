@@ -303,8 +303,8 @@ public static partial class EffectsTests
         var game = SkillField("STAG", "TEMPEST");
         Play(game, "G61");
         var buds = game.Slots[0].Take(2).Select(id => game.Entities[id!.Value]).ToArray();
-        Check(buds.All(b => b.CardId == "PF1_BUD" && b.Attack == 1) && game.Entities[67].Damage == 1 &&
-            game.Entities[64].PassiveUses == 1, "one spell summons two saplings and triggers lightning once");
+        Check(buds.All(b => b.CardId == "PF1_BUD" && b.Attack == 1) && game.Entities[67].Damage == 0 &&
+            game.Entities[64].PassiveUses == 1, "one spell summons two saplings and charges lightning once without damage");
         Pass(game);
         Use(game, buds[0].Id);
         var tree = game.Entities[game.Slots[0][0]!.Value];

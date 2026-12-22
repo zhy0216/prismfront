@@ -280,13 +280,18 @@ public static partial class EffectsTests
             "the keeper has only a passive");
         var guard = Place(game, "G51", 1, 5);
         Cast(game, "B10");
-        Check(guard.ArmorLeft == 0 && game.Entities[66].Damage == 0 && sky.PassiveUses == 1,
+        var first = game.EventLog.OfType<JsonObject>().Where(e => (int?)e["source"] == sky.Id);
+        Check(guard.ArmorLeft == 1 && guard.Damage == 0 && sky.PassiveUses == 1 && sky.PassiveCooldown == 1 &&
+            first.Select(e => (string?)e["name"]).SequenceEqual(["skill_triggered"]),
+            "the first trigger charges without hitting the guard or spending armor");
+        Cast(game, "B18", sky.Id);
+        Check(guard.ArmorLeft == 0 && guard.Damage == 0 && game.Entities[66].Damage == 0 && sky.PassiveUses == 2,
             "lightning hits the taunting combat target through normal armor rules");
         game.Bounce(sky.Id, sky);
         game.DeployHero(sky, 4);
-        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 1, "recall preserves the cooldown and count");
+        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 2, "recall preserves the cooldown and count");
         Cast(game, "B18", sky.Id);
-        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 2 && game.Entities[66].Damage == 2,
+        Check(sky.PassiveCooldown == 1 && sky.PassiveUses == 3 && game.Entities[66].Damage == 2,
             "refreshing a passive-only hero triggers lightning again with its match count intact");
 
         game = SkillField("TEMPEST");
@@ -303,17 +308,19 @@ public static partial class EffectsTests
                     if (!game.Deployed[seat]) Step(game, seat, MatchBot.Fallback(game.View(seat), game.Legal(seat)));
             }
             if (game.Priority == 1) Pass(game);
-            Check(game.Round == round && sky.PassiveCooldown == 0 && sky.PassiveUses == round - 1,
+            int charge = round - 1;
+            Check(game.Round == round && sky.PassiveCooldown == 0 && sky.PassiveUses == charge,
                 "only the cooldown resets at the start of a round");
             int before = nexus.Damage;
             var spell = game.Create(0, "PF1_B10", "hand");
             var forecast = GameMatch.Predict(game.View(0), spell.Id)!;
-            var hit = forecast.BeforeCombat.Single(e => (string?)e["name"] == "damaged");
-            Check((int)hit["target"]! == nexus.Id && (int)hit["amount"]! == round && sky.PassiveUses == round - 1,
-                "an open lane previews increasing base damage without spending the trigger");
+            var hit = forecast.BeforeCombat.SingleOrDefault(e => (string?)e["name"] == "damaged");
+            Check(sky.PassiveUses == charge && (charge == 0 ? hit == null :
+                (int?)hit?["target"] == nexus.Id && (int?)hit["amount"] == charge),
+                "the forecast uses the existing charge without spending the trigger");
             Step(game, 0, new() { ["t"] = "play_card", ["card"] = spell.Id });
             Play(game, "B10");
-            Check(sky.PassiveCooldown == 1 && sky.PassiveUses == round && nexus.Damage == before + round,
+            Check(sky.PassiveCooldown == 1 && sky.PassiveUses == charge + 1 && nexus.Damage == before + charge,
                 "without a refresh a second spell cannot trigger lightning during cooldown");
         }
         sky.Damage = sky.MaxHealth;

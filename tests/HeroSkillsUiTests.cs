@@ -184,8 +184,8 @@ public partial class Front
             if (code == "TEMPEST")
             {
                 Check(SkillOption(caster) == null && !_hits.Any(h => h.Skill && h.Unit == caster) &&
-                    PassiveStatus("蓄雷", Entity(caster)).Contains("下次 1 伤"),
-                    "the keeper starts at one damage without a cast button");
+                    PassiveStatus("蓄雷", Entity(caster)).Contains("下次 0 伤"),
+                    "the keeper starts at zero damage without a cast button");
                 Go(Page.Home);
                 yield return 0;
                 continue;

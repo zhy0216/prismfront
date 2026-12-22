@@ -1216,6 +1216,7 @@ public partial class Front
         // Lightning hits the new combat target after the pull.
         game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_TEMPEST", "PF1_HERO_BLUE", "PF1_HERO_GREEN"),
             opponentDeck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"));
+        game.Entities[63].PassiveUses = 1;
         _mode = "pve";
         var wind = game.Create(0, "PF1_B08", "hand");
         var target = game.Create(1, "PF1_G02", "hand");
@@ -1236,9 +1237,12 @@ public partial class Front
         Advance(pull.Begin + .14f);
         yield return 0;
         Check((int)DisplayUnit(target.Id)["damage"]! == 0, "lightning waits during the pull");
+        Advance(lightning.Begin - _elapsed - .08f);
+        Check((int)DisplayUnit(63)["passiveUses"]! == 1, "the charge stays at one while lightning is in flight");
         Advance(lightning.Begin - _elapsed + .08f);
         yield return 0;
-        Check((int)DisplayUnit(target.Id)["damage"]! == 1 && target.Damage == 1, "lightning hits after the move");
+        Check((int)DisplayUnit(target.Id)["damage"]! == 1 && target.Damage == 1 &&
+            (int)DisplayUnit(63)["passiveUses"]! == 2, "lightning hits after the move, then charges");
         Advance(3);
         Go(Page.Home);
 

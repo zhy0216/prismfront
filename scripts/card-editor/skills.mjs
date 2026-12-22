@@ -130,7 +130,7 @@ export function sacrificeTarget(op) {
 
 export function damageModes({ counter, target, sacrificed }) {
   const modes = { fixed: '固定伤害' };
-  if (counter) modes['num.trigger_count'] = counter === 'match' ? '等于整场触发次数' : '等于本轮触发次数';
+  if (counter) modes['num.trigger_count'] = counter === 'match' ? '等于整场触发次数（不含本次）' : '等于本轮触发次数';
   if (target) modes['num.target_armor'] = '等于第一目标的剩余护甲';
   if (sacrificed) modes['num.sacrificed_attack'] = '等于牺牲前的攻击力';
   return modes;

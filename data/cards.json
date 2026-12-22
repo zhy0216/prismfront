@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@6d6ad590fdbace86",
+  "bundleId": "pf1@0b80707f839c9326",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -9002,7 +9002,7 @@
           "en": "Tempest Keeper"
         },
         "text": {
-          "zh": "施法落雷，伤害递增。冷却1轮。"
+          "zh": "施法先落雷，再蓄雷+1。冷却1轮。"
         },
         "kind": "hero",
         "colors": [
@@ -9020,7 +9020,7 @@
       "script": {
         "passive": {
           "name": "蓄雷",
-          "text": "己方施法后，蓄雷+1，对战斗目标造成等量伤害。整场累计，冷却1轮。",
+          "text": "己方施法后，按当前蓄雷对战斗目标造成伤害，再蓄雷+1。初始0，整场累计，冷却1轮。",
           "triggers": [
             {
               "on": "spell_resolved",

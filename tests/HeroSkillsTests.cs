@@ -596,16 +596,17 @@ public static partial class EffectsTests
     private static void SpellResolution()
     {
         var game = SkillField("TEMPEST", "BLUE");
+        game.Entities[63].PassiveUses = 1;
         var swap = game.Create(0, "PF1_B01", "hand");
         var view = game.View(0);
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = swap.Id });
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 63 });
-        Check(game.Entities[63].PassiveUses == 0 && game.Entities[66].Damage == 0,
+        Check(game.Entities[63].PassiveUses == 1 && game.Entities[66].Damage == 0,
             "neither payment nor the first target charges the storm");
         var planned = GameMatch.Predict(view, swap.Id, choice: 64, firstTarget: 63)!;
         var pending = GameMatch.Predict(game.View(0), choice: 64)!;
         var events = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = 64 });
-        Check(game.Entities[63].PassiveUses == 1 && game.Entities[63].Slot == 8 && game.Entities[67].Damage == 1 &&
+        Check(game.Entities[63].PassiveUses == 2 && game.Entities[63].Slot == 8 && game.Entities[67].Damage == 1 &&
             events.Count(e => (string?)e!["name"] == "skill_triggered" && (int?)e["source"] == 63) == 1 &&
             planned.BeforeCombat.Count(e => (string?)e["name"] == "damaged" && (int?)e["target"] == 67 && (int?)e["source"] == 63) == 1 &&
             planned.Attacks.SequenceEqual(pending.Attacks), "one trigger after the swap, from the new position");

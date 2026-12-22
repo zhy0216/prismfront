@@ -60,7 +60,7 @@ public partial class Front
     }
 
     private static string LightningStatus(int count, int cooldown) =>
-        $"累计 {count} 次    " + (cooldown > 0 ? $"冷却 {cooldown} 轮" : $"下次 {count + 1} 伤");
+        $"累计 {count} 次    " + (cooldown > 0 ? $"冷却 {cooldown} 轮" : $"下次 {count} 伤");
 
     private string SkillReason(JsonNode? option) => (string?)option?["reason"] switch
     {

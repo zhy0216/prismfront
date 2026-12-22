@@ -209,7 +209,7 @@ public partial class Front
         if (!fullSpeed) Advance(5);
         while (Busy || fullSpeed && _elapsed < _duration + 1.5f) yield return 0;
         Check(!Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt) && PassiveMark(Entity(frost)) == null &&
-            PassiveStatus("蓄雷", DisplayUnit(storm)).Contains("下次 3 伤") && JsonNode.DeepEquals(View, game.View(seat)),
+            PassiveStatus("蓄雷", DisplayUnit(storm)).Contains("下次 2 伤") && JsonNode.DeepEquals(View, game.View(seat)),
             "a new round readies lightning with the accumulated damage");
         Go(Page.Home);
     }
@@ -756,7 +756,9 @@ public partial class Front
             game.Move(game.Slots[0][4]!.Value, "graveyard");
             game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand").Id, "board", 4);
             game.Move(game.Slots[0][3]!.Value, "graveyard");
-            game.Move(game.Create(0, "PF1_HERO_TEMPEST", "hand").Id, "board", 3);
+            var storm = game.Create(0, "PF1_HERO_TEMPEST", "hand");
+            storm.PassiveUses = 1;
+            game.Move(storm.Id, "board", 3);
             game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(3, 4, 0, 0))).Id, "board", 0);
             game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand", new(2, new(3, 4, 0, 0))).Id, "board", 5);
             game.Effects.RefreshStats();

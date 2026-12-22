@@ -61,10 +61,12 @@ public sealed partial class EffectExecutor
             return;
         }
         if (trigger.Cooldown > 0) source.PassiveCooldown = trigger.Cooldown;
-        if (trigger.Limit > 0 || trigger.CountForMatch) source.PassiveUses++;
+        if (trigger.Limit > 0) source.PassiveUses++;
+        // Match counters power the current hit with the value shown before the trigger.
         Run(reaction.Context, reaction.Actions);
-        // Do not announce a passive when there was nothing to heal, buff or draw.
-        if (source.IsHero && game.EventLog.Count > start)
+        if (trigger.CountForMatch) source.PassiveUses++;
+        // The first charge still triggers the passive even though it deals no damage.
+        if (source.IsHero && (trigger.CountForMatch || game.EventLog.Count > start))
             game.EventLog.Insert(start, new JsonObject
             {
                 ["name"] = "skill_triggered", ["source"] = source.Id, ["cardId"] = source.CardId

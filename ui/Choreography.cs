@@ -133,8 +133,17 @@ public partial class Front
                 return live;
             }
             foreach (var cue in _cues)
+            {
                 if (_elapsed < cue.Begin && (cue.Id == id && cue.Impact ||
                     cue.Source == id && cue.Kind == "skill_triggered" && PassiveMark(Entity(id)) != null)) return old;
+                // Keep the old charge visible in flight without hiding buffs from the spell.
+                if (cue.Source == id && cue.Kind == "bolt" && _elapsed < cue.End && Entity(id)["passiveUses"] != null)
+                {
+                    var live = Entity(id).DeepClone();
+                    live["passiveUses"] = (int?)old["passiveUses"] ?? 0;
+                    return live;
+                }
+            }
         }
         return Entity(id);
     }
