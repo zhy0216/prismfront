@@ -200,7 +200,7 @@ public static partial class EffectsTests
         game.EventLog.Clear();
         Check(game.Submit(0, Skill(63, 2)).Reason == "invalid_choice", "piercing ray cannot target a base");
         Use(game, guard.Id);
-        Check(guard.Damage == 1 && guard.ArmorLeft == 1 && game.Entities[64].PassiveUses == 0,
+        Check(guard.Damage == 1 && guard.ArmorLeft == 1 && game.Entities[64].PassiveUses == 1,
             "the active pierces armor and does not count as a spell");
     }
 
@@ -596,7 +596,6 @@ public static partial class EffectsTests
     private static void SpellResolution()
     {
         var game = SkillField("TEMPEST", "BLUE");
-        game.Entities[63].PassiveUses = 1;
         var swap = game.Create(0, "PF1_B01", "hand");
         var view = game.View(0);
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = swap.Id });
@@ -612,16 +611,16 @@ public static partial class EffectsTests
             planned.Attacks.SequenceEqual(pending.Attacks), "one trigger after the swap, from the new position");
         game = SkillField("TEMPEST", "MIRROR");
         Play(game, "B53");
-        Check(game.Entities[63].PassiveUses == 0, "a branch is not a completed spell");
+        Check(game.Entities[63].PassiveUses == 1, "a branch is not a completed spell");
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = "time" });
-        Check(game.Entities[63].PassiveUses == 1, "a completed branch triggers exactly once");
+        Check(game.Entities[63].PassiveUses == 2, "a completed branch triggers exactly once");
         game = SkillField("TEMPEST");
         game.Effects.Play(game.Create(1, "PF1_B02", "graveyard").Id);
         Place(game, "R01", 0, 0);
-        Check(game.Entities[63].PassiveUses == 0, "enemy spells and friendly minions never trigger lightning");
+        Check(game.Entities[63].PassiveUses == 1, "enemy spells and friendly minions never trigger lightning");
         game.Entities[63].BaseFlags.Add(UnitFlag.Silenced);
         game.Effects.RefreshStats();
         Cast(game, "B02");
-        Check(game.Entities[63].PassiveUses == 0, "silence disables lightning");
+        Check(game.Entities[63].PassiveUses == 1, "silence disables lightning");
     }
 }

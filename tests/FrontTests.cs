@@ -1216,7 +1216,6 @@ public partial class Front
         // Lightning hits the new combat target after the pull.
         game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_TEMPEST", "PF1_HERO_BLUE", "PF1_HERO_GREEN"),
             opponentDeck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_GREEN", "PF1_HERO_BLUE"));
-        game.Entities[63].PassiveUses = 1;
         _mode = "pve";
         var wind = game.Create(0, "PF1_B08", "hand");
         var target = game.Create(1, "PF1_G02", "hand");

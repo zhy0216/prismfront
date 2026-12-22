@@ -17,7 +17,10 @@ internal sealed record PlayScript(Selector? Target, bool IsGroup, EffectAction[]
     internal bool RequiresChoice => SelectsTarget || SelectsSlot || Branches.Length > 0;
 }
 internal sealed record Branch(string Id, EffectAction[] Actions);
-internal sealed record Trigger(string On, TriggerFilter Filter, EffectAction[] Actions, int Cooldown, int Limit, bool CountForMatch);
+internal sealed record Trigger(string On, TriggerFilter Filter, EffectAction[] Actions, int Cooldown, int Limit, int? MatchCounterStart)
+{
+    internal bool CountForMatch => MatchCounterStart.HasValue;
+}
 internal sealed record Interceptor(TriggerFilter Filter, EffectAction[] Then);
 internal sealed record Aura(Selector Affects, Modifier Bonus);
 internal sealed record Modifier(UnitStats Stats, UnitFlag[] Flags);

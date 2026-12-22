@@ -76,6 +76,7 @@ public sealed class Entity
                 Stats = copy.Stats, Flags = [], Active = null, Triggers = [], Auras = [], Intercepts = []
             };
         BaseStats = Definition?.Stats ?? new UnitStats(0, baseHp, 0, 0);
+        if (Definition?.Triggers is [{ MatchCounterStart: int start }]) PassiveUses = start;
         if (Definition != null) BaseFlags.UnionWith(Definition.Flags);
         RestorePersonalStats();
     }

@@ -39,7 +39,7 @@ public static partial class EffectsTests
             events.Count(e => (int?)e!["target"] == 2 && (int?)e["amount"] == 2) == 2 &&
             preview.BeforeCombat.Count(e => (int?)e["target"] == 2 && (int?)e["amount"] == 2) == 2 &&
             other.Damage == 0 && game.Entities[66].Damage == 2 && turtle.ArmorLeft == 1 &&
-            game.Entities[64].PassiveUses == 1, "every lane hits straight ahead and empty lanes hit the base separately");
+            game.Entities[64].PassiveUses == 2, "every lane hits straight ahead and empty lanes hit the base separately");
         game = SkillField("MIRROR", "RED");
         Play(game, "B33");
         Check(game.Entities[66].Damage == 2 && game.Entities[66].IsFeeble && game.Entities[2].Damage == 0,

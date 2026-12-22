@@ -112,7 +112,13 @@ public static class CardToolsTests
         Reject("英雄魔咒", (b, _, _) =>
             Skills(b, "RIDER")["passive"]!["triggers"]![0]!["do"]![0]!["ench"] = "PF1_R16_ENCH");
         static JsonObject CountedTrigger(JsonObject b) => Skills(b, "TEMPEST")["passive"]!["triggers"]![0]!.AsObject();
-        Reject("触发次数", (b, _, _) => CountedTrigger(b).Remove("counter"));
+        Reject("触发次数", (b, _, _) =>
+        {
+            CountedTrigger(b).Remove("counterStart");
+            CountedTrigger(b).Remove("counter");
+        });
+        Reject("计数初始值", (b, _, _) => CountedTrigger(b).Remove("counter"));
+        Reject("计数初始值", (b, _, _) => CountedTrigger(b)["counterStart"] = -1);
         Reject("整场计数", (b, _, _) => CountedTrigger(b)["counter"] = "invalid");
         Reject("被动冷却", (b, _, _) => CountedTrigger(b)["cooldown"] = 0);
         Reject("整场计数", (b, _, _) =>

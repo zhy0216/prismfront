@@ -65,7 +65,7 @@ public sealed partial class EffectExecutor
         // Match counters power the current hit with the value shown before the trigger.
         Run(reaction.Context, reaction.Actions);
         if (trigger.CountForMatch) source.PassiveUses++;
-        // The first charge still triggers the passive even though it deals no damage.
+        // Changing a match counter is visible even when no other effect was logged.
         if (source.IsHero && (trigger.CountForMatch || game.EventLog.Count > start))
             game.EventLog.Insert(start, new JsonObject
             {

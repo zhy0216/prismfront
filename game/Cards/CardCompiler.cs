@@ -51,7 +51,7 @@ internal static partial class CardCompiler
             Triggers: ReadList(inPlay, "triggers", rule =>
                 new Trigger(Text(rule, "on"), ReadFilter(rule), ReadActions(rule, "do"),
                     OptionalInt(rule, "cooldown") ?? 0, OptionalInt(rule, "limit") ?? 0,
-                    OptionalText(rule, "counter") == "match")),
+                    OptionalText(rule, "counter") == "match" ? OptionalInt(rule, "counterStart") ?? 0 : null)),
             Auras: ReadList(inPlay, "auras", rule =>
                 new Aura(ReadSelector(rule.GetProperty("affects")), ReadModifier(rule))),
             Intercepts: ReadList(inPlay, "intercepts", ReadInterceptor));

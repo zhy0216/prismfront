@@ -275,7 +275,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 }
                 else
                 {
-                    Only(rule, "on", "zone", "filter", "cond", "do", "cooldown", "limit", "counter");
+                    Only(rule, "on", "zone", "filter", "cond", "do", "cooldown", "limit", "counter", "counterStart");
                     var when = Text(rule, "on");
                     Require(when is "combat_ended" or "struck" or "combat_began" or "hero_deployed" or
                         "round_began" or "pre_round" or "round_ended" or "unit_moved" or "stunned" or
@@ -290,6 +290,9 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     if (rule.ContainsKey("counter"))
                         Require(hero && when == "spell_resolved" && Text(rule, "counter") == "match" &&
                             !rule.ContainsKey("limit"), rule, "整场计数须用于英雄施法触发，且不能与每轮上限并用");
+                    if (rule.ContainsKey("counterStart"))
+                        Require(rule.ContainsKey("counter") && Int(rule, "counterStart") >= 0,
+                            rule, "计数初始值仅适用于整场计数，且必须是非负整数");
                     if (when == "self_died")
                     {
                         var actions = Items(rule, "do");

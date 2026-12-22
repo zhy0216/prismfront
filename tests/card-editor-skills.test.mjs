@@ -57,19 +57,24 @@ test('蓄雷可在整场累计、累计并冷却和每轮计数间切换，保�
   const [trigger] = script.passive.triggers;
   const rule = structuredClone(trigger);
   assert.equal(rule.counter, 'match');
+  assert.equal(rule.counterStart, 1);
   assert.equal(rule.cooldown, 1);
   assert.equal(rule.limit, undefined);
   assert.ok(changeTriggerMode(rule, 'cooldown'));
   assert.deepEqual(rule, trigger);
+  assert.equal(changeTriggerMode(rule, 'match'), undefined);
+  assert.equal(rule.cooldown, undefined);
+  assert.equal(rule.counterStart, 1);
+  assert.equal(changeTriggerMode(rule, 'matchCooldown'), undefined);
+  assert.deepEqual(rule, trigger);
   assert.equal(changeTriggerMode(rule, 'limit'), undefined);
   assert.equal(rule.counter, undefined);
+  assert.equal(rule.counterStart, undefined);
   assert.equal(rule.cooldown, undefined);
   assert.equal(rule.limit, 1);
   assert.ok(changeTriggerMode(rule, ''));
-  assert.equal(changeTriggerMode(rule, 'match'), undefined);
-  assert.equal(rule.cooldown, undefined);
   assert.equal(changeTriggerMode(rule, 'matchCooldown'), undefined);
-  assert.deepEqual(rule, trigger);
+  assert.deepEqual(rule.do, trigger.do);
 });
 
 test('英雄的空格、对位、传导与收编不能切换成会丢失绑定的施放方式', () => {

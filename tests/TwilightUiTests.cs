@@ -157,7 +157,7 @@ public partial class Front
             new() { ["t"] = "play_card", ["card"] = cold }, new() { ["t"] = "respond", ["chosen"] = target });
         Frame("净化解除了晕眩。出击时，绯影猎姬的快攻会先结算。",
             new() { ["t"] = "pass" }, new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = target });
-        Frame("幼狼打破圣盾。新一轮开始，临时效果消失，沉默和蓄雷次数保留。",
+        Frame("幼狼打破圣盾。新一轮开始，临时效果消失，沉默和蓄雷值保留。",
             new() { ["t"] = "pass" }, new() { ["t"] = "pass" });
         Watch(new Recording("statuses", "战场状态", frames), seat);
         _paused = true;
@@ -809,9 +809,7 @@ public partial class Front
             game.Move(game.Slots[0][4]!.Value, "graveyard");
             game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand").Id, "board", 4);
             game.Move(game.Slots[0][3]!.Value, "graveyard");
-            var storm = game.Create(0, "PF1_HERO_TEMPEST", "hand");
-            storm.PassiveUses = 1;
-            game.Move(storm.Id, "board", 3);
+            game.Move(game.Create(0, "PF1_HERO_TEMPEST", "hand").Id, "board", 3);
             game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(3, 4, 0, 0))).Id, "board", 0);
             game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand", new(2, new(3, 4, 0, 0))).Id, "board", 5);
             game.Effects.RefreshStats();

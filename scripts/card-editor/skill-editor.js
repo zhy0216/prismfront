@@ -390,7 +390,7 @@ export function renderSkills(panel, card, bundle, ui) {
     else box.append(dropdown('触发时机', on, times, value => {
       if (on === 'self_died' || value === 'self_died') {
         confirmRemove('原有效果', '切换阵亡触发会替换原先的效果和条件。', () => {
-          for (const key of ['filter', 'cond', 'limit', 'counter', 'cooldown']) delete rule[key];
+          for (const key of ['filter', 'cond', 'limit', 'counter', 'counterStart', 'cooldown']) delete rule[key];
           rule.on = value;
           if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
           const op = value === 'self_died' ? 'act.rapid_deploy' : buffOnly(value) ? 'act.buff' : 'act.hit';
@@ -428,6 +428,7 @@ export function renderSkills(panel, card, bundle, ui) {
       if (rule.cooldown) box.append(row(select, number('冷却轮数', rule, 'cooldown', 1)));
       else if (rule.limit) box.append(row(select, number('每轮上限', rule, 'limit', 1)));
       else box.append(select);
+      if (rule.counter === 'match') box.append(number('整场计数初始值', rule, 'counterStart', 0));
     }
     if (vacated) box.append(el('p', 'hint', '只在自身移至空格时触发，换位不消耗次数。'));
     else if (on === 'struck' || buffOnly(on) || on === 'spell_resolved') {

@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@c615ff292bf419a5",
+  "bundleId": "pf1@5c624adee2b20899",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -9020,7 +9020,7 @@
       "script": {
         "passive": {
           "name": "蓄雷",
-          "text": "己方施法后，按当前蓄雷对战斗目标造成伤害，再蓄雷+1。初始0，整场累计，冷却1轮。",
+          "text": "己方施法后，按当前蓄雷对战斗目标造成伤害，再蓄雷+1。初始1，整场累计，冷却1轮。",
           "triggers": [
             {
               "on": "spell_resolved",
@@ -9032,6 +9032,7 @@
               },
               "cooldown": 1,
               "counter": "match",
+              "counterStart": 1,
               "do": [
                 {
                   "op": "act.hit",
