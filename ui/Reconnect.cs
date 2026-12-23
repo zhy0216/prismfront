@@ -22,7 +22,7 @@ public partial class Front
             // on disk, renewing it every 20 seconds and on a clean departure.
             var until = DateTimeOffset.UtcNow.AddSeconds(client.ReconnectSeconds);
             if (leaving || _rankedResume?.Profile != client.Profile || _rankedResume.Until <= until)
-                SaveRankedResume(new(client.Profile, leaving ? until : until.AddSeconds(20)));
+                SaveRankedResume(new(client.Profile, leaving ? until : until.AddSeconds(20), client.CustomMatch));
         }
         else if (_rankedResume != null)
         {
@@ -33,7 +33,7 @@ public partial class Front
                 if (_page == Page.Home)
                 {
                     _session.Close();
-                    Notify("排位重连已超时，请在大厅查看战绩");
+                    Notify("对战重连已超时");
                 }
             }
             else if (client?.Connecting == true && _page == Page.Match)

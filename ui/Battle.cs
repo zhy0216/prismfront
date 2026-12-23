@@ -14,6 +14,16 @@ public partial class Front
     private readonly Queue<PositionFrame> _pending = [];
     private PositionFrame? _current, _previous;
     private RankedMatchInfo? _rankedInfo;
+    private CustomMatchInfo? _customInfo;
+
+    private string? OnlinePlayerLabel(bool mine)
+    {
+        if (_customInfo != null) return mine ? _customInfo.Me : _customInfo.Opponent;
+        if (_rankedInfo == null) return null;
+        var player = mine ? _rankedInfo.Me : _rankedInfo.Opponent;
+        return $"{player.Name}   ·   {player.Rating}";
+    }
+
     private JsonObject View => _current!.View;
     private JsonObject Legal => _current!.Legal;
     private int Seat => _current!.Seat;
@@ -55,6 +65,7 @@ public partial class Front
         _current = _previous = null;
         _clockPausedAt = null;
         _rankedInfo = null;
+        _customInfo = null;
         _plannedSpell = null;
         _previewOn = false;
         _battlePanel = BattlePanel.None;
@@ -98,6 +109,7 @@ public partial class Front
         _current = next;
         _popover = null;
         _rankedInfo = _mode == "ranked" ? View["ranked"]?.Deserialize<RankedMatchInfo>(JsonSerializerOptions.Web) : null;
+        _customInfo = _mode == "ranked" ? View["room"]?.Deserialize<CustomMatchInfo>(JsonSerializerOptions.Web) : null;
         ResetPlanning();
         // Picking is public. Both setup and the opening hand need a private handover,
         // even when the final picker is also the first player to prepare.

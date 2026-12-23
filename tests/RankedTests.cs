@@ -49,6 +49,7 @@ internal static partial class SessionTests
         }
         string[] deckA = GameMatch.BuildDeck("PF1_HERO_FROST", "PF1_HERO_MIRROR", "PF1_HERO_RED");
         string[] deckB = GameMatch.Presets.GetProperty("breakthrough").Deserialize<string[]>()!;
+        CustomRooms(address, directory, deckA, deckB);
         a.Client.Queue([.. Enumerable.Repeat(deckA[0], 30)]);
         Wait(() => !a.Client.Pending);
         Check(!a.Client.Board!.Queued && a.Status.Contains("牌组"), "invalid deck rejected");

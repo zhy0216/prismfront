@@ -31,7 +31,7 @@ public partial class Front
             FormatButtons(MenuX, 362);
             ModeButton(465, "人机对战", _draftMode ? "直接选英雄 · 自动组牌" : "自选牌组 · 离线练习",
                 MenuIcon.Bot, _draftMode ? () => Start("pve") : PrepareMatch);
-            ModeButton(581, "网络对战", OperatingSystem.IsBrowser() ? "在线排位匹配" : "排位匹配或局域网房间",
+            ModeButton(581, "网络对战", "排位匹配 · 自定义房间",
                 MenuIcon.Globe, EnterRanked);
             if (_draftMode)
             {
@@ -44,10 +44,11 @@ public partial class Front
         MenuLink(MenuX, 698, "‹  返回", null, Back);
     }
 
-    private void FormatButtons(int x, int y)
+    private void FormatButtons(int x, int y, bool enabled = true)
     {
         void Select(bool draft)
         {
+            if (!enabled) return;
             _draftMode = draft;
             _hits.Clear();
         }
@@ -62,7 +63,8 @@ public partial class Front
         {
             if (Reconnecting) Text("正在重连…", MenuX, 400, 30, Aqua);
             else BattleButton(start, "重 连 游 戏", Reconnect);
-            string game = _rankedResume is { } ranked ? $"排位 · {ranked.Profile.Name}" : "局域网房间";
+            string game = _rankedResume is { } ranked
+                ? $"{(ranked.Custom ? "自定义" : "排位")} · {ranked.Profile.Name}" : "局域网房间";
             Text($"{game}   ·   超时未返回将判负", MenuX, 472, 19, Mist, false, 480);
             Button(new(250, 501, 204, 48), "断开连接", Disconnect, size: 20);
         }

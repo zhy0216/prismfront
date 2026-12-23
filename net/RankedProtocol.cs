@@ -4,8 +4,36 @@ using System.Text.Json.Nodes;
 namespace Prismfront;
 
 internal sealed record Standing(string Name, int Rating = 1000, int Wins = 0, int Losses = 0, int Draws = 0, int Rank = 0);
-internal sealed record Ranking(Standing Me, Standing[] Top, bool Queued, bool EmailBound = false, bool Draft = false);
+internal sealed record Ranking(Standing Me, Standing[] Top, bool Queued, bool EmailBound = false, bool Draft = false,
+    bool RoomsEnabled = false);
 internal sealed record RankedMatchInfo(Standing Me, Standing Opponent, int? Change = null, string? Reason = null);
+internal sealed record CustomMatchInfo(int Id, string Me, string Opponent);
+
+// Only the two occupants see the second player's name and readiness. Decks
+// stay private until the normal per-seat game projections are available.
+internal sealed record RoomListing(int Id, string Host, bool Draft, MatchSettings Settings, bool Full)
+{
+    public bool Valid() => Id > 0 && RankedProtocol.ValidName(Host) && RoomLimits.Valid(Settings);
+}
+internal sealed record RoomState(RoomListing Listing, string? Guest, int Pair, bool HostReady, bool GuestReady)
+{
+    public bool Ready(string name) => name == Listing.Host ? HostReady : GuestReady;
+}
+
+internal readonly record struct RoomLimit(int Min, int Max)
+{
+    public bool Allows(int value) => value >= Min && value <= Max;
+}
+
+internal static class RoomLimits
+{
+    public static readonly RoomLimit Health = new(1, 200), Bank = new(10, 3600), Bonus = new(0, 120),
+        Action = new(10, 180), Preparation = new(10, 120);
+
+    public static bool Valid(MatchSettings settings) => Health.Allows(settings.BaseHp) &&
+        Bank.Allows(settings.InitialBankSeconds) && Bonus.Allows(settings.RoundBonusSeconds) &&
+        Action.Allows(settings.ActionSeconds) && Preparation.Allows(settings.PreparationSeconds);
+}
 
 internal static class RankedProtocol
 {
@@ -13,7 +41,7 @@ internal static class RankedProtocol
     public const string Path = "/pvp";
     public const string NameHint = "昵称限 1 至 12 个汉字、英文字母、数字、短横线或下划线";
 
-    internal static readonly JsonSerializerOptions SyncJson = new()
+    internal static readonly JsonSerializerOptions StrictJson = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         RespectRequiredConstructorParameters = true,

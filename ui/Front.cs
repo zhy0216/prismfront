@@ -79,7 +79,7 @@ public partial class Front : Control
             {
                 if (message.Length > 0) _plannedSpell = null;
                 if (!_session.CanSubmit) _clockPausedAt ??= System.Environment.TickCount64;
-                Notify(message, 90);
+                Notify(message, _session.Ranked is { Room: not null } or { Rooms: not null } ? 6 : 90);
             };
             _address = TextField(new(552, 409, 496, 52), "主机地址", 255);
             _address.Text = "127.0.0.1";
@@ -156,6 +156,7 @@ public partial class Front : Control
         }
         // The three menu views share a backdrop and crest. Only animate their entrance once.
         if (!IsMenu(_page) || !IsMenu(page)) _entered = _clock;
+        if (page == Page.DeckEditor) _editorReturn = _page == Page.Ranked ? Page.Ranked : Page.Home;
         _page = page;
         if (page == Page.Home) UpdateAccountLabel();
         _world.Visible = page != Page.Match;
@@ -163,6 +164,7 @@ public partial class Front : Control
         _detail = null;
         _notice = "";
         _address.Visible = page == Page.Online;
+        HideRoomFields();
         _rankedAddress.Visible = _nickname.Visible = page == Page.Ranked && _session.Ranked?.Connected != true;
         if (page == Page.Gallery)
         {
@@ -365,12 +367,14 @@ public partial class Front : Control
             _drag = false;
             _pressed = null;
         }
+        else if (_page == Page.Ranked && _session.Ranked is { Room: not null } room) room.LeaveRoom();
+        else if (_page == Page.Ranked && _session.Ranked is { Rooms: not null } lobby) lobby.Refresh();
         else if (_page == Page.Ranked && _session.Ranked?.Board?.Queued == true) _session.Ranked.Cancel();
         else if (_page == Page.Ranked) Go(_rankedReturn);
         else if (_page == Page.Lineup) Go(Page.Modes);
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
-        else if (_page == Page.DeckEditor) LeaveEditor(() => Go(Page.Home));
+        else if (_page == Page.DeckEditor) LeaveEditor(FinishDeckEdit);
         else if (PreviewingSkill) Go(Page.Gallery);
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = true;
         else if (_page == Page.Match && _mode == "ranked") ReturnToLobby();

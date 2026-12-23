@@ -47,11 +47,8 @@ public partial class Front
         {
             var team = picks[side]!.AsArray();
             int x = side == left ? 174 : 1426;
-            if (_rankedInfo != null)
-            {
-                var info = side == Seat ? _rankedInfo.Me : _rankedInfo.Opponent;
-                Hud($"{info.Name}  ·  {info.Rating}", x, 158, 18, Muted, 248);
-            }
+            if (OnlinePlayerLabel(side == Seat) is { } label)
+                Hud(label, x, 158, 18, Muted, 248);
             DraftTeam(x, NameOf(side), side == first, SideColor(side), team, actor == side && View["winner"] == null);
         }
 
@@ -166,7 +163,7 @@ public partial class Front
     {
         bool confirmed = (bool)View["draft"]!["setup"]!["confirmed"]!;
         bool editable = CanSetUpDraft;
-        string name = _mode == "hotseat" || Watching ? $"玩家 {Seat + 1}" : _rankedInfo?.Me.Name ?? "我方";
+        string name = _mode == "hotseat" || Watching ? $"玩家 {Seat + 1}" : _rankedInfo?.Me.Name ?? _customInfo?.Me ?? "我方";
         string side = Seat == (int)View["initiative"]! ? "先手" : "后手";
         Glow(new(800, 60), 650, 114, Alpha(Ally, .13f));
         Hud($"{name} 备战   ·   {side}", 800, 58, 31, Bright, 860, bold: true);

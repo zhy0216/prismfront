@@ -29,7 +29,10 @@ public sealed partial class GameMatch
     // every existing entity is counted in exactly one zone, including hidden ones.
     internal GameMatch(JsonObject view)
     {
-        Rules = new();
+        // The projected bases must die at the same health as the live ones.
+        int? hp = (int?)view["rules"]?["baseHp"];
+        Rules = new(settings: hp != null && hp != MatchSettings.Standard.BaseHp
+            ? MatchSettings.Standard with { BaseHp = hp.Value } : null);
         Effects = new(this);
         _rng = new(0);
         Round = (int)view["round"]!;

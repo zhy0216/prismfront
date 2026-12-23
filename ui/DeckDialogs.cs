@@ -199,7 +199,7 @@ public partial class Front
                 _deckIndex = Presets.Length;
                 _decks.Insert(_deckIndex, deck);
                 ShowDeckDialog(DeckDialog.None);
-                Go(Page.Home);
+                FinishDeckEdit();
                 Notify($"已保存并选用「{name}」" + (_deckProfile != null ? "，正在同步" : ""));
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)

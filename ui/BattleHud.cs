@@ -216,7 +216,7 @@ public partial class Front
         Color hue = mine ? Ally : Foe;
         if (Busy) Glow(center, 370, 110, Ink);
         Glow(center, 310, 87, Alpha(hue, .18f));
-        Figure(hp, x, y - 1, 40, hue);
+        Hud(hp.ToString(), x, y - 1, 40, hue, 50, true);
         string label = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : BaseName(side);
         Icon(Glyph.Tower, new(x - 112, y), 22, hue);
         Hud(label, x - 65, y, 18, Bright, 70);
@@ -226,7 +226,7 @@ public partial class Front
             Hud($"→ {Math.Max(0, hp - loss)}", x + 56, y, 19, hue, 50, true);
             Hud($"−{loss}", x + 104, y, 18, Coral, 40, true);
         }
-        else Hud($"/ {maxHp}", x + 55, y, 19, Muted);
+        else Hud($"/ {maxHp}", x + 55, y, 19, Muted, 50);
         HealthBar(id, nexus, hue, hp, maxHp, loss);
         if (selectable) Highlight(nexus, nexus.HasPoint(_pointer));
         if (selectable || AimingSpell) _hits.Add(new(nexus, () => Respond(id)));
@@ -237,12 +237,11 @@ public partial class Front
         int side = mine ? Seat : 1 - Seat;
         var player = View["players"]![side]!;
         float y = mine ? 832 : Nexus(false).GetCenter().Y;
-        if (_rankedInfo != null)
+        if (OnlinePlayerLabel(mine) is { } label)
         {
-            var info = mine ? _rankedInfo.Me : _rankedInfo.Opponent;
             float nameY = mine ? 700 : 105;
             Panel(Center(new(180, nameY), new(276, 27)), Alpha(Ink, .84f), default, 6);
-            Hud($"{info.Name}   ·   {info.Rating}", 180, nameY, 17, mine ? Ally : Foe, 260);
+            Hud(label, 180, nameY, 17, mine ? Ally : Foe, 260);
         }
         CrystalRow(side, (int)player["crystals"]!, (int)player["crystalCap"]!);
         if ((bool?)player["quickReady"] == true)

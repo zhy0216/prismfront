@@ -150,13 +150,17 @@ public partial class Front
             "disconnect_timeout" => "掉线超时",
             _ => "对局结束"
         };
-        if (_rankedInfo is { } ranked)
+        if (_rankedInfo != null || _customInfo != null)
         {
             Hud($"{stage}   ·   {reason}", 800, 454, 19, Muted);
-            string score = ranked.Reason == "storage_error" ? "积分更新异常，请稍后查看战绩" :
-                $"积分  {ranked.Me.Rating}  ({ranked.Change:+0;-0;0})     ·     {RankText(ranked.Me)}";
-            Hud(score, 800, 496, 25, ranked.Change < 0 ? Coral : Aqua);
-            CommandButton(new(520, 548, 258, 60), "返回排位大厅", ReturnToLobby, true);
+            if (_rankedInfo is { } ranked)
+            {
+                string score = ranked.Reason == "storage_error" ? "积分更新异常，请稍后查看战绩" :
+                    $"积分  {ranked.Me.Rating}  ({ranked.Change:+0;-0;0})     ·     {RankText(ranked.Me)}";
+                Hud(score, 800, 496, 25, ranked.Change < 0 ? Coral : Aqua);
+            }
+            else Hud($"自定义房间 #{_customInfo!.Id}   ·   不计入排位战绩", 800, 496, 23, Aqua);
+            CommandButton(new(520, 548, 258, 60), _customInfo != null ? "返回房间大厅" : "返回排位大厅", ReturnToLobby, true);
             CommandButton(new(822, 548, 258, 60), "返回主菜单", () => Go(Page.Home));
             return;
         }

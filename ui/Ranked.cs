@@ -18,6 +18,7 @@ public partial class Front
     {
         _profiles = directory;
         _rankedResume = RankedResume.Load(directory);
+        SetupRoomFields();
         var profile = RankedProfile.Last(directory) ?? RankedProfile.Guest();
         _rankedAddress = TextField(new(195, 315, 466, 55), "服务器地址", 255);
         _nickname = TextField(new(195, 450, 466, 55), "输入昵称", RankedProtocol.MaxName);
@@ -210,14 +211,30 @@ public partial class Front
         var profile = EnteredProfile;
         var resumeFor = _rankedResume?.Profile == profile ? _rankedResume.Until - DateTimeOffset.UtcNow : TimeSpan.Zero;
         _session.ConnectRanked(profile, _profiles, resumeFor);
-        _session.Ranked!.SignedIn += UseDeckAccount;
-        _session.Ranked.MatchExpired += () =>
+        var client = _session.Ranked!;
+        client.SignedIn += UseDeckAccount;
+        client.RoomMembershipChanged += () =>
         {
-            SaveRankedResume(null);
-            ReturnToLobby();
-            Notify("对局已结束，请查看最新战绩", 6);
+            if (_page != Page.Ranked) return;
+            _pressed = null;
+            _hits.Clear();
+            if (client.Rooms == null)
+            {
+                HideRoomFields();
+                _notice = "";
+            }
+            if (client.Room == null && _deckDialog == DeckDialog.Pick) CancelDeckDialog();
         };
-        _session.Ranked.LoggedOut += guest =>
+        client.MatchExpired += () =>
+        {
+            bool custom = _rankedResume?.Custom == true;
+            SaveRankedResume(null);
+            ClearBoard();
+            Go(Page.Ranked);
+            if (custom && client.Board?.RoomsEnabled == true) client.ListRooms();
+            Notify(custom ? "自定义对局已结束" : "对局已结束，请查看最新战绩", 6);
+        };
+        client.LoggedOut += guest =>
         {
             _session.Close();
             _nickname.Text = guest.Name;
@@ -228,9 +245,10 @@ public partial class Front
 
     private void ReturnToLobby()
     {
+        bool custom = _customInfo != null;
         ClearBoard();
         Go(Page.Ranked);
-        _session.Ranked?.Refresh();
+        if (!custom) _session.Ranked?.Refresh();
     }
 
     private void RankedLobby()
@@ -241,11 +259,28 @@ public partial class Front
         _rankedAddress.Visible = _nickname.Visible = !email && board == null && _deckDialog == DeckDialog.None;
         _email.Visible = _otp.Visible = email && _registration == "" && _deckDialog == DeckDialog.None;
         _registrationName.Visible = _registration != "" && _deckDialog == DeckDialog.None;
+        if (client?.Room is { } room)
+        {
+            DrawRoom(client, room);
+            return;
+        }
+        if (client?.Rooms is { } rooms)
+        {
+            DrawRoomLobby(client, rooms);
+            return;
+        }
         Header("网络对战");
         if (board?.Queued == true)
             Text(board.Draft ? "轮抽匹配中" : "构筑匹配中", 451, 73, 22, Aqua);
         else if (!email && client?.Pending != true)
             FormatButtons(451, 73);
+        if (board?.RoomsEnabled == true)
+            Button(new(1102, 48, 218, 51), "房间大厅   ›", () =>
+            {
+                _notice = "";
+                _roomPage = 0;
+                client!.ListRooms();
+            }, true, !board.Queued && !client!.Pending, 21);
         // ENet needs UDP sockets, which the browser cannot open.
         if (!OperatingSystem.IsBrowser() && !email)
             Button(new(1342, 48, 194, 51), "局域网房间   ›", () =>
@@ -263,7 +298,7 @@ public partial class Front
             else if (email) EmailPanel(connecting);
             else
             {
-                Text("排位账号", ProfileX, 211, 33, Ivory);
+                Text("对战账号", ProfileX, 211, 33, Ivory);
                 Rule(ProfileX, 250, 305);
                 Text("服务器地址", ProfileX, 287, 20, Gold);
                 Text("玩家昵称", ProfileX, 422, 20, Gold);
@@ -288,7 +323,7 @@ public partial class Front
                 RankedDeck(LadderX, 431, 176, 622, !connecting);
                 Text("双方各用自己的牌组，随机决定首轮先手", LadderX, 702, 20, Ivory, false);
             }
-            Text("初始积分 1000   ·   完成首场对战即可上榜", LadderX, 750, 19, Gold, false);
+            Text("进入后可排位匹配，或到房间大厅自定义对战", LadderX, 750, 19, Gold, false);
         }
         else
         {
@@ -368,13 +403,19 @@ public partial class Front
         Text(profile.Address, x, 714, 18, Mist, false, 510);
     }
 
-    private void RankedDeck(int x, int y, int width, int controlsY, bool enabled)
+    private void RankedDeck(int x, int y, int width, int controlsY, bool enabled, bool edit = false)
     {
         var heroes = SelectedHeroes();
         for (int i = 0; i < heroes.Length; i++)
         {
             var box = Center(new(x + (i - 1) * (width + 20), y), new(width, width * 1.4f));
             PaintCard(heroes[i], box);
+        }
+        if (edit)
+        {
+            Button(new(x + 180, controlsY - 22, 112, 44), "编辑牌组", () => EditDeck(CurrentDeck),
+                enabled: enabled, size: 19);
+            x -= 64;
         }
         Button(new(x - 230, controlsY - 22, 52, 44), "‹", () => CycleDeck(-1), enabled: enabled, size: 30);
         Button(new(x - 163, controlsY - 22, 326, 44), $"{CurrentDeck.Name} · {TowerInfo(CurrentDeck.TowerSkill).Name} · 更换牌组", () => PickDeck(),

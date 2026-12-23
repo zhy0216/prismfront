@@ -94,7 +94,7 @@ public partial class Front
         if (_reloadDecks && (_deckSyncError != "" || !_syncRequested && _deckSync == null)
             && _lineup == null && _pressed == null && _page != Page.Match &&
             _deckDialog is DeckDialog.None or DeckDialog.List or DeckDialog.Pick &&
-            _session.Ranked?.Board?.Queued != true && _session.Ranked?.Pending != true)
+            _session.Ranked?.Board?.Queued != true && _session.Ranked?.Room == null && _session.Ranked?.Pending != true)
         {
             _reloadDecks = false;
             ReadDecks();

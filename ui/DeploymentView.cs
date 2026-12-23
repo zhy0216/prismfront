@@ -29,8 +29,8 @@ public partial class Front
     private void Reserve(bool mine)
     {
         int[] heroes = Zone(mine ? Seat : 1 - Seat, "fountain");
-        // In ranked matches the opponent's name and rating use this line.
-        if (!mine && DeploymentStage && (int)View["round"]! == 1 && _rankedInfo == null)
+        // Online matches use this line for the opponent's name.
+        if (!mine && DeploymentStage && (int)View["round"]! == 1 && OnlinePlayerLabel(false) == null)
             Hud("对手首发", 60, 105, 16, Bright);
         if (mine && DeploymentStage)
         {

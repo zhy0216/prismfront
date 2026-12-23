@@ -34,12 +34,13 @@ public sealed partial class GameMatch
 
     public GameMatch(string preset = "concentrated", long seedValue = 7001, string opponentPreset = "",
         string initiativeMode = MatchRules.ActionOrder, int firstPlayer = 0, string[]? deck = null, string[]? opponentDeck = null,
-        string towerSkill = DefaultTowerSkill, string? opponentTowerSkill = null, bool draft = false)
+        string towerSkill = DefaultTowerSkill, string? opponentTowerSkill = null, bool draft = false,
+        MatchSettings? settings = null)
     {
         Effects = new(this);
         _rng = new(seedValue);
         Initiative = firstPlayer is 0 or 1 ? firstPlayer : _rng.Next(2);
-        Rules = new(initiativeMode);
+        Rules = new(initiativeMode, settings);
         if (draft)
         {
             CreatePlayers(DefaultTowerSkill, DefaultTowerSkill);

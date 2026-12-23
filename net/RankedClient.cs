@@ -12,7 +12,11 @@ internal sealed class RankedClient : IDisposable
     public event Action? MatchExpired;
     public event Action<RankedProfile>? SignedIn;
     public event Action<RankedProfile>? LoggedOut;
+    public event Action? RoomMembershipChanged;
     public Ranking? Board { get; private set; }
+    public RoomListing[]? Rooms { get; private set; }
+    public RoomState? Room { get; private set; }
+    public bool CustomMatch { get; private set; }
     public bool Connected { get; private set; }
     public bool Connecting => !Connected && (_socket != null || _retryAt != 0);
     public bool Pending { get; private set; }
@@ -119,7 +123,7 @@ internal sealed class RankedClient : IDisposable
             if (revision != null) request["revision"] = RankedProtocol.Node(revision);
             AccountRequest(profile, request, packet =>
             {
-                var page = packet["sync"]?.Deserialize<DeckSyncPage>(RankedProtocol.SyncJson) ?? throw new JsonException();
+                var page = packet["sync"]?.Deserialize<DeckSyncPage>(RankedProtocol.StrictJson) ?? throw new JsonException();
                 if (page.Revisions.Any(r => r == null) ||
                     (page.Revisions.Length == 0 ? page.More || page.Cursor != after : page.Cursor <= after))
                     throw new JsonException();
@@ -148,6 +152,39 @@ internal sealed class RankedClient : IDisposable
     public void Cancel() => Request(new() { ["cmd"] = "cancel" });
     public void Refresh() => Request(new() { ["cmd"] = "board" });
     public void Logout() => Request(new() { ["cmd"] = "logout" });
+    public void ListRooms() => Request(new() { ["cmd"] = "rooms" });
+    public void CreateRoom(bool draft, MatchSettings settings) => Request(new()
+    {
+        ["cmd"] = "createRoom", ["draft"] = draft, ["settings"] = RankedProtocol.Node(settings)
+    });
+    public void JoinRoom(int id) => Request(new() { ["cmd"] = "joinRoom", ["id"] = id });
+    public void LeaveRoom() => Request(new() { ["cmd"] = "leaveRoom", ["id"] = Room?.Listing.Id });
+
+    public void SetReady(bool ready, string[]? deck = null, string towerSkill = GameMatch.DefaultTowerSkill)
+    {
+        if (Room is not { Guest: not null } room) return;
+        var message = new JsonObject
+        {
+            ["cmd"] = ready ? "readyRoom" : "unreadyRoom", ["id"] = room.Listing.Id, ["pair"] = room.Pair
+        };
+        if (ready && !room.Listing.Draft)
+        {
+            message["deck"] = RankedProtocol.Node(deck);
+            message["towerSkill"] = towerSkill;
+        }
+        Request(message);
+    }
+
+    private void SetRooms(RoomListing[]? rooms = null, RoomState? room = null)
+    {
+        // A change of opponent invalidates a pending click. The other player
+        // toggling ready should not interrupt a click or an open deck picker.
+        bool changed = (Rooms == null) != (rooms == null) || Room?.Listing.Id != room?.Listing.Id ||
+            Room?.Pair != room?.Pair || Room?.Guest != room?.Guest;
+        Rooms = rooms;
+        Room = room;
+        if (changed) RoomMembershipChanged?.Invoke();
+    }
 
     private void Request(JsonObject message)
     {
@@ -170,6 +207,7 @@ internal sealed class RankedClient : IDisposable
             _socket = null;
         }
         Board = null;
+        SetRooms();
         Connected = Pending = false;
     }
 
@@ -177,7 +215,7 @@ internal sealed class RankedClient : IDisposable
     {
         CloseSocket();
         _retryAt = _reconnectUntil = 0;
-        _playing = false;
+        _playing = CustomMatch = false;
         _hello = "";
         _reply = null;
     }
@@ -209,7 +247,7 @@ internal sealed class RankedClient : IDisposable
         long now = Now;
         if (_reconnectUntil != 0 && now >= _reconnectUntil)
         {
-            Fail("重连超时，请返回排位大厅查看战绩");
+            Fail("重连超时，请重新进入网络对战");
             return;
         }
         if (_retryAt != 0 && now >= _retryAt) Open();
@@ -275,13 +313,30 @@ internal sealed class RankedClient : IDisposable
             return;
         }
         if (packet["pong"] != null) return;
-        Pending = false;
+        if ((bool?)packet["push"] != true) Pending = false;
+        if (packet["rooms"] is JsonArray rooms)
+        {
+            var list = rooms.Deserialize<RoomListing[]>(RankedProtocol.StrictJson) ?? throw new JsonException();
+            if (Board?.RoomsEnabled != true || list.Any(r => r == null || !r.Valid())) throw new JsonException();
+            SetRooms(rooms: list);
+        }
+        else if (packet["room"] is JsonObject state)
+        {
+            var room = state.Deserialize<RoomState>(RankedProtocol.StrictJson) ?? throw new JsonException();
+            if (Board?.RoomsEnabled != true || !room.Listing.Valid() || room.Listing.Full != (room.Guest != null) ||
+                (room.Guest != null && !RankedProtocol.ValidName(room.Guest)) ||
+                (Board.Me.Name != room.Listing.Host && Board.Me.Name != room.Guest)) throw new JsonException();
+            SetRooms(room: room);
+        }
         if (packet["lobby"] is JsonObject lobby)
         {
             var board = lobby.Deserialize<Ranking>(JsonSerializerOptions.Web);
             if (board?.Me?.Name == null || board.Top == null || board.Top.Any(row => row?.Name == null))
                 throw new JsonException();
+            SetRooms();
             AcceptLogin(board);
+            if (CustomMatch && board.RoomsEnabled) ListRooms();
+            CustomMatch = false;
             if (_playing)
             {
                 _playing = false;
@@ -291,9 +346,12 @@ internal sealed class RankedClient : IDisposable
         }
         if (packet["view"] is JsonObject view)
         {
-            if (RankedProtocol.Text(view["bundleId"]) != GameMatch.BundleId || view["ranked"] is not JsonObject
+            bool custom = view["room"] is JsonObject;
+            if (RankedProtocol.Text(view["bundleId"]) != GameMatch.BundleId || custom == (view["ranked"] is JsonObject)
                 || view["rules"]?["reconnectSeconds"] is not JsonValue grace || !grace.TryGetValue<int>(out _grace))
                 throw new JsonException();
+            SetRooms();
+            CustomMatch = custom;
             AcceptLogin(null);
             _playing = view["winner"] == null;
             if (!_playing) Refresh();

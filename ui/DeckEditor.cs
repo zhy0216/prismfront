@@ -5,6 +5,7 @@ namespace Prismfront;
 public partial class Front
 {
     private SavedDeck? _sourceDeck;
+    private Page _editorReturn = Page.Home;
     private DeckDraft _composition = new();
     private List<string> _roster => _composition.Heroes;
     private bool DeckChanged => _composition.Changed || _sourceDeck == null && _roster.Count > 0;
@@ -42,6 +43,10 @@ public partial class Front
         if (DeckChanged) ConfirmDeckAction("放弃未保存的修改？", "放弃修改", action);
         else action();
     }
+
+    // The room socket stays alive while editing. If the host leaves, keep any
+    // unsaved work in the editor and return to the room list when done.
+    private void FinishDeckEdit() => Go(_editorReturn);
 
     private float CardSpacing(bool edit) => (edit ? 896f : 1008f) / _profile.Cards.Length;
     private Rect2 ExclusiveCardBox(int index, bool edit)
@@ -90,6 +95,7 @@ public partial class Front
         Header(edit ? "编辑牌组" : "卡牌图鉴");
         if (edit)
         {
+            if (_editorReturn == Page.Ranked && _session.Ranked is { } client) RoomEditorStatus(client);
             Button(EditorTowerButton, $"塔技能 · {TowerInfo(_composition.TowerSkill).Name}  ›",
                 () => ShowDeckDialog(DeckDialog.Tower), size: 20);
             Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));

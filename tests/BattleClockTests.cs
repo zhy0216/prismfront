@@ -114,6 +114,44 @@ internal static partial class SessionTests
         QueuedQuickcast();
         ClockForfeit(false);
         ClockForfeit(true);
+        CustomClocks();
+    }
+
+    private static void CustomClocks()
+    {
+        var rules = new MatchSettings(120, 47, 8, 22, 16);
+        var match = new TimedMatch(new GameMatch(settings: rules));
+        Check(match.Clock is { ActionMs: 16_000, Actor: -1, Seat0.Millis: 47_000, Seat1.Millis: 47_000 },
+            "custom preparation and initial banks");
+        match.Expire();
+        Check(match.Clock is { ActionMs: 22_000, GraceMs: 5000, Actor: 0 }, "custom action limit");
+        match.Expire();
+        Check(match.Clock.Seat0 == new TimeBank(30_000, true), "custom action timeout charges the bank");
+        match.Pass(1);
+        Check(match.Game.Round == 2 && match.Clock.Seat0.Millis == 38_000 && match.Clock.Seat1.Millis == 55_000,
+            "custom round increment applies to both banks");
+        match.Expire();
+        Check(match.Clock is { ActionMs: 10_000, Actor: 0 }, "shortened window respects custom play");
+        var shortGame = new TimedMatch(new GameMatch(settings: rules with { InitialBankSeconds = 10 }));
+        shortGame.Expire();
+        shortGame.Expire();
+        Check(shortGame.Game.Winner is 1 && (string?)shortGame.Views[1]["endReason"] == "clock_timeout",
+            "a small bank can expire before the custom action limit");
+
+        // Use open lanes so the same wave would deal more than one damage on either side.
+        var game = new GameMatch(settings: rules with { BaseHp = 1 });
+        for (int side = 0; side < 2; side++)
+        {
+            var picks = MatchBot.Fallback(game.View(side), game.Legal(side));
+            picks["picks"]![0]!["slot"] = side * 6;
+            picks["picks"]![1]!["slot"] = side * 6 + 1;
+            Check(game.Submit(side, picks).Ok, "custom deployment");
+        }
+        var prediction = GameMatch.Predict(game.View(0));
+        Check(prediction!.BaseDamage.SequenceEqual([1, 1]), "forecast caps damage at the custom base health");
+        game.Submit(0, new() { ["t"] = "pass" });
+        game.Submit(1, new() { ["t"] = "pass" });
+        Check(game.Winner is "draw", "custom health decides when the match ends");
     }
 
     private static void QueuedQuickcast()

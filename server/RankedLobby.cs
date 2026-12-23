@@ -7,7 +7,7 @@ namespace Prismfront;
 
 /// <summary>Serialize queue, clock, seat and rating changes. A send only enqueues bytes
 /// for one socket, so a slow peer never holds the lobby lock during network I/O.</summary>
-internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
+internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
 {
     public const int MaxPlayers = 256;
 
@@ -37,10 +37,11 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
 
     private void Board(Player player)
     {
+        _browsingRooms.Remove(player);
         var entry = Waiting(player);
         var board = ladder.Read(player.Name, entry != null) with
         {
-            EmailBound = player.SessionHash != null, Draft = entry?.Draft == true
+            EmailBound = player.SessionHash != null, Draft = entry?.Draft == true, RoomsEnabled = true
         };
         player.Send?.Invoke(new() { ["lobby"] = RankedProtocol.Node(board) });
     }
@@ -100,7 +101,7 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
             key = Convert.FromHexString(session!);
             if (hello["after"] is not JsonValue value || !value.TryGetValue<long>(out after) || after < 0)
                 return new() { ["error"] = "牌组同步位置无效" };
-            upload = hello["revision"]?.Deserialize<DeckRevision>(RankedProtocol.SyncJson)?.Validated();
+            upload = hello["revision"]?.Deserialize<DeckRevision>(RankedProtocol.StrictJson)?.Validated();
         }
         catch (Exception error) when (error is JsonException or InvalidDataException or InvalidOperationException)
         {
@@ -175,6 +176,8 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
         {
             player.Send = null;
             Cancel(player);
+            _browsingRooms.Remove(player);
+            if (RoomOf(player) is { } room) LeaveRoom(room, player);
             if (player.Match != null) player.Match.Lost(player.Seat);
             else _players.Remove(player.Name);
         }
@@ -184,7 +187,8 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
     {
         lock (_gate)
         {
-            if (RankedProtocol.Text(message["cmd"]) == "ping")
+            string? command = RankedProtocol.Text(message["cmd"]);
+            if (command == "ping")
             {
                 player.Send?.Invoke(new() { ["pong"] = true });
                 return;
@@ -195,9 +199,15 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                 if (message["intent"] != null) match.Receive(player.Seat, message);
                 return;
             }
-            switch (RankedProtocol.Text(message["cmd"]))
+            if (RoomOf(player) is { } room)
+            {
+                InRoom(room, player, command, message);
+                return;
+            }
+            switch (command)
             {
                 case "logout" when player.SessionHash != null && Waiting(player) == null:
+                    _browsingRooms.Remove(player);
                     ladder.Logout(player.Name, player.SessionHash);
                     player.LoggedOut = true;
                     player.Send?.Invoke(new() { ["loggedOut"] = true });
@@ -209,6 +219,22 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                     Cancel(player);
                     Board(player);
                     break;
+                case "rooms" or "createRoom" or "joinRoom" when Waiting(player) != null:
+                    player.Notify("请先取消排位匹配");
+                    break;
+                case "rooms":
+                    ShowRooms(player);
+                    break;
+                case "createRoom":
+                    CreateRoom(player, message);
+                    break;
+                case "joinRoom":
+                    JoinRoom(player, message);
+                    break;
+                case "readyRoom" or "unreadyRoom" or "leaveRoom":
+                    // A disband can cross a request that the guest already sent.
+                    player.Notify("房间已解散或你已离开");
+                    break;
                 case "queue" or "queueDraft" when Waiting(player) != null:
                     Board(player);
                     break;
@@ -216,19 +242,7 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
                     Queue(new(player));
                     break;
                 case "queue":
-                    Entry entry;
-                    try
-                    {
-                        var deck = CardValidator.ReadDeck(message["deck"]);
-                        GameMatch.ValidateDeck(deck);
-                        entry = new(player, deck, CardValidator.ReadTowerSkill(message["towerSkill"]));
-                    }
-                    catch (InvalidDataException)
-                    {
-                        player.Notify("牌组不符合构筑规则，请重新选择");
-                        return;
-                    }
-                    Queue(entry);
+                    if (ReadEntry(player, message) is { } entry) Queue(entry);
                     break;
                 default:
                     player.Notify("无效操作");
@@ -237,8 +251,24 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
         }
     }
 
+    private static Entry? ReadEntry(Player player, JsonObject message)
+    {
+        try
+        {
+            var deck = CardValidator.ReadDeck(message["deck"]);
+            GameMatch.ValidateDeck(deck);
+            return new(player, deck, CardValidator.ReadTowerSkill(message["towerSkill"]));
+        }
+        catch (InvalidDataException)
+        {
+            player.Notify("牌组不符合构筑规则，请重新选择");
+            return null;
+        }
+    }
+
     private void Queue(Entry entry)
     {
+        _browsingRooms.Remove(entry.Player);
         if (_waiting.Find(other => other.Draft == entry.Draft) is { } first)
         {
             _waiting.Remove(first);
@@ -251,17 +281,17 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
         }
     }
 
-    private void Start(Entry first, Entry second)
+    private void Start(Entry first, Entry second, RoomListing? room = null)
     {
         var (a, deckA, skillA) = first;
         var (b, deckB, skillB) = second;
         Player[] players = [a, b];
-        Standing[] scores = [ladder.Read(a.Name).Me, ladder.Read(b.Name).Me];
+        Standing[]? scores = room == null ? [ladder.Read(a.Name).Me, ladder.Read(b.Name).Me] : null;
         int? change = null;
         string? ending = null;
         var game = new GameMatch(seedValue: BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))),
             firstPlayer: -1, deck: deckA, opponentDeck: deckB, towerSkill: skillA, opponentTowerSkill: skillB,
-            draft: first.Draft);
+            draft: first.Draft, settings: room?.Settings);
         var match = new MatchAuthority(game, "server");
         _matches.Add(match);
         for (int i = 0; i < 2; i++)
@@ -272,23 +302,31 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
         match.Output += (seat, message) =>
         {
             if (message["view"] is JsonObject view)
-                view["ranked"] = RankedProtocol.Node(new RankedMatchInfo(scores[seat], scores[1 - seat],
-                    seat == 0 ? change : -change, ending));
+            {
+                if (room != null)
+                    view["room"] = RankedProtocol.Node(new CustomMatchInfo(room.Id, players[seat].Name, players[1 - seat].Name));
+                else
+                    view["ranked"] = RankedProtocol.Node(new RankedMatchInfo(scores![seat], scores[1 - seat],
+                        seat == 0 ? change : -change, ending));
+            }
             players[seat].Send?.Invoke(message);
         };
         match.Accepted += (_, reason) =>
         {
             if (game.Winner == null) return;
             ending = reason;
-            try
+            if (scores != null)
             {
-                change = ladder.Settle(scores[0], scores[1], game.Winner);
-                scores = [ladder.Read(a.Name).Me, ladder.Read(b.Name).Me];
-            }
-            catch (Exception error) when (error is SqliteException or InvalidOperationException)
-            {
-                log.LogError(error, "Failed to save or retrieve the match result");
-                ending = "storage_error";
+                try
+                {
+                    change = ladder.Settle(scores[0], scores[1], game.Winner);
+                    scores = [ladder.Read(a.Name).Me, ladder.Read(b.Name).Me];
+                }
+                catch (Exception error) when (error is SqliteException or InvalidOperationException)
+                {
+                    log.LogError(error, "Failed to save or retrieve the match result");
+                    ending = "storage_error";
+                }
             }
             _matches.Remove(match);
             foreach (var player in players)
@@ -303,6 +341,9 @@ internal sealed class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
     public void Tick(long now)
     {
         lock (_gate)
+        {
             foreach (var match in _matches.ToArray()) match.Tick(now);
+            PublishRooms();
+        }
     }
 }

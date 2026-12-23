@@ -245,6 +245,8 @@ public partial class Front
             {
                 other.ConnectRanked(new(_rankedAddress.Text, "云帆"), _profiles);
                 while (other.Ranked!.Connecting) yield return 0;
+                foreach (int step in ExerciseCustomRooms(other)) yield return step;
+                client = _session.Ranked!;
                 other.Ranked.Queue(_decks[1].Cards);
                 while (other.Ranked.Pending) yield return 0;
                 Click(427, 681);
@@ -344,6 +346,145 @@ public partial class Front
             Back();
             yield return 0;
         }
+    }
+
+    private IEnumerable<int> ExerciseCustomRooms(MatchSession other)
+    {
+        var client = _session.Ranked!;
+        var rival = other.Ranked!;
+        int selected = _deckIndex;
+        Click(1210, 74);
+        while (client.Pending) yield return 0;
+        yield return 0;
+        Check(client.Rooms is { Length: 0 } && _roomFields.All(f => f.Input.Visible), "empty custom lobby");
+        Capture("rooms-empty");
+        _roomFields[0].Input.Text = "0";
+        Click(333, 733);
+        yield return 0;
+        Check(client.Room == null && _notice.Contains("血量"), "health feedback before sending");
+        Click(520, 192);
+        Click(529, 325);
+        Check(_roomFields[0].Value == 45, "increment from the default health");
+        _roomFields[0].Input.Text = "200";
+        _roomFields[1].Input.Text = "212";
+        Click(352, 461);
+        Click(352, 529);
+        Click(529, 597);
+        Click(333, 733);
+        while (client.Pending) yield return 0;
+        yield return 0;
+        Check(client.Room is { Guest: null } && client.Room.Listing.Settings == new MatchSettings(200, 212, 25, 55, 35)
+            && _roomFields.All(f => !f.Input.Visible) && !CanReconnect && At(new(800, 773)) == null, "custom room waiting for a rival");
+        Capture("room-waiting");
+        rival.JoinRoom(client.Room!.Listing.Id);
+        while (rival.Pending || client.Room.Guest == null) yield return 0;
+        yield return 0;
+        Check(_page == Page.Ranked && !client.Playing && client.Room.Guest == "云帆", "both seats can choose a deck");
+        Capture("room-decks");
+        Click(544, 631);
+        yield return 0;
+        Check(_deckIndex != selected, "cycle after the guest joined");
+        Click(800, 773);
+        while (client.Pending || !rival.Room!.HostReady) yield return 0;
+        yield return 0;
+        Check(At(new(405, 631)) == null && At(new(544, 631)) == null && At(new(642, 631)) == null &&
+            !CanReconnect, "ready locks the host deck");
+        Capture("room-ready");
+        Click(800, 773);
+        while (client.Pending || rival.Room!.HostReady) yield return 0;
+        yield return 0;
+        Click(405, 631);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Pick, "unready to change decks");
+        Click(516, 178);
+        yield return 0;
+        Click(642, 631);
+        rival.SetReady(true, _decks[1].Cards, "draw");
+        while (!client.Room.GuestReady || Age < .5f) yield return 0;
+        Check(_page == Page.DeckEditor && _sourceDeck == CurrentDeck && !client.Playing,
+            "edit without leaving the room while the other player readies");
+        Capture("room-edit");
+        Back();
+        yield return 0;
+        Check(_page == Page.Ranked && CurrentDeck.Name == "纯红" && !client.Playing, "one ready player must wait");
+        Click(800, 773);
+        while (_page != Page.Match || Age < .55f || Busy || !other.CanSubmit) yield return 0;
+        Check(_customInfo is { Opponent: "云帆" } && _rankedInfo == null && Deploying &&
+            RankedResume.Load(_profiles)?.Custom == true && (int)View["rules"]!["baseHp"]! == 200 &&
+            _current?.Clock is { Seat0.Millis: 212_000, Seat1.Millis: 212_000 } &&
+            View["deckLists"]![Seat]!["heroes"]!.AsArray().Select(h => (string)h!).SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
+            "ready starts the custom match with the latest deck, hp and clock");
+        Capture("room-deploy");
+        ClickBox(MenuButton);
+        yield return 0;
+        Click(800, 546);
+        while (other.CanSubmit || Age < .9f) yield return 0;
+        Check(_page == Page.Home && _rankedResume?.Custom == true && !client.Connected,
+            "leave a resumable custom game");
+        Capture("home-room-reconnect");
+        Click(352, 400);
+        client = _session.Ranked!;
+        while (_page != Page.Match || !other.CanSubmit || Busy || Age < .5f) yield return 0;
+        Check(client.CustomMatch && _customInfo?.Opponent == "云帆" && _rankedInfo == null &&
+            (int)View["rules"]!["baseHp"]! == 200, "resume the same unranked room from the menu");
+        other.Submit(new() { ["t"] = "concede" });
+        while (View["winner"] == null || Busy || client.Rooms == null || rival.Rooms == null) yield return 0;
+        yield return 0;
+        Check(!CanReconnect && client.Board!.Me.Wins == 0 && rival.Board!.Me.Losses == 0, "no rated win or loss");
+        Capture("room-result");
+        Click(639, 574);
+        while (Age < .5f) yield return 0;
+        Check(_page == Page.Ranked && _roomFields.All(f => f.Input.Visible), "return to room browser");
+        IEnumerable<int> JoinRival(bool draft = false, bool capture = false)
+        {
+            rival.CreateRoom(draft, MatchSettings.Standard);
+            while (client.Rooms!.Length == 0 || rival.Pending) yield return 0;
+            yield return 0;
+            if (capture) Capture("rooms-open");
+            Click(1450, 326);
+            while (client.Pending || rival.Room!.Guest == null) yield return 0;
+            yield return 0;
+        }
+        foreach (int step in JoinRival(capture: true)) yield return step;
+        Click(405, 631);
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Pick && client.Room?.Listing.Host == "云帆", "guest can also switch decks");
+        rival.LeaveRoom();
+        while (rival.Pending || client.Room != null) yield return 0;
+        yield return 0;
+        Check(_deckDialog == DeckDialog.None && client.Rooms?.Length == 0 && _notice.Contains("解散"),
+            "disbanding closes the guest's deck chooser");
+        foreach (int step in JoinRival()) yield return step;
+        Click(642, 631);
+        yield return 0;
+        ClickBox(EditorTowerButton);
+        yield return 0;
+        ClickBox(DeckTowerRow(5));
+        rival.LeaveRoom();
+        while (rival.Pending || client.Room != null || Age < .5f) yield return 0;
+        yield return 0;
+        Check(_page == Page.DeckEditor && DeckChanged && _composition.TowerSkill == "draw",
+            "disbanding while the guest edits preserves unsaved changes");
+        Capture("room-closed-edit");
+        Back();
+        yield return 0;
+        Check(_deckDialog == DeckDialog.Confirm, "allow the guest to keep the draft after a disband");
+        Click(940, 570);
+        yield return 0;
+        Check(_page == Page.Ranked && client.Rooms?.Length == 0, "return to the list when editing ends");
+        foreach (int step in JoinRival(draft: true)) yield return step;
+        Check(client.Room!.Listing.Draft && At(new(405, 631)) == null, "no constructed deck selector for a draft room");
+        Capture("room-draft");
+        Back();
+        while (client.Pending || rival.Room!.Guest != null) yield return 0;
+        yield return 0;
+        rival.LeaveRoom();
+        Back();
+        while (client.Pending || rival.Pending) yield return 0;
+        _deckIndex = selected;
+        yield return 0;
+        Check(client.Rooms == null && client.Room == null && !client.Board!.Queued && _roomFields.All(f => !f.Input.Visible),
+            "back to ranked without any room controls");
     }
 
     private IEnumerable<int> ExerciseEmail(string mailbox)

@@ -143,7 +143,7 @@ internal sealed record RankedProfile(string Address, string Name)
 
 // Only a live match can create this shortcut. last.json may refer to a failed
 // login or another player using the same machine. Keys stay in their own files.
-internal sealed record RankedResume(RankedProfile Profile, DateTimeOffset Until)
+internal sealed record RankedResume(RankedProfile Profile, DateTimeOffset Until, bool Custom = false)
 {
     public static RankedResume? Load(string directory)
     {
@@ -172,7 +172,7 @@ internal sealed record RankedResume(RankedProfile Profile, DateTimeOffset Until)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Godot.GD.PushWarning("无法更新排位重连信息 " + ex.Message);
+            Godot.GD.PushWarning("无法更新对战重连信息 " + ex.Message);
         }
     }
 }

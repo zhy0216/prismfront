@@ -1,21 +1,28 @@
 namespace Prismfront;
 
-// Serialized with the same property names as the PF1 rules block in a player view.
-public sealed class MatchRules(string initiative = MatchRules.ActionOrder)
+public sealed record MatchSettings(int BaseHp, int InitialBankSeconds, int RoundBonusSeconds,
+    int ActionSeconds, int PreparationSeconds)
 {
+    public static readonly MatchSettings Standard = new(40, 150, 30, 60, 30);
+}
+
+// Serialized with the same property names as the PF1 rules block in a player view.
+public sealed class MatchRules(string initiative = MatchRules.ActionOrder, MatchSettings? settings = null)
+{
+    private readonly MatchSettings _settings = settings ?? MatchSettings.Standard;
     public const string ActionOrder = "action_order";
     public BoardRules Board { get; } = new(Slots: 9);
     public CrystalRules Crystals { get; } = new(Initial: 5, Growth: 1, CapMax: 10);
     public PassRules Pass { get; } = new(CombatAfterConsecutivePasses: 2);
     public string Initiative { get; } = initiative;
-    public int BaseHp => 40;
+    public int BaseHp => _settings.BaseHp;
     public DeckRules Deck { get; } = new(GameMatch.DeckSize, GameMatch.MaxCopies,
         StartingHand: 3, DrawPerRound: 2, Fatigue: true);
     public IReadOnlyList<string> PlayerActions { get; } = ["play_card", "shift", "tower_skill", "use_skill"];
-    public int PreparationSeconds => 30;
-    public int ActionSeconds => 60;
-    public int InitialBankSeconds => 150;
-    public int RoundBonusSeconds => 30;
+    public int PreparationSeconds => _settings.PreparationSeconds;
+    public int ActionSeconds => _settings.ActionSeconds;
+    public int InitialBankSeconds => _settings.InitialBankSeconds;
+    public int RoundBonusSeconds => _settings.RoundBonusSeconds;
     public int ActionGraceSeconds => 5;
     public int ShortActionSeconds => 10;
     public int ReconnectSeconds => 90;
