@@ -21,7 +21,8 @@ internal readonly record struct BattleClock(
     private BattleClock NewWindow(GameMatch game)
     {
         int actor = game.Phase == "actions" ? MatchBot.Actor(game) : -1;
-        int limit = actor >= 0 && Bank(actor).Shortened ? game.Rules.ShortActionSeconds : game.Rules.ActionSeconds;
+        int limit = actor < 0 ? game.Rules.PreparationSeconds :
+            Bank(actor).Shortened ? game.Rules.ShortActionSeconds : game.Rules.ActionSeconds;
         return this with
         {
             Actor = actor,

@@ -117,7 +117,9 @@ public partial class Front
         bool deploy = clock.Actor < 0;
         int left = clock.SecondsLeft();
         bool shortTurn = !deploy && clock.Bank(clock.Actor).Shortened;
-        int limit = (int)rules[shortTurn ? "shortActionSeconds" : "actionSeconds"]!;
+        // Older hosts use the normal action limit for deployment as well.
+        int limit = deploy && rules["preparationSeconds"] is { } preparation ? (int)preparation :
+            (int)rules[shortTurn ? "shortActionSeconds" : "actionSeconds"]!;
         bool urgent = !paused && !resolving && left <= 5;
         var accent = urgent ? Coral : deploy ? Cyan : clock.Actor == Seat ? Ally : Foe;
         var box = BattleClockBox;

@@ -319,7 +319,8 @@ interface RulesConfig {
   playerActions: ("play_card" | "move_unit" | "set_direction")[];  // 开放问题的开关
   initialBankSeconds: 150;
   roundBonusSeconds: 30;
-  actionSeconds: 30;
+  preparationSeconds: 30;
+  actionSeconds: 60;
   actionGraceSeconds: 5;
   shortActionSeconds: 10;
   reconnectSeconds: 90;

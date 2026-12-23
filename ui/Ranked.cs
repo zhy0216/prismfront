@@ -12,6 +12,7 @@ public partial class Front
     private string _profiles = "";
     private float _queuedAt;
     private const int ProfileX = 428, LadderX = 1122;
+    private static readonly MatchRules RankedRules = new();
 
     private void SetupRanked(string directory)
     {
@@ -299,7 +300,9 @@ public partial class Front
         else if (_emailProfile != null)
             Text($"仅在可信服务器上输入验证码    ·    {_emailProfile.Address}", 800, 852, 18, Mist, false, 1350);
         else if (board != null)
-            Text($"已连接   ·   {_rankedAddress.Text}      /      {(_draftMode ? "轮抽选将" : "自选牌组")}   ·   每人 2:30，每回合 +30 秒   ·   每次行动 30 秒，前 5 秒不扣时",
+            Text($"已连接   ·   {_rankedAddress.Text}      /      {(_draftMode ? "轮抽选将" : "自选牌组")}   ·   " +
+                $"每人 {RankedRules.InitialBankSeconds / 60}:{RankedRules.InitialBankSeconds % 60:00}，每回合 +{RankedRules.RoundBonusSeconds} 秒   ·   " +
+                $"每次行动 {RankedRules.ActionSeconds} 秒，前 {RankedRules.ActionGraceSeconds} 秒不扣时",
                 800, 852, 18, Mist, false, 1350);
     }
 

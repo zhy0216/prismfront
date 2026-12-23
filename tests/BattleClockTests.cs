@@ -53,7 +53,7 @@ internal static partial class SessionTests
         match.Expire();
         Check(game.Phase == "deploy" && match.Clock.ActionMs == 30_000, "fresh deployment deadline");
         match.Expire();
-        Check(match.Clock is { Actor: 1, ActionMs: 30_000, GraceMs: 5000, DelayMs: > 0 } &&
+        Check(match.Clock is { Actor: 1, ActionMs: 60_000, GraceMs: 5000, DelayMs: > 0 } &&
             match.Clock.Seat0 == opening && match.Clock.Seat1 == opening &&
             JsonNode.DeepEquals(match.Views[0]["battleClock"], match.Views[1]["battleClock"]),
             "draft, setup and deployment do not incur penalties, charges or a round-one bonus");
@@ -66,44 +66,48 @@ internal static partial class SessionTests
         Check(match.Clock.DelayMs == 1, "animation resumes without charging either player");
         match.Advance(1 + 2750);
         match.Authority.Begin();
-        Check(match.Clock is { ActionMs: 27_250, GraceMs: 2250 }, "rebroadcast does not reset an active deadline");
+        Check(match.Clock is { ActionMs: 57_250, GraceMs: 2250 }, "rebroadcast does not reset an active deadline");
         match.Advance(2250);
         match.Refresh();
-        Check(match.Clock is { ActionMs: 25_000, GraceMs: 0, DelayMs: 0 } && match.Clock.Seat1 == opening,
+        Check(match.Clock is { ActionMs: 55_000, GraceMs: 0, DelayMs: 0 } && match.Clock.Seat1 == opening,
             "animation is excluded, grace is part of the action limit");
         match.Advance(1);
         match.Pass(0);
         match.Send(1, new() { ["t"] = "respond", ["chosen"] = 7 });
         match.Refresh(1);
-        Check(match.Clock is { ActionMs: 24_999, Seat1.Millis: 149_999 } && match.Clock.Seat0 == opening,
+        Check(match.Clock is { ActionMs: 54_999, Seat1.Millis: 149_999 } && match.Clock.Seat0 == opening,
             "rejected and stale moves cannot reset the clock or charge the other seat");
         match.Authority.Lost(0);
         match.Advance(70_000);
         match.Authority.Resumed(0);
         match.Authority.Begin();
-        Check(match.Clock is { ActionMs: 24_999, GraceMs: 0, Seat1.Millis: 149_999 },
+        Check(match.Clock is { ActionMs: 54_999, GraceMs: 0, Seat1.Millis: 149_999 },
             "reconnect restores the exact remaining time without refreshing grace");
-        match.Now += 24_999;
+        match.Advance(24_999);
+        match.Refresh(1);
+        Check(match.Clock is { Actor: 1, ActionMs: 30_000, Seat1.Millis: 125_000, Seat1.Shortened: false },
+            "the former 30-second cutoff is now the midpoint of a normal action");
+        match.Now += 30_000;
         match.Send(1, new() { ["t"] = "concede" });
         Check(game.Winner == null && game.ConsecutivePasses == 1 && match.Clock.Actor == 0 &&
-            match.Clock.Seat1 == new TimeBank(125_000, true) && match.Clock.Seat0 == opening,
+            match.Clock.Seat1 == new TimeBank(95_000, true) && match.Clock.Seat0 == opening,
             "a late packet triggers exactly one automatic pass even before the next tick");
         match.Expire();
         Check(game.Round == 2 && match.Clock is { Actor: -1, ActionMs: 30_000 } &&
-            match.Clock.Seat0 == new TimeBank(155_000, true) && match.Clock.Seat0 == match.Clock.Seat1,
+            match.Clock.Seat0 == new TimeBank(125_000, true) && match.Clock.Seat0 == match.Clock.Seat1,
             "each player gets one cumulative round bonus and an independent timeout penalty");
         match.Expire();
         Check(match.Clock is { Actor: 1, ActionMs: 10_000, GraceMs: 5000 }, "deployment does not clear the penalty");
         match.Expire();
-        Check(match.Clock is { Actor: 0, ActionMs: 10_000 } && match.Clock.Seat1 == new TimeBank(150_000, true),
+        Check(match.Clock is { Actor: 0, ActionMs: 10_000 } && match.Clock.Seat1 == new TimeBank(120_000, true),
             "repeated timeout costs five seconds and keeps the shortened window");
         match.Pass(0);
-        Check(game.Round == 3 && match.Clock.Seat0 == new TimeBank(185_000) &&
-            match.Clock.Seat1 == new TimeBank(180_000, true), "manual pass restores only its own clock");
+        Check(game.Round == 3 && match.Clock.Seat0 == new TimeBank(155_000) &&
+            match.Clock.Seat1 == new TimeBank(150_000, true), "manual pass restores only its own clock");
         if (game.Phase == "deploy") match.Expire();
         Check(match.Clock is { Actor: 1, ActionMs: 10_000 }, "short window survives a round transition");
         match.Pass(1);
-        Check(match.Clock is { Actor: 0, ActionMs: 30_000, Seat1.Shortened: false }, "normal limit restored");
+        Check(match.Clock is { Actor: 0, ActionMs: 60_000, Seat1.Shortened: false }, "normal limit restored");
 
         PendingClock(false);
         PendingClock(true);
@@ -123,8 +127,8 @@ internal static partial class SessionTests
         match.Advance(match.Clock.DelayMs + 6000);
         match.Send(0, new() { ["t"] = "tower_skill", ["skill"] = "initiative" });
         int animation = match.Clock.DelayMs;
-        Check(match.Clock is { Actor: 0, ActionMs: 30_000, GraceMs: 5000 } &&
-            match.Clock.Seat0 == new TimeBank(154_000), "a manual action restores the full limit immediately");
+        Check(match.Clock is { Actor: 0, ActionMs: 60_000, GraceMs: 5000 } &&
+            match.Clock.Seat0 == new TimeBank(124_000), "a manual action restores the full limit immediately");
         match.Send(0, new() { ["t"] = "tower_skill", ["skill"] = "initiative" });
         Check(animation > 0 && match.Clock.DelayMs == 2 * animation && match.Clock.GraceMs == 5000,
             "accepting choices early queues both animations ahead of the next clock");
@@ -138,24 +142,24 @@ internal static partial class SessionTests
         var spell = game.Create(0, "PF1_R54", "hand");
         match.Advance(match.Clock.DelayMs + 4000);
         match.Send(0, new() { ["t"] = "play_card", ["card"] = spell.Id, ["slot"] = -1 });
-        Check(game.PendingInput != null && match.Clock is { Actor: 0, ActionMs: 26_000, GraceMs: 1000, DelayMs: > 0 },
+        Check(game.PendingInput != null && match.Clock is { Actor: 0, ActionMs: 56_000, GraceMs: 1000, DelayMs: > 0 },
             "casting a spell keeps the original decision clock");
         if (automatic)
         {
             int before = game.Seq;
             match.Expire();
             Check(game.Seq == before + 2 && game.PendingInput == null && match.Clock.Actor == 1 &&
-                match.Clock.Seat0 == new TimeBank(125_000, true), "both remaining targets default at one deadline");
+                match.Clock.Seat0 == new TimeBank(95_000, true), "both remaining targets default at one deadline");
             return;
         }
         match.Advance(match.Clock.DelayMs + 8000);
         match.Send(0, new() { ["t"] = "respond", ["chosen"] = 63 });
-        Check(match.Clock is { Actor: 0, ActionMs: 18_000, GraceMs: 0, Seat0.Millis: 143_000 },
+        Check(match.Clock is { Actor: 0, ActionMs: 48_000, GraceMs: 0, Seat0.Millis: 143_000 },
             "the first choice consumes the last free second and seven bank seconds");
-        match.Advance(match.Clock.DelayMs + 17_999);
+        match.Advance(match.Clock.DelayMs + 47_999);
         match.Send(0, new() { ["t"] = "respond", ["chosen"] = 66 });
-        Check(game.PendingInput == null && match.Clock is { Actor: 1, ActionMs: 30_000, GraceMs: 5000 } &&
-            match.Clock.Seat0 == new TimeBank(125_001), "last millisecond is playable");
+        Check(game.PendingInput == null && match.Clock is { Actor: 1, ActionMs: 60_000, GraceMs: 5000 } &&
+            match.Clock.Seat0 == new TimeBank(95_001), "last millisecond is playable");
     }
 
     private static void ClockForfeit(bool tie)
@@ -165,8 +169,8 @@ internal static partial class SessionTests
         var intents = new JsonArray();
         string? reason = null;
         match.Authority.Accepted += (action, why) => { intents.Add(action); reason = why; };
-        // Eight decisions across three rounds leave 18s or exactly 25s in the bank.
-        int charge = tie ? 23_125 : 24_000;
+        // Eight decisions across three rounds leave 18s or exactly 55s in the bank.
+        int charge = tie ? 19_375 : 24_000;
         for (int round = 1; round <= 3; round++)
         {
             if (game.Phase == "deploy") match.Expire();
@@ -174,7 +178,7 @@ internal static partial class SessionTests
             {
                 match.Advance(match.Clock.DelayMs + 5000 + charge);
                 match.Send(0, new() { ["t"] = "tower_skill", ["skill"] = "initiative" });
-                Check(match.Clock is { Actor: 0, ActionMs: 30_000, GraceMs: 5000, DelayMs: > 0 },
+                Check(match.Clock is { Actor: 0, ActionMs: 60_000, GraceMs: 5000, DelayMs: > 0 },
                     "a completed quickcast grants a new window to the same seat");
             }
             if (round == 3) break;
@@ -182,7 +186,7 @@ internal static partial class SessionTests
             match.Pass(0);
             match.Pass(1);
         }
-        Check(match.Clock.Seat0.Millis == (tie ? 25_000 : 18_000) && match.Clock.Seat1.Millis == 210_000,
+        Check(match.Clock.Seat0.Millis == (tie ? 55_000 : 18_000) && match.Clock.Seat1.Millis == 210_000,
             "only the active player pays time, bonuses accumulate without a cap");
         match.Advance(match.Clock.DelayMs + match.Clock.RemainingMs() - 1);
         match.Refresh();

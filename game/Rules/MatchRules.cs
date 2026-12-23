@@ -12,7 +12,8 @@ public sealed class MatchRules(string initiative = MatchRules.ActionOrder)
     public DeckRules Deck { get; } = new(GameMatch.DeckSize, GameMatch.MaxCopies,
         StartingHand: 3, DrawPerRound: 2, Fatigue: true);
     public IReadOnlyList<string> PlayerActions { get; } = ["play_card", "shift", "tower_skill", "use_skill"];
-    public int ActionSeconds => 30;
+    public int PreparationSeconds => 30;
+    public int ActionSeconds => 60;
     public int InitialBankSeconds => 150;
     public int RoundBonusSeconds => 30;
     public int ActionGraceSeconds => 5;
