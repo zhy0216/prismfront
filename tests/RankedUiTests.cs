@@ -244,7 +244,7 @@ public partial class Front
             AddChild(other);
             try
             {
-                other.ConnectRanked(new(_rankedAddress.Text, "云帆"), _profiles);
+                other.ConnectRanked(new(_rankedAddress.Text, "云帆"), Path.Combine(_profiles, "rival"));
                 while (other.Ranked!.Connecting) yield return 0;
                 foreach (int step in ExerciseCustomRooms(other)) yield return step;
                 client = _session.Ranked!;
@@ -333,15 +333,17 @@ public partial class Front
         Check(RankedResume.Load(_profiles) == null, "expired games cannot be resumed on restart");
         yield return 0;
         Check(!CanReconnect, "expired game removed from home");
-        if (Arg("ranked-port") != "")
+        if (Arg("ranked-port") == "") yield break;
+        foreach (bool custom in new[] { false, true })
         {
-            SaveRankedResume(new(profile, DateTimeOffset.UtcNow.AddSeconds(60)));
+            SaveRankedResume(new(profile, DateTimeOffset.UtcNow.AddSeconds(60), custom));
             yield return 0;
             Click(352, 400);
-            while (_session.Ranked!.Connecting) yield return 0;
+            while (_session.Ranked!.Connecting || _session.Ranked.Pending) yield return 0;
             yield return 0;
-            Check(_page == Page.Ranked && _session.Ranked.Board != null && !CanReconnect && _notice.Contains("结束"),
-                "a stale shortcut falls back to the lobby without queueing");
+            Check(_page == (custom ? Page.Custom : Page.Ranked) && _session.Ranked.Board is { Queued: false } &&
+                (_session.Ranked.Rooms != null) == custom && !CanReconnect && _notice.Contains("结束"),
+                "a stale shortcut returns to the matching lobby without queueing");
             Back();
             yield return 0;
             Back();
@@ -351,7 +353,6 @@ public partial class Front
 
     private IEnumerable<int> ExerciseCustomRooms(MatchSession other)
     {
-        var client = _session.Ranked!;
         var rival = other.Ranked!;
         JsonObject? deployment = null;
         void OnRivalView(JsonObject view, JsonObject legal, int seat, JsonArray events)
@@ -361,11 +362,25 @@ public partial class Front
         }
         other.Snapshot += OnRivalView;
         int selected = _deckIndex;
-        Click(1210, 74);
-        while (client.Pending) yield return 0;
+        Check(At(new(1210, 74)) == null, "room browser is no longer nested inside ranked play");
+        Back();
         yield return 0;
-        Check(client.Rooms is { Length: 0 } && _roomFields.All(f => f.Input.Visible), "empty custom lobby");
+        Click(352, 659);
+        var client = _session.Ranked!;
+        while (client.Connecting || client.Pending || Age < .5f) yield return 0;
+        yield return 0;
+        Check(_page == Page.Custom && client.Rooms is { Length: 0 } && _roomFields.All(f => f.Input.Visible),
+            "saved login opens the custom lobby directly");
         Capture("rooms-empty");
+        Click(1455, 73);
+        yield return 0;
+        Check(_page == Page.Custom && _nickname.Visible && _roomFields.All(f => !f.Input.Visible),
+            "disconnect to change the custom server or nickname");
+        Click(427, 681);
+        client = _session.Ranked!;
+        while (client.Connecting || client.Pending) yield return 0;
+        yield return 0;
+        Check(client.Rooms is { Length: 0 } && !_nickname.Visible, "manual login opens the room browser");
         _roomFields[0].Input.Text = "0";
         Click(333, 733);
         yield return 0;
@@ -395,7 +410,7 @@ public partial class Front
         rival.JoinRoom(client.Room!.Listing.Id);
         while (rival.Pending || client.Room.Guest == null) yield return 0;
         yield return 0;
-        Check(_page == Page.Ranked && !client.Playing && client.Room.Guest == "云帆", "both seats can choose a deck");
+        Check(_page == Page.Custom && !client.Playing && client.Room.Guest == "云帆", "both seats can choose a deck");
         Capture("room-decks");
         Click(544, 631);
         yield return 0;
@@ -422,7 +437,7 @@ public partial class Front
         Capture("room-edit");
         Back();
         yield return 0;
-        Check(_page == Page.Ranked && CurrentDeck.Name == "纯红" && !client.Playing, "one ready player must wait");
+        Check(_page == Page.Custom && CurrentDeck.Name == "纯红" && !client.Playing, "one ready player must wait");
         Click(800, 773);
         while (_page != Page.Match || Age < .55f || Busy || !other.CanSubmit) yield return 0;
         Check(_customInfo is { Opponent: "云帆" } && _rankedInfo == null && Deploying && LaneCount == 11 &&
@@ -470,7 +485,7 @@ public partial class Front
             Capture("room-result");
             Click(639, 574);
             while (Age < .5f) yield return 0;
-            Check(_page == Page.Ranked && _roomFields.All(f => f.Input.Visible), "return to room browser");
+            Check(_page == Page.Custom && _roomFields.All(f => f.Input.Visible), "return to room browser");
         }
         foreach (int step in PlayEdges(11)) yield return step;
         IEnumerable<int> JoinRival(bool draft = false, bool capture = false, int slots = 9)
@@ -520,7 +535,7 @@ public partial class Front
         Check(_deckDialog == DeckDialog.Confirm, "allow the guest to keep the draft after a disband");
         Click(940, 570);
         yield return 0;
-        Check(_page == Page.Ranked && client.Rooms?.Length == 0, "return to the list when editing ends");
+        Check(_page == Page.Custom && client.Rooms?.Length == 0, "return to the list when editing ends");
         foreach (int step in JoinRival(draft: true)) yield return step;
         Check(client.Room!.Listing.Draft && At(new(405, 631)) == null, "no constructed deck selector for a draft room");
         Capture("room-draft");
@@ -528,12 +543,18 @@ public partial class Front
         while (client.Pending || rival.Room!.Guest != null) yield return 0;
         yield return 0;
         rival.LeaveRoom();
-        Back();
-        while (client.Pending || rival.Pending) yield return 0;
+        Click(127, 73);
+        while (rival.Pending) yield return 0;
         _deckIndex = selected;
         yield return 0;
-        Check(client.Rooms == null && client.Room == null && !client.Board!.Queued && _roomFields.All(f => !f.Input.Visible),
-            "back to ranked without any room controls");
+        Check(_page == Page.Modes && _session.Ranked == null && _roomFields.All(f => !f.Input.Visible),
+            "back from the custom lobby returns to the mode picker");
+        Click(352, 557);
+        client = _session.Ranked!;
+        while (client.Connecting || client.Pending) yield return 0;
+        yield return 0;
+        Check(_page == Page.Ranked && client.Rooms == null && client.Board is { Queued: false },
+            "network play still opens the ranked lobby");
     }
 
     private IEnumerable<int> ExerciseEmail(string mailbox)

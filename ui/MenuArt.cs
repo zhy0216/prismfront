@@ -74,7 +74,7 @@ public partial class Front
 
     private void ModeButton(int y, string label, string description, MenuIcon icon, Action click)
     {
-        var box = Center(new(MenuX, y), new(444, 100));
+        var box = Center(new(MenuX, y), new(444, 90));
         bool hover = MenuHover(box);
         var edge = hover ? Ivory : Gold;
         Panel(box, hover ? new("123b47") : Alpha(Ink, .92f), edge, 16, 1.5f);
@@ -82,8 +82,8 @@ public partial class Front
         var emblem = new Vector2(MenuX - 153, y);
         Glow(emblem, 143, 115, Alpha(Aqua, hover ? .38f : .18f));
         DrawMenuIcon(icon, emblem, 46, edge);
-        Text(label, MenuX, y - 17, 26, Ivory);
-        Text(description, MenuX, y + 20, 18, hover ? Aqua : Mist, false);
+        Text(label, MenuX, y - 15, 26, Ivory);
+        Text(description, MenuX, y + 18, 18, hover ? Aqua : Mist, false);
         Text("›", MenuX + (hover ? 175 : 168), y, 36, edge);
         _hits.Add(new(box, click));
     }

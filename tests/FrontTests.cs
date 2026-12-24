@@ -1349,8 +1349,8 @@ public partial class Front
     {
         Click(352, 400);
         yield return 0;
-        Check(_page == Page.Modes && _lineup == null && !_draftMode && _hits.Count == 5,
-            "start offers constructed and draft formats, local and network play, and back");
+        Check(_page == Page.Modes && _lineup == null && !_draftMode && _hits.Count == 6,
+            "start offers both formats, AI, network and custom play, and back");
         Click(352, 449);
         yield return 0;
         Check(_page == Page.Lineup && _lineup!.Opponent == null && !_session.CanSubmit, "choose decks before playing");
@@ -1387,7 +1387,7 @@ public partial class Front
         while (Age < .9f) yield return 0;
         Check(_page == Page.Modes && _lineup == null && _deckIndex == 0, "cancel discards both lineup choices");
         Capture("modes");
-        Click(352, 698);
+        Click(352, 748);
         yield return 0;
         Check(_page == Page.Home, "return from mode selection");
     }
@@ -1400,9 +1400,17 @@ public partial class Front
         Click(466, 362);
         yield return 0;
         while (Age < .9f) yield return 0;
-        Check(_draftMode && _lineup == null, "choose draft without a deck");
+        Check(_draftMode && _lineup == null && _hits.Count == 7, "draft also offers hotseat play");
         Capture("draft-modes");
-        Click(352, 697);
+        Click(352, 659);
+        while (Age < .5f) yield return 0;
+        Check(_page == Page.Custom && _draftMode && _nickname.Visible && _rankedAddress.Visible,
+            "custom draft opens its own sign-in screen");
+        Capture("custom-login");
+        Back();
+        yield return 0;
+        Check(_page == Page.Modes && _draftMode && !_nickname.Visible, "back preserves the selected format");
+        Click(352, 761);
         while (Age < .5f) yield return 0;
         Check(_mode == "hotseat" && View["draft"] != null && !HasDeckLists, "both players begin in the public draft");
         Check(_valley.Visible && !_observatory.Visible, "draft keeps the valley behind the hero offers");

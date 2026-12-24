@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front : Control
 {
-    private enum Page { Home, Modes, Settings, Lineup, Guide, Gallery, DeckEditor, Ranked, Online, Waiting, Match }
+    private enum Page { Home, Modes, Settings, Lineup, Guide, Gallery, DeckEditor, Ranked, Custom, Online, Waiting, Match }
     private Page _page;
     private CardLibrary _library = null!;
     private GameAudio _audio = null!;
@@ -156,7 +156,7 @@ public partial class Front : Control
         }
         // The three menu views share a backdrop and crest. Only animate their entrance once.
         if (!IsMenu(_page) || !IsMenu(page)) _entered = _clock;
-        if (page == Page.DeckEditor) _editorReturn = _page == Page.Ranked ? Page.Ranked : Page.Home;
+        if (page == Page.DeckEditor) _editorReturn = _page == Page.Custom ? Page.Custom : Page.Home;
         _page = page;
         if (page == Page.Home) UpdateAccountLabel();
         _world.Visible = page != Page.Match;
@@ -165,7 +165,7 @@ public partial class Front : Control
         _notice = "";
         _address.Visible = page == Page.Online;
         HideRoomFields();
-        _rankedAddress.Visible = _nickname.Visible = page == Page.Ranked && _session.Ranked?.Connected != true;
+        _rankedAddress.Visible = _nickname.Visible = (page is Page.Ranked or Page.Custom) && _session.Ranked?.Connected != true;
         if (page == Page.Gallery)
         {
             if (PreviewingSkill) ClearBoard(); // Keep the hero and scroll position from the preview.
@@ -367,11 +367,10 @@ public partial class Front : Control
             _drag = false;
             _pressed = null;
         }
-        else if (_page == Page.Ranked && _session.Ranked is { Room: not null } room) room.LeaveRoom();
-        else if (_page == Page.Ranked && _session.Ranked is { Rooms: not null } lobby) lobby.Refresh();
+        else if (_page == Page.Custom && _session.Ranked is { Room: not null } room) room.LeaveRoom();
         else if (_page == Page.Ranked && _session.Ranked?.Board?.Queued == true) _session.Ranked.Cancel();
         else if (_page == Page.Ranked) Go(_rankedReturn);
-        else if (_page == Page.Lineup) Go(Page.Modes);
+        else if (_page is Page.Lineup or Page.Custom) Go(Page.Modes);
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(FinishDeckEdit);
@@ -392,7 +391,7 @@ public partial class Front : Control
         {
             case Page.Home: case Page.Modes: case Page.Settings: MainMenu(); break;
             case Page.Lineup: DrawLineup(); break;
-            case Page.Ranked: RankedLobby(); break;
+            case Page.Ranked: case Page.Custom: MultiplayerLobby(); break;
             case Page.Online: case Page.Waiting: Online(); break;
             case Page.Guide: Guide(); break;
             case Page.Gallery: case Page.DeckEditor: HeroBrowser(); break;

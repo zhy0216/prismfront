@@ -29,18 +29,16 @@ public partial class Front
         if (_page == Page.Modes)
         {
             FormatButtons(MenuX, 362);
-            ModeButton(465, "人机对战", _draftMode ? "直接选英雄 · 自动组牌" : "自选牌组 · 离线练习",
+            ModeButton(455, "人机对战", _draftMode ? "直接选英雄 · 自动组牌" : "自选牌组 · 离线练习",
                 MenuIcon.Bot, _draftMode ? () => Start("pve") : PrepareMatch);
-            ModeButton(581, "网络对战", "排位匹配 · 自定义房间",
-                MenuIcon.Globe, EnterRanked);
+            ModeButton(557, "网络对战", "排位匹配 · 积分榜", MenuIcon.Globe, () => EnterLobby(Page.Ranked));
+            ModeButton(659, "自定义对战", "创建或加入房间 · 不计分", MenuIcon.Settings, () => EnterLobby(Page.Custom));
             if (_draftMode)
-            {
-                ModeButton(697, "同屏对战", "两人共用设备 · 轮流选将", MenuIcon.Shuffle, () => Start("hotseat"));
-                MenuLink(MenuX, 805, "‹  返回", null, Back);
-                return;
-            }
+                ModeButton(761, "同屏对战", "两人共用设备 · 轮流选将", MenuIcon.Shuffle, () => Start("hotseat"));
+            MenuLink(MenuX, _draftMode ? 850 : 748, "‹  返回", null, Back);
+            return;
         }
-        else Settings();
+        Settings();
         MenuLink(MenuX, 698, "‹  返回", null, Back);
     }
 
@@ -99,7 +97,7 @@ public partial class Front
         var last = RankedProfile.Last(_profiles);
         if (last?.HasSession(_profiles) == true)
         {
-            if (openAccount) EnterRanked();
+            if (openAccount) EnterLobby(Page.Ranked);
             return;
         }
         ShowEmail(last ?? new(RankedProfile.PublicServer, ""));

@@ -59,10 +59,11 @@ public partial class Front
             last.HasSession(_profiles) ? $"账号    ·    {last.Name}" : $"游客    ·    {last.Name}    ·    绑定邮箱";
     }
 
-    private void EnterRanked()
+    private void EnterLobby(Page page)
     {
-        _rankedReturn = _page;
-        Go(Page.Ranked);
+        if (page == Page.Custom) _roomPage = 0;
+        else _rankedReturn = _page;
+        Go(page);
         // Reuse a successful login, never auto-register a name on a failed attempt.
         if (RankedProfile.Last(_profiles) is { } last && last.Saved(_profiles))
         {
@@ -212,10 +213,14 @@ public partial class Front
         var resumeFor = _rankedResume?.Profile == profile ? _rankedResume.Until - DateTimeOffset.UtcNow : TimeSpan.Zero;
         _session.ConnectRanked(profile, _profiles, resumeFor);
         var client = _session.Ranked!;
-        client.SignedIn += UseDeckAccount;
+        client.SignedIn += account =>
+        {
+            UseDeckAccount(account);
+            if (_page == Page.Custom && client.Board?.RoomsEnabled == true) client.ListRooms();
+        };
         client.RoomMembershipChanged += () =>
         {
-            if (_page != Page.Ranked) return;
+            if (_page != Page.Custom) return;
             _pressed = null;
             _hits.Clear();
             if (client.Rooms == null)
@@ -230,7 +235,7 @@ public partial class Front
             bool custom = _rankedResume?.Custom == true;
             SaveRankedResume(null);
             ClearBoard();
-            Go(Page.Ranked);
+            Go(custom ? Page.Custom : Page.Ranked);
             if (custom && client.Board?.RoomsEnabled == true) client.ListRooms();
             Notify(custom ? "自定义对局已结束" : "对局已结束，请查看最新战绩", 6);
         };
@@ -247,42 +252,32 @@ public partial class Front
     {
         bool custom = _customInfo != null;
         ClearBoard();
-        Go(Page.Ranked);
+        Go(custom ? Page.Custom : Page.Ranked);
         if (!custom) _session.Ranked?.Refresh();
     }
 
-    private void RankedLobby()
+    private void MultiplayerLobby()
     {
         var client = _session.Ranked;
         var board = client?.Board;
+        bool custom = _page == Page.Custom;
         bool email = _emailProfile != null;
-        _rankedAddress.Visible = _nickname.Visible = !email && board == null && _deckDialog == DeckDialog.None;
+        _rankedAddress.Visible = _nickname.Visible = !email && client?.Connected != true && _deckDialog == DeckDialog.None;
         _email.Visible = _otp.Visible = email && _registration == "" && _deckDialog == DeckDialog.None;
         _registrationName.Visible = _registration != "" && _deckDialog == DeckDialog.None;
-        if (client?.Room is { } room)
+        if (custom && client?.Connected == true)
         {
-            DrawRoom(client, room);
+            if (client.Room is { } room) DrawRoom(client, room);
+            else DrawRoomLobby(client);
             return;
         }
-        if (client?.Rooms is { } rooms)
-        {
-            DrawRoomLobby(client, rooms);
-            return;
-        }
-        Header("网络对战");
+        Header(custom ? "自定义对战" : "网络对战");
         if (board?.Queued == true)
             Text(board.Draft ? "轮抽匹配中" : "构筑匹配中", 451, 73, 22, Aqua);
         else if (!email && client?.Pending != true)
             FormatButtons(451, 73);
-        if (board?.RoomsEnabled == true)
-            Button(new(1102, 48, 218, 51), "房间大厅   ›", () =>
-            {
-                _notice = "";
-                _roomPage = 0;
-                client!.ListRooms();
-            }, true, !board.Queued && !client!.Pending, 21);
         // ENet needs UDP sockets, which the browser cannot open.
-        if (!OperatingSystem.IsBrowser() && !email)
+        if (!OperatingSystem.IsBrowser() && !email && !custom)
             Button(new(1342, 48, 194, 51), "局域网房间   ›", () =>
             {
                 _session.Close();
@@ -323,7 +318,7 @@ public partial class Front
                 RankedDeck(LadderX, 431, 176, 622, !connecting);
                 Text("双方各用自己的牌组，随机决定首轮先手", LadderX, 702, 20, Ivory, false);
             }
-            Text("进入后可排位匹配，或到房间大厅自定义对战", LadderX, 750, 19, Gold, false);
+            Text(custom ? "进入后可创建或加入房间，不计排位分" : "进入后可参加排位匹配、查看积分榜", LadderX, 750, 19, Gold, false);
         }
         else
         {

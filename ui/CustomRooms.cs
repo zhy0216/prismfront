@@ -100,11 +100,18 @@ public partial class Front
 
     private static string RoomTime(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 
-    private void DrawRoomLobby(RankedClient client, RoomListing[] rooms)
+    private void DrawRoomLobby(RankedClient client)
     {
         Header("房间大厅");
-        Text("自定义游戏   ·   不计排位分", 398, 73, 20, Aqua, false);
-        Text($"玩家   ·   {client.Board!.Me.Name}", 1348, 73, 21, Ivory, false, 360);
+        Text("自定义对战   ·   不计排位分", 398, 73, 20, Aqua, false);
+        Text($"玩家   ·   {client.Board?.Me.Name ?? client.Profile.Name}", 1170, 73, 21, Ivory, false, 360);
+        Button(new(1370, 48, 170, 51), "断开连接", _session.Close, enabled: !client.Pending, size: 20);
+        if (client.Rooms is not { } rooms)
+        {
+            Text(client.Board?.RoomsEnabled == false ? "当前服务器不支持自定义对战，请断开连接后更换服务器" : "正在加载房间列表…",
+                800, 450, 23, Ivory, false);
+            return;
+        }
         DrawRoomSettings(client);
 
         Panel(new(632, 143, 908, 667), Alpha(Ink, .95f), Gold, 22);
@@ -194,7 +201,7 @@ public partial class Front
         Button(new(57, 48, 186, 51), host ? "‹  解散房间" : "‹  离开房间", Back, enabled: !client.Pending, size: 20);
         Text($"{(room.Draft ? "轮抽" : "构筑")}房间   #{room.Id}", 800, 64, 37, Ivory);
         Rule(800, 108, 390);
-        Text("自定义游戏   ·   不计排位分", 1375, 73, 19, Aqua, false);
+        Text("自定义对战   ·   不计排位分", 1375, 73, 19, Aqua, false);
         Text($"每方 {rules.Slots} 格     ·     基地 {rules.BaseHp} 血     ·     每人 {RoomTime(rules.InitialBankSeconds)}     ·     每回合 +{rules.RoundBonusSeconds} 秒" +
             $"     ·     行动 {rules.ActionSeconds} 秒     ·     {(room.Draft ? "选将与部署" : "部署")} {rules.PreparationSeconds} 秒",
             800, 154, 22, Gold, false, 1290);

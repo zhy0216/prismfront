@@ -95,7 +95,7 @@ public partial class Front
         Header(edit ? "编辑牌组" : "卡牌图鉴");
         if (edit)
         {
-            if (_editorReturn == Page.Ranked && _session.Ranked is { } client) RoomEditorStatus(client);
+            if (_editorReturn == Page.Custom && _session.Ranked is { } client) RoomEditorStatus(client);
             Button(EditorTowerButton, $"塔技能 · {TowerInfo(_composition.TowerSkill).Name}  ›",
                 () => ShowDeckDialog(DeckDialog.Tower), size: 20);
             Button(new(1210, 48, 155, 51), "新建牌组", () => LeaveEditor(() => EditDeck(null)));
