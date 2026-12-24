@@ -309,7 +309,7 @@ function properties() {
     update();
   };
   heading.append(count);
-  panel.append(heading, input, el('p', 'hint', '文案仅用于展示，实际效果由脚本决定。'));
+  panel.append(heading, input, el('p', 'hint', '实际效果由脚本决定。属性加成默认跨轮保留，轮末失效的加成请写明「本轮」。'));
   if (kind(data) !== 'token') {
     const link = el('button', 'skill-link');
     link.innerHTML = icon('flash');

@@ -271,7 +271,7 @@ public static partial class EffectsTests
 
         game = SupportBoard(supported);
         enemy = Place(game, "G03", 1, 3);
-        Place(game, "B30", 0, 3);
+        var cat = Place(game, "B30", 0, 3);
         Check(enemy.IsSilenced && enemy.Damage == 2 * bonus, "red adds damage to the cat's silence");
         var center = Place(game, "G04", 1, 4);
         var right = Place(game, "G13", 1, 5);
@@ -280,14 +280,15 @@ public static partial class EffectsTests
             game.Entities.Values.Count(u => u.CardId == "PF1_BUD" && u.Slot != null) == bonus,
             "veil silences first, then summons with green");
         var seahorse = Place(game, "B32", 0, 4);
-        Check(center.IsFeeble && seahorse.ArmorLeft == bonus &&
-            game.Entities[game.Slots[0][3]!.Value].ArmorLeft == bonus, "seahorse weakens opposite and protects with green");
-        Place(game, "HERO_MIRROR", 0, 5);
+        Check(center.IsFeeble && seahorse.ArmorLeft == bonus && cat.ArmorLeft == bonus,
+            "seahorse weakens opposite and protects with green");
+        var envoy = Place(game, "HERO_MIRROR", 0, 5);
+        Check(envoy.Armor == envoy.BaseStats.Armor, "seahorse armor only covers allies present on play");
         Cast(game, "B33");
         Check(right.Damage == 0 && right.ArmorLeft == 1 && right.IsFeeble == supported,
             "shattertide deals normal damage to each envoy's lane with optional red weakness");
         game.Effects.Expire("end_of_round");
-        Check(!center.IsFeeble && !right.IsFeeble && seahorse.ArmorLeft == 0,
+        Check(!center.IsFeeble && !right.IsFeeble && seahorse.Armor == 0 && cat.Armor == 0,
             "seahorse and shattertide effects last one round");
 
         game = SupportBoard(supported);

@@ -158,7 +158,7 @@ export function renderSkills(panel, card, bundle, ui) {
       case 'act.transform': box.append(options('变为衍生小兵', action, 'card', tokens)); break;
       case 'act.recruit': box.append(el('p', 'hint', '牺牲第一目标，将第二目标收编到牺牲小兵的原格。')); break;
       case 'act.devour':
-        box.append(el('p', 'hint', '所选友军阵亡。吞噬者永久获得它当时的攻击力和剩余生命值，不继承护甲。'));
+        box.append(el('p', 'hint', '所选友军阵亡。吞噬者获得它当时的攻击力和剩余生命值，不继承护甲。'));
         break;
       case 'act.sacrifice':
         box.append(el('p', 'hint', '所选友军阵亡。后续伤害可以使用它牺牲前的攻击力。'));

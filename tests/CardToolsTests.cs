@@ -19,6 +19,14 @@ public static class CardToolsTests
             Check(effect.Length <= 18 && !effect.Contains('\n'), $"single-line effect for {id}");
             if (card!["data"]!["text"]?["zh"] is { } inline)
                 Check(inline.GetValue<string>() == effect, $"matching effect text for {id}");
+            var script = card["script"]!;
+            if ((string?)card["data"]!["kind"] == "hero")
+            {
+                Check(!effect.Contains("永久"), $"omit default duration in {id} summary");
+                foreach (var (_, skill) in script.AsObject())
+                    CheckStatDurations(skill!, (string)skill!["text"]!);
+            }
+            else CheckStatDurations(script, effect);
         }
 
         // Bad mutations must fail the named check even if the fingerprint was updated.
@@ -225,6 +233,31 @@ public static class CardToolsTests
         var diff = CardTools.Diff(bundle, next);
         Check(diff.Contains("PF1_B10.script.play[0].amount") && diff.Contains("2 → 4")
             && diff.Contains("- cards.PF1_R01") && diff.Contains("+ enchantments.NEW"), "field-level diff");
+    }
+
+    private static void CheckStatDurations(JsonNode script, string text)
+    {
+        // Check support separately so a 本轮 in the base effect cannot cover the bonus.
+        var actions = CardTools.Objects(script).ToArray();
+        var support = actions.SingleOrDefault(a => (string?)a["op"] == "act.support");
+        var bonus = CardTools.Objects(support).ToHashSet();
+        int split = text.Length;
+        if (support != null)
+        {
+            string label = new CardSupport((string)support["color"]!).Label;
+            split = text.IndexOf(label, StringComparison.Ordinal);
+            Check(split >= 0, $"missing {label} at {support.GetPath()}");
+        }
+        foreach (var action in actions)
+        {
+            if (action["ench"] is not JsonValue key) continue;
+            var grant = GameMatch.EnchantmentDefinitions[key.GetValue<string>()];
+            if (grant.Bonus.Stats is { Attack: 0, Armor: 0, Health: 0 }) continue;
+            Check(!text.Contains("永久"), $"omit default stat duration at {action.GetPath()}");
+            if (grant.Duration != "end_of_round") continue;
+            string clause = bonus.Contains(action) ? text[split..] : text[..split];
+            Check(clause.Contains("本轮"), $"missing 本轮 for {grant.Id} at {action.GetPath()}");
+        }
     }
 
     private static JsonObject Read(string file) =>

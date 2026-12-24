@@ -60,6 +60,8 @@ public partial class Front
             "the warden explains its own arrival instead of summoning a token");
         Check(CardKeywords.Find("出牌时触发出牌效果").Select(k => k.Rule).Distinct().Count() == 1,
             "the short play label explains the same trigger");
+        Check(CardKeywords.Find(cards.Get("PF1_R37").Text).Any(k => k.Word == "带伤" &&
+            k.Rule == CardKeywords.Find("受伤").Single().Rule), "the fighter explains its wounded condition");
         static void CheckCaptions(string id, string text, string[] rows)
         {
             var expected = CardKeywords.Find(text).Select(k => k.Word);
