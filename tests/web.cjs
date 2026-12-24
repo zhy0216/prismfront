@@ -173,11 +173,16 @@ async function testSite(browser) {
   await page.waitForFunction(() => window.framesDrawn >= 2, null, { timeout: 90000 });
   await expect(find('#canvas')).toBeVisible();
   await expect(find('#boot')).toHaveCount(0);
+  await page.waitForFunction(() => Number.isFinite(window.prismFrame));
+  const pulse = await page.evaluate(() => window.prismFrame);
+  await page.waitForFunction(previous => window.prismFrame > previous, pulse);
   await page.keyboard.press('Escape');
   await page.mouse.move(1152, 72);
   await expect.poll(() => redBeamHeight(page), { timeout: 20000 }).toBeLessThan(190);
   await page.mouse.move(1152, 648);
   await expect.poll(() => redBeamHeight(page), { timeout: 20000 }).toBeGreaterThan(210);
+  assert.ok(requests.some(url => /\/play\/diagnostics\.js\?build=[a-f0-9]{12}$/.test(url)));
+  assert.ok(!requests.includes(new URL('play/diagnostics', root).href), '正常游玩不应上传心跳');
   await page.goBack();
   await expect(find('.intro .start')).toBeVisible();
   assert.deepEqual(errors, []);

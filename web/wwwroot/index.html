@@ -79,10 +79,49 @@
     const bar = boot.querySelector('progress');
     const message = boot.querySelector('#status');
     const retry = boot.querySelector('button');
+    const canvas = document.querySelector('#canvas');
+
+    // A separate thread can still report a blocked JS/Wasm main thread.
+    let monitor, timer;
+    try { monitor = new Worker('diagnostics.js?build=__BUILD__'); }
+    catch { /* The game also works without dedicated workers. */ }
+
+    function watch(visible) {
+      clearInterval(timer);
+      if (!monitor) return;
+      if (!visible || boot.isConnected) return monitor.postMessage({ type: 'pause' });
+      const pulse = () => monitor.postMessage({ type: 'pulse', frame: window.prismFrame });
+      pulse();
+      timer = setInterval(pulse, 1000);
+    }
+    document.addEventListener('visibilitychange', () => watch(!document.hidden));
+    window.addEventListener('pagehide', () => watch(false));
+    window.addEventListener('pageshow', () => watch(!document.hidden));
+
+    // Never forward console text, URLs, stacks, or arbitrary rejection values.
+    function report(kind, error) {
+      if (!monitor) return;
+      const message = error instanceof Error ? error.message : error;
+      const text = typeof message === 'string' ? message.slice(0, 1024) : '';
+      const reason = /out of memory|OutOfMemoryException|cannot enlarge memory/i.test(text) ? 'oom'
+        : /out of bounds|IndexOutOfRangeException/i.test(text) ? 'bounds'
+        : /unreachable/i.test(text) ? 'unreachable'
+        : /call stack|stack overflow|StackOverflowException/i.test(text) ? 'stack'
+        : /NullReferenceException/.test(text) ? 'null_reference'
+        : /(?:System\.\w+Exception|Unhandled exception)/i.test(text) ? 'dotnet'
+        : /abort(?:ed)?\(/i.test(text) ? 'abort'
+        : error instanceof Error && error.name === 'RuntimeError' ? 'wasm'
+        : error instanceof TypeError ? 'type' : 'other';
+      monitor.postMessage({ type: 'fault', kind, reason });
+    }
+    canvas.addEventListener('webglcontextlost', () => report('webgl_lost'));
+    canvas.addEventListener('webglcontextrestored', () => report('webgl_restored'));
+    window.addEventListener('error', event => report('js_error', event.error || event.message));
 
     function fail(error, hint = '游戏加载失败，请检查网络后重试。') {
       console.error(error);
       if (!retry.hidden) return;
+      watch(false);
       if (!boot.isConnected) document.body.append(boot);
       bar.hidden = true;
       message.textContent = hint;
@@ -98,7 +137,7 @@
       if (!response.ok) throw Error('twodog.sizes.json ' + response.status);
       const engine = new Engine({
         executable: 'godot',
-        canvas: document.querySelector('#canvas'),
+        canvas,
         canvasResizePolicy: 2,
         focusCanvas: true,
         experimentalVK: true,
@@ -110,20 +149,35 @@
           bar.value = loaded / total;
           message.textContent = loaded >= total ? '正在启动游戏…' : '正在载入游戏 · ' + Math.floor(bar.value * 100) + '%';
         },
-        onExit(code) { fail(code, '游戏已退出，请重新载入。'); },
+        onPrintError(...args) {
+          console.error(...args);
+          if (typeof args[0] === 'string' && /error:|exception|abort|out of memory|unreachable/i.test(args[0]))
+            report('engine_error', args[0]);
+        },
+        onExit(code) {
+          if (code !== 0) report('engine_exit');
+          fail(code, '游戏已退出，请重新载入。');
+        },
       });
       window.addEventListener('2dog:frame', function ready(event) {
         if (event.detail < 2) return;
         window.removeEventListener('2dog:frame', ready);
         document.title = '棱镜前线 · Prismfront';
-        if (retry.hidden) boot.remove();
+        if (retry.hidden) {
+          boot.remove();
+          watch(!document.hidden);
+        }
       });
       await engine.startGame({});
     }
     window.addEventListener('unhandledrejection', event => {
+      report('rejection', event.reason);
       if (boot.isConnected) fail(event.reason);
     });
-    start().catch(error => fail(error));
+    start().catch(error => {
+      report('boot_error', error);
+      fail(error);
+    });
   </script>
 </body>
 </html>

@@ -1,3 +1,49 @@
+const clientEvents = new Set([
+  'main_stall', 'game_stall', 'resumed', 'webgl_lost', 'webgl_restored',
+  'boot_error', 'engine_error', 'engine_exit', 'js_error', 'rejection',
+]);
+const clientReasons = new Set([
+  'oom', 'bounds', 'unreachable', 'stack', 'null_reference', 'dotnet', 'abort', 'wasm', 'type', 'other',
+]);
+const seconds = n => Number.isInteger(n) && n >= 0 && n <= 86400;
+
+async function recordDiagnostic(request, env, url) {
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (request.headers.get('Origin') !== url.origin || (site && site !== 'same-origin'))
+    return new Response(null, { status: 403 });
+  if (request.headers.get('Content-Type') !== 'application/json')
+    return new Response(null, { status: 415 });
+  const key = request.headers.get('CF-Connecting-IP') || 'local';
+  if (!(await env.DIAGNOSTIC_LIMITER.limit({ key })).success)
+    return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
+
+  // Bound the stream even when a client omits Content-Length.
+  const bytes = new Uint8Array(512);
+  let size = 0, data;
+  try {
+    for await (const chunk of request.body || []) {
+      if (size + chunk.length > bytes.length) return new Response(null, { status: 413 });
+      bytes.set(chunk, size);
+      size += chunk.length;
+    }
+    data = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)));
+  } catch { return new Response(null, { status: 400 }); }
+  const { build, kind, reason, uptime, gap } = data ?? {};
+  if (!clientEvents.has(kind) || !clientReasons.has(reason) || !seconds(uptime) || !seconds(gap) ||
+      typeof build !== 'string' || !/^[a-f0-9]{12}$/.test(build) || Object.keys(data).length !== 5)
+    return new Response(null, { status: 400 });
+
+  // Only fixed categories and bounded values enter Workers Logs, never raw headers or error text.
+  const ua = request.headers.get('User-Agent') || '';
+  const browser = /Edg(?:A|iOS)?\//.test(ua) ? 'edge' : /Firefox|FxiOS/.test(ua) ? 'firefox'
+    : /Chrome|CriOS/.test(ua) ? 'chromium' : /Safari/.test(ua) ? 'safari' : 'other';
+  const platform = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android'
+    : /Windows/.test(ua) ? 'windows' : /Macintosh/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'other';
+  console.log({ message: 'prismfront.client ' + kind, kind, reason, build, uptime, gap, browser, platform });
+  return new Response(null, { status: 204 });
+}
+
 // The ranked server owns code generation, throttling and verification. Only it
 // can invoke this fixed template. Never echo or log the code, address or token.
 async function sendCode(request, env) {
@@ -43,6 +89,7 @@ export default {
       return Response.redirect(url, 308);
     }
 
+    if (url.pathname === '/play/diagnostics') return recordDiagnostic(request, env, url);
     if (url.pathname === '/internal/otp') return sendCode(request, env);
     if (url.pathname === '/pvp' || url.pathname === '/health') {
       if (request.method !== 'GET') return new Response(null, { status: 405, headers: { Allow: 'GET' } });

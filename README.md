@@ -173,6 +173,22 @@ npx wrangler@4 login --device
 
 网页版支持人机对战、排位对战、自定义房间和牌组编辑。清除站点数据会移除本机的游客牌组、战报、登录凭据和未同步的修改。用相同邮箱登录同一服务器，可找回排位身份、战绩和已同步的牌组版本。网页版不提供 ENet 局域网房间。
 
+#### 排查网页游戏卡死
+
+在 Cloudflare 的 **Workers & Pages → prismfront → Observability → Logs** 中选中出问题的时段，搜索 `prismfront.client`。也可以在复现前运行 `wrangler tail prismfront --search prismfront.client` 查看实时日志。[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) 中的 `build` 对应构建校验输出的版本标识，`uptime` 是页面诊断脚本运行的秒数，`gap` 是心跳中断的秒数。
+
+| 事件 | 含义 |
+| --- | --- |
+| `main_stall` | 前台页面主线程连续 10 秒没有发出心跳，可能阻塞在 JavaScript 或 WebAssembly 中 |
+| `game_stall` | 页面心跳正常，但连续 10 秒没有新的 Godot 帧完成信号 |
+| `resumed` | 停顿后重新收到心跳，可用 `gap` 估计这次停顿的总时长 |
+| `webgl_lost`、`webgl_restored` | 游戏画布的 WebGL 上下文丢失、恢复 |
+| `js_error`、`rejection`、`engine_error`、`engine_exit`、`boot_error` | 浏览器异常、未处理的 Promise 拒绝、引擎报错、异常退出或启动失败，查看 `reason` 了解错误类别 |
+
+心跳只在当前标签页内传递。切到后台时暂停检测，正常游玩不上传心跳。异常时通过同源的 `POST /play/diagnostics` 上报上述字段，Worker 另记浏览器和操作系统大类。诊断日志不写入账号、聊天、对局内容、原始报错或调用栈。每次加载最多上报 10 条，重复错误会合并。整个标签页进程退出、网络不可用或停顿不到 10 秒就刷新时，可能没有停帧记录。
+
+运行 `node --test tests/worker-*.test.mjs` 检查停帧判定、字段限制和限流。使用静态预览时没有日志接收端，如需本机联调，可在构建后运行 `npx wrangler@4.173.1 dev --local --infer-origin-from-routes=false`。
+
 ### 操作
 
 实战与回放使用[「暮光战术」战斗界面](plan-docs/battle-ui.html#d)。上排是对手，下排是己方，中线的 1 至 9 对应双方战位。双方基地的生命值都对齐第 5 格，敌方在屏幕顶部，己方在手牌下方。左上角显示回合数和当前阶段。

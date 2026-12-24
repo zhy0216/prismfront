@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { heroIds, siteFiles } from './build-site.mjs';
 
 // 2dog 将 .NET 的原生模块改名为 godot.wasm，其他程序集保留启动清单中的文件名。
-function verify(directory) {
+function verify(directory, stamp) {
   process.chdir(directory);
   const gameFiles = [
-    'index.html', 'godot.js', 'godot.audio.worklet.js',
+    'index.html', 'diagnostics.js', 'godot.js', 'godot.audio.worklet.js',
     'godot.audio.position.worklet.js', 'twodog.sizes.json', 'godot.pck.gz', 'godot.wasm.gz',
     '_framework/dotnet.js', '_framework/dotnet.boot.js', '_framework/Prismfront.wasm.gz',
     '_framework/Prismfront.Web.wasm.gz',
@@ -22,7 +22,8 @@ function verify(directory) {
     if (!hero?.name || [hero.passive, hero.active].some(skill => skill !== null && (!skill?.name || !skill?.text)))
       throw Error('官网英雄数据不完整 ' + id);
   }
-  if (!readFileSync('play/index.html', 'utf8').includes('const TWODOG_PCK_GZ = true;'))
+  const html = readFileSync('play/index.html', 'utf8');
+  if (!html.includes('const TWODOG_PCK_GZ = true;'))
     throw Error('2dog 未启用 gzip 资源加载');
   const sizes = JSON.parse(readFileSync('play/twodog.sizes.json', 'utf8'));
   const boot = readFileSync('play/_framework/dotnet.boot.js', 'utf8');
@@ -58,11 +59,21 @@ function verify(directory) {
       throw Error('内容与 .NET 启动清单不符 ' + file);
   }
   if (files.size) throw Error('缺少文件 ' + [...files].join(', '));
-  console.log('网页版校验通过  ' + (bytes / 1048576).toFixed(1) + ' MiB');
+
+  // Stamp the actual game bundle, so even a tab opened before a deploy reports its own build.
+  const template = html.replace(/diagnostics\.js\?build=[a-f0-9]{12}/, 'diagnostics.js?build=__BUILD__');
+  const build = createHash('sha256').update(template).update(boot).update(readFileSync('play/godot.js'))
+    .update(readFileSync('play/diagnostics.js')).update(readFileSync('play/godot.pck.gz'))
+    .digest('hex').slice(0, 12);
+  const stamped = template.replace('__BUILD__', build);
+  if (!stamped.includes('diagnostics.js?build=' + build)) throw Error('缺少游戏诊断脚本');
+  if (stamp) writeFileSync('play/index.html', stamped);
+  else if (html !== stamped) throw Error('游戏版本标识与发布包不符');
+  console.log('网页版校验通过  ' + (bytes / 1048576).toFixed(1) + ' MiB  build ' + build);
 }
 
 try {
-  verify(process.argv[2]);
+  verify(process.argv[2], process.argv[3] === '--stamp');
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

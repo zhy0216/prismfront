@@ -29,7 +29,7 @@ esac
 
 command -v node >/dev/null || fail '请安装 Node.js 22 或更高版本。'
 check_bundle() {
-    node scripts/check-web.mjs "$1" || fail '网页版校验失败，请用 --build-only 重新构建。'
+    node scripts/check-web.mjs "$@" || fail '网页版校验失败，请用 --build-only 重新构建。'
 }
 
 if [[ "${1:-}" != --deploy-only ]]; then
@@ -93,9 +93,9 @@ if [[ "${1:-}" != --deploy-only ]]; then
     bundle="$work/public"
     node scripts/build-site.mjs "$bundle"
     mkdir -p "$bundle/play/_framework"
-    cp "$app"/{index.html,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
+    cp "$app"/{index.html,diagnostics.js,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
     cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/play/_framework/"
-    check_bundle "$bundle"
+    check_bundle "$bundle" --stamp
     if [[ -e "$output" ]]; then mv "$output" "$work/previous"; fi
     mv "$bundle" "$output"
     printf '官网和网页版游戏已生成  %s\n' "$output"
