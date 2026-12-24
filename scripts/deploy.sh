@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    printf '%s\n' '用法  ./deploy.sh' '构建并校验网页版，然后依次发布排位服和网页版。'
+    printf '%s\n' '用法  ./scripts/deploy.sh' '构建并校验网页版，然后依次发布排位服和网页版。'
 }
 
 if (( $# )); then
@@ -12,7 +12,7 @@ if (( $# )); then
     esac
 fi
 
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 ./scripts/deploy-web.sh --build-only
 ./scripts/deploy-ranked.sh
 exec ./scripts/deploy-web.sh --deploy-only
