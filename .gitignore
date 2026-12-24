@@ -9,6 +9,8 @@ build/
 *.log
 *.tmp
 .env
+.dev.vars
+.dev.vars.*
 .DS_Store
 server/storage/
 /storage/

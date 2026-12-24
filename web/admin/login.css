@@ -1,0 +1,86 @@
+@font-face { font-family: Prism; src: url(/admin/assets/fonts/Serif-Bold.otf); font-weight: 700; font-display: swap }
+#login { display: block; margin: 38px 0 0; text-align: left }
+#login label { display: block; color: #ece7de; font-size: 14px; font-weight: 550; margin-bottom: 11px }
+#login svg, .home svg {
+  width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7;
+}
+#login button { font: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; padding: 0 }
+#login button:focus-visible, .login-page a:focus-visible { outline: 2px solid #f9daa0; outline-offset: 3px }
+.password-box {
+  height: 52px; display: flex; align-items: center; gap: 12px; padding-left: 16px; color: #a4b4c9;
+  background: #081426d9; border: 1px solid #465973; border-radius: 7px; transition: border-color .2s;
+}
+.password-box:focus-within { border-color: #e6c387; box-shadow: 0 0 0 3px #efcc900d; color: #e6c387 }
+#login input {
+  color: #ffffff; border: none; background: none; padding: 0; min-width: 0; flex: 1; height: 100%; font: inherit;
+  font-size: 16px; outline: none; box-shadow: none;
+}
+#login input::placeholder { color: #8596ad; font-size: 14px }
+#login #reveal { flex: none; color: #a4b4c9; width: 48px; height: 100%; background: transparent }
+#login #reveal:hover { color: #f5deb0 }
+#reveal[aria-pressed=false] .slash { display: none }
+#login #loginError { color: #ffac9e; font-size: 13px; line-height: 20px; padding: 6px 0; min-height: 32px; margin: 0 }
+#login #enter {
+  width: 100%; color: #2b2114; font-size: 16px; font-weight: 650; gap: 10px; height: 51px; letter-spacing: .06em;
+  background: linear-gradient(110deg,#fae5b9,#e8be7c); border: 1px solid #f9dca7; border-radius: 7px;
+  box-shadow: inset 0 1px #ffeccf, 0 6px 20px #0002;
+}
+#login #enter:hover { filter: brightness(1.09) }
+#login #enter:disabled { cursor: wait; opacity: .75 }
+#enter svg { transition: transform .18s }
+#enter:hover svg { transform: translateX(3px) }
+
+.login-page {
+  color-scheme: dark; color: #ebeff7; margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
+  --side: clamp(32px, 6vw, 120px);
+  background: #060f1e; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.login-page *, .login-page *::before, .login-page *::after { box-sizing: border-box }
+.login-page::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: linear-gradient(90deg,#050d1cee 0%,#061123db 20%,#07152ead 34%,#0b1c3422 60%,transparent 95%),
+    linear-gradient(0deg,#030b19aa,transparent 30% 75%,#06112155),
+    url(/admin/assets/queen.webp) 57% 42% / cover;
+}
+.login-page header {
+  height: clamp(78px, 12vh, 128px); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--side);
+}
+.login-page a { display: inline-flex; align-items: center; gap: 10px; color: #ebedf2; text-decoration: none }
+.login-page .home { font-size: 14px; gap: 7px; text-shadow: 0 2px 5px #020918 }
+.home svg { width: 17px; height: 17px }
+.login-page a:hover { color: #ffe0a3 }
+.login-page main { display: flex; align-items: center; flex: 1; padding: 6vh var(--side) 16vh }
+.intro { margin-left: 4vw; width: clamp(330px, 29vw, 420px) }
+.kicker { display: flex; gap: 12px; align-items: center; color: #e7c589; letter-spacing: .2em; font-size: 14px; font-weight: 550 }
+.kicker i { width: 9px; height: 9px; background: #e7c589; transform: rotate(45deg); box-shadow: inset 0 0 0 2px #091422; outline: 1px solid #e7c589; margin-left: 2px }
+.kicker::after { content: ""; width: 88px; height: 1px; background: linear-gradient(90deg,#dfbd84, transparent) }
+.intro h1 { font: 700 clamp(36px, 3.4vw, 52px)/1.35 Prism, "Songti SC", serif; color: #fff2db; letter-spacing: .07em; margin: 16px 0 12px }
+.intro > p { margin: 0; color: #bfcbda; letter-spacing: .02em }
+@media (max-width: 1000px) {
+  .intro { margin-left: 0 }
+  .login-page::before { background-position: center, center, 62% center }
+}
+@media (max-width: 1100px) and (orientation: portrait) {
+  .login-page { --side: clamp(22px, 7vw, 50px) }
+  .login-page::before {
+    background: linear-gradient(#040d20a6, transparent 18%, #050f20 95%) no-repeat,
+      url(/admin/assets/queen.webp) 85% top / auto 100% no-repeat;
+    height: max(420px, 58dvh, 50vw);
+  }
+  .login-page { background: #050f20 }
+  .login-page main { padding: max(100px, 24dvh) var(--side) 9dvh; justify-content: center }
+  .login-page .logo { gap: 6px }
+  .logo img:first-child { width: 32px; height: 32px }
+  .logo img:last-child { width: 100px; height: auto }
+  .intro { width: min(100%, 400px) }
+  .intro > p { font-size: 14px }
+  .intro h1 { font-size: 34px }
+  #login { margin-top: 30px }
+}
+@media (max-height: 560px) {
+  .login-page header { height: 66px }
+  .login-page main { padding-block: 14px 30px }
+  .intro h1 { font-size: 30px; margin: 8px 0 }
+  .intro > p { font-size: 14px }
+  #login { margin-top: 20px }
+}

@@ -5,16 +5,19 @@ const $ = selector => document.querySelector(selector);
 const colors = { red: '燎火汗庭', green: '翠冠议会', blue: '折光学府' };
 const kinds = { hero: '英雄', minion: '小兵', spell: '法术', token: '衍生小兵' };
 const rarities = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
-const sets = { pf1: '基础', breakthrough: '破阵', alliance: '三色联动' };
+const sets = { pf1: '基础', breakthrough: '破阵', alliance: '三色联动', rising: '新秀' };
 const kind = data => data.kind === 'minion' && !data.collectible ? 'token' : data.kind;
 const pretty = value => JSON.stringify(value, null, 2);
 const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 
+const admin = $('#suggestionEditor') ? await import('./admin.js') : null;
 let snapshot, cards, sorted, visible = [], color = '';
 let draft, description, invalidScript = false, saving = false;
-const original = () => cards[draft.id];
-const changed = () => draft && (invalidScript || description !== snapshot.descriptions[draft.id] ||
-  JSON.stringify(draft) !== JSON.stringify(original()));
+const base = id => admin?.saved(id)?.original ?? { card: cards[id], description: snapshot.descriptions[id] };
+const saved = id => admin?.saved(id)?.proposed ?? base(id);
+const original = () => base(draft.id).card;
+const changed = () => draft && (invalidScript || admin?.noteChanged(draft.id) ||
+  description !== saved(draft.id).description || JSON.stringify(draft) !== JSON.stringify(saved(draft.id).card));
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -24,7 +27,7 @@ function el(tag, className, text) {
 }
 
 function painting(id, { preview = false, lazy = false } = {}) {
-  const { atlas, columns, index, illustration } = snapshot.art[id];
+  const { atlas, columns, index, illustration, src } = snapshot.art[id];
   const img = el('img', 'crop');
   img.alt = '';
   img.loading = lazy ? 'lazy' : 'eager';
@@ -42,12 +45,13 @@ function painting(id, { preview = false, lazy = false } = {}) {
     img.style.top = -(Math.floor(index / columns) * cell + 4) * scale + '%';
     img.style.opacity = '';
   };
-  img.src = '/assets/cards/' + atlas + '.png';
+  img.src = src ?? '/assets/cards/' + atlas + '.png';
   return img;
 }
 
 function catalog(data) {
   snapshot = { ...snapshot, ...data };
+  admin?.setSuggestions(data.suggestions);
   cards = data.bundle.cards;
   sorted = Object.values(cards).sort((a, b) => {
     const rank = c => Object.keys(colors).indexOf(c.data.colors[0]) * 3 +
@@ -72,16 +76,20 @@ function filter() {
   if (!cards) return;
   const query = $('#query').value.trim().toLowerCase();
   const type = $('#type').value, hero = $('#hero').value;
+  const suggestedOnly = admin?.onlySuggested();
   const rows = [];
   visible = [];
   for (const card of sorted) {
     const { id, data } = card;
+    const suggestion = admin?.saved(id);
+    if (suggestedOnly && !suggestion) continue;
     if (color && data.colors[0] !== color) continue;
     if (type && type !== kind(data)) continue;
     if (hero && data.hero !== hero && id !== hero) continue;
     if (query && ![id, data.name.zh, data.name.en, snapshot.descriptions[id], cards[data.hero]?.data.name.zh,
       card.script.active?.name, card.script.active?.text, card.script.passive?.name, card.script.passive?.text,
-      sets[card.set], rarities[data.rarity]]
+      sets[card.set], rarities[data.rarity], suggestion?.note, suggestion?.proposed.card.data.name.zh,
+      suggestion?.proposed.card.data.name.en, suggestion?.proposed.description]
       .some(value => value?.toLowerCase().includes(query))) continue;
 
     visible.push(id);
@@ -91,9 +99,16 @@ function filter() {
     const thumb = el('span', 'thumb');
     thumb.append(painting(id, { lazy: true }));
     const label = el('span', 'label');
-    label.append(el('b', '', data.name.zh), el('small', '', kinds[kind(data)] + '  ·  ' + id));
+    const shown = suggestion?.proposed.card.data ?? data;
+    label.append(el('b', '', shown.name.zh), el('small', '', kinds[kind(data)] + '  ·  ' + id));
     row.append(thumb, label);
-    if (data.collectible) row.append(el('span', 'price', data.cost));
+    if (suggestion) {
+      const mark = el('span', 'saved-mark');
+      mark.title = '已有建议';
+      mark.setAttribute('aria-label', mark.title);
+      row.append(mark);
+    }
+    if (data.collectible) row.append(el('span', 'price', shown.cost));
     rows.push(row);
   }
   $('#total').textContent = visible.length;
@@ -121,7 +136,7 @@ function preview() {
   $('#name').style.fontSize = Math.min(9, 80 / Math.max(1, data.name.zh.length)) + 'cqw';
   $('.kind span').textContent = kinds[kind(data)] + '  ·  ' + rarities[data.rarity];
   const text = el('span');
-  for (const word of cardWords(compare ? snapshot.descriptions[id] : description))
+  for (const word of cardWords(compare ? base(id).description : description))
     text.append(el('span', 'word', word));
   $('#text').replaceChildren(text);
   $('#cost').hidden = !data.collectible;
@@ -159,10 +174,11 @@ function refresh() {
   const dirty = changed();
   $('#save').disabled = saving || !dirty || invalidScript;
   $('#reset').disabled = saving || !dirty;
-  $('#status').textContent = saving ? '正在校验…' : dirty ? '未保存' : '已保存';
+  $('#status').textContent = saving ? '处理中…' : dirty ? '未保存' : admin && !admin.saved(draft.id) ? '原卡' : '已保存';
   $('#status').classList.toggle('dirty', dirty);
-  $('#compare').hidden = !dirty;
-  if (!dirty) compare(false);
+  const comparable = admin ? admin.refresh(base(draft.id), { card: draft, description }, saving, invalidScript) : dirty;
+  $('#compare').hidden = !comparable;
+  if (!comparable) compare(false);
   preview();
 }
 
@@ -348,7 +364,7 @@ function scriptInfo() {
     if (!script || Array.isArray(script) || typeof script !== 'object') throw Error('脚本应为 JSON 对象。');
     draft.script = script;
     invalidScript = false;
-    $('#syntax').textContent = 'JSON 格式正确，保存时将校验规则。';
+    $('#syntax').textContent = admin ? 'JSON 格式正确。采纳前需在本地校验游戏规则。' : 'JSON 格式正确，保存时将校验规则。';
   } catch (error) {
     invalidScript = true;
     $('#syntax').textContent = error.message;
@@ -383,8 +399,9 @@ function showPanel(name) {
 function select(id) {
   const sameCard = draft?.id === id;
   if (!sameCard && changed()) filter();
-  draft = structuredClone(cards[id]);
-  description = snapshot.descriptions[id];
+  draft = structuredClone(saved(id).card);
+  description = saved(id).description;
+  admin?.select(id, cards[id], snapshot.descriptions[id]);
   invalidScript = false;
   $('#cardId').textContent = id;
   $('#preview').dataset.color = draft.data.colors[0];
@@ -424,9 +441,9 @@ async function request(path, options) {
   return body;
 }
 
-async function save() {
-  if (!changed() || saving || invalidScript) return false;
-  const invalid = $('#properties :invalid, #skills:not([hidden]) :invalid');
+async function save(remove = false) {
+  if (saving || (!remove && (!changed() || invalidScript))) return false;
+  const invalid = !remove && $('#properties :invalid, #skills:not([hidden]) :invalid');
   if (invalid) {
     if (invalid.closest('#properties')) showPanel('properties');
     for (const section of document.querySelectorAll('details:has(:invalid)')) section.open = true;
@@ -438,12 +455,16 @@ async function save() {
   refresh();
   $('main').inert = true;
   try {
-    const result = await request('/api/cards/' + draft.id, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision: snapshot.revision, card: draft, description }),
-    });
-    catalog(result);
-    select(draft.id);
+    const body = { revision: snapshot.revision, card: draft, description };
+    if (admin) {
+      await admin.persist(body, remove);
+      filter();
+    } else {
+      catalog(await request('/api/cards/' + draft.id, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      }));
+    }
+    select(remove && visible.length && !visible.includes(draft.id) ? visible[0] : draft.id);
     return true;
   } catch (error) {
     message(error.message);
@@ -523,7 +544,7 @@ $('#art').onclick = () => {
 $('#prev').onclick = () => move(-1);
 $('#next').onclick = () => move(1);
 $('#reset').onclick = () => choose(draft.id, true);
-$('#save').onclick = save;
+$('#save').onclick = () => save();
 window.addEventListener('beforeunload', event => {
   if (changed()) { event.preventDefault(); event.returnValue = true; }
 });
@@ -545,10 +566,17 @@ document.addEventListener('keydown', event => {
 
 if (!navigator.platform.includes('Mac')) $('#save kbd').textContent = 'Ctrl S';
 try {
-  catalog(await request('/api/cards'));
+  if (admin) admin.setup({ el, painting, update, save, choose, changed, message,
+    current: () => draft?.id, hasCard: id => Object.hasOwn(cards, id), filter: $('#query').oninput,
+    reload: data => {
+      if (data) catalog(data); else filter();
+      select(Object.hasOwn(cards, draft.id) ? draft.id : sorted[0].id);
+    },
+  });
+  catalog(await (admin ? admin.request('cards') : request('/api/cards')));
   const hash = location.hash.slice(1);
   select(Object.hasOwn(cards, hash) ? hash : sorted[0].id);
 } catch (error) {
   $('#status').textContent = '载入失败';
-  message('请用 scripts/dev-card.sh 启动编辑器。' + error.message);
+  message((admin ? '无法载入卡牌，请刷新重试。' : '请用 scripts/dev-card.sh 启动编辑器。') + error.message);
 }

@@ -1,0 +1,78 @@
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5q-2 0-2 2v12q0 2 2 2h5m-1-8h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M13 5H5Q3 5 3 7v12q0 2 2 2h12q2 0 2-2v-8M9 15l1-4L19 2l3 3-9 9-4 1Zm8-11 3 3"/></symbol>
+  </svg>
+  <div id="adminTools">
+    <button id="export" class="action" disabled><svg><use href="#i-download"/></svg><span>导出建议</span><b>0</b></button>
+    <button id="logout" class="square" aria-label="退出登录" title="退出登录"><svg><use href="#i-logout"/></svg></button>
+  </div>
+  <button id="suggestedOnly" aria-pressed="false" title="只看已有建议的卡牌">已有建议 <b>0</b></button>
+  <section id="suggestionEditor" aria-label="填写修改建议">
+    <h3>
+      <label for="note"><svg><use href="#i-note"/></svg>建议说明</label>
+      <button id="diffButton" disabled>暂无改动</button>
+    </h3>
+    <p id="outdated" hidden>项目中的原卡已更新。这条建议仍与保存时的原卡对比。</p>
+    <textarea id="note" rows="3" maxlength="2000" placeholder="写下修改思路或原因，也可以只写建议，不改卡牌。"></textarea>
+    <div class="note-meta">
+      <span id="noteHint">仅保存建议，不会修改游戏卡表</span>
+      <button id="resolveConflict" hidden>核对最新建议</button>
+      <span id="noteCount" hidden></span>
+      <button id="deleteSuggestion" hidden><svg><use href="#i-trash"/></svg>删除建议</button>
+    </div>
+  </section>
+  <dialog id="conflict" class="review-dialog" aria-labelledby="conflictTitle">
+    <div class="dialog-title">
+      <h2 id="conflictTitle">核对最新建议</h2>
+      <button class="square" aria-label="关闭版本对比" data-close><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="versions"></div>
+    <form method="dialog" class="export-actions">
+      <button class="action" value="cancel" autofocus>保留草稿</button>
+      <button class="action danger" value="load" disabled>放弃草稿并载入最新版本</button>
+    </form>
+  </dialog>
+  <dialog id="diffDialog" class="review-dialog" aria-labelledby="diffTitle">
+    <div class="dialog-title">
+      <h2 id="diffTitle">改动详情</h2>
+      <button class="square" aria-label="关闭改动详情" data-close><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="diffContent"></div>
+  </dialog>
+  <dialog id="exportDialog" class="review-dialog" aria-labelledby="exportTitle">
+    <div class="dialog-title">
+      <h2 id="exportTitle"><svg><use href="#i-download"/></svg>导出建议</h2>
+      <button class="square" aria-label="关闭导出建议" data-close><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="unsaved" hidden>
+      <span>导出只包含已保存的建议。当前卡牌还有未保存的修改。</span>
+      <button id="saveFirst">保存并刷新</button>
+    </div>
+    <div class="selection">
+      <label><input type="checkbox" id="checkAll">全选</label>
+      <span id="selectedCount" role="status"></span>
+    </div>
+    <div id="suggestions"></div>
+    <div class="export-actions">
+      <select id="exportFormat" aria-label="导出格式">
+        <option value="md">Markdown · 评审文档</option>
+        <option value="csv">CSV · 电子表格</option>
+        <option value="json">JSON · 完整卡牌数据</option>
+      </select>
+      <button class="action primary" id="download"><svg><use href="#i-download"/></svg>下载文件</button>
+    </div>
+  </dialog>
+  <dialog id="renew" aria-labelledby="renewTitle">
+    <h2 id="renewTitle">请重新登录</h2>
+    <p>登录已过期，草稿仍在当前页面。登录后会继续刚才的操作。</p>
+    <!-- login -->
+  </dialog>
+  <dialog id="leave" aria-labelledby="leaveTitle">
+    <h2 id="leaveTitle">退出后台？</h2>
+    <p>退出后未保存的修改会丢失。已保存的建议会保留。</p>
+    <form method="dialog">
+      <button class="action" value="cancel" autofocus>取消</button>
+      <button class="action danger" value="exit">放弃并退出</button>
+    </form>
+  </dialog>

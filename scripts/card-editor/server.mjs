@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
-import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards, saveCard } from './storage.mjs';
+import { cardArt } from './art.mjs';
 
-const root = resolve(import.meta.dirname, '../..');
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
@@ -16,24 +16,11 @@ const files = new Map([
   ['/assets/fonts/Serif-Bold.otf', ['../../assets/fonts/Serif-Bold.otf', 'font/otf']],
 ]);
 
-// data.art is a logical name. Use the game's atlas order and column counts.
-const art = {};
-const source = readFileSync(join(root, 'ui/CardLibrary.cs'), 'utf8');
-for (const [, atlas, cells] of source.matchAll(/\["([a-z0-9_-]+)"\]\s*=\s*\[([^\]]+)\]/g)) {
+const art = cardArt();
+for (const { atlas, illustration } of Object.values(art)) {
   const path = '/assets/cards/' + atlas + '.png';
   files.set(path, ['../..' + path, 'image/png']);
-  const ids = JSON.parse('[' + cells + ']');
-  const columns = ids.length > 4 ? 4 : 2;
-  ids.forEach((cell, index) => {
-    if (cell == null) return;
-    const id = 'PF1_' + cell;
-    art[id] = { atlas, columns, index };
-    if (cell.startsWith('HERO_')) {
-      const illustration = '/assets/heroes/' + id + '.webp';
-      art[id].illustration = illustration;
-      files.set(illustration, ['../..' + illustration, 'image/webp']);
-    }
-  });
+  if (illustration) files.set(illustration, ['../..' + illustration, 'image/webp']);
 }
 
 function sendFile(req, res, [name, mime]) {

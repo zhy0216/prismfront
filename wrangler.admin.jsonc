@@ -1,0 +1,35 @@
+{
+  "name": "prismfront-admin",
+  "main": "web/admin/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "playprismfront.com/admin*", "zone_name": "playprismfront.com" }
+  ],
+  "build": {
+    "command": "node scripts/build-admin.mjs",
+    "watch_dir": ["web/admin", "scripts/card-editor", "scripts/build-admin.mjs", "data", "ui/CardLibrary.cs"]
+  },
+  "assets": {
+    "directory": "./build/admin",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "prismfront-admin",
+      "database_id": "bbf767c6-c047-411f-afe5-474df6a0a3b4",
+      "migrations_dir": "web/admin/migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "ADMIN_LOGIN_LIMITER",
+      "namespace_id": "741823",
+      "simple": { "limit": 8, "period": 60 }
+    }
+  ]
+}
