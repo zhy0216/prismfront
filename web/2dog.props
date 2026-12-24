@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <TwoDogVersion>4.7.2.225</TwoDogVersion>
+    <TwoDogVersion>4.8.0.252</TwoDogVersion>
     <!-- Required by the generated TwoDogWebBoot initializer. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

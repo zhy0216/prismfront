@@ -143,8 +143,8 @@ internal static partial class SessionTests
         for (int side = 0; side < 2; side++)
         {
             var picks = MatchBot.Fallback(game.View(side), game.Legal(side));
-            picks["picks"]![0]!["slot"] = side * 6;
-            picks["picks"]![1]!["slot"] = side * 6 + 1;
+            picks["picks"]![0]!["slot"] = side * 5;
+            picks["picks"]![1]!["slot"] = side * 5 + 1;
             Check(game.Submit(side, picks).Ok, "custom deployment");
         }
         var prediction = GameMatch.Predict(game.View(0));
@@ -168,8 +168,13 @@ internal static partial class SessionTests
         Check(match.Clock is { Actor: 0, ActionMs: 60_000, GraceMs: 5000 } &&
             match.Clock.Seat0 == new TimeBank(124_000), "a manual action restores the full limit immediately");
         match.Send(0, new() { ["t"] = "tower_skill", ["skill"] = "initiative" });
-        Check(animation > 0 && match.Clock.DelayMs == 2 * animation && match.Clock.GraceMs == 5000,
-            "accepting choices early queues both animations ahead of the next clock");
+        Check(animation > 0 && match.Clock.DelayMs == animation && match.Game.Players[0].QuickReady,
+            "rejecting a second tower skill adds no animation or delay");
+        var minion = match.Game.Create(0, "PF1_G02", "hand");
+        match.Send(0, new() { ["t"] = "play_card", ["card"] = minion.Id, ["slot"] = 5 });
+        Check(minion.Slot == 5 && match.Clock.DelayMs > animation && match.Clock.GraceMs == 5000 &&
+            match.Clock.Actor == 0 && !match.Game.Players[0].QuickReady,
+            "accepting a quick cast queues both animations ahead of the next clock");
     }
 
     private static void PendingClock(bool automatic)
@@ -207,18 +212,15 @@ internal static partial class SessionTests
         var intents = new JsonArray();
         string? reason = null;
         match.Authority.Accepted += (action, why) => { intents.Add(action); reason = why; };
-        // Eight decisions across three rounds leave 18s or exactly 55s in the bank.
-        int charge = tie ? 19_375 : 24_000;
+        // Five decisions across three rounds leave 18s or exactly 55s in the bank.
+        int charge = tie ? 31_000 : 38_400;
         for (int round = 1; round <= 3; round++)
         {
             if (game.Phase == "deploy") match.Expire();
-            for (int i = 0; i < 2; i++)
-            {
-                match.Advance(match.Clock.DelayMs + 5000 + charge);
-                match.Send(0, new() { ["t"] = "tower_skill", ["skill"] = "initiative" });
-                Check(match.Clock is { Actor: 0, ActionMs: 60_000, GraceMs: 5000, DelayMs: > 0 },
-                    "a completed quickcast grants a new window to the same seat");
-            }
+            match.Advance(match.Clock.DelayMs + 5000 + charge);
+            match.Send(0, new() { ["t"] = "tower_skill", ["skill"] = "initiative" });
+            Check(match.Clock is { Actor: 0, ActionMs: 60_000, GraceMs: 5000, DelayMs: > 0 },
+                "a completed quickcast grants a new window to the same seat");
             if (round == 3) break;
             match.Advance(match.Clock.DelayMs + 5000 + charge);
             match.Pass(0);

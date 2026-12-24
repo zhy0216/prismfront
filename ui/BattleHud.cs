@@ -37,7 +37,7 @@ public partial class Front
     private void BattleHeader()
     {
         const float x = 180;
-        int round = (int)(ResolvingCombat ? _previous?.View["round"] ?? View["round"]! : View["round"]!);
+        int round = (int)DisplayedRound["round"]!;
         foreach (int sign in new[] { -1, 1 })
         {
             var edge = new Color("75c6cf50");
@@ -235,7 +235,7 @@ public partial class Front
     private void StatusRow(bool mine)
     {
         int side = mine ? Seat : 1 - Seat;
-        var player = View["players"]![side]!;
+        var player = DisplayedRound["players"]![side]!;
         float y = mine ? 832 : Nexus(false).GetCenter().Y;
         if (OnlinePlayerLabel(mine) is { } label)
         {
@@ -267,18 +267,17 @@ public partial class Front
         }
         else
         {
-            int used = (int?)player["towerUses"] ?? 0;
+            bool used = (int?)player["towerUses"] > 0;
             var (icon, name, _) = TowerInfo((string?)player["towerSkill"] ?? GameMatch.DefaultTowerSkill);
             Icon(icon, new(944, y), 19, Slate);
-            Hud($"{name} {used} 次", 992, y, 16, Muted, 73);
+            Hud($"{name} {(used ? "已用" : "未用")}", 992, y, 16, used ? Muted : Bright, 73);
             DrawLine(new(1033, y - 12), new(1033, y + 12), new("aecddd47"));
         }
         void Count(Glyph icon, string name, string zone, float x)
         {
             Icon(icon, new(x, y), 23, Slate);
             Hud(name, x + 35, y, 16, Muted);
-            int n = (int?)View["zoneCounts"]![$"p{side}:{zone}"] ?? 0;
-            Figure(n, x + 69, y - 1, 19, Bright);
+            Figure(DisplayedCount(side, zone), x + 69, y - 1, 19, Bright);
         }
         Count(Glyph.Hand, "手牌", "hand", mine ? 65 : 1060);
         if (HasDeckLists) DeckButton(mine, side);

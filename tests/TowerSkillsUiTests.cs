@@ -28,7 +28,8 @@ public partial class Front
         Advance(1);
         yield return 0;
         Check(QuickReady && CanPass && _quick && Seat == 0 && _history[^1].Icon == Glyph.Initiative &&
-            (int)TowerOption["cost"]! == 3, "initiative keeps the acting seat, grants quick and raises the cost");
+            (int)TowerOption["cost"]! == 2 && (string?)TowerOption["reason"] == "tower_skill_used" &&
+            At(TowerButton.GetCenter()) == null, "initiative grants quick and disables the tower for this round");
         Capture("tower-initiative");
         ClickBox(PassButton);
         yield return 0;
@@ -49,30 +50,30 @@ public partial class Front
 
         foreach (int step in Open("shift")) yield return step;
         int hero = (int)View["slots"]![Seat]![3]!;
-        int other = (int)View["slots"]![Seat]![8]!;
+        int other = (int)View["slots"]![Seat]![0]!;
         ClickBox(TowerButton);
         yield return 0;
         _Input(new InputEventKey { Keycode = Key.Space, Pressed = true });
         Check(PickingMover && !CanPass, "cannot pass while picking a mover");
-        ClickBox(Lane(true, 8));
+        ClickBox(Lane(true, 0));
         Hover(Lane(true, 3));
         yield return 0;
-        Check(_forecast?.Landing == 3 && ForecastSlot(hero) == Lane(true, 8) && ShowPrediction &&
+        Check(_forecast?.Landing == 3 && ForecastSlot(hero) == Lane(true, 0) && ShowPrediction &&
             _forecast.BeforeCombat.Count(e => (string?)e["name"] == "unit_moved") == 2, "preview both halves of a swap");
         Capture("tower-swap");
         ClickBox(Lane(true, 3));
         yield return 0;
         Check(_handover && (int)View["slots"]![0]![3]! == other &&
-            (int)View["slots"]![0]![8]! == hero && _history[^1].Detail.Contains("换位"), "confirm occupied shift");
+            (int)View["slots"]![0]![0]! == hero && _history[^1].Detail.Contains("换位"), "confirm occupied shift");
 
         foreach (int step in Open("purify", game =>
             game.Entities[game.Slots[0][3]!.Value].BaseFlags.Add(UnitFlag.Stunned))) yield return step;
         hero = (int)View["slots"]![Seat]![3]!;
-        Check(At(Lane(true, 8).GetCenter())?.Source == 0 && !CanShift(other), "a purify deck cannot drag to shift");
+        Check(At(Lane(true, 0).GetCenter())?.Source == 0 && !CanShift(other), "a purify deck cannot drag to shift");
         ClickBox(TowerButton);
-        Hover(Lane(false, 7));
+        Hover(Lane(false, 5));
         yield return 0;
-        Check(ShowPrediction && _previewLabels[(int)View["slots"]![1]![7]!].Any(x => x.Text == "驱散"),
+        Check(ShowPrediction && _previewLabels[(int)View["slots"]![1]![5]!].Any(x => x.Text == "驱散"),
             "purify previews dispelling an enemy shield");
         Hover(Lane(true, 3));
         yield return 0;
@@ -84,13 +85,13 @@ public partial class Front
             "cleanse resolves on the authority");
 
         foreach (int step in Open("bounce")) yield return step;
-        hero = (int)View["slots"]![Seat]![8]!;
+        hero = (int)View["slots"]![Seat]![0]!;
         ClickBox(TowerButton);
-        Hover(Lane(true, 8));
+        Hover(Lane(true, 0));
         yield return 0;
-        Check(TowerTarget((int)View["slots"]![1]![7]!) == null && ShowPrediction &&
+        Check(TowerTarget((int)View["slots"]![1]![5]!) == null && ShowPrediction &&
             _previewLabels[hero].Any(x => x.Text == "下轮归队"), "tower bounce targets allies only");
-        ClickBox(Lane(true, 8));
+        ClickBox(Lane(true, 0));
         yield return 0;
         Check(_handover && _history[^1].Icon == Glyph.Bounce, "bounce recorded once");
 
@@ -100,7 +101,7 @@ public partial class Front
         Check(!Choosing && CanPass && (string?)TowerOption["reason"] == "no_target", "no hero to recall");
         foreach (int step in Open("recall", game =>
         {
-            foreach (int lane in new[] { 4, 8 })
+            foreach (int lane in new[] { 4, 0 })
                 game.Bounce(game.Players[0].BaseId, game.Entities[game.Slots[0][lane]!.Value]);
         })) yield return step;
         hero = Zone(0, "fountain").Last();

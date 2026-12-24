@@ -7,7 +7,7 @@ namespace Prismfront;
 public partial class Front
 {
     private sealed record Cue(string Kind, int Id, int Source, float Begin, float Span, int Amount, int Lane, string Label,
-        Reinforcement? Summon = null, int Via = 0, Enchantment? Grant = null)
+        Reinforcement? Summon = null, int Via = 0, Enchantment? Grant = null, bool Passive = false)
     {
         public float End => Begin + Span;
         public float ManaArrival => Begin + ManaTravel(Amount);
@@ -16,12 +16,15 @@ public partial class Front
     }
     private readonly List<Cue> _cues = [];
     private readonly PriorityQueue<Sound, float> _sounds = new();
-    private float _elapsed, _duration, _preRoundAt;
+    private float _elapsed, _duration, _preRoundAt, _afterCombatAt;
     private bool _combat, _quick;
     private bool Busy => _elapsed < _duration;
     private bool RevealingDeployment => Busy && !ResolvingPreRound && (string?)_previous?.View["phase"] == "deploy";
     private bool ResolvingPreRound => Busy && _elapsed >= _preRoundAt;
     private bool ResolvingCombat => _combat && Busy && !_cues.Any(c => c.Kind == "round_began" && _elapsed >= c.Begin);
+    private bool ResolvingDuel => Busy && !_combat && float.IsFinite(_afterCombatAt);
+    private bool ResolvingAfterCombat => (ResolvingCombat || ResolvingDuel) && _elapsed >= _afterCombatAt;
+    private JsonObject DisplayedRound => ResolvingCombat && _previous != null ? _previous.View : View;
     private JsonNode? Before(int id) => _previous?.View["entities"]?[id.ToString()];
 
     private Sound? CueSound(Cue cue) => cue.Kind switch
@@ -100,7 +103,8 @@ public partial class Front
         }
         if (Busy && Before(id) is { } old && old["slot"] != null)
         {
-            if (ResolvingCombat || (Entity(id)?["slot"] == null && Animating(id)) ||
+            if (ResolvingCombat || ResolvingDuel ||
+                (Entity(id)?["slot"] == null && Animating(id)) ||
                 _cues.Any(c => c.Id == id && c.Kind == "damaged" && c.Begin > _elapsed))
             {
                 // The server may already have refreshed armor and removed this
@@ -112,6 +116,12 @@ public partial class Front
                     if (cue.Kind == "armor_absorbed") live["armorLeft"] = Math.Max(0, (int)live["armorLeft"]! - cue.Amount);
                     if (cue.Kind == "damaged") live["damage"] = (int)live["damage"]! + cue.Amount;
                     if (cue.Kind == "healed") live["damage"] = (int)live["damage"]! - cue.Amount;
+                    if (cue.Kind is "skill_cooled" or "skill_refreshed")
+                    {
+                        string key = cue.Passive ? "passiveCooldown" : "skillCooldown";
+                        live[key] = Math.Max(0, ((int?)live[key] ?? 0) - cue.Amount);
+                        if (!cue.Passive && cue.Kind == "skill_refreshed") live["skillUsed"] = false;
+                    }
                     if (cue.Kind == "shield_broken") live["flags"]!.AsObject().Remove("divine_shield");
                     // A later hit (for example, Embers) must not hold back a
                     // condition already applied by the spell's first hit.
@@ -154,6 +164,7 @@ public partial class Front
         _elapsed = 0;
         _duration = timeline.Duration;
         _preRoundAt = timeline.PreRoundAt;
+        _afterCombatAt = timeline.AfterCombatAt;
         _combat = timeline.Combat;
         if (_previous == null && !Watching) _sounds.Enqueue(Sound.Deal, 0);
         // Keep the public card visible across multi-step target selections.
@@ -204,7 +215,7 @@ public partial class Front
                 ? Reinforcement.FromSpawn((int)Entity(id)["owner"]!, e) : null;
             var cue = new Cue(effect, id, source, begin, span,
                 (int?)e["amount"] ?? (int?)e["to"] ?? (int?)e["toSlot"] ?? (int?)e["slot"] ?? 0,
-                (int?)e["fromSlot"] ?? (int?)e["slot"] ?? -1, label, summon, via, grant);
+                (int?)e["fromSlot"] ?? (int?)e["slot"] ?? -1, label, summon, via, grant, (bool?)e["passive"] == true);
             _cues.Add(cue);
             if (CueSound(cue) is { } sound) _sounds.Enqueue(sound, begin);
         }
@@ -239,6 +250,22 @@ public partial class Front
                 offset.X += 8 * Mathf.Sin(t * 32) * (1 - Ease(t));
         }
         return Offset(box, Math.Clamp(offset.X, -42, 42), offset.Y);
+    }
+
+    // A single snapshot can contain both combat rewards and ordinary round draws.
+    // Use the player's base for the count because opposing hand IDs are anonymous.
+    private int PendingDraws(int side, string? card = null)
+    {
+        if (!Busy || _previous == null || !(_combat || ResolvingDuel)) return 0;
+        int player = (int)View["players"]![side]!["baseId"]!;
+        return _cues.Count(c => c.Kind == "card_drawn" && c.Source == player && _elapsed < c.Begin &&
+            (card == null || (string?)Entity(c.Id)?["cardId"] == card));
+    }
+
+    private int DisplayedCount(int side, string zone)
+    {
+        int count = (int?)View["zoneCounts"]![$"p{side}:{zone}"] ?? 0;
+        return zone == "deck" ? count + PendingDraws(side) : count - PendingDraws(side);
     }
 
     private float DrawProgress(int id, int index)
@@ -305,7 +332,7 @@ public partial class Front
             bool changed = on != (i < before);
             float t = Clamp((since - Math.Abs(i - before) * .025f) / .24f);
             float pulse = changed ? Mathf.Sin(t * Mathf.Pi) : 0;
-            var bar = new Rect2(x + (cap >= 10 ? 89 : 78) + step * i, y - 8 - 2 * pulse, step - 4, 17 + 4 * pulse);
+            var bar = new Rect2(x + (cap >= 10 ? 89 : 78) + step * i, y - 8 - 2 * pulse, step - Math.Min(4, step * .32f), 17 + 4 * pulse);
             Color empty = new("2c414e");
             GradientBar(bar, on ? new("75ebe4") : empty, on ? new("20b3c4") : empty, true, 2.5f);
             if (pulse > 0)

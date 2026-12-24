@@ -166,7 +166,7 @@ public partial class Front
     private IEnumerable<int> ExerciseCombatCues()
     {
         // With the wolf caller in the opening pair, seed 12 can play the matriarch on round one.
-        var game = new GameMatch(seedValue: 12, deck: GameMatch.BuildDeck(
+        var game = new GameMatch(seedValue: 12, settings: MatchSettings.Standard with { Slots = 9 }, deck: GameMatch.BuildDeck(
             "PF1_HERO_BREACH", "PF1_HERO_MOON", "PF1_HERO_MIRROR"));
         _mode = "pve";
         void Step(int side, JsonObject intent)
@@ -238,6 +238,8 @@ public partial class Front
         Capture("overflow");
         Advance(bud.Begin - _elapsed + .22f);
         yield return 0;
+        Check(PhaseLabel() == "战斗后" && bud.End <= _cues.Single(c => c.Kind == "round_began").Begin,
+            "the survivor summons before the round changes");
         Capture("bud");
         var piercing = _cues.Single(c => c.Kind == "damaged" && c.Label == "透甲" && c.Id == bud.Id);
         Check(piercing.Source == strike.Source && piercing.Begin > _preRoundAt && _preRoundAt >= bud.End &&
@@ -250,12 +252,43 @@ public partial class Front
         Advance(4);
         Go(Page.Home);
 
+        game = new GameMatch(towerSkill: "draw");
+        _mode = "pve";
+        Step(0, RulesTests.Deploy((63, 0), (64, 1)));
+        Step(1, RulesTests.Deploy((66, 0), (67, 1)));
+        Advance(3);
+        Place(0, "B51", 5);
+        Place(1, "R02", 3);
+        Place(0, "G51", 3);
+        int stone = game.Slots[0][3]!.Value;
+        game.EventLog.Clear();
+        Step(0, new() { ["t"] = "tower_skill", ["skill"] = "draw" });
+        Advance(2);
+        Step(1, new() { ["t"] = "pass" });
+        while (Age < .65f) yield return 0;
+        int hand = DisplayedCount(0, "hand"), deck = DisplayedCount(1, "deck");
+        Step(0, new() { ["t"] = "pass" });
+        Check(DisplayedCount(0, "hand") == hand && DisplayedCount(1, "deck") == deck,
+            "the hand and opponent's deck stay unchanged during combat");
+        Advance(_afterCombatAt + .1f);
+        Check(PhaseLabel() == "战斗后" && (int)DisplayedRound["round"]! == 1 &&
+            (int)DisplayedRound["players"]![0]!["towerUses"]! == 1 && (int)DisplayUnit(stone)["armorLeft"]! == 1 &&
+            DisplayedCount(0, "hand") == hand + 1 && DisplayedCount(1, "deck") == deck,
+            "only the scribe's draw and sentinel's extra armor appear before tower reset and normal draws");
+        yield return 0;
+        Capture("post-combat");
+        Advance(3);
+        Check((int)DisplayedRound["players"]![0]!["towerUses"]! == 0 && (int)DisplayUnit(stone)["armorLeft"]! == 2 &&
+            DisplayedCount(0, "hand") == hand + 3 && DisplayedCount(1, "deck") == deck - 2,
+            "the next round refreshes the tower, armor and hand");
+        Go(Page.Home);
+
         game = new GameMatch("bastion", opponentDeck: GameMatch.BuildDeck(
             "PF1_HERO_RED", "PF1_HERO_ECLIPSE", "PF1_HERO_MOON"));
         _mode = "pve";
         Step(0, RulesTests.Deploy((63, 0), (64, 4)));
         while (Age < .45f) yield return 0;
-        Step(1, RulesTests.Deploy((66, 7), (67, 4)));
+        Step(1, RulesTests.Deploy((66, 6), (67, 4)));
         Advance(3);
         Place(0, "G39", 1);
         game.EventLog.Clear();

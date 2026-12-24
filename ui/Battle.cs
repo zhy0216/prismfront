@@ -247,11 +247,9 @@ public partial class Front
 
     // Keep the original card proportions and row centers for targeting and animation.
     // Short rows spread out a little. Long rows leave room for both highlights.
-    private const float AxisY = 345, LaneHeight = 181, LaneSpan = 1356, StandardLaneGap = 19, MinLaneGap = 12;
-    private static readonly float StandardLaneStep = (LaneSpan + StandardLaneGap) / MatchSettings.Standard.Slots;
-    private static readonly float LaneWidth = StandardLaneStep - StandardLaneGap;
+    private const float AxisY = 345, LaneWidth = 134, LaneHeight = 181, LaneSpan = 1356, MinLaneGap = 12;
     private int LaneCount => _current?.LaneCount ?? MatchSettings.Standard.Slots;
-    private float LaneStep => Math.Min(182, (LaneSpan + (LaneCount > MatchSettings.Standard.Slots ? MinLaneGap : StandardLaneGap)) / LaneCount);
+    private float LaneStep => Math.Min(182, (LaneSpan + MinLaneGap) / LaneCount);
     private float LaneX(float slot) => ScreenRect.GetCenter().X + (slot - (LaneCount - 1) * .5f) * LaneStep;
     private Rect2 Lane(bool mine, int slot)
     {
@@ -347,6 +345,7 @@ public partial class Front
         if (PreviewingSkill) return "技能预览";
         if (RevealingDeployment) return "揭示部署";
         if (ResolvingPreRound) return "回合前";
+        if (ResolvingAfterCombat) return "战斗后";
         if (Busy && _combat) return ResolvingCombat ? "战斗结算" : "回合开始";
         if (Busy && _cues.Any(c => c.Kind == "skill_used")) return "技能结算";
         if (Busy && _cues.Any(c => c.Kind == "card_played")) return "法术结算";
@@ -368,6 +367,7 @@ public partial class Front
         if (LessonCaption is { } caption) return caption;
         if (RevealingDeployment) return "英雄入场后结算回合前效果";
         if (ResolvingPreRound) return "结算后由先手方行动";
+        if (ResolvingAfterCombat) return "结算存活单位的战斗后效果";
         if (Busy && _combat)
         {
             if (!ResolvingCombat) return "补充手牌与魔力";

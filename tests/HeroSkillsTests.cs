@@ -26,8 +26,9 @@ public static partial class EffectsTests
     {
         third ??= new[] { "RED", "GREEN", "STAR" }.First(id => id != lead && id != partner);
         var deck = GameMatch.BuildDeck("PF1_HERO_" + lead, "PF1_HERO_" + partner, "PF1_HERO_" + third);
+        // Leave space for the multi-unit skill combinations on a nine-lane custom board.
         var game = new GameMatch(deck: deck, opponentDeck: GameMatch.BuildDeck(
-            "PF1_HERO_GREEN", "PF1_HERO_STAR", "PF1_HERO_BREACH"));
+            "PF1_HERO_GREEN", "PF1_HERO_STAR", "PF1_HERO_BREACH"), settings: MatchSettings.Standard with { Slots = 9 });
         for (int side = 0; side < 2; side++)
         {
             var heroes = game.Zones[$"p{side}:fountain"];

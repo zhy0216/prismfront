@@ -12,6 +12,13 @@ public sealed partial class EffectExecutor
         List<Strike> attacks = [new(attacker.Id, defender.Id, attacker.StrikePower(defender))];
         if (duel && defender.CanStrike) attacks.Add(new(defender.Id, attacker.Id, defender.StrikePower(attacker)));
         ResolveStrikes(attacks);
+        if (!duel || game.Winner != null) return;
+
+        // A duel ends after both strike waves and retaliation. Only these two
+        // units fought, and round-wide orders and statuses stay in effect.
+        game.EventLog.Add(new JsonObject { ["name"] = "duel_ended", ["source"] = attacker.Id, ["target"] = defender.Id });
+        ResolveTriggers(Triggers("combat_ended").Where(reaction =>
+            reaction.Context.Source == attacker.Id || reaction.Context.Source == defender.Id));
     }
 
     public List<Strike> ResolveStrikes(List<Strike> plan)

@@ -175,7 +175,7 @@ public partial class Front
                     return unit.Id;
                 }
                 caster = Place(0, "HERO_" + code, 4);
-                minion = Place(0, "G02", 3);
+                minion = Place(0, "G02", code == "GREEN" ? 2 : 3);
                 enemy = Place(1, code == "LIONESS" ? "HERO_STAR" : code == "GREEN" ? "G51" : "G03", 6);
                 game.Effects.RefreshStats();
             });
@@ -196,8 +196,8 @@ public partial class Front
             Check(MyPrompt && !CanPass && !Target(1) && !Target(2), "aim skills locally without targeting bases");
             if (code == "GREEN")
             {
-                Check(Target(minion) && !Target(enemy), "pick the sacrifice first");
-                ClickBox(Lane(true, 3));
+                Check(Target(minion) && !Target(enemy), "pick a distant sacrifice first");
+                ClickBox(Lane(true, 2));
                 yield return 0;
                 Check(!Target(minion) && Target(enemy) && JsonNode.DeepEquals(View, before),
                     "recruit across lanes, without paying for an unfinished choice");
@@ -219,7 +219,7 @@ public partial class Front
             else
             {
                 int moved = code == "GREEN" ? enemy : caster;
-                Check(ForecastSlot(moved) == Lane(true, code == "GREEN" ? 3 : 6), $"{code} final lane in forecast");
+                Check(ForecastSlot(moved) == Lane(true, code == "GREEN" ? 2 : 6), $"{code} final lane in forecast");
             }
             Capture("skill-" + code.ToLowerInvariant());
             ClickBox(finish);
@@ -228,7 +228,8 @@ public partial class Front
                 (bool)Entity(caster)["skillUsed"]!, $"{code} sends one complete skill");
             Check(code switch
             {
-                "GREEN" => (int)Entity(enemy)["owner"]! == 0 && Entity(minion)["slot"] == null,
+                "GREEN" => (int)Entity(enemy)["owner"]! == 0 && Entity(minion)["slot"] == null &&
+                    (int)Entity(enemy)["slot"]! == 2 && (int)Entity(caster)["skillCooldown"]! == 2,
                 "BLUE" => Face((int)View["slots"]![0]![4]!).Id == "PF1_ECHO" && (int)Entity(enemy)["damage"]! == 2,
                 "MIRROR" => Face((int)View["slots"]![0]![6]!).IsCopy && (int)Entity(caster)["slot"]! == 4,
                 _ => (bool)Entity(caster)["flags"]!["quickstrike"]!
@@ -289,9 +290,9 @@ public partial class Front
         _Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
         yield return 0;
         Check(!MyPrompt && CanPass && (int)View["seq"]! == before, "escape cancels unit targeting");
-        BeginDrag(frost, Lane(true, 7).GetCenter());
+        BeginDrag(frost, Lane(true, 6).GetCenter());
         yield return 0;
-        Check(Moving && _previewSlot == 7 && !MyPrompt, "dragging from the skill button still previews a shift");
+        Check(Moving && _previewSlot == 6 && !MyPrompt, "dragging from the skill button still previews a shift");
         Back();
         Release();
         yield return 0;
@@ -336,7 +337,7 @@ public partial class Front
         Check(!MyPrompt && (int)View["seq"]! == before + 1 && _notice.Contains("晕眩"), "stunned skill disabled");
         _session.ArrangeUiTest(game =>
         {
-            game.DeployHero(game.Entities[68], 8);
+            game.DeployHero(game.Entities[68], 6);
             game.Create(1, "PF1_G23", "hand");
             game.Create(1, "PF1_R01", "hand");
         });

@@ -721,7 +721,7 @@ public partial class Front
         var hand = _hits.Where(h => h.Hand).ToArray();
         Check(hand.Length == Zone(Seat, "hand").Length && FloatingHeroHits.All(h => h.Box.End.Y < AxisY),
             "opening heroes float over the empty upper row");
-        Check(Enumerable.Range(0, 9).All(i => At(Lane(true, i).GetCenter())?.Slot == i &&
+        Check(Enumerable.Range(0, LaneCount).All(i => At(Lane(true, i).GetCenter())?.Slot == i &&
             FloatingHeroHits.All(h => !h.Box.Intersects(DeploymentHit(i))) &&
             !TowerButton.Intersects(DeploymentHit(i)) && !PassButton.Intersects(DeploymentHit(i))),
             "every deployment target stays clear of the heroes and commands");
@@ -802,20 +802,20 @@ public partial class Front
         ClickBox(Lane(true, 1), Lane(true, 4).GetCenter());
         yield return 0;
         Check(_draft[1] == heroes[1] && _draft[4] == heroes[0], "swap at capacity");
-        ClickBox(Lane(true, 1), Lane(true, 8).GetCenter());
+        ClickBox(Lane(true, 1), Lane(true, 6).GetCenter());
         yield return 0;
-        Check(!_draft.ContainsKey(1) && _draft[8] == heroes[1], "move a drafted hero");
-        ClickBox(Lane(true, 8), HandBox(2, 5).GetCenter());
+        Check(!_draft.ContainsKey(1) && _draft[6] == heroes[1], "move a drafted hero");
+        ClickBox(Lane(true, 6), HandBox(2, 5).GetCenter());
         yield return 0;
-        Check(_draft[8] == heroes[1], "dragging into the hand never loses a placement");
+        Check(_draft[6] == heroes[1], "dragging into the hand never loses a placement");
         BeginDrag(Lane(true, 4).GetCenter(), PortraitBox(true, 0, 2).GetCenter());
         yield return 0;
         Check(_draft.Count == 2 && _projected.Count == 1 && DeploymentColors().SetEquals(["red", "green"]),
             "preview withdrawal without changing the scheduled colors");
         Release();
         yield return 0;
-        Check(_draft.Count == 1 && NextHero == heroes[0] && _draft[8] == heroes[1], "withdraw first without disturbing second");
-        ClickBox(Lane(true, 8));
+        Check(_draft.Count == 1 && NextHero == heroes[0] && _draft[6] == heroes[1], "withdraw first without disturbing second");
+        ClickBox(Lane(true, 6));
         yield return 0;
         Check(_draft.Count == 0 && _projected.Count == 0 && JsonNode.DeepEquals(View, initial),
             "withdraw by click without a lingering preview or changing match state");
@@ -842,7 +842,7 @@ public partial class Front
         {
             game.DeployHero(game.Entities[63], 4);
             game.Move(game.Create(1, "PF1_G13", "hand").Id, "board", 4);
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < game.Slots[0].Length; i++)
                 if (i != 4) game.Move(game.Create(0, "PF1_G13", "hand").Id, "board", i);
         });
         yield return 0;
@@ -943,14 +943,14 @@ public partial class Front
         // Finish the hotseat opening with no opposing pairs. Keep a minion beside the two heroes.
         ClickBox(Lane(true, 0));
         yield return 0;
-        ClickBox(Lane(true, 8));
+        ClickBox(Lane(true, 6));
         PrimaryAction();
         yield return 0;
         Click(800, 575);
         Advance(3);
         yield return 0;
         ClickBox(_hits.First(hit => hit.Hand && hit.Source > 0 && hit.Card is { Spell: false }).Box,
-            Lane(true, 6).GetCenter());
+            Lane(true, 5).GetCenter());
         yield return 0;
         for (int i = 0; i < 2; ++i)
         {
@@ -961,7 +961,7 @@ public partial class Front
         }
         Advance(3);
         yield return 0;
-        Check(Seat == 0 && NextHero == 65 && !CanStage(65, 6), "the scout blocks deployment");
+        Check(Seat == 0 && NextHero == 65 && !CanStage(65, 5), "the scout blocks deployment");
         var tray = FloatingHeroHits.Single().Box;
         var lane = Lane(true, 4);
         BeginDrag(tray.GetCenter(), lane.GetCenter());
@@ -976,7 +976,7 @@ public partial class Front
         yield return 0;
         Check(_draft.Count == 0 && DeploymentColors().SetEquals(["red", "green", "blue"]),
             "withdraw the replacement and recover green");
-        ClickBox(tray, Lane(true, 6).GetCenter());
+        ClickBox(tray, Lane(true, 5).GetCenter());
         yield return 0;
         Check(_draft.Count == 0 && _selected == 0, "dropping onto a minion cancels the drag");
         ClickBox(lane);
@@ -1001,7 +1001,7 @@ public partial class Front
         Check(_mode == "hotseat" && Required == 2, "start three-hero hotseat");
         ClickBox(Lane(true, 0));
         yield return 0;
-        ClickBox(Lane(true, 8));
+        ClickBox(Lane(true, 6));
         yield return 0;
         PrimaryAction();
         yield return 0;
@@ -1009,7 +1009,7 @@ public partial class Front
         yield return 0;
         ClickBox(Lane(true, 0));
         yield return 0;
-        ClickBox(Lane(true, 8));
+        ClickBox(Lane(true, 6));
         yield return 0;
         PrimaryAction();
         yield return 0;
@@ -1226,7 +1226,7 @@ public partial class Front
         var wind = game.Create(0, "PF1_B08", "hand");
         var target = game.Create(1, "PF1_G02", "hand");
         Step(0, new() { ["t"] = "deploy", ["picks"] = new JsonArray(
-            new JsonObject { ["hero"] = 63, ["slot"] = 4 }, new JsonObject { ["hero"] = 64, ["slot"] = 7 }) });
+            new JsonObject { ["hero"] = 63, ["slot"] = 4 }, new JsonObject { ["hero"] = 64, ["slot"] = 6 }) });
         Step(1, MatchBot.Fallback(game.View(1), game.Legal(1)));
         Advance(3);
         Step(0, new() { ["t"] = "pass" });
@@ -1677,7 +1677,7 @@ public partial class Front
             "the compact left socket clears the opening portraits and withdrawal area");
         Check(GetNode<AudioStreamPlayer>("Arena").Playing && !GetNode<AudioStreamPlayer>("Citadel").Playing,
             "match music after crossfade");
-        var lanes = Enumerable.Range(0, 9).Select(i => (Lane(false, i), Lane(true, i))).ToArray();
+        var lanes = Enumerable.Range(0, LaneCount).Select(i => (Lane(false, i), Lane(true, i))).ToArray();
         var fan = _hits.Where(h => h.Hand).Select(h => (h.Box, h.Rotation)).ToArray();
         Capture("deploy");
         foreach (int step in ExerciseDeployment()) yield return step;
@@ -1691,7 +1691,7 @@ public partial class Front
         yield return 0;
         Check(_draft.Count == 0 && !DeploymentStage && Zone(Seat, "fountain").Length == 0 &&
             _hits.All(h => h.Card?.Hero != true || h.Box.End.Y < 600), "no third hero or hero cards after reveal");
-        Check(lanes.SequenceEqual(Enumerable.Range(0, 9).Select(i => (Lane(false, i), Lane(true, i)))) &&
+        Check(lanes.SequenceEqual(Enumerable.Range(0, LaneCount).Select(i => (Lane(false, i), Lane(true, i)))) &&
             fan.SequenceEqual(_hits.Where(h => h.Hand).Select(h => (h.Box, h.Rotation))),
             "revealing positions preserves both battle lines and the hand fan");
         var left = AstrolabeBox(-1);

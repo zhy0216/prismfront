@@ -40,9 +40,12 @@ public sealed partial class EffectExecutor
         }
     }
 
-    public void TriggerEvent(string name, int? target = null, int? fromSlot = null)
+    public void TriggerEvent(string name, int? target = null, int? fromSlot = null) =>
+        ResolveTriggers(Triggers(name, target: target, fromSlot: fromSlot));
+
+    private void ResolveTriggers(IEnumerable<Reaction> reactions)
     {
-        foreach (var reaction in Triggers(name, target: target, fromSlot: fromSlot).ToArray())
+        foreach (var reaction in reactions.ToArray())
         {
             // A faster combat-start effect can remove a later trigger's source.
             if (game.Entities[reaction.Context.Source].Slot == null) continue;

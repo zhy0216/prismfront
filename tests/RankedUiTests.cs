@@ -31,10 +31,48 @@ public partial class Front
         Back();
         yield return 0;
         Check(_email.Visible && _email.Text != "" && EnteredProfile == guest, "cancel login settings");
+        string profiles = _profiles;
+        _profiles = Path.Combine(profiles, "startup-guest");
+        string port = Arg("ranked-port");
+        string local = "127.0.0.1:" + (port == "" ? "1" : port);
+        Click(990, 710);
+        yield return 0;
+        _rankedAddress.Text = local;
+        Click(915, 613);
+        yield return 0;
+        Back();
+        yield return 0;
+        Check(!MenuLoginVisible && EnteredProfile.Address == local && _session.Ranked == null,
+            "skip login without losing the confirmed server");
+        OfferMenuLogin(openAccount: true);
+        yield return 0;
+        Check(_emailProfile?.Address == local, "reopening login retains the selected server");
         Click(675, 592);
         yield return 0;
         Check(!MenuLoginVisible && !_email.Visible && !_otp.Visible && _email.Text == "" &&
             _session.Ranked == null && RankedProfile.Last(_profiles) == null, "guest continues offline");
+        Check(EnteredProfile.Address == local && EnteredProfile.Name != "", "the guest keeps the selected server");
+        Click(352, 400);
+        yield return 0;
+        Click(352, 659);
+        Check(_page == Page.Custom && _session.Ranked?.Profile == EnteredProfile && !_nickname.Visible &&
+            !_rankedAddress.Visible && !_email.Visible, "custom play uses the guest without another login");
+        if (port != "")
+        {
+            while (_session.Ranked!.Connecting) yield return 0;
+            yield return 0;
+            Check(_session.Ranked.Board?.Me.Name == EnteredProfile.Name && RankedProfile.Last(_profiles) == EnteredProfile,
+                "guest can enter a room lobby on the chosen server " + _notice);
+        }
+        Back();
+        yield return 0;
+        Back();
+        yield return 0;
+        OfferMenuLogin();
+        Check(MenuLoginVisible == (port == ""), "remember only a successful guest connection");
+        if (MenuLoginVisible) Back();
+        _profiles = profiles;
+        UpdateAccountLabel();
         if (Arg("mailbox") is not { Length: > 0 } mailbox) yield break;
 
         Click(352, 788);
@@ -45,7 +83,7 @@ public partial class Front
         _rankedAddress.Text = account.Address;
         Click(915, 613);
         yield return 0;
-        Check(_emailProfile?.Address == account.Address && EnteredProfile == guest, "custom menu login server");
+        Check(_emailProfile?.Address == account.Address, "custom menu login server");
         _email.Text = "menu@example.org";
         Click(932, 458);
         while (_session.Ranked?.Connecting == true) yield return 0;
@@ -85,6 +123,22 @@ public partial class Front
         OfferMenuLogin();
         Check(!MenuLoginVisible, "saved account skips login");
         foreach (int step in ExerciseAccountDeck()) yield return step;
+        Click(352, 400);
+        yield return 0;
+        foreach (var (y, page) in new[] { (557, Page.Ranked), (659, Page.Custom) })
+        {
+            Click(352, y);
+            Check(_page == page && _session.Ranked?.Profile == account && !_nickname.Visible &&
+                !_rankedAddress.Visible && !_email.Visible, "menu login carries over during the handshake");
+            while (_session.Ranked!.Connecting) yield return 0;
+            yield return 0;
+            Check(_session.Ranked.Board is { EmailBound: true } board && board.Me.Name == account.Name &&
+                !_nickname.Visible && !_email.Visible, "enter the lobby with the same account " + _notice);
+            Back();
+            yield return 0;
+        }
+        Back();
+        yield return 0;
         Click(352, 788);
         while (_session.Ranked?.Connecting == true) yield return 0;
         yield return 0;
@@ -392,7 +446,7 @@ public partial class Front
             Check(_roomSlots == count, $"select {count} lanes");
         }
         Click(520, 192);
-        Check(_roomSlots == 9, "reset to nine lanes");
+        Check(_roomSlots == 7, "reset to seven lanes");
         Click(529, 325);
         Check(_roomFields[0].Value == 45, "increment from the default health");
         _roomFields[0].Input.Text = "200";
@@ -488,7 +542,7 @@ public partial class Front
             Check(_page == Page.Custom && _roomFields.All(f => f.Input.Visible), "return to room browser");
         }
         foreach (int step in PlayEdges(11)) yield return step;
-        IEnumerable<int> JoinRival(bool draft = false, bool capture = false, int slots = 9)
+        IEnumerable<int> JoinRival(bool draft = false, bool capture = false, int slots = 7)
         {
             rival.CreateRoom(draft, MatchSettings.Standard with { Slots = slots });
             while (client.Rooms!.Length == 0 || rival.Pending) yield return 0;

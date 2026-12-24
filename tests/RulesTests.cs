@@ -83,7 +83,7 @@ public static partial class RulesTests
             hero.SkillCooldown == hero.Definition!.Active!.Cooldown - 1 && !hero.SkillUsed && hero.PassiveCooldown == 0),
             "round one ticks active cooldowns for both teams including reserves before deployment");
         Apply(game, 0, Deploy((63, 0), (64, 1)));
-        Apply(game, 1, Deploy((66, 6), (67, 7)));
+        Apply(game, 1, Deploy((66, 6), (67, 5)));
         JsonObject bull = new() { ["t"] = "use_skill", ["hero"] = 64 };
         Reject(game, 0, bull, "skill_cooldown");
         var skills = game.Legal(0)["useSkill"]!.AsArray().ToDictionary(row => (int)row!["hero"]!);
@@ -96,7 +96,7 @@ public static partial class RulesTests
         Pass(game);
         Pass(game);
         Apply(game, 0, Deploy((65, 2)));
-        Apply(game, 1, Deploy((68, 8)));
+        Apply(game, 1, Deploy((68, 4)));
         Check(game.Entities[63].SkillCooldown == 0 && game.Entities[64].SkillCooldown == 0 &&
             game.Entities[65].SkillCooldown == 1, "debut and starting heroes all tick from the same round");
         Pass(game);
@@ -119,6 +119,8 @@ public static partial class RulesTests
             && game.Zones["p1:hand"].SequenceEqual([36, 51, 62, 58, 34]), "legacy seed 7001 starting hands");
         Check(game.Zones["p0:deck"].Count == 25 && game.Round == 1 && game.Phase == "deploy", "round 1 draw");
         Check(game.Players.All(p => p.Crystals == 5 && p.CrystalCap == 5), "opening crystals");
+        Check(game.Rules.Board.Slots == 7 && game.Slots.All(row => row.Length == 7) &&
+            (int)game.View(0)["rules"]!["board"]!["slots"]! == 7, "standard matches use seven lanes per side");
         Check(game.Players.All(p => game.Entities[p.BaseId].CurrentHealth == 40), "both bases start at 40 health");
     }
 
@@ -248,8 +250,8 @@ public static partial class RulesTests
         Open("thunder", 5, "G61", "G63", "B57");
         Open("dawn", 14, "R67", "R69", "R64");
         var game = Open("frostfire", 61, "R42", "B25", "G24");
-        Apply(game, 0, Deploy((63, 0), (64, 8)));
-        Apply(game, 1, Deploy((66, 0), (67, 8)));
+        Apply(game, 0, Deploy((63, 0), (64, 6)));
+        Apply(game, 1, Deploy((66, 0), (67, 6)));
         int Held(string code) => game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_" + code);
         Apply(game, 0, Play(Held("B25")));
         Apply(game, 0, Respond(66));
@@ -305,7 +307,7 @@ public static partial class RulesTests
         var game = new GameMatch("mixed", seedValue: 6);
         int tree = game.Zones["p0:hand"].Single(id => game.Entities[id].CardId == "PF1_G05");
         Apply(game, 0, Deploy((63, 0), (64, 1)));
-        Apply(game, 1, Deploy((66, 8), (67, 7)));
+        Apply(game, 1, Deploy((66, 4), (67, 5)));
         Pass(game);
         Pass(game);
         Apply(game, 0, Deploy((65, 2)));
@@ -328,8 +330,8 @@ public static partial class RulesTests
     private static void SharedColorUnlocks()
     {
         var game = new GameMatch(deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_BREACH"));
-        Apply(game, 0, Deploy((63, 0), (64, 8)));
-        Apply(game, 1, Deploy((66, 0), (67, 8)));
+        Apply(game, 0, Deploy((63, 0), (64, 6)));
+        Apply(game, 1, Deploy((66, 0), (67, 6)));
         // The rhino is still in the fountain. The Khan unlocks all red cards.
         var pioneer = game.Create(0, "PF1_R12", "hand");
         Apply(game, 0, Play(pioneer.Id, 2));
@@ -353,7 +355,7 @@ public static partial class RulesTests
             var game = new GameMatch("blue", opponentDeck: GameMatch.BuildDeck(
                 "PF1_HERO_RED", "PF1_HERO_" + partner, "PF1_HERO_STAR"));
             Apply(game, 0, Deploy((63, 0), (64, 1)));
-            Apply(game, 1, Deploy((66, 4), (67, 8)));
+            Apply(game, 1, Deploy((66, 4), (67, 5)));
             if (solo)
             {
                 game.Entities[67].Damage = game.Entities[67].MaxHealth;
@@ -489,18 +491,18 @@ public static partial class RulesTests
         Reject(game, 0, Deploy((66, 0), (64, 1)), "wrong_zone");
         var plan = Deploy((66, 0), (67, 1));
         Check(Apply(game, 1, plan).Count == 0 && game.Deployed[1], "secret commitment");
-        plan["picks"]![0]!["slot"] = 7;
+        plan["picks"]![0]!["slot"] = 6;
         Check(game.View(0)["slots"]![1]!.AsArray().All(id => id == null), "no early reveal");
         Reject(game, 1, plan, "invalid_choice");
         var reveal = Apply(game, 0, Deploy((64, 1), (63, 0)));
         Check(reveal.Take(4).Select(e => (int)e!["target"]!).SequenceEqual([63, 64, 66, 67]) &&
             reveal.Count == 5 && (string?)reveal[4]!["name"] == "pre_round" && (int)reveal[4]!["round"]! == 1 &&
             game.Slots[1][0] == 66, "atomic, deterministic reveal before the first pre-round");
-        Reject(game, 1, Play(36, 8), "wrong_player");
-        Reject(game, 0, Play(36, 8), "wrong_zone");
+        Reject(game, 1, Play(36, 6), "wrong_player");
+        Reject(game, 0, Play(36, 6), "wrong_zone");
         Reject(game, 0, Play(4, 0), "slot_occupied");
-        Reject(game, 0, Play(4, 9), "invalid_slot");
-        Reject(game, 0, Play(27, 8), "color_locked");
+        Reject(game, 0, Play(4, 7), "invalid_slot");
+        Reject(game, 0, Play(27, 6), "color_locked");
         var legal = game.Legal(0)["playCard"]!.AsArray()[0]!;
         Check((string?)legal["missingColors"]![0] == "blue", "legal moves report missing colors");
         var big = game.Create(0, "PF1_G05", "hand");
@@ -523,7 +525,7 @@ public static partial class RulesTests
             return Apply(game, seat, intent);
         }
         Step(0, Deploy((63, 0), (64, 1)));
-        Step(1, Deploy((66, 6), (67, 7)));
+        Step(1, Deploy((66, 6), (67, 5)));
         Step(0, Play(4, 2));
         Step(1, new() { ["t"] = "pass" });
         Step(0, new() { ["t"] = "pass" });
@@ -576,8 +578,8 @@ public static partial class RulesTests
     {
         var game = new GameMatch();
         Apply(game, 0, Deploy((63, 0), (64, 1)));
-        Apply(game, 1, Deploy((66, 7), (67, 8)));
-        for (int slot = 2; slot < 9; slot++) game.Move(game.Create(0, "PF1_G13", "hand").Id, "board", slot);
+        Apply(game, 1, Deploy((66, 4), (67, 5)));
+        for (int slot = 2; slot < game.Slots[0].Length; slot++) game.Move(game.Create(0, "PF1_G13", "hand").Id, "board", slot);
         game.EventLog.Clear();
         Pass(game);
         Pass(game);
@@ -601,9 +603,9 @@ public static partial class RulesTests
 
         game = new GameMatch(firstPlayer: 1);
         Apply(game, 0, Deploy((63, 0), (64, 1)));
-        Apply(game, 1, Deploy((66, 7), (67, 8)));
+        Apply(game, 1, Deploy((66, 3), (67, 6)));
         for (int side = 0; side < 2; side++)
-            for (int slot = 0; slot < 9; slot++)
+            for (int slot = 0; slot < game.Slots[0].Length; slot++)
             {
                 if (game.Slots[side][slot] != null) continue;
                 string card = slot switch { 4 => "PF1_G14", 5 => "PF1_G39", _ => "PF1_G13" };
@@ -621,7 +623,7 @@ public static partial class RulesTests
 
     private static void PreRound()
     {
-        var game = new GameMatch(firstPlayer: 1);
+        var game = new GameMatch(firstPlayer: 1, settings: MatchSettings.Standard with { Slots = 9 });
         Apply(game, 0, Deploy((63, 2), (64, 8)));
         Apply(game, 1, Deploy((66, 5), (67, 7)));
         var matriarch = game.Create(0, "PF1_G14", "hand");
@@ -701,7 +703,7 @@ public static partial class RulesTests
         int bud = game.Slots[0][2]!.Value;
         var offer = game.Legal(0)["playCard"]!.AsArray().Single(p => (int)p!["card"]! == 4)!;
         Check((bool)offer["legal"]! && (int)offer["intent"]!["slot"]! == 3 &&
-            offer["slots"]!.AsArray().Select(s => (int)s!).Order().SequenceEqual(Enumerable.Range(2, 7)),
+            offer["slots"]!.AsArray().Select(s => (int)s!).Order().SequenceEqual(Enumerable.Range(2, 5)),
             "offer empty lanes and friendly minions, preferring an empty lane by default");
         Reject(game, 0, Play(4, 1), "slot_occupied");
         Reject(game, 0, Play(27, 2), "color_locked");
@@ -730,7 +732,7 @@ public static partial class RulesTests
         var deck = GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_STAR", "PF1_HERO_BULL");
         var game = new GameMatch(deck: deck);
         Start(game);
-        for (int i = 2; i < 9; i++)
+        for (int i = 2; i < game.Slots[0].Length; i++)
             game.Move(game.Create(0, "PF1_G01", "hand").Id, "board", i);
         game.EventLog.Clear();
         var spell = game.Create(0, "PF1_R54", "hand");
@@ -739,7 +741,7 @@ public static partial class RulesTests
         Check((bool)row["legal"]! && row["slots"]!.AsArray().Count == 0, "spells need no vacancy");
         var minion = legal.Single(a => (int)a!["card"]! == 4)!;
         Check((bool)minion["legal"]! && (int)minion["intent"]!["slot"]! == 2 &&
-            JsonNode.DeepEquals(minion["slots"], new JsonArray(2, 3, 4, 5, 6, 7, 8)),
+            JsonNode.DeepEquals(minion["slots"], new JsonArray(2, 3, 4, 5, 6)),
             "a full row still offers each minion as a landing slot");
         Apply(game, 0, row["intent"]!.AsObject());
         Check(game.PendingInput != null && spell.Zone == "p0:graveyard", "spell asks for target after payment");
@@ -866,7 +868,11 @@ public static partial class RulesTests
             Pass(game);
             Pass(game);
         }
-        Check(game.Players.All(p => p.Crystals == 10), "crystal cap");
+        Check(game.Players.All(p => p is { Crystals: 12, CrystalCap: 12 }), "mana keeps growing past ten");
+        game.Players[0].Crystals = 9;
+        game.RestoreCrystals(0, 5);
+        Check(game.Players[0].Crystals == 12 && (int)game.EventLog[^1]!["amount"]! == 3,
+            "refills still respect this round's capacity above ten");
     }
 
     private static void LethalTrade()

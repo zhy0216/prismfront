@@ -91,16 +91,30 @@ public partial class Front
     private bool MenuLoginVisible => _page == Page.Home && _emailProfile != null;
     private string? _addressBeforeSettings;
 
+    private string _menuServer = RankedProfile.PublicServer;
+
     private void OfferMenuLogin(bool openAccount = false)
     {
         if (CanReconnect || MenuLoginVisible) return;
-        var last = RankedProfile.Last(_profiles);
+        var last = _menuGuest == null ? SavedProfile : null;
+        if (last != null && !openAccount) return;
         if (last?.HasSession(_profiles) == true)
         {
-            if (openAccount) EnterLobby(Page.Ranked);
+            EnterLobby(Page.Ranked);
             return;
         }
-        ShowEmail(last ?? new(RankedProfile.PublicServer, ""));
+        ShowEmail(last ?? new(_menuGuest?.Address ?? _menuServer, ""));
+    }
+
+    private void ContinueAsGuest()
+    {
+        // Stay offline until a network mode is selected. The chosen server
+        // and identity are shared by ranked play and custom rooms.
+        var profile = _emailProfile!;
+        if (profile.Name != "") _menuGuest = profile;
+        else if (_menuGuest?.Address != profile.Address) _menuGuest = RankedProfile.Guest(profile.Address);
+        EndEmail();
+        SelectProfile(_menuGuest);
     }
 
     private void OpenLoginSettings()
@@ -126,6 +140,9 @@ public partial class Front
             profile = profile with { Name = "" };
         }
         _emailProfile = profile;
+        _menuServer = profile.Address;
+        // Esc keeps the manual connection form, including a confirmed server.
+        if (SavedProfile == null) _addressBeforeSettings = profile.Address;
         CloseLoginSettings();
     }
 
@@ -172,7 +189,7 @@ public partial class Front
         else if (_challenge != "") Text("验证码已发送，5 分钟内有效", 800, 524, 18, Aqua, false);
         else Text(_emailProfile!.Address == RankedProfile.PublicServer ? "新邮箱验证后设置昵称，已有账号直接登录" :
             "仅在可信服务器上输入验证码", 800, 524, 18, Mist, false);
-        Button(new(567, 561, 214, 62), "游客继续", EndEmail);
+        Button(new(567, 561, 214, 62), "游客继续", ContinueAsGuest);
         Button(new(797, 561, 236, 62), busy ? "请稍候…" : "验证邮箱", VerifyCode, true, !busy && _challenge != "");
         Rule(800, 657, 462);
         Text(_emailProfile!.Address, 721, 708, 18, Mist, false, 356);
@@ -256,15 +273,15 @@ public partial class Front
             "蓝盾数字为剩余护甲。每点抵挡1点伤害，用完下轮回满。透甲绕过护甲，圣盾仍能抵挡。",
             "嘲讽只在上场或获得时触发一次，吸引当时的毗邻敌人（正面及斜前方）。换入的敌军和决斗不受影响。",
             "攻击虚弱单位时，超过其剩余护甲和生命的伤害打到基地。法术伤害不溢出。金色数字标出预计溢伤。",
-            "结算后仍由你选择出牌、使用技能或让过。塔技能「抢先」还让本轮下次出牌或使用技能获得快速施法。",
+            "结算后仍由你选择出牌、使用技能或让过。塔技能「抢先」还让本轮下次出牌或施放英雄技能获得快速施法。",
             "部署结束后先结算回合前效果，再轮流行动。双方连续让过后结算战前效果，再锁定目标出击。",
             "弹开不算阵亡。英雄回泉保留永久强化，下轮可重新部署。小兵回到手牌，再打出可触发出牌效果。衍生小兵消散。"
         ] :
         [
             "首轮部署两位英雄，次轮上第三位。未晕眩的在场英雄解锁同色牌。被顶替者下轮归队，阵亡通常多等一轮。",
             "主动技能首轮就减 1 轮冷却，冷却 2 轮的技能第二轮可用。点击英雄下方的技能名施放。沉默禁用主动和被动技能至本轮结束。",
-            "构筑时或轮抽选将后可选一项塔技能。点击「让过」上方的技能使用，每次加 1 费，下轮重置。带调遣时可直接拖动友军。",
-            "双方轮流行动，快速施法后仍由你行动。你让过后若对手也让过，下轮你先动。每轮抽2张并回满魔力，第四轮有8点。",
+            "构筑时或轮抽选将后可选一项塔技能，每轮可用 1 次。点击「让过」上方的技能使用，带调遣时也可直接拖动友军。",
+            "双方轮流行动，快速施法后仍由你行动。双方都让过，先让过者下轮先动。首轮 5 魔力，此后每轮加 1、回满并抽 2 张牌。",
             "按 P 或悬停让过、落点、目标看预判。全体法术点击即施放。青色箭头为我方，红色为敌方，数字为基地伤害，红叉为阵亡。",
             "连续让过后进入战斗。快攻先于普通攻击，击倒对方可免受还击。正面无人且没有斜攻目标时直攻基地。"
         ];
@@ -366,7 +383,7 @@ public partial class Front
         "PF1_B06" => "出牌后可选任意友军，包括学徒自己。己方已满时不移动。",
         "PF1_B15" => "须移除一个己方镜像分身。它不会归队。透甲命中所有敌方单位。",
         "PF1_R17" => "英雄回泉后保留强化，沉默会清除强化。",
-        "PF1_G18" => "自选空格。把灵芽放在驭灵者近邻，可立即发动归林。",
+        "PF1_G18" => "灵芽可放在任意己方空格。归林就绪时，可立即牺牲它来收编敌方小兵。",
         "PF1_G19" => "战斗阶段外的攻击也能触发。攻击英雄和基地时不抽牌。",
         "PF1_G22" or "PF1_G31" => "嘲讽只在施放时触发一次。嘲讽结束后，护甲加成仍保留。",
         "PF1_G24" => "灵芽战斗后上场，最早在下一轮出击。满场时跳过召唤。",

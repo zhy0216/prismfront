@@ -34,13 +34,13 @@ public static partial class EffectsTests
         Check(hero.Attack == hero.BaseStats.Attack + 2 && sprout.MaxHealth == 2, "drum and sprout persist");
         game.Move(sprout.Id, "graveyard");
 
-        var enemy = Place(game, "G04", 1, 6);
-        Place(game, "R66", 0, 6);
-        Check(enemy.Slot == 7, "push on entry");
+        var enemy = Place(game, "G04", 1, 4);
+        Place(game, "R66", 0, 4);
+        Check(enemy.Slot == 5, "push on entry");
         Cast(game, "B08", enemy.Id);
-        Check(enemy.Slot == 6, "pull the blocker back");
-        Place(game, "G03", 0, 8, direction: 1);
-        var line = GameMatch.Predict(game.View(0))!.Attacks.Single(l => l.Seat == 0 && l.Slot == 8);
+        Check(enemy.Slot == 4, "pull the blocker back");
+        Place(game, "G03", 0, 6, direction: 1);
+        var line = GameMatch.Predict(game.View(0))!.Attacks.Single(l => l.Seat == 0 && l.Slot == 6);
         Check(line.Open && line.Direction == 0, "a rightward attack over the edge goes straight to the base");
     }
 
@@ -148,8 +148,8 @@ public static partial class EffectsTests
         var minion = Place(game, "G13", 1, 6);
         Cast(game, "R52", khan.Id);
         Cast(game, "R54", khan.Id, minion.Id);
-        Check(nexus.Damage == 2 && minion.Damage == 4 && khan.ArmorLeft == 6,
-            "the blocked reply triggers both retaliation and the khan's passive before combat");
+        Check(nexus.Damage == 2 && minion.Damage == 2 && khan.ArmorLeft == 6,
+            "the blocked reply triggers retaliation and the khan’s passive before the survivor heals");
     }
 
     private static void TauntAndDraw()
@@ -257,7 +257,7 @@ public static partial class EffectsTests
     private static void SilenceAndDestroy()
     {
         var game = new GameMatch();
-        Place(game, "HERO_VOID", 0, 8);
+        Place(game, "HERO_VOID", 0, 6);
         var guards = Enumerable.Range(1, 5).Select(slot => Place(game, "G20", 1, slot)).ToArray();
         Place(game, "B19", 0, 1);
         Check(guards[0].IsSilenced && !guards[0].HasTaunt, "strip opposing taunt");

@@ -26,7 +26,7 @@ public partial class Front
     private Rect2 LiftedHand(int i, int count, int id)
     {
         float offset = HandOffset(i, count);
-        // Leave the floating heroes and all nine drop targets reachable while inspecting a hand card.
+        // Leave the floating heroes and all drop targets reachable while inspecting a hand card.
         if (DeploymentStage) return Center(new(800 + 150 * offset, 722), PalmSize * 1.04f);
         // Don't cover the recipient's stats while previewing a whole row.
         bool instant = GameMatch.Definitions.TryGetValue(Face(id).Id, out var card) && card is { Kind: "spell", Play.RequiresChoice: false };
@@ -44,6 +44,8 @@ public partial class Front
     private void Rack()
     {
         int[] hand = Zone(Seat, "hand");
+        if (ResolvingCombat || ResolvingDuel)
+            hand = hand.Where(id => !_cues.Any(c => c.Kind == "card_drawn" && c.Id == id && _elapsed < c.Begin)).ToArray();
         var colors = DeploymentStage ? DeploymentColors() :
             Zone(Seat, "board").Select(Face).Where(c => c.Hero).Select(c => c.Faction).ToHashSet();
         if (hand.Length == 0) Hud("暂无手牌", 800, 745, 20, Muted);
@@ -244,7 +246,8 @@ public partial class Front
         }
 
         TowerCommand();
-        string action = RevealingDeployment || ResolvingPreRound ? "结算中" : Busy && _combat ? "战斗中" :
+        string action = RevealingDeployment || ResolvingPreRound || ResolvingAfterCombat ? "结算中" :
+            Busy && _combat ? "战斗中" :
             CanPass ? (int?)View["consecutivePasses"] > 0 ? "让过并战斗" : "让 过" : "等待对手";
         CommandButton(PassButton, action, PrimaryAction, true, CanPass && Active, 25);
         string hint = Hint();

@@ -16,7 +16,7 @@ public partial class Front
         "purify" => (Glyph.Purify, "净化", "解除一名友军的负面效果，或驱散一名敌军的增益。"),
         "bounce" => (Glyph.Bounce, CardKeywords.Bounce, "友方英雄返回泉水，小兵回手，衍生小兵消散。"),
         "recall" => (Glyph.Recall, "召回", "从泉水选一名英雄，放入空格或顶替己方英雄。"),
-        "initiative" => (Glyph.Initiative, "抢先", "继续行动，本轮下次出牌或使用技能获得快速施法。"),
+        "initiative" => (Glyph.Initiative, "抢先", "继续行动，本轮下次出牌或施放英雄技能获得快速施法。"),
         "draw" => (Glyph.TowerDraw, "抽卡", "从己方牌库抽 1 张牌。"),
         _ => throw new ArgumentOutOfRangeException(nameof(skill))
     };
@@ -54,14 +54,14 @@ public partial class Front
         TowerSelection(enabled ? Bright : Slate);
         if (!TowerButton.HasPoint(_pointer) || !Active) return;
 
-        int uses = (int)option["uses"]!;
         string status = (string?)option["reason"] switch
         {
+            "tower_skill_used" => "本轮已用，下轮可用",
             "not_enough_crystals" => "魔力不足",
             "empty_deck" => "牌库已空",
             "no_target" when skill == "recall" => "暂无可召回的英雄或落点",
             "no_target" => "暂无可用目标",
-            _ => $"本轮已用 {uses} 次 · 每次加 1 费"
+            _ => "每轮可使用 1 次"
         };
         var panel = new Rect2(1076, 576, 474, 82);
         DrawStyleBox(_cardShadow, panel);
@@ -78,6 +78,11 @@ public partial class Front
         var (icon, name, _) = TowerInfo((string)option["skill"]!);
         Icon(icon, new(1367, 694), 28, tint);
         Hud(name, 1412, 694, 22, tint);
+        if ((int?)DisplayedRound["players"]![Seat]!["towerUses"] > 0)
+        {
+            Hud("已用", 1477, 694, 18, tint);
+            return;
+        }
         Icon(Glyph.Crystal, new(1466, 694), 21, tint);
         Figure((int)option["cost"]!, 1489, 694, 21, tint);
     }

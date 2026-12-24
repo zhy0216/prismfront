@@ -20,10 +20,10 @@ public sealed partial class GameMatch
                     Bounce(token, Entities[token]);
         Effects.Expire("end_of_combat");
         EventLog.Add(new JsonObject { ["name"] = "combat_ended", ["round"] = Round });
-        Phase = "round_end";
         Effects.TriggerEvent("combat_ended");
         if (Winner != null) return;
 
+        Phase = "round_end";
         Effects.Expire("end_of_round");
         EventLog.Add(new JsonObject { ["name"] = "round_ended", ["round"] = Round });
         Effects.TriggerEvent("round_ended");

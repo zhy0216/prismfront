@@ -66,7 +66,7 @@ public partial class Front
     {
         Panel(new(360, 103, 880, 694), Ink, Gold, 24, 2);
         Text("选择塔技能", 800, 160, 34, Ivory);
-        Text("每套牌组只能选择一项。每次使用加 1 费，下轮重置。", 800, 212, 19, Mist, false);
+        Text("每套牌组只能选择一项，每轮可使用 1 次。", 800, 212, 19, Mist, false);
         int index = 0;
         foreach (var (skill, cost) in GameMatch.TowerCosts)
         {

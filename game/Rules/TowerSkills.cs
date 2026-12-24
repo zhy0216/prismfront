@@ -13,14 +13,13 @@ public sealed partial class GameMatch
     internal static string DeckTowerSkill(string? skill) => string.IsNullOrEmpty(skill) ? DefaultTowerSkill :
         TowerCosts.ContainsKey(skill) ? skill : throw new InvalidDataException("牌组包含未知塔技能");
 
-    private int TowerCost(int seat) => TowerCosts[Players[seat].TowerSkill] + Players[seat].TowerUses;
-
     private static string TowerActionKind(string skill) => skill == "shift" ? "shift" : "tower_skill";
 
     private static bool UntargetedTowerSkill(string skill) => skill is "initiative" or "draw";
 
     private string? TowerSkillError(int seat, string skill, int cost)
     {
+        if (Players[seat].TowerUses > 0) return "tower_skill_used";
         if (Players[seat].Crystals < cost) return "not_enough_crystals";
         if (skill == "draw" && (ProjectedDeckCounts?[seat] ?? Zones[$"p{seat}:deck"].Count) == 0) return "empty_deck";
         return null;
@@ -56,7 +55,7 @@ public sealed partial class GameMatch
             !key.TryGetValue<string>(out var name) || name != skill)) return "invalid_skill";
         if (UntargetedTowerSkill(skill) && intent.ContainsKey("unit") ||
             skill is not ("shift" or "recall") && intent.ContainsKey("slot")) return "invalid_choice";
-        int cost = TowerCost(seat);
+        int cost = TowerCosts[skill];
         if (TowerSkillError(seat, skill, cost) is string error) return error;
         var target = ReadEntity(intent["unit"]);
         int slot = Number(intent["slot"]) ?? -1;

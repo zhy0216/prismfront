@@ -54,6 +54,7 @@ public static partial class EffectsTests
             var pack = GameMatch.Predict(frames[frames.IndexOf(battles[^1]) - 1].View)!;
             Check(pack.Attacks.Any(a => a is { Seat: 1, Slot: 0, Open: true, Amount: 3 }) &&
                 !pack.BeforeCombat.Any(e => (bool?)e["piercing"] == true), "the adept only attacks on its first turn");
+            Check((int?)frames[^1].View["slots"]![1]![4] == 68, "the wolf caller survives the mirror and keeps its aura");
             var reveal = frames[^1].Events;
             Check(reveal.Select(e => (string)e!["name"]!).SequenceEqual(
                 ["hero_deployed", "hero_deployed", "pre_round", "unit_summoned", "damaged", "unit_died"]) &&
@@ -76,7 +77,8 @@ public static partial class EffectsTests
     private static GameMatch Field(int first = 0, bool green = false)
     {
         var game = new GameMatch("breakthrough", firstPlayer: first, deck: green ?
-            GameMatch.BuildDeck("PF1_HERO_BREACH", "PF1_HERO_MOON", "PF1_HERO_MIRROR") : null);
+            GameMatch.BuildDeck("PF1_HERO_BREACH", "PF1_HERO_MOON", "PF1_HERO_MIRROR") : null,
+            settings: MatchSettings.Standard with { Slots = 9 });
         for (int side = 0; side < 2; side++)
         {
             var heroes = game.Zones[$"p{side}:fountain"];
@@ -180,10 +182,10 @@ public static partial class EffectsTests
     private static void DiagonalNeedsDefender()
     {
         var game = new GameMatch();
-        var blocker = Place(game, "G03", 1, 8);
-        var edge = Place(game, "G03", 0, 8, direction: 1);
+        var blocker = Place(game, "G03", 1, 6);
+        var edge = Place(game, "G03", 0, 6, direction: 1);
         var open = Place(game, "G03", 0, 2, direction: 1);
-        Check(ForecastAttack(game, 0, 8) is { Direction: 0, Open: false } &&
+        Check(ForecastAttack(game, 0, 6) is { Direction: 0, Open: false } &&
             ForecastAttack(game, 0, 2) is { Direction: 0, Open: true },
             "an off-board or empty diagonal falls back to the opposite slot");
         game.ResolveRound();

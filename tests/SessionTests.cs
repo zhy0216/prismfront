@@ -177,7 +177,7 @@ internal static partial class SessionTests
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 66, ["chosen"] = 63 });
         PumpUntil(() => guest.Status.Contains("stunned"), host, guest);
         Check((int)host.View["seq"]! == seq, "rejected skill does not consume the guest's action");
-        guest.Session.Submit(new() { ["t"] = "shift", ["unit"] = 67, ["slot"] = 8 });
+        guest.Session.Submit(new() { ["t"] = "shift", ["unit"] = 67, ["slot"] = 5 });
         PumpUntil(() => guest.Status.Contains("invalid_skill"), host, guest);
         Check((int)host.View["seq"]! == seq && guest.Legal["shift"]!.AsArray().Count == 0,
             "a guest without shift cannot move a unit by sending a direct command");
@@ -201,6 +201,11 @@ internal static partial class SessionTests
             (int)guest.View["zoneCounts"]!["p0:hand"]! == handSize + 1 &&
             JsonNode.DeepEquals(guest.View["deckLists"]![0], publicList) &&
             (int)guest.View["players"]![0]!["crystals"]! == 3, "only the host sees the drawn card");
+        guest.Session.Submit(new() { ["t"] = "tower_skill", ["skill"] = "purify", ["unit"] = 66 });
+        PumpUntil(() => guest.Status == "操作无效 · tower_skill_used", host, guest);
+        Check(guest.MyTurn && (string?)guest.Legal["towerSkills"]![0]!["reason"] == "tower_skill_used" &&
+            (int)guest.View["players"]![1]!["crystals"]! == 6, "a network client cannot use a second tower skill");
+        guest.Status = "";
         guest.Session.Submit(new() { ["t"] = "use_skill", ["hero"] = 67,
             ["chosen"] = new JsonObject { ["slot"] = 4, ["target"] = 63 }, ["player"] = 0 });
         PumpUntil(() => guest.Status == "无效操作", host, guest);

@@ -1,7 +1,7 @@
 namespace Prismfront;
 
 public sealed record MatchSettings(int BaseHp, int InitialBankSeconds, int RoundBonusSeconds,
-    int ActionSeconds, int PreparationSeconds, int Slots = 9)
+    int ActionSeconds, int PreparationSeconds, int Slots = 7)
 {
     public static readonly MatchSettings Standard = new(40, 150, 30, 60, 30);
 }
@@ -12,7 +12,7 @@ public sealed class MatchRules(string initiative = MatchRules.ActionOrder, Match
     private readonly MatchSettings _settings = settings ?? MatchSettings.Standard;
     public const string ActionOrder = "action_order";
     public BoardRules Board { get; } = new((settings ?? MatchSettings.Standard).Slots);
-    public CrystalRules Crystals { get; } = new(Initial: 5, Growth: 1, CapMax: 10);
+    public CrystalRules Crystals { get; } = new(Initial: 5, Growth: 1);
     public PassRules Pass { get; } = new(CombatAfterConsecutivePasses: 2);
     public string Initiative { get; } = initiative;
     public int BaseHp => _settings.BaseHp;
@@ -32,9 +32,9 @@ public sealed class MatchRules(string initiative = MatchRules.ActionOrder, Match
 }
 
 public sealed record BoardRules(int Slots);
-public sealed record CrystalRules(int Initial, int Growth, int CapMax)
+public sealed record CrystalRules(int Initial, int Growth)
 {
-    public int Capacity(int round) => Math.Min(CapMax, Initial + (round - 1) * Growth);
+    public int Capacity(int round) => Initial + (round - 1) * Growth;
 }
 public sealed record PassRules(int CombatAfterConsecutivePasses);
 public sealed record DeckRules(int Size, int MaxCopies, int StartingHand, int DrawPerRound, bool Fatigue);

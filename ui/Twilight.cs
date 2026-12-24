@@ -106,8 +106,7 @@ public partial class Front
 
     private void EmptySlot(Rect2 box, bool target = false, bool hover = false)
     {
-        // The opening row can have nine valid lanes. Keep its resting outlines
-        // light so the hero under the cursor stands out from the other eight.
+        // Keep empty slots faint so the hero under the cursor stands out.
         bool available = target && DeploymentStage && _selected == 0;
         Plate(box, available ? new("10313e96") : target ? new("104e5596") : new("08162591"),
             available ? new("64d7d37d") : new("acc9de40"));

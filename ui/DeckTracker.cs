@@ -17,7 +17,7 @@ public partial class Front
         float x = box.Position.X, y = box.GetCenter().Y;
         Icon(Glyph.Deck, new(x + 19, y), 21, hover ? Cyan : Muted);
         Hud("牌库", x + 52, y, 16, hover ? Cyan : Bright);
-        Figure((int)View["zoneCounts"]![$"p{side}:deck"]!, x + 85, y - 1, 19, Bright);
+        Figure(DisplayedCount(side, "deck"), x + 85, y - 1, 19, Bright);
         if (mine)
         {
             DrawLine(new(x + 104, y - 10), new(x + 104, y + 10), SlateEdge);
@@ -30,7 +30,7 @@ public partial class Front
     private void DeckTracker()
     {
         BattleDialog(new(248, 14, 1104, 872), "记牌器", Back);
-        Hud($"第 {View["round"]} 回合   ·   {PhaseLabel()}", 280, 58, 17, Muted, 231, alignment: HorizontalAlignment.Left);
+        Hud($"第 {DisplayedRound["round"]} 回合   ·   {PhaseLabel()}", 280, 58, 17, Muted, 231, alignment: HorizontalAlignment.Left);
         ActionClock(550, 58);
         Hud("D / Esc   关闭", 1220, 58, 16, Muted);
         DrawLine(new(800, 89), new(800, 833), SlateEdge);
@@ -46,7 +46,6 @@ public partial class Front
         bool mine = side == Seat;
         var accent = mine ? Ally : Foe;
         var deck = View["deckLists"]![side]!;
-        var counts = View["zoneCounts"]!;
         var tower = TowerInfo((string)View["players"]![side]!["towerSkill"]!);
         var title = _mode == "hotseat" || Watching ? $"玩家 {side + 1}" : mine ? "我方牌组" : "对手牌组";
         GradientBar(new(x, 85, width, 40), Alpha(accent, .17f), Alpha(accent, .02f));
@@ -55,9 +54,9 @@ public partial class Front
         Icon(tower.Icon, new(x + 154, 105), 20, Muted);
         Hud(tower.Name, x + 192, 104, 17, Bright);
         Icon(Glyph.Hand, new(x + 298, 105), 19, Muted);
-        Hud($"手牌  {counts[$"p{side}:hand"]}", x + 349, 104, 17, Bright);
+        Hud($"手牌  {DisplayedCount(side, "hand")}", x + 349, 104, 17, Bright);
         Icon(Glyph.Deck, new(x + 412, 105), 19, Muted);
-        Hud($"牌库  {counts[$"p{side}:deck"]}", x + 462, 104, 17, Bright);
+        Hud($"牌库  {DisplayedCount(side, "deck")}", x + 462, 104, 17, Bright);
 
         string? focus = TrackerHeroes(x, deck["heroes"]!.AsArray());
         float totalX = x + (mine ? 290 : 302), playedX = x + (mine ? 350 : 388);
@@ -76,7 +75,7 @@ public partial class Front
         {
             var card = _library.Get(id);
             int total = (int)entry!["total"]!, remaining = (int)entry["remaining"]!;
-            int held = mine ? (int)entry["inHand"]! : 0;
+            int held = mine ? Math.Max(0, (int)entry["inHand"]! - PendingDraws(side, id)) : 0;
             int left = remaining - held;
             var box = new Rect2(x, 201 + row * rowHeight, width, rowHeight);
             float y = box.GetCenter().Y;

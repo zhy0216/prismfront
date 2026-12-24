@@ -44,6 +44,21 @@ public static partial class RulesTests
         return events;
     }
 
+    private static void RejectRepeat(GameMatch game, string skill, int? unit = null, int? slot = null)
+    {
+        int seat = game.Priority;
+        var intent = Tower(skill, unit, slot);
+        var offer = TowerOffer(game, skill);
+        int crystals = game.Players[seat].Crystals;
+        Check((int)offer["uses"]! == 1 && !(bool)offer["legal"]! && (string?)offer["reason"] == "tower_skill_used" &&
+            (int)offer["cost"]! == GameMatch.TowerCosts[skill] && game.Legal(seat)["shift"]!.AsArray().Count == 0 &&
+            !game.Legal(seat)["actions"]!.AsArray().Any(a => (string?)a!["t"] is "shift" or "tower_skill") &&
+            GameMatch.Predict(game.View(seat), tower: intent) == null, $"no repeat offer or preview for {skill}");
+        Reject(game, seat, intent, "tower_skill_used");
+        Check(game.Players[seat].Crystals == crystals && game.Priority == seat && game.Players[seat].TowerUses == 1,
+            $"rejecting a repeat of {skill} preserves payment and priority");
+    }
+
     private static void TowerSkills()
     {
         var game = new GameMatch();
@@ -74,27 +89,25 @@ public static partial class RulesTests
         game.EventLog.Clear();
         CastTower(game, 1, 1, "shift", recruit.Id, 4);
         Check(recruit.Attack == 4 && recruit.Slot == 4 && game.Priority == 0, "shift updates aura and passes priority");
-        CastTower(game, 0, 1, "shift", 64, 8);
-        game.Move(game.Create(0, "PF1_G03", "hand").Id, "board", 1);
-        game.Entities[66].Order = new(1, "end_of_round");
+        CastTower(game, 0, 1, "shift", 64, 6);
+        RejectRepeat(game, "shift", recruit.Id, 0);
+        Check(GameMatch.Predict(game.View(1), recruit.Id, 0) == null, "dragging cannot bypass the tower limit");
+        Pass(game);
+        game.RestoreCrystals(0, 5);
         game.EventLog.Clear();
-        var swap = CastTower(game, 1, 2, "shift", recruit.Id, 0);
-        Check(swap.Count(e => (string?)e!["name"] == "unit_moved") == 2 && recruit.Attack == 3 &&
-            game.Slots[1][0] == recruit.Id && game.Slots[1][4] == 66, "swap both units and remove positional bonus");
+        RejectRepeat(game, "shift", 64, 1);
         Pass(game);
-        Reject(game, 1, Tower("shift", recruit.Id, 8), "not_enough_crystals");
-        Check(game.Legal(1)["shift"]!.AsArray().Count == 0 && (int)TowerOffer(game, "shift")["cost"]! == 3,
-            "unaffordable shift has no destinations");
-        game.RestoreCrystals(1, 1);
-        game.EventLog.Clear();
-        CastTower(game, 1, 3, "shift", recruit.Id, 8);
-        Pass(game);
-        Pass(game);
-        Check(game.Round == 2 && game.Priority == 0 && game.Players.All(p => p.TowerUses == 0) &&
+        Check(game.Round == 2 && game.Priority == 1 && game.Players.All(p => p.TowerUses == 0) &&
             (int)TowerOffer(game, "shift")["cost"]! == 1, "first passer and next-round reset");
-
-        Check(game.Phase == "deploy" && GameMatch.Predict(game.View(0), 64, 4) == null,
+        Check(game.Phase == "deploy" && GameMatch.Predict(game.View(1), recruit.Id, 0) == null,
             "direct dragging cannot preview a shift during deployment");
+        Apply(game, 0, Deploy((65, 2)));
+        Apply(game, 1, Deploy((68, 5)));
+        var swap = CastTower(game, 1, 1, "shift", recruit.Id, 5);
+        Check(swap.Count(e => (string?)e!["name"] == "unit_moved") == 2 &&
+            game.Slots[1][5] == recruit.Id && game.Slots[1][4] == 68 && recruit.Attack == 3,
+            "swap both units after the reset and lose the adjacency bonus");
+
         foreach (string skill in GameMatch.TowerCosts.Keys)
         {
             game = new GameMatch(towerSkill: skill, opponentTowerSkill: "draw");
@@ -140,11 +153,10 @@ public static partial class RulesTests
             "the opponent cannot identify the drawn card");
         Check((int)TowerOffer(game, "draw")["cost"]! == 2, "opponent pays the base cost");
         Pass(game);
-        CastTower(game, 0, 3, "draw");
-        Check(hand[^1] == second, "repeat draw");
+        RejectRepeat(game, "draw");
+        Check(hand[^1] == first && deck[0] == second, "rejected repeat leaves the deck unchanged");
         Pass(game);
-        Pass(game);
-        Check(game.Round == 2 && game.Players[0].TowerUses == 0, "next round clears the draw surcharge");
+        Check(game.Round == 2 && game.Players[0].TowerUses == 0, "draw becomes available next round");
 
         game = new GameMatch(towerSkill: "draw");
         Start(game);
@@ -175,14 +187,21 @@ public static partial class RulesTests
             ally.Direction == 0 && ally.Attack == ally.BaseStats.Attack + 2 && ally.Damage == 1 && game.HasHeroColor(0, "red"),
             "cleanse an ally without healing damage or removing buffs");
         Pass(game);
-        Reject(game, 0, Tower("purify", ally.Id), "no_target");
-        CastTower(game, 0, 2, "purify", enemy.Id);
+        RejectRepeat(game, "purify", enemy.Id);
+
+        game = new GameMatch(towerSkill: "purify");
+        Start(game);
+        enemy = game.Entities[66];
+        enemy.BaseFlags.Add(UnitFlag.Stunned);
+        enemy.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_DRUM_ENCH"], enemy.Id));
+        game.Effects.RefreshStats();
+        CastTower(game, 0, 1, "purify", enemy.Id);
         Check(enemy.IsStunned && enemy.Attack == enemy.BaseStats.Attack, "dispel enemy buffs without curing stun");
 
         game = new GameMatch(opponentPreset: "breakthrough", towerSkill: "purify");
         Start(game);
         var wolf = game.Create(0, "PF1_WOLF", "hand");
-        game.Move(wolf.Id, "board", 8);
+        game.Move(wolf.Id, "board", 6);
         game.Effects.RefreshStats();
         game.EventLog.Clear();
         Check(wolf.IsFeeble && game.Entities[63].IsFeeble, "printed trait and enemy aura are active");
@@ -194,24 +213,28 @@ public static partial class RulesTests
     {
         var game = new GameMatch(towerSkill: "bounce");
         Start(game);
-        Reject(game, 0, Tower("bounce", 63, 8), "invalid_choice");
+        Reject(game, 0, Tower("bounce", 63, 6), "invalid_choice");
         Reject(game, 0, Tower("bounce", 66), "wrong_zone");
         var minion = game.Create(0, "PF1_G02", "hand");
-        game.Move(minion.Id, "board", 8);
+        game.Move(minion.Id, "board", 6);
         minion.Damage = 2;
         game.EventLog.Clear();
         CastTower(game, 0, 2, "bounce", minion.Id);
         Check(minion.Zone == "p0:hand" && minion.Damage == 0 && game.View(1)["entities"]![minion.Id.ToString()] == null,
             "bounced ally resets and returns to a private hand");
         Pass(game);
-        CastTower(game, 0, 3, "bounce", 63);
+        RejectRepeat(game, "bounce", 63);
+
+        game = new GameMatch(towerSkill: "bounce");
+        Start(game);
+        CastTower(game, 0, 2, "bounce", 63);
         Check(game.Entities[63].RespawnAt == 2 && !game.HasHeroColor(0, "red"), "bounced hero rests until next round");
 
         static GameMatch RestingHeroes()
         {
             var game = new GameMatch(towerSkill: "recall");
             Start(game);
-            Reject(game, 0, Tower("recall", 65, 8), "wrong_zone");
+            Reject(game, 0, Tower("recall", 65, 6), "wrong_zone");
             Check(!(bool)TowerOffer(game, "recall")["legal"]!, "future debut is hidden and unavailable");
             Pass(game);
             Pass(game);
@@ -222,14 +245,14 @@ public static partial class RulesTests
         game = RestingHeroes();
         var hero = game.Entities[63];
         hero.SkillCooldown = 2;
-        game.Move(game.Create(0, "PF1_G03", "hand").Id, "board", 7);
+        game.Move(game.Create(0, "PF1_G03", "hand").Id, "board", 5);
         game.EventLog.Clear();
-        Reject(game, 0, Tower("recall", 66, 8), "wrong_zone");
-        Reject(game, 0, Tower("recall", 63, 9), "invalid_slot");
-        Reject(game, 0, Tower("recall", 63, 7), "slot_occupied");
-        var recall = CastTower(game, 0, 5, "recall", 63, 8);
+        Reject(game, 0, Tower("recall", 66, 6), "wrong_zone");
+        Reject(game, 0, Tower("recall", 63, 7), "invalid_slot");
+        Reject(game, 0, Tower("recall", 63, 5), "slot_occupied");
+        var recall = CastTower(game, 0, 5, "recall", 63, 6);
         Check(recall.All(e => (string?)e!["name"] != "pre_round"), "mid-round recall does not repeat pre-round");
-        Check(game.Slots[0][8] == 63 && hero.Damage == 0 && hero.RespawnAt == null && hero.SkillCooldown == 2 &&
+        Check(game.Slots[0][6] == 63 && hero.Damage == 0 && hero.RespawnAt == null && hero.SkillCooldown == 2 &&
             game.HasHeroColor(0, "red"), "recall a fallen hero early, keep its cooldown and restore its color");
 
         game = RestingHeroes();
@@ -249,7 +272,7 @@ public static partial class RulesTests
         game.RestoreCrystals(0, 4);
         game.EventLog.Clear();
         Pass(game);
-        Reject(game, 0, Tower("recall", 63, 8), "not_enough_crystals");
+        RejectRepeat(game, "recall", 63, 6);
     }
 
     private static void TakeInitiative()
@@ -258,7 +281,7 @@ public static partial class RulesTests
         Start(game);
         Reject(game, 0, Tower("initiative", 63), "invalid_choice");
         CastTower(game, 0, 2, "initiative");
-        Reject(game, 0, Tower("shift", 63, 8), "invalid_skill");
+        Reject(game, 0, Tower("shift", 63, 6), "invalid_skill");
         Check(game.Players[0].QuickReady, "rejected shift does not consume quick");
         Reject(game, 0, Play(4, 0), "slot_occupied");
         Apply(game, 0, Play(4, 2));
@@ -282,10 +305,9 @@ public static partial class RulesTests
         CastTower(game, 1, 2, "initiative");
         Check(game.Priority == 1 && game.FirstPasser == 0 && game.Players[1].QuickReady,
             "initiative keeps priority and preserves first passer");
-        CastTower(game, 1, 3, "initiative");
-        Reject(game, 1, Tower("initiative"), "not_enough_crystals");
+        RejectRepeat(game, "initiative");
         Pass(game);
-        Check(game.Players[1].QuickReady, "passing does not consume a renewed quick grant");
+        Check(game.Players[1].QuickReady, "passing does not consume the quick grant");
         Pass(game);
         Check(game.Round == 2 && game.Priority == 1 && !game.Players[1].QuickReady,
             "the unused grant expires and play resumes after the last passer");

@@ -5,7 +5,7 @@ namespace Prismfront;
 public partial class Front
 {
     private LineEdit _rankedAddress = null!, _nickname = null!, _email = null!, _otp = null!, _registrationName = null!;
-    private RankedProfile? _emailProfile;
+    private RankedProfile? _emailProfile, _menuGuest;
     private Page _rankedReturn = Page.Modes;
     private string _challenge = "", _registration = "", _accountLabel = "";
     private long _resendAt;
@@ -19,11 +19,10 @@ public partial class Front
         _profiles = directory;
         _rankedResume = RankedResume.Load(directory);
         SetupRoomFields();
-        var profile = RankedProfile.Last(directory) ?? RankedProfile.Guest();
+        var profile = SavedProfile ?? RankedProfile.Guest();
         _rankedAddress = TextField(new(195, 315, 466, 55), "服务器地址", 255);
         _nickname = TextField(new(195, 450, 466, 55), "输入昵称", RankedProtocol.MaxName);
-        _rankedAddress.Text = profile.Address;
-        _nickname.Text = profile.Name;
+        SelectProfile(profile);
         _rankedAddress.TextSubmitted += _ =>
         {
             if (_addressBeforeSettings != null) SaveLoginSettings();
@@ -51,9 +50,12 @@ public partial class Front
         UpdateAccountLabel();
     }
 
+    private RankedProfile? SavedProfile =>
+        RankedProfile.Last(_profiles) is { } last && last.Saved(_profiles) ? last : null;
+
     private void UpdateAccountLabel()
     {
-        var last = RankedProfile.Last(_profiles);
+        var last = SavedProfile;
         UseDeckAccount(last);
         _accountLabel = last == null ? "游客模式    ·    邮箱登录 / 注册" :
             last.HasSession(_profiles) ? $"账号    ·    {last.Name}" : $"游客    ·    {last.Name}    ·    绑定邮箱";
@@ -64,13 +66,22 @@ public partial class Front
         if (page == Page.Custom) _roomPage = 0;
         else _rankedReturn = _page;
         Go(page);
-        // Reuse a successful login, never auto-register a name on a failed attempt.
-        if (RankedProfile.Last(_profiles) is { } last && last.Saved(_profiles))
-        {
-            _rankedAddress.Text = last.Address;
-            _nickname.Text = last.Name;
-            ConnectRanked();
-        }
+        // Only reuse saved credentials or the guest explicitly chosen at startup.
+        // Never auto-register a nickname left in the fields after a failed attempt.
+        var profile = _menuGuest ?? SavedProfile;
+        if (profile == null) return;
+        SelectProfile(profile);
+        _menuGuest = null;
+        ConnectRanked();
+    }
+
+    private bool ShowLobbyFields => _emailProfile == null && _deckDialog == DeckDialog.None &&
+        _session.Ranked is not ({ Connecting: true } or { Connected: true });
+
+    private void SelectProfile(RankedProfile profile)
+    {
+        _rankedAddress.Text = profile.Address;
+        _nickname.Text = profile.Name;
     }
 
     private RankedProfile EnteredProfile => new(_rankedAddress.Text.Trim(), _nickname.Text.Trim());
@@ -196,8 +207,8 @@ public partial class Front
     private void SignedIn(RankedProfile account, bool created)
     {
         EndEmail();
-        _rankedAddress.Text = account.Address;
-        _nickname.Text = account.Name;
+        _menuGuest = null;
+        SelectProfile(account);
         UpdateAccountLabel();
         if (_page != Page.Home) ConnectRanked();
         Notify(created ? $"已为 {account.Name} 绑定邮箱" : $"已登录 {account.Name}", 5);
@@ -213,6 +224,7 @@ public partial class Front
         var resumeFor = _rankedResume?.Profile == profile ? _rankedResume.Until - DateTimeOffset.UtcNow : TimeSpan.Zero;
         _session.ConnectRanked(profile, _profiles, resumeFor);
         var client = _session.Ranked!;
+        _rankedAddress.Visible = _nickname.Visible = ShowLobbyFields;
         client.SignedIn += account =>
         {
             UseDeckAccount(account);
@@ -262,7 +274,7 @@ public partial class Front
         var board = client?.Board;
         bool custom = _page == Page.Custom;
         bool email = _emailProfile != null;
-        _rankedAddress.Visible = _nickname.Visible = !email && client?.Connected != true && _deckDialog == DeckDialog.None;
+        _rankedAddress.Visible = _nickname.Visible = ShowLobbyFields;
         _email.Visible = _otp.Visible = email && _registration == "" && _deckDialog == DeckDialog.None;
         _registrationName.Visible = _registration != "" && _deckDialog == DeckDialog.None;
         if (custom && client?.Connected == true)
@@ -291,6 +303,14 @@ public partial class Front
             _rankedAddress.Editable = _nickname.Editable = !connecting;
             if (_registration != "") RegistrationPanel(ProfileX, connecting);
             else if (email) EmailPanel(connecting);
+            else if (connecting)
+            {
+                Text("正在连接…", ProfileX, 367, 33, Ivory);
+                Rule(ProfileX, 412, 305);
+                Text(client!.Profile.Name, ProfileX, 465, 25, Aqua, false, 530);
+                Text(client.Profile.Address, ProfileX, 511, 18, Mist, false, 530);
+                Button(new(338, 608, 180, 54), "取消连接", _session.Close, size: 20);
+            }
             else
             {
                 Text("对战账号", ProfileX, 211, 33, Ivory);
@@ -298,10 +318,9 @@ public partial class Front
                 Text("服务器地址", ProfileX, 287, 20, Gold);
                 Text("玩家昵称", ProfileX, 422, 20, Gold);
                 Text("游客可直接进入，绑定邮箱后可跨设备登录", ProfileX, 544, 19, Mist, false);
-                Button(new(230, 576, 396, 54), "邮箱登录 / 注册", BeginEmail, enabled: !connecting);
-                Button(new(230, 650, 396, 68), connecting ? "正在连接…" : "直接进入", ConnectRanked, true, !connecting, 25);
-                if (connecting) Button(new(350, 738, 156, 42), "取消", _session.Close, size: 18);
-                else Text(OperatingSystem.IsBrowser() ? $"官方服   {RankedProfile.PublicServer}"
+                Button(new(230, 576, 396, 54), "邮箱登录 / 注册", BeginEmail);
+                Button(new(230, 650, 396, 68), "直接进入", ConnectRanked, true, size: 25);
+                Text(OperatingSystem.IsBrowser() ? $"官方服   {RankedProfile.PublicServer}"
                     : $"本机默认端口 {RankedProtocol.Port}   ·   公网请填写 wss:// 地址", ProfileX, 757, 18, Mist, false);
             }
 

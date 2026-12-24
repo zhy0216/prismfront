@@ -32,7 +32,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
             {
                 ["t"] = "deploy", ["picks"] = new JsonArray(
                     new JsonObject { ["hero"] = order[0], ["slot"] = 4 },
-                    new JsonObject { ["hero"] = order[1], ["slot"] = side == 0 ? 8 : 7 })
+                    new JsonObject { ["hero"] = order[1], ["slot"] = side == 0 ? 6 : 5 })
             });
             if (!result.Ok) throw new InvalidDataException($"{hero} · {result.Reason}");
         }
@@ -58,7 +58,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
     {
         var game = SkillBoard(hero);
         int caster = game.Slots[0][4]!.Value;
-        var partner = game.Entities[game.Slots[0][8]!.Value];
+        var partner = game.Entities[game.Slots[0][6]!.Value];
         switch (hero)
         {
             case "PF1_HERO_CLOCK": partner.SkillCooldown = 2; break;
@@ -76,7 +76,7 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
             "PF1_HERO_HERBALIST" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL"
                 => choices.First(a => (int?)a["chosen"] == game.Slots[0][3]),
             "PF1_HERO_SPRING" => choices.First(a => (int?)a["chosen"] == partner.Id),
-            "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" => choices.First(a => (int?)a["chosen"]?["slot"] == 7),
+            "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" => choices.First(a => (int?)a["chosen"]?["slot"] == 5),
             _ => choices.First()
         };
         var cast = game.Submit(0, action);

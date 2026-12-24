@@ -98,15 +98,15 @@ internal static class BotTests
 
         game = Position();
         int guard = game.Slots[0][1]!.Value;
-        game.Move(game.Slots[1][1]!.Value, "board", 8);
+        game.Move(game.Slots[1][1]!.Value, "board", 6);
         var home = game.Entities[game.Players[0].BaseId];
         home.Damage = home.MaxHealth - 2;
         var move = Choose(game);
-        Check((string?)move["t"] == "shift" && (int)move["unit"]! == guard && (int)move["slot"]! == 8
+        Check((string?)move["t"] == "shift" && (int)move["unit"]! == guard && (int)move["slot"]! == 6
             && game.Submit(0, move).Ok, "shift across the row to block lethal without hand cards");
 
         game = PositionWithTower("purify");
-        game.Move(66, "board", 8);
+        game.Move(66, "board", 6);
         game.Entities[63].BaseFlags.Add(UnitFlag.Stunned);
         game.Effects.RefreshStats();
         game.Players[0].Crystals = 1;

@@ -55,7 +55,7 @@ internal sealed partial class RankedLobby
     {
         if (!_roomsChanged) return;
         _roomsChanged = false;
-        // Older clients draw exactly nine lanes, even when sent a shorter row.
+        // Clients without variable board support can only display the standard size.
         foreach (var group in _browsingRooms.GroupBy(player => player.VariableSlots))
         {
             var packet = RoomList(group.Key, push: true);

@@ -165,7 +165,7 @@ public partial class Front : Control
         _notice = "";
         _address.Visible = page == Page.Online;
         HideRoomFields();
-        _rankedAddress.Visible = _nickname.Visible = (page is Page.Ranked or Page.Custom) && _session.Ranked?.Connected != true;
+        _rankedAddress.Visible = _nickname.Visible = (page is Page.Ranked or Page.Custom) && ShowLobbyFields;
         if (page == Page.Gallery)
         {
             if (PreviewingSkill) ClearBoard(); // Keep the hero and scroll position from the preview.

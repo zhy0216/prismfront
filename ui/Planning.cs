@@ -73,7 +73,7 @@ public partial class Front
         if (SelectingSlot) return source.Spell ? "选择召唤的己方空格" :
             source.CopiesSelf ? "为分身选择己方空格" : "选择折跃的己方空格";
         if (SelectingDirection) return "选择雷暴传导方向";
-        if (source.Id == "PF1_HERO_GREEN") return second ? "选择要收编的敌方小兵" : "选择要牺牲的近邻小兵";
+        if (source.Id == "PF1_HERO_GREEN") return second ? "选择要收编的敌方小兵" : "选择要牺牲的友方小兵";
         if (source.Id == "PF1_B15") return "选择要移除的己方分身";
         if (source.Id == "PF1_B06") return "选择移至最左空格的友军";
         if (source.Id == "PF1_R39") return "选择已受伤的敌军";

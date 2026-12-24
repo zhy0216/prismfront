@@ -17,6 +17,7 @@ public static partial class EffectsTests
         AurasAndEnchantmentsAreRecomputed();
         StrikesUseOneCombatSnapshot();
         DrawAndGrowthUseTheirDeclaredTiming();
+        SurvivingCombatants();
         DiagonalAttackCanBeSilenced();
         Breakthrough();
         HeroCards();
@@ -164,7 +165,7 @@ public static partial class EffectsTests
         var brute = Place(game, "R03", 0, 1);
         Check(brute.Attack == brute.BaseStats.Attack && enemy.Damage == 2 && brute.Damage == 0,
             "entry damage hits the opposing unit without triggering retaliation");
-        Place(game, "R03", 0, 8);
+        Place(game, "R03", 0, 6);
         Check(game.Entities[game.Players[1].BaseId].Damage == 0 && game.PendingInput == null,
             "an empty opposite slot never redirects entry damage to the base");
 
@@ -207,16 +208,16 @@ public static partial class EffectsTests
     private static void DamageAndDisplacementRespectPosition()
     {
         var game = new GameMatch();
-        var enemy = Place(game, "G03", 1, 8);
-        var hero = Place(game, "HERO_LIONESS", 0, 8);
+        var enemy = Place(game, "G03", 1, 6);
+        var hero = Place(game, "HERO_LIONESS", 0, 6);
         Cast(game, "R67", hero.Id);
-        Check(hero.Attack == hero.BaseStats.Attack + 1 && enemy.Damage == 0 && enemy.Slot == 7,
+        Check(hero.Attack == hero.BaseStats.Attack + 1 && enemy.Damage == 0 && enemy.Slot == 5,
             "a hero grows and pulls its own blocker");
-        game.Move(hero.Id, "board", 6);
-        Place(game, "G02", 1, 8);
+        game.Move(hero.Id, "board", 4);
+        Place(game, "G02", 1, 6);
         Cast(game, "B04", enemy.Id);
-        Check(enemy.Slot == 7 && enemy.IsStunned, "occupied destination blocks only movement");
-        var rival = Place(game, "G01", 0, 8);
+        Check(enemy.Slot == 5 && enemy.IsStunned, "occupied destination blocks only movement");
+        var rival = Place(game, "G01", 0, 6);
         var kite = Place(game, "B17", 1, 2);
         kite.BaseStats = kite.BaseStats with { Attack = 0 };
         game.Effects.RefreshStats();
@@ -231,7 +232,7 @@ public static partial class EffectsTests
         var hand = game.Zones["p0:hand"].Count;
         game.Players[0].Crystals = 2;
         Cast(game, "B08", enemy.Id);
-        Check(enemy.Slot == 6 && game.Zones["p0:hand"].Count == hand + 1 && game.Players[0].Crystals == 3,
+        Check(enemy.Slot == 4 && game.Zones["p0:hand"].Count == hand + 1 && game.Players[0].Crystals == 3,
             "pull spell moves the target, draws and restores a crystal");
         var apprentice = Place(game, "B06", 0, 5);
         Check(Options(game).Contains(apprentice.Id), "the apprentice can still move itself");
@@ -245,7 +246,7 @@ public static partial class EffectsTests
         var unit = Place(game, "G03", 0, 2);
         Place(game, "G09", 0, 1);
         Place(game, "G09", 0, 3);
-        var far = Place(game, "G01", 0, 8);
+        var far = Place(game, "G01", 0, 6);
         Cast(game, "G10", unit.Id);
         game.Effects.RefreshStats();
         Check(unit.Attack == unit.BaseStats.Attack + 4 && unit.MaxHealth == unit.BaseStats.Health + 2,
@@ -274,8 +275,8 @@ public static partial class EffectsTests
         attacker.Damage = attacker.MaxHealth - 4;
         Cast(game, "G11", attacker.Id, thorns.Id);
         Check(thorns.Slot == null && attacker.Slot == null, "lethal immediate strike still triggers retaliation");
-        Check(game.EventLog.TakeLast(3).Select(e => (string?)e!["name"])
-            .SequenceEqual(["unit_died", "damaged", "unit_died"]), "legacy thorns event timing");
+        Check(game.EventLog.TakeLast(4).Select(e => (string?)e!["name"])
+            .SequenceEqual(["unit_died", "damaged", "unit_died", "duel_ended"]), "thorns and deaths resolve before a duel ends");
         var left = Place(game, "G02", 1, 0);
         var right = Place(game, "G03", 1, 2);
         var hunter = Place(game, "G19", 0, 0);
@@ -304,6 +305,59 @@ public static partial class EffectsTests
         game.Effects.TriggerEvent("combat_ended");
         Check(hand.Count == before + 3 && bloom.Attack == 5 && bloom.MaxHealth == 7,
             "growth repeats after combat, entry draws do not");
+    }
+
+    private static void SurvivingCombatants()
+    {
+        var game = new GameMatch();
+        var attacker = Place(game, "G08", 0, 2);
+        var defender = Place(game, "G08", 1, 4);
+        var bystander = Place(game, "G08", 0, 0);
+        game.EventLog.Clear();
+        Cast(game, "G11", attacker.Id, defender.Id);
+        Check(attacker.Attack == 4 && defender.Attack == 4 && attacker.CurrentHealth == 3 &&
+            defender.CurrentHealth == 3 && bystander.Attack == 3 && game.Round == 1,
+            "a duel immediately grows both surviving fighters and no bystander");
+        var duel = BattleTimeline.Plan(game.EventLog);
+        Check(duel.AfterCombatAt >= duel.Beats.Where(b => b.Kind == "damaged").Max(b => b.End) &&
+            duel.Beats.Count(b => b.Kind == "buffed" && b.Begin >= duel.AfterCombatAt) == 2,
+            "duel damage is shown before the survivors grow");
+
+        var thorns = Place(game, "G06", 1, 1);
+        bystander.Damage = 2;
+        game.EventLog.Clear();
+        Cast(game, "G11", bystander.Id, thorns.Id);
+        Check(bystander.Slot == null && !game.EventLog.Any(e => (string?)e!["name"] == "buffed"),
+            "lethal retaliation prevents a post-combat trigger");
+        Cast(game, "G11", attacker.Id, defender.Id);
+        Check(attacker.Slot == null && defender.Slot == null, "simultaneous lethal hits cannot be undone by growth");
+
+        game = new GameMatch();
+        Step(game, 0, RulesTests.Deploy((63, 0), (64, 1)));
+        Step(game, 1, RulesTests.Deploy((66, 0), (67, 1)));
+        var survivor = Place(game, "G08", 0, 3);
+        var muted = Place(game, "G08", 1, 3);
+        muted.BaseFlags.Add(UnitFlag.Silenced);
+        Place(game, "B51", 0, 5);
+        game.Effects.RefreshStats();
+        Pass(game);
+        var events = Pass(game);
+        var names = events.Select(e => (string)e!["name"]!).ToList();
+        int combat = names.IndexOf("combat_ended"), round = names.IndexOf("round_began");
+        Check(combat > names.LastIndexOf("hero_died") && names.IndexOf("buffed") > combat &&
+            names.IndexOf("buffed") < names.IndexOf("round_ended") &&
+            names.IndexOf("card_drawn") > combat && names.IndexOf("card_drawn") < round &&
+            survivor.Attack == 4 && muted.Attack == 3, "growth and extra draw resolve before the next round");
+        var timeline = BattleTimeline.Plan(events);
+        float nextRound = timeline.Beats.Single(b => b.Kind == "round_began").Begin;
+        var draws = timeline.Beats.Where(b => b.Kind == "card_drawn").ToArray();
+        Check(timeline.AfterCombatAt >= timeline.Beats.Where(b => b.Kind is "struck" or "hero_died").Max(b => b.End) &&
+            timeline.Beats.Single(b => b.Kind == "buffed" && b.Id == survivor.Id).End <= nextRound &&
+            draws.Length == 5 && draws[0].Begin >= timeline.AfterCombatAt && draws[0].End <= nextRound &&
+            draws.Skip(1).All(b => b.Begin >= nextRound), "post-combat effects finish before the new hand and round");
+        Step(game, 0, RulesTests.Deploy((65, 2)));
+        Step(game, 1, RulesTests.Deploy((68, 2)));
+        Check(survivor.Attack == 4 && muted.Attack == 3, "the pre-round window cannot repeat combat triggers");
     }
 
     private static void DiagonalAttackCanBeSilenced()

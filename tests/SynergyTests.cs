@@ -59,25 +59,26 @@ public static partial class EffectsTests
         var game = SkillField("GREEN");
         var giant = Place(game, "G51", 1, 1);
         giant.ArmorSpent = 1;
-        var offside = Place(game, "G01", 0, 7);
         var spell = game.Create(0, "PF1_G18", "hand");
-        var preview = GameMatch.Predict(game.View(0), spell.Id, choice: 3)!;
+        var preview = GameMatch.Predict(game.View(0), spell.Id, choice: 1)!;
         Step(game, 0, new() { ["t"] = "play_card", ["card"] = spell.Id });
         Check((string?)game.PendingInput!["kind"] == "select_slot" && !Options(game).Contains(4) &&
             game.Submit(0, new() { ["t"] = "respond", ["chosen"] = 4 }).Reason == "invalid_choice",
             "a summon cannot overwrite a hero");
-        Answer(game, 3);
-        int bud = game.Slots[0][3]!.Value;
+        Answer(game, 1);
+        int bud = game.Slots[0][1]!.Value;
         Check(game.Players[0].Crystals == 3 && game.Priority == 0 &&
-            preview.Summons.Single().Value.Slot == 3 && game.Entities[bud].CurrentHealth == 2,
+            preview.Summons.Single().Value.Slot == 1 && game.Entities[bud].CurrentHealth == 2,
             "the two-mana quick spell leaves enough for immediate recruitment");
-        var pick = new JsonObject { ["target"] = offside.Id, ["second"] = giant.Id };
-        Check(game.Submit(0, Skill(63, pick.DeepClone())).Reason == "invalid_choice", "a remote sacrifice is illegal");
+        var pick = new JsonObject { ["target"] = 63, ["second"] = giant.Id };
+        Check(game.Submit(0, Skill(63, pick.DeepClone())).Reason == "invalid_choice", "cannot sacrifice a friendly hero");
+        pick["target"] = giant.Id;
+        Check(game.Submit(0, Skill(63, pick.DeepClone())).Reason == "invalid_choice", "cannot sacrifice an enemy minion");
         pick["target"] = bud;
         Use(game, pick);
-        Check(giant.Slot == 3 && giant.Owner == 0 && giant.ArmorSpent == 1 &&
-            game.Slots[1][1] == null && game.Players[0].Crystals == 0 && game.Entities[63].SkillCooldown == 3,
-            "one bud recruits a healthy expensive minion across lanes with spent armor intact");
+        Check(giant.Slot == 1 && giant.Owner == 0 && giant.ArmorSpent == 1 &&
+            game.Slots[1][1] == null && game.Players[0].Crystals == 0 && game.Entities[63].SkillCooldown == 2,
+            "a distant bud recruits a healthy minion with spent armor and starts a two-round cooldown");
 
         game = SkillField("GREEN");
         var sacrifice = Place(game, "BUD", 0, 5);

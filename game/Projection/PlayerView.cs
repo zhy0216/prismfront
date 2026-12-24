@@ -253,7 +253,7 @@ public sealed partial class GameMatch
     private JsonObject LegalTowerSkill(int seat, string? gate, JsonArray shifts, JsonArray actions)
     {
         string skill = Players[seat].TowerSkill;
-        int cost = TowerCost(seat);
+        int cost = TowerCosts[skill];
         string? reason = gate ?? TowerSkillError(seat, skill, cost);
         void Offer(Entity? unit = null, int slot = -1)
         {

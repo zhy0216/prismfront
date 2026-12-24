@@ -47,7 +47,11 @@ if [[ "${1:-}" != --deploy-only ]]; then
 
     # 只在独立的导出副本中更改纹理导入参数，保留桌面版的无损贴图和 .godot 缓存。
     cp -R assets data game net replays tests ui project.godot default_bus_layout.tres \
-        export_presets.cfg Prismfront.csproj Prismfront.sln web/global.json "$work/"
+        export_presets.cfg Prismfront.sln web/global.json "$work/"
+    # 2dog 的前三段版本号对应 Godot SDK。只在导出副本里升级，桌面编辑器会重写不匹配的项目文件。
+    web_sdk="$(sed -nE 's|.*<TwoDogVersion>([0-9]+[.][0-9]+[.][0-9]+)[.][0-9]+</TwoDogVersion>.*|\1|p' web/2dog.props)"
+    [[ -n "$web_sdk" ]] || fail '无法从 web/2dog.props 确定 Godot SDK 版本。'
+    sed -E "s|Godot[.]NET[.]Sdk/[0-9.]+|Godot.NET.Sdk/$web_sdk|" Prismfront.csproj >"$work/Prismfront.csproj"
     mkdir "$work/web"
     cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
     for texture in assets/*.png.import assets/*.webp.import assets/cards/*.png.import assets/heroes/*.webp.import; do
@@ -76,7 +80,9 @@ if [[ "${1:-}" != --deploy-only ]]; then
             fi
         done
     fi
-    if [[ "$("$godot" --version 2>/dev/null || true)" == 4.7.2.* ]]; then
+    editor_version="$("$godot" --version 2>/dev/null || true)"
+    # Godot 4.8.0 的编辑器版本字符串以 4.8.stable 开头。
+    if [[ "$editor_version" == "$web_sdk".* || "$editor_version" == "${web_sdk%.0}".stable.* ]]; then
         "$godot" --headless --path "$work" --import >build/web-import.log 2>&1 || {
             tail -n 20 build/web-import.log >&2
             fail 'Godot 资源导入失败，详见 build/web-import.log。'

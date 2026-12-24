@@ -122,7 +122,7 @@ public static partial class EffectsTests
     // range of the units under test, so their auras never supply the bonus.
     private static GameMatch SupportBoard(bool supported)
     {
-        var game = new GameMatch();
+        var game = new GameMatch(settings: MatchSettings.Standard with { Slots = 9 });
         if (supported)
         {
             Place(game, "HERO_RED", 0, 0);

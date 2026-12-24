@@ -225,7 +225,7 @@ public partial class Front
     private void DrawDraftTowers(bool editable)
     {
         Hud("塔技能", 1200, 140, 27, Cyan, bold: true);
-        Hud("选择一项   ·   每次使用加 1 费，下轮重置", 1200, 182, 18, Muted);
+        Hud("选择一项   ·   每轮可使用 1 次", 1200, 182, 18, Muted);
         int row = 0;
         foreach (var (skill, cost) in GameMatch.TowerCosts)
         {

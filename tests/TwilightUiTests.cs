@@ -69,7 +69,7 @@ public partial class Front
         Check(!BattleModal, "D closes the tracker");
     }
 
-    // The same fourth-round position as plan-docs/battle-demo.js, using live PF1 rules.
+    // A fourth-round position on the standard board, using live PF1 rules.
     private static void TwilightPosition(GameMatch game)
     {
         while (game.Round < 4 || game.Phase == "deploy")
@@ -101,12 +101,12 @@ public partial class Front
         Place(1, "HERO_BRIAR", 2);
         Place(1, "HERO_RED", 4);
         Place(1, "HERO_VOID", 6);
-        var guard = Place(1, "G07", 7);
+        var guard = Place(1, "G07", 5);
         Place(0, "G23", 1);
         Place(0, "HERO_SPRING", 3).Damage = 2;
         Place(0, "HERO_FROST", 4);
         Place(0, "R03", 6);
-        Place(0, "HERO_LIONESS", 8);
+        Place(0, "HERO_LIONESS", 0);
         game.Effects.RefreshStats();
         game.Effects.Play(guard.Id);
     }
@@ -124,14 +124,15 @@ public partial class Front
             game.Effects.Play(unit.Id);
             return unit;
         }
-        int target = AtSlot(1, 2), shield = AtSlot(1, 7), frost = AtSlot(0, 4);
+        int target = AtSlot(1, 2), shield = AtSlot(1, 5), frost = AtSlot(0, 4);
+        game.Move(shield, "board", 0);
         var storm = Place(1, "HERO_TEMPEST", 4).Id;
         game.Entities[storm].PassiveUses = 2;
         game.Entities[storm].PassiveCooldown = 1;
         var hunter = Place(0, "HERO_LIONESS", 3);
         Place(0, "B19", 6);
-        Place(0, "WOLF", 7);
-        Place(0, "G51", 0);
+        Place(0, "WOLF", 0);
+        Place(0, "G51", 5);
         var guard = Place(1, "G05", 5);
         guard.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_FEEBLE_ENCH"], guard.Id));
         game.Effects.RefreshStats();
@@ -220,7 +221,7 @@ public partial class Front
         _session.ArrangeUiTest(game =>
         {
             TwilightPosition(game);
-            foreach (int i in Enumerable.Range(0, 9).Where(i => game.Slots[0][i] == null))
+            foreach (int i in Enumerable.Range(0, game.Slots[0].Length).Where(i => game.Slots[0][i] == null))
                 game.Move(game.Create(0, "PF1_BUD", "hand").Id, "board", i);
             game.Create(0, "PF1_R12", "hand");
             game.Create(0, "PF1_R44", "hand");
@@ -394,10 +395,10 @@ public partial class Front
         Select("R54");
         yield return 0;
         Check(Zone(Seat, "board").All(id => Target(id) == Face(id).Hero), "only friendly heroes can lead the assault");
-        Tap(Lane(true, 8).GetCenter());
+        Tap(Lane(true, 0).GetCenter());
         yield return 0;
         Tap(Lane(true, 3).GetCenter());
-        Check((int?)Prompt?["firstTarget"] == (int)View["slots"]![0]![8]! && HoveredSpellWarning()?.Message.Contains("敌军") == true &&
+        Check((int?)Prompt?["firstTarget"] == (int)View["slots"]![0]![0]! && HoveredSpellWarning()?.Message.Contains("敌军") == true &&
             JsonNode.DeepEquals(before, View), "a wrong second target keeps the first hero and spends nothing");
         Hover(enemy);
         yield return 0;
@@ -546,10 +547,10 @@ public partial class Front
             Place(0, "R43", 2);
             Place(0, "HERO_BLUE", 3);
             Place(0, "HERO_RIDER", 4);
-            Place(0, "HERO_GREEN", 8);
+            Place(0, "HERO_GREEN", 6);
             Place(1, "HERO_MOON", 0);
             Place(1, "HERO_RED", 1);
-            Place(1, "G14", 7);
+            Place(1, "G14", 5);
             foreach (string code in swaps.Concat(["B05", "R45", "B26", "R66"]))
                 game.Create(0, "PF1_" + code, "hand");
             game.Effects.RefreshStats();
@@ -592,13 +593,13 @@ public partial class Front
             "charge previews four additional attack on the chosen hero");
         Back();
         yield return 0;
-        int mother = (int)View["slots"]![1]![7]!;
-        foreach (var (code, slot, label) in new[] { ("B26", 6, "左移 1 格"), ("R66", 8, "右移 1 格") })
+        int mother = (int)View["slots"]![1]![5]!;
+        foreach (var (code, slot, label) in new[] { ("B26", 4, "左移 1 格"), ("R66", 6, "右移 1 格") })
         {
-            BeginDrag(Held("PF1_" + code), Lane(true, 7).GetCenter());
+            BeginDrag(Held("PF1_" + code), Lane(true, 5).GetCenter());
             yield return 0;
-            Check(ShowPrediction && _forecast!.Landing == 7 && ForecastSlot(mother) == Lane(false, slot) &&
-                LandingLabel(Face(_selected).Id, slot - 7) == label, $"preview {code} displacing the opposing minion");
+            Check(ShowPrediction && _forecast!.Landing == 5 && ForecastSlot(mother) == Lane(false, slot) &&
+                LandingLabel(Face(_selected).Id, slot - 5) == label, $"preview {code} displacing the opposing minion");
             Back();
             yield return 0;
         }
@@ -629,8 +630,8 @@ public partial class Front
         while (Age < .7f) yield return 0;
         var before = View.DeepClone();
         var enemy = Lane(false, 2).GetCenter();
-        var ally = Lane(true, 8).GetCenter();
-        int hero = (int)View["slots"]![0]![8]!;
+        var ally = Lane(true, 0).GetCenter();
+        int hero = (int)View["slots"]![0]![0]!;
         Tap(Held("PF1_G18"));
         yield return 0;
         int empty = (int)Prompt!["options"]!.AsArray().Last()!;
@@ -752,7 +753,7 @@ public partial class Front
         yield return 0;
         Tap(Held("PF1_R17"));
         yield return 0;
-        Tap(Lane(false, 8).GetCenter());
+        Tap(Lane(false, 0).GetCenter());
         yield return 0;
         Check(Seat == 1 && AimingSpell && HoveredSpellWarning()?.Message.Contains("敌方") == true,
             "the second seat sees the same warning for the first player's hero");
@@ -773,6 +774,7 @@ public partial class Front
         {
             TwilightPosition(game);
             game.Players[0].Crystals = 8;
+            game.Move(game.Slots[0][0]!.Value, "board", 2);
             game.Move(game.Slots[0][4]!.Value, "graveyard");
             game.Move(game.Create(0, "PF1_HERO_BLUE", "hand").Id, "board", 4);
             foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "deck");
@@ -820,6 +822,8 @@ public partial class Front
             TwilightPosition(game);
             foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "deck");
             game.Create(0, "PF1_B33", "hand");
+            game.Move(game.Slots[0][0]!.Value, "graveyard");
+            game.Move(game.Slots[1][5]!.Value, "graveyard");
             game.Move(game.Slots[0][4]!.Value, "graveyard");
             game.Move(game.Create(0, "PF1_HERO_MIRROR", "hand").Id, "board", 4);
             game.Move(game.Slots[0][3]!.Value, "graveyard");

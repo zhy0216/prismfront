@@ -365,7 +365,7 @@ static void CheckRoomCompatibility()
     create["settings"]!.AsObject().Remove("slots");
     lobby.Receive(legacy, create);
     var listing = second["room"]!["listing"]!;
-    Check((int)listing["settings"]!["slots"]! == 9, "Omitted board size defaults to nine lanes");
+    Check((int)listing["settings"]!["slots"]! == 7, "Omitted board size defaults to seven lanes");
     lobby.Receive(modern, new() { ["cmd"] = "leaveRoom", ["id"] = id });
     lobby.Receive(modern, new() { ["cmd"] = "joinRoom", ["id"] = (int)listing["id"]! });
     Check((string?)first["room"]!["guest"] == "Sun", "New and old clients can share a standard room");

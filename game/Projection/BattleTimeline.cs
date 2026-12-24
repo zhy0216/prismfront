@@ -18,6 +18,7 @@ internal sealed class BattleTimeline
     public float Duration { get; private set; }
     public int DurationMs => (int)MathF.Ceiling(Duration * 1000);
     public float PreRoundAt { get; private set; } = float.PositiveInfinity;
+    public float AfterCombatAt { get; private set; } = float.PositiveInfinity;
     public bool Combat { get; private set; }
     public JsonObject? Replacement { get; private set; }
 
@@ -57,8 +58,10 @@ internal sealed class BattleTimeline
                     timeline.Combat = beforeStrikes = true;
                     break;
                 case "combat_ended":
+                case "duel_ended":
                     // A post-combat summon can occupy a slot just vacated by a casualty.
-                    afterCombat = timeline.Duration;
+                    afterCombat = timeline.AfterCombatAt = timeline.Duration;
+                    draw = 0;
                     break;
                 case "skill_used":
                     var hero = GameMatch.Definitions[(string)e["cardId"]!];
@@ -185,11 +188,16 @@ internal sealed class BattleTimeline
                     Add(Math.Max(impact, reveal), ManaTravel(gained) + .20f);
                     break;
                 case "card_drawn":
-                    Add(Math.Max(impact + .26f, reveal) + draw, .42f);
+                    Add(Math.Max(afterCombat, Math.Max(impact + .26f, reveal)) + draw, .42f, from: (int?)e["player"]);
                     draw += .07f;
                     break;
                 case "round_began":
-                    Add(Math.Max(impact + .31f, timeline.Duration - .32f), .56f);
+                    // The same packet already includes the next hand and mana.
+                    // Finish every survivor's effect before revealing that round.
+                    impact = reveal = timeline.Duration;
+                    strike = draw = afterCombat = 0;
+                    attacker = defender = 0;
+                    Add(impact, .56f);
                     break;
                 case "pre_round":
                     // Wait for the reveal, or for the previous battle and draw if no one deployed.

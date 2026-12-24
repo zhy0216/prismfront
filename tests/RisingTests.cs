@@ -354,8 +354,9 @@ public static partial class EffectsTests
         Step(game, 1, new() { ["t"] = "play_card", ["card"] = spark.Id });
         Step(game, 1, new() { ["t"] = "respond", ["chosen"] = bull.Id });
         Check(bull.CurrentHealth == 5 && bull.ArmorLeft == 0, "spark spends the formation armor");
-        Step(game, 0, new() { ["t"] = "shift", ["unit"] = bull.Id, ["slot"] = 2 });
-        Pass(game);
+        game.Move(bull.Id, "board", 2);
+        game.Effects.RefreshStats();
+        game.EventLog.Clear();
         var preview = GameMatch.Predict(game.View(0), bull.Id, 4)!;
         Check(preview.Fallen.Contains(bull.Id) && (int)preview.PreviewUnits[bull.Id]["armorLeft"]! == 0,
             "the preview remembers a spent grant while the recipient is out of range");
