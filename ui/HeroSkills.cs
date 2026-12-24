@@ -100,9 +100,10 @@ public partial class Front
         Color text = ready ? lit ? Bright : new("92fff1") : new("7897a6");
         if (remaining > 0)
         {
-            Hud(skill.Name, center.X - 31, center.Y, 17, text, 56);
-            Hud("冷却", center.X + 14, center.Y, 14, Gold);
-            var dial = center + Vector2.Right * 46;
+            float scale = Math.Min(1, box.Size.X / 128);
+            Hud(skill.Name, center.X - 31 * scale, center.Y, 17, text, 56 * scale);
+            Hud("冷却", center.X + 14 * scale, center.Y, 14, Gold, 28 * scale);
+            var dial = center + Vector2.Right * (46 * scale);
             DrawCircle(dial, 12, SlateEdge, false, 2.5f, true);
             float start = -Mathf.Pi / 2;
             DrawArc(dial, 12, start, start + Mathf.Tau * Clamp((float)remaining / skill.Cooldown), 32, Gold, 2.5f, true);
@@ -110,7 +111,7 @@ public partial class Front
         }
         else
         {
-            Hud(skill.Name, center.X - 20, center.Y, 17, text, 71);
+            Hud(skill.Name, center.X - 20, center.Y, 17, text, Math.Min(71, box.Size.X - 48));
             Icon(Glyph.Crystal, center + new Vector2(18, 0), 19, ready ? Colors.White : Slate);
             Figure(skill.Cost, center.X + 33, center.Y, 16, ready ? new("b6f9ff") : text);
         }

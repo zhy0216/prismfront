@@ -14,7 +14,7 @@ public partial class Front
         DrawAstrolabes();
         // Keep the fine brass outline continuous on small landscape screens.
         float trim = Mathf.Clamp(.8f / GetViewport().GetStretchTransform().Scale.X, 1, 2.5f);
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < LaneCount; i++)
         {
             float x = Lane(true, i).GetCenter().X;
             if (DeploymentStage && View["slots"]![Seat]![i] is { } unit &&
@@ -22,7 +22,7 @@ public partial class Front
             {
                 bool replacing = _projected.ContainsKey(i);
                 string label = replacing ? $"弹开{Face((int)unit).Name}" : "可顶替";
-                float width = replacing ? 144 : 94;
+                float width = replacing ? Math.Min(144, LaneStep - 5) : 94;
                 Plate(Center(new(x, y), new(width, 29)), new("122231"), SlateEdge);
                 Hud($"{i + 1}   {label}", x, y - 1, 16, replacing ? Gold : Cyan, width - 6);
                 continue;

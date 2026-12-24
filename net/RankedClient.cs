@@ -42,7 +42,7 @@ internal sealed class RankedClient : IDisposable
             _hello = new JsonObject
             {
                 ["name"] = profile.Name, ["key"] = profile.Key(directory),
-                ["version"] = RankedProtocol.Version, ["bundle"] = GameMatch.BundleId
+                ["version"] = RankedProtocol.Version, ["bundle"] = GameMatch.BundleId, ["variableSlots"] = true
             }.ToJsonString();
             if (resumeFor > TimeSpan.Zero)
             {
@@ -348,7 +348,10 @@ internal sealed class RankedClient : IDisposable
         {
             bool custom = view["room"] is JsonObject;
             if (RankedProtocol.Text(view["bundleId"]) != GameMatch.BundleId || custom == (view["ranked"] is JsonObject)
-                || view["rules"]?["reconnectSeconds"] is not JsonValue grace || !grace.TryGetValue<int>(out _grace))
+                || view["rules"]?["reconnectSeconds"] is not JsonValue grace || !grace.TryGetValue<int>(out _grace)
+                || view["rules"]?["board"]?["slots"] is not JsonValue size || !size.TryGetValue<int>(out int slots)
+                || !(custom ? RoomLimits.Slots.Allows(slots) : slots == MatchSettings.Standard.Slots)
+                || view["slots"] is not JsonArray { Count: 2 } rows || rows.Any(r => r is not JsonArray row || row.Count != slots))
                 throw new JsonException();
             SetRooms();
             CustomMatch = custom;

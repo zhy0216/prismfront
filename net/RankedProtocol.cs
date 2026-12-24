@@ -5,7 +5,7 @@ namespace Prismfront;
 
 internal sealed record Standing(string Name, int Rating = 1000, int Wins = 0, int Losses = 0, int Draws = 0, int Rank = 0);
 internal sealed record Ranking(Standing Me, Standing[] Top, bool Queued, bool EmailBound = false, bool Draft = false,
-    bool RoomsEnabled = false);
+    bool RoomsEnabled = false, bool VariableSlots = false);
 internal sealed record RankedMatchInfo(Standing Me, Standing Opponent, int? Change = null, string? Reason = null);
 internal sealed record CustomMatchInfo(int Id, string Me, string Opponent);
 
@@ -28,11 +28,12 @@ internal readonly record struct RoomLimit(int Min, int Max)
 internal static class RoomLimits
 {
     public static readonly RoomLimit Health = new(1, 200), Bank = new(10, 3600), Bonus = new(0, 120),
-        Action = new(10, 180), Preparation = new(10, 120);
+        Action = new(10, 180), Preparation = new(10, 120), Slots = new(5, 11);
 
     public static bool Valid(MatchSettings settings) => Health.Allows(settings.BaseHp) &&
         Bank.Allows(settings.InitialBankSeconds) && Bonus.Allows(settings.RoundBonusSeconds) &&
-        Action.Allows(settings.ActionSeconds) && Preparation.Allows(settings.PreparationSeconds);
+        Action.Allows(settings.ActionSeconds) && Preparation.Allows(settings.PreparationSeconds) &&
+        Slots.Allows(settings.Slots);
 }
 
 internal static class RankedProtocol

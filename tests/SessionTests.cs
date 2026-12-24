@@ -459,6 +459,7 @@ internal static partial class SessionTests
     {
         RoundRobinScores();
         BattleClocks();
+        CustomBoards();
         Local("pve");
         Local("hotseat");
         Local("pve", draft: true);

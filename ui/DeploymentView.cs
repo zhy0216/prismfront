@@ -6,10 +6,10 @@ public partial class Front
 {
     private static Rect2 DeploymentFill => TowerButton.GrowSide(Side.Right, -TowerButton.Size.X / 2 - 4);
     private static Rect2 DeploymentReset => TowerButton.GrowSide(Side.Left, -TowerButton.Size.X / 2 - 4);
-    private static Rect2 ReserveArea => Center(new(56, Lane(true, 0).GetCenter().Y), new(112, 174));
+    private Rect2 ReserveArea => Center(new(56, Lane(true, 0).GetCenter().Y), new(112, 174));
     private IEnumerable<Hit> FloatingHeroHits => _hits.Where(h => h.Source > 0 && h.Card is { Hero: true } && h.Slot < 0);
 
-    private static Rect2 PortraitBox(bool mine, int index, int count)
+    private Rect2 PortraitBox(bool mine, int index, int count)
     {
         if (count > 3)
         {
@@ -84,14 +84,15 @@ public partial class Front
         }
     }
 
-    // Each large offer spans two lanes around the middle of the board. Check
-    // the whole queue so a placement never moves the others to a different row.
+    // Offers stay full size even on an eleven-lane board. Check their entire
+    // footprint so placing one hero never moves the others to a different row.
     private bool CompactOffers(int count)
     {
         if (count >= 4) return true;
         var enemy = View["slots"]![1 - Seat]!;
-        for (int i = 4 - count; i <= 4 + count; i++)
-            if (enemy[i] != null) return true;
+        var offers = Center(new(800, Lane(false, 0).GetCenter().Y), new(2 * StandardLaneStep * count, 126));
+        for (int i = 0; i < LaneCount; i++)
+            if (enemy[i] != null && offers.Intersects(Lane(false, i))) return true;
         return false;
     }
 
@@ -119,7 +120,7 @@ public partial class Front
         float offset = index - (count - 1) * .5f;
         float step = Math.Min(334, 1336f / count);
         var center = compact ? new Vector2(800 + offset * step, (Lane(true, 0).End.Y + HandBox(0, 1).Position.Y) / 2)
-            : new Vector2(800 + offset * 2 * LaneStep, Lane(false, 0).GetCenter().Y);
+            : new Vector2(800 + offset * 2 * StandardLaneStep, Lane(false, 0).GetCenter().Y);
         // Keep the hit box still as the portrait bobs, including at its edges.
         var hit = Center(center, compact ? new(step - 14, 50) : new(282, 126));
         bool hover = CanArrange && !_drag && hit.HasPoint(_pointer);

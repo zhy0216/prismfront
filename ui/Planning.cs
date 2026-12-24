@@ -161,7 +161,7 @@ public partial class Front
         }
         else if (_selected != 0)
         {
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < LaneCount; i++)
                 if (Lane(true, i).HasPoint(_pointer) && Accepts(i))
                 {
                     _previewSlot = i;

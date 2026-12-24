@@ -121,8 +121,8 @@ public partial class Front
         _session.SaveResults = false;
         // Fixed-fps runs advance the UI clock much faster than the real-time bot timer.
         _session.BotDelayMs = 0;
-        // Ranked adds network waits to the same local suite and full lesson playback.
-        _testTimeout = Arg("ranked-port") == "" ? 120 : 150;
+        // The online suite also plays through deployment on all seven custom board sizes.
+        _testTimeout = Arg("ranked-port") == "" ? 120 : 180;
         _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;

@@ -29,10 +29,12 @@ public sealed partial class GameMatch
     // every existing entity is counted in exactly one zone, including hidden ones.
     internal GameMatch(JsonObject view)
     {
-        // The projected bases must die at the same health as the live ones.
-        int? hp = (int?)view["rules"]?["baseHp"];
-        Rules = new(settings: hp != null && hp != MatchSettings.Standard.BaseHp
-            ? MatchSettings.Standard with { BaseHp = hp.Value } : null);
+        // Reconstruct the same board and bases, including custom room rules.
+        var standard = MatchSettings.Standard;
+        int hp = (int?)view["rules"]?["baseHp"] ?? standard.BaseHp;
+        int slots = view["slots"]![0]!.AsArray().Count;
+        Rules = new(settings: hp == standard.BaseHp && slots == standard.Slots
+            ? standard : standard with { BaseHp = hp, Slots = slots });
         Effects = new(this);
         _rng = new(0);
         Round = (int)view["round"]!;
@@ -45,7 +47,7 @@ public sealed partial class GameMatch
         for (int side = 0; side < 2; side++)
         {
             ProjectedDeckCounts[side] = (int)counts[$"p{side}:deck"]!;
-            Slots[side] = new int?[view["slots"]![side]!.AsArray().Count];
+            Slots[side] = new int?[Rules.Board.Slots];
             foreach (string zone in ZoneTypes) Zones[$"p{side}:{zone}"] = [];
             int nexus = (int)view["players"]![side]!["baseId"]!;
             var player = view["players"]![side]!;

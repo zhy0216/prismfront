@@ -9,6 +9,7 @@ public partial class Front
     private record PositionFrame(JsonObject View, JsonObject Legal, int Seat, JsonArray Events, long Received)
     {
         public BattleClock? Clock { get; } = View["battleClock"]?.Deserialize<BattleClock>(JsonSerializerOptions.Web);
+        public int LaneCount { get; } = View["slots"]![0]!.AsArray().Count;
     }
     private long? _clockPausedAt;
     private readonly Queue<PositionFrame> _pending = [];
@@ -244,10 +245,21 @@ public partial class Front
         else if (CanPass && !Choosing) Send(new() { ["t"] = "pass" });
     }
 
-    // Deployment, combat and all flight paths share the same two rows.
-    private const float AxisY = 345, LaneHeight = 181, LaneStep = (1356f + 19) / 9, LaneWidth = LaneStep - 19;
-    private static Rect2 Lane(bool mine, int slot) =>
-        new(Mathf.Round(122 + LaneStep * slot), mine ? 377 : 131, Mathf.Round(LaneWidth), LaneHeight);
+    // Keep the original card proportions and row centers for targeting and animation.
+    // Short rows spread out a little. Long rows leave room for both highlights.
+    private const float AxisY = 345, LaneHeight = 181, LaneSpan = 1356, StandardLaneGap = 19, MinLaneGap = 12;
+    private static readonly float StandardLaneStep = (LaneSpan + StandardLaneGap) / MatchSettings.Standard.Slots;
+    private static readonly float LaneWidth = StandardLaneStep - StandardLaneGap;
+    private int LaneCount => _current?.LaneCount ?? MatchSettings.Standard.Slots;
+    private float LaneStep => Math.Min(182, (LaneSpan + (LaneCount > MatchSettings.Standard.Slots ? MinLaneGap : StandardLaneGap)) / LaneCount);
+    private float LaneX(float slot) => ScreenRect.GetCenter().X + (slot - (LaneCount - 1) * .5f) * LaneStep;
+    private Rect2 Lane(bool mine, int slot)
+    {
+        float width = Math.Min(LaneWidth, LaneStep - MinLaneGap);
+        float height = Mathf.Round(LaneHeight * width / LaneWidth);
+        float left = Mathf.Round(LaneX(slot) - width / 2);
+        return new(left, (mine ? 377 : 131) + (LaneHeight - height) / 2, Mathf.Round(width), height);
+    }
     private static Rect2 Nexus(bool mine) => Center(new(ScreenRect.GetCenter().X, mine ? 862 : 59), new(252, 56));
     private static Rect2 SkillBox(Rect2 card) => new(card.Position.X, card.End.Y + 5, card.Size.X, 35);
 
@@ -327,7 +339,7 @@ public partial class Front
     private void BattleLine(bool mine)
     {
         Reserve(mine);
-        for (int i = 0; i < 9; i++) Slot(mine, i);
+        for (int i = 0; i < LaneCount; i++) Slot(mine, i);
     }
 
     private string PhaseLabel()

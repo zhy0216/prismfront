@@ -16,6 +16,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         public string Name { get; } = name;
         public byte[]? SessionHash;
         public bool LoggedOut;
+        public bool VariableSlots;
         public Action<JsonObject>? Send;
         public MatchAuthority? Match;
         public int Seat;
@@ -41,7 +42,8 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         var entry = Waiting(player);
         var board = ladder.Read(player.Name, entry != null) with
         {
-            EmailBound = player.SessionHash != null, Draft = entry?.Draft == true, RoomsEnabled = true
+            EmailBound = player.SessionHash != null, Draft = entry?.Draft == true, RoomsEnabled = true,
+            VariableSlots = player.VariableSlots
         };
         player.Send?.Invoke(new() { ["lobby"] = RankedProtocol.Node(board) });
     }
@@ -139,6 +141,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         string? key = RankedProtocol.Text(hello["key"]);
         if (!RankedProtocol.ValidKey(key))
             return Reject("无效的登录凭据");
+        bool variableSlots = hello["variableSlots"] is JsonValue flag && flag.TryGetValue<bool>(out var enabled) && enabled;
 
         lock (_gate)
         {
@@ -156,14 +159,17 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
                 match.Tick(Environment.TickCount64);
                 if (match.Game.Winner == null)
                 {
+                    if (!variableSlots && match.Game.Rules.Board.Slots != MatchSettings.Standard.Slots)
+                        return Reject("请更新游戏后重连自定义格数的对局");
                     existing.Send = send;
                     existing.SessionHash = sessionHash;
+                    existing.VariableSlots = variableSlots;
                     match.Resumed(existing.Seat);
                     match.Begin();
                     return existing;
                 }
             }
-            var player = new Player(canonical) { Send = send, SessionHash = sessionHash };
+            var player = new Player(canonical) { Send = send, SessionHash = sessionHash, VariableSlots = variableSlots };
             Board(player);
             _players.Add(canonical, player);
             return player;

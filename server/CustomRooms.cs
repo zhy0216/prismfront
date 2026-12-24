@@ -13,6 +13,7 @@ internal sealed partial class RankedLobby
         public Player? Guest;
         public int Pair;
         public Entry? HostChoice, GuestChoice;
+        public bool StandardSize => settings.Slots == MatchSettings.Standard.Slots;
         public RoomListing Listing => new(Id, Host.Name, draft, settings, Guest != null);
         public RoomState State => new(Listing, Guest?.Name, Pair, HostChoice != null, GuestChoice != null);
 
@@ -35,9 +36,9 @@ internal sealed partial class RankedLobby
 
     private Room? RoomOf(Player player) => _rooms.Find(room => room.Host == player || room.Guest == player);
 
-    private JsonObject RoomList(bool push, string? notice = null) => new()
+    private JsonObject RoomList(bool variableSlots, bool push, string? notice = null) => new()
     {
-        ["rooms"] = RankedProtocol.Node(_rooms.Select(room => room.Listing)),
+        ["rooms"] = RankedProtocol.Node(_rooms.Where(room => variableSlots || room.StandardSize).Select(room => room.Listing)),
         ["push"] = push, ["status"] = notice
     };
 
@@ -45,7 +46,7 @@ internal sealed partial class RankedLobby
     {
         if (player.Send == null) return;
         _browsingRooms.Add(player);
-        player.Send(RoomList(push, notice));
+        player.Send(RoomList(player.VariableSlots, push, notice));
     }
 
     // Collapse bursts of joins and departures into one list per tick. A push
@@ -54,9 +55,12 @@ internal sealed partial class RankedLobby
     {
         if (!_roomsChanged) return;
         _roomsChanged = false;
-        if (_browsingRooms.Count == 0) return;
-        var packet = RoomList(push: true);
-        foreach (var player in _browsingRooms) player.Send?.Invoke(packet);
+        // Older clients draw exactly nine lanes, even when sent a shorter row.
+        foreach (var group in _browsingRooms.GroupBy(player => player.VariableSlots))
+        {
+            var packet = RoomList(group.Key, push: true);
+            foreach (var player in group) player.Send?.Invoke(packet);
+        }
     }
 
     private void CreateRoom(Player player, JsonObject message)
@@ -65,9 +69,10 @@ internal sealed partial class RankedLobby
         try { settings = message["settings"]?.Deserialize<MatchSettings>(RankedProtocol.StrictJson); }
         catch (JsonException) { settings = null; }
         if (settings == null || !RoomLimits.Valid(settings) ||
+            (!player.VariableSlots && settings.Slots != MatchSettings.Standard.Slots) ||
             message["draft"] is not JsonValue format || !format.TryGetValue<bool>(out bool draft))
         {
-            player.Notify("房间设置无效，请检查基地血量和时间");
+            player.Notify("房间设置无效，请检查格数、基地血量和时间");
             return;
         }
         var room = new Room(_nextRoomId++, player, draft, settings);
@@ -83,7 +88,7 @@ internal sealed partial class RankedLobby
     private void JoinRoom(Player player, JsonObject message)
     {
         int? id = Number(message["id"]);
-        var room = _rooms.Find(r => r.Id == id);
+        var room = _rooms.Find(r => r.Id == id && (player.VariableSlots || r.StandardSize));
         if (room == null || room.Guest != null)
         {
             ShowRooms(player, room == null ? "房间已关闭或对局已开始" : "房间已满，请选择其他房间");

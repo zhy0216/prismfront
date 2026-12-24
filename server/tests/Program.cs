@@ -25,6 +25,7 @@ if (args.Length == 0)
     await CheckRegistration();
     CheckAccounts();
     CheckDeckSync();
+    CheckRoomCompatibility();
     Console.WriteLine("ACCOUNT_TESTS_OK");
     return;
 }
@@ -330,6 +331,44 @@ void CheckAccounts()
             "The same email cannot be used to register a second nickname");
     }
     finally { File.Delete(db); }
+}
+
+static void CheckRoomCompatibility()
+{
+    using var ladder = new Ladder(":memory:");
+    var lobby = new RankedLobby(ladder, NullLogger<RankedLobby>.Instance);
+    JsonObject first = new(), second = new();
+    var modern = lobby.Login(new()
+    {
+        ["name"] = "Sun", ["key"] = RandomNumberGenerator.GetHexString(64), ["variableSlots"] = true
+    }, packet => first = packet)!;
+    var legacy = lobby.Login(new()
+    {
+        ["name"] = "Moon", ["key"] = RandomNumberGenerator.GetHexString(64)
+    }, packet => second = packet)!;
+    Check((bool?)first["lobby"]!["variableSlots"] == true && (bool?)second["lobby"]!["variableSlots"] == false,
+        "Both endpoints must support variable board sizes");
+    var create = new JsonObject
+    {
+        ["cmd"] = "createRoom", ["draft"] = false, ["settings"] = RankedProtocol.Node(MatchSettings.Standard with { Slots = 5 })
+    };
+    lobby.Receive(legacy, create);
+    Check(second["status"] != null && second["room"] == null, "A legacy client cannot create a shorter board");
+    lobby.Receive(legacy, new() { ["cmd"] = "rooms" });
+    lobby.Receive(modern, create);
+    int id = (int)first["room"]!["listing"]!["id"]!;
+    lobby.Tick(Environment.TickCount64);
+    Check((bool?)second["push"] == true && second["rooms"]!.AsArray().Count == 0, "Hide incompatible rooms in updates");
+    lobby.Receive(legacy, new() { ["cmd"] = "joinRoom", ["id"] = id });
+    Check(second["status"] != null && second["rooms"]!.AsArray().Count == 0, "Reject incompatible joins by id");
+
+    create["settings"]!.AsObject().Remove("slots");
+    lobby.Receive(legacy, create);
+    var listing = second["room"]!["listing"]!;
+    Check((int)listing["settings"]!["slots"]! == 9, "Omitted board size defaults to nine lanes");
+    lobby.Receive(modern, new() { ["cmd"] = "leaveRoom", ["id"] = id });
+    lobby.Receive(modern, new() { ["cmd"] = "joinRoom", ["id"] = (int)listing["id"]! });
+    Check((string?)first["room"]!["guest"] == "Sun", "New and old clients can share a standard room");
 }
 
 static void CheckDeckSync()

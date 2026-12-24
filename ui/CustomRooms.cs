@@ -6,6 +6,7 @@ public partial class Front
 {
     private const int RoomsPerPage = 6, SettingsX = 332, RoomsX = 1086;
     private int _roomPage;
+    private int _roomSlots = MatchSettings.Standard.Slots;
     private sealed record RoomField(string Label, RoomLimit Limit, int Default, int Step, LineEdit Input)
     {
         public int Value => int.TryParse(Input.Text, System.Globalization.NumberStyles.None,
@@ -18,7 +19,7 @@ public partial class Front
         var defaults = MatchSettings.Standard;
         void Add(string label, RoomLimit limit, int value, int step)
         {
-            var input = TextField(new(391, 302 + 68 * _roomFields.Count, 98, 46), "", 5);
+            var input = TextField(new(391, 302 + 61 * _roomFields.Count, 98, 46), "", 5);
             input.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Number;
             input.Text = value.ToString();
             input.TextChanged += _ => _notice = "";
@@ -49,8 +50,10 @@ public partial class Front
         }
         _notice = "";
         client.CreateRoom(_draftMode, new(_roomFields[0].Value, _roomFields[1].Value, _roomFields[2].Value,
-            _roomFields[3].Value, _roomFields[4].Value));
+            _roomFields[3].Value, _roomFields[4].Value, client.Board!.VariableSlots ? _roomSlots : MatchSettings.Standard.Slots));
     }
+
+    private static Rect2 RoomSlotButton(int slots) => new(226 + (slots - RoomLimits.Slots.Min) * 50, 610, 44, 44);
 
     private void DrawRoomSettings(RankedClient client)
     {
@@ -60,6 +63,7 @@ public partial class Front
         Button(new(463, 170, 114, 40), "恢复默认", () =>
         {
             foreach (var field in _roomFields) field.Input.Text = field.Default.ToString();
+            _roomSlots = MatchSettings.Standard.Slots;
             _notice = "";
         }, enabled: enabled, size: 17);
         FormatButtons(SettingsX, 255, enabled);
@@ -80,8 +84,18 @@ public partial class Front
             Button(new(326, y - 23, 51, 46), "−", () => Adjust(-field.Step), enabled: enabled, size: 26);
             Button(new(503, y - 23, 51, 46), "+", () => Adjust(field.Step), enabled: enabled, size: 26);
         }
-        Text("开局后，选将、备战和部署分别计时。房间内等待不限时", SettingsX, 654, 17, Mist, false, 504);
-        Button(new(109, 701, 446, 71), "创建房间", () => CreateCustomRoom(client), true, enabled, 27);
+        Text("每方格数", 155, 631, 21, Ivory);
+        if (client.Board!.VariableSlots)
+        {
+            for (int n = RoomLimits.Slots.Min; n <= RoomLimits.Slots.Max; n++)
+            {
+                int slots = n;
+                Button(RoomSlotButton(slots), slots.ToString(), () => _roomSlots = slots, slots == _roomSlots, enabled, 19);
+            }
+        }
+        else Text($"当前服务器仅支持 {MatchSettings.Standard.Slots} 格", 398, 631, 19, Mist, false);
+        Text("开局后，选将、备战和部署分别计时。房间内等待不限时", SettingsX, 683, 17, Mist, false, 504);
+        Button(new(109, 712, 446, 66), "创建房间", () => CreateCustomRoom(client), true, enabled, 27);
     }
 
     private static string RoomTime(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
@@ -110,10 +124,11 @@ public partial class Front
         else
         {
             void Heading(string text, int x) => Text(text, x, 268, 18, Gold);
-            Heading("房主", 760);
-            Heading("模式", 903);
-            Heading("血量", 981);
-            Heading("每人时间", 1071);
+            Heading("房主", 750);
+            Heading("模式", 879);
+            Heading("格数", 937);
+            Heading("血量", 995);
+            Heading("每人时间", 1077);
             Heading("每回合", 1171);
             Heading("行动", 1258);
             Heading("准备", 1342);
@@ -126,11 +141,12 @@ public partial class Front
                 bool hover = !room.Full && box.HasPoint(_pointer);
                 Color hue = room.Draft ? Gold : Aqua;
                 Panel(box, Alpha(hover ? hue : Mist, hover ? .12f : .055f), hover ? Alpha(hue, .4f) : default, 8);
-                Text(room.Host, 760, y - 12, 20, Ivory, false, 195);
-                Text($"#{room.Id}   ·   {(room.Full ? 2 : 1)} / 2 人", 760, y + 14, 16, Mist, false, 194);
-                Text(room.Draft ? "轮抽" : "构筑", 903, y, 20, hue);
-                Text(rules.BaseHp.ToString(), 981, y, 22, Ivory);
-                Text(RoomTime(rules.InitialBankSeconds), 1071, y, 21, Ivory, false);
+                Text(room.Host, 750, y - 12, 20, Ivory, false, 180);
+                Text($"#{room.Id}   ·   {(room.Full ? 2 : 1)} / 2 人", 750, y + 14, 16, Mist, false, 180);
+                Text(room.Draft ? "轮抽" : "构筑", 879, y, 20, hue);
+                Text(rules.Slots.ToString(), 937, y, 22, Ivory);
+                Text(rules.BaseHp.ToString(), 995, y, 22, Ivory);
+                Text(RoomTime(rules.InitialBankSeconds), 1077, y, 21, Ivory, false);
                 Text($"+{rules.RoundBonusSeconds} 秒", 1171, y, 18, Mist, false);
                 Text($"{rules.ActionSeconds} 秒", 1258, y, 18, Ivory, false);
                 Text($"{rules.PreparationSeconds} 秒", 1342, y, 18, Ivory, false);
@@ -179,7 +195,7 @@ public partial class Front
         Text($"{(room.Draft ? "轮抽" : "构筑")}房间   #{room.Id}", 800, 64, 37, Ivory);
         Rule(800, 108, 390);
         Text("自定义游戏   ·   不计排位分", 1375, 73, 19, Aqua, false);
-        Text($"基地 {rules.BaseHp} 血     ·     每人 {RoomTime(rules.InitialBankSeconds)}     ·     每回合 +{rules.RoundBonusSeconds} 秒" +
+        Text($"每方 {rules.Slots} 格     ·     基地 {rules.BaseHp} 血     ·     每人 {RoomTime(rules.InitialBankSeconds)}     ·     每回合 +{rules.RoundBonusSeconds} 秒" +
             $"     ·     行动 {rules.ActionSeconds} 秒     ·     {(room.Draft ? "选将与部署" : "部署")} {rules.PreparationSeconds} 秒",
             800, 154, 22, Gold, false, 1290);
 

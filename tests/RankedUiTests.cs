@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
@@ -352,6 +353,13 @@ public partial class Front
     {
         var client = _session.Ranked!;
         var rival = other.Ranked!;
+        JsonObject? deployment = null;
+        void OnRivalView(JsonObject view, JsonObject legal, int seat, JsonArray events)
+        {
+            if ((string?)view["phase"] == "deploy" && view["winner"] == null)
+                deployment = MatchBot.Fallback(view, legal);
+        }
+        other.Snapshot += OnRivalView;
         int selected = _deckIndex;
         Click(1210, 74);
         while (client.Pending) yield return 0;
@@ -362,18 +370,26 @@ public partial class Front
         Click(333, 733);
         yield return 0;
         Check(client.Room == null && _notice.Contains("血量"), "health feedback before sending");
+        for (int count = 11; count >= 5; count--)
+        {
+            ClickBox(RoomSlotButton(count));
+            yield return 0;
+            Check(_roomSlots == count, $"select {count} lanes");
+        }
         Click(520, 192);
+        Check(_roomSlots == 9, "reset to nine lanes");
         Click(529, 325);
         Check(_roomFields[0].Value == 45, "increment from the default health");
         _roomFields[0].Input.Text = "200";
         _roomFields[1].Input.Text = "212";
-        Click(352, 461);
-        Click(352, 529);
-        Click(529, 597);
+        Click(352, 447);
+        Click(352, 508);
+        Click(529, 569);
+        ClickBox(RoomSlotButton(11));
         Click(333, 733);
         while (client.Pending) yield return 0;
         yield return 0;
-        Check(client.Room is { Guest: null } && client.Room.Listing.Settings == new MatchSettings(200, 212, 25, 55, 35)
+        Check(client.Room is { Guest: null } && client.Room.Listing.Settings == new MatchSettings(200, 212, 25, 55, 35, 11)
             && _roomFields.All(f => !f.Input.Visible) && !CanReconnect && At(new(800, 773)) == null, "custom room waiting for a rival");
         Capture("room-waiting");
         rival.JoinRoom(client.Room!.Listing.Id);
@@ -409,7 +425,7 @@ public partial class Front
         Check(_page == Page.Ranked && CurrentDeck.Name == "纯红" && !client.Playing, "one ready player must wait");
         Click(800, 773);
         while (_page != Page.Match || Age < .55f || Busy || !other.CanSubmit) yield return 0;
-        Check(_customInfo is { Opponent: "云帆" } && _rankedInfo == null && Deploying &&
+        Check(_customInfo is { Opponent: "云帆" } && _rankedInfo == null && Deploying && LaneCount == 11 &&
             RankedResume.Load(_profiles)?.Custom == true && (int)View["rules"]!["baseHp"]! == 200 &&
             _current?.Clock is { Seat0.Millis: 212_000, Seat1.Millis: 212_000 } &&
             View["deckLists"]![Seat]!["heroes"]!.AsArray().Select(h => (string)h!).SequenceEqual(GameMatch.DeckHeroes(CurrentDeck.Cards)),
@@ -427,17 +443,39 @@ public partial class Front
         while (_page != Page.Match || !other.CanSubmit || Busy || Age < .5f) yield return 0;
         Check(client.CustomMatch && _customInfo?.Opponent == "云帆" && _rankedInfo == null &&
             (int)View["rules"]!["baseHp"]! == 200, "resume the same unranked room from the menu");
-        other.Submit(new() { ["t"] = "concede" });
-        while (View["winner"] == null || Busy || client.Rooms == null || rival.Rooms == null) yield return 0;
-        yield return 0;
-        Check(!CanReconnect && client.Board!.Me.Wins == 0 && rival.Board!.Me.Losses == 0, "no rated win or loss");
-        Capture("room-result");
-        Click(639, 574);
-        while (Age < .5f) yield return 0;
-        Check(_page == Page.Ranked && _roomFields.All(f => f.Input.Visible), "return to room browser");
-        IEnumerable<int> JoinRival(bool draft = false, bool capture = false)
+        IEnumerable<int> PlayEdges(int count)
         {
-            rival.CreateRoom(draft, MatchSettings.Standard);
+            var heroes = FloatingHeroHits.ToArray();
+            Check(Deploying && LaneCount == count && heroes.Length == 2 && !heroes[0].Box.Intersects(heroes[1].Box) &&
+                Enumerable.Range(0, count).All(i => At(Lane(true, i).GetCenter())?.Slot == i &&
+                    (i == 0 || DeploymentHit(i - 1).End.X == DeploymentHit(i).Position.X)),
+                $"distinct deployment slots and heroes on a {count}-lane board");
+            ClickBox(heroes[0].Box, Lane(true, count - 1).GetCenter());
+            yield return 0;
+            ClickBox(Lane(true, 0));
+            yield return 0;
+            Check(CanConfirmDeployment && _draft[count - 1] == heroes[0].Source && _draft[0] == heroes[1].Source,
+                "drag to the last lane and click the first");
+            other.Submit(deployment!);
+            ClickBox(PassButton);
+            while ((string?)View["phase"] != "actions" || Busy || !other.CanSubmit) yield return 0;
+            yield return 0;
+            Check((int)View["slots"]![Seat]![count - 1]! == heroes[0].Source &&
+                (int)View["slots"]![Seat]![0]! == heroes[1].Source, "both edge placements reached the server");
+            Capture($"room-board-{count}");
+            other.Submit(new() { ["t"] = "concede" });
+            while (View["winner"] == null || Busy || client.Rooms == null || rival.Rooms == null) yield return 0;
+            yield return 0;
+            Check(!CanReconnect && client.Board!.Me.Wins == 0 && rival.Board!.Me.Losses == 0, "no rated win or loss");
+            Capture("room-result");
+            Click(639, 574);
+            while (Age < .5f) yield return 0;
+            Check(_page == Page.Ranked && _roomFields.All(f => f.Input.Visible), "return to room browser");
+        }
+        foreach (int step in PlayEdges(11)) yield return step;
+        IEnumerable<int> JoinRival(bool draft = false, bool capture = false, int slots = 9)
+        {
+            rival.CreateRoom(draft, MatchSettings.Standard with { Slots = slots });
             while (client.Rooms!.Length == 0 || rival.Pending) yield return 0;
             yield return 0;
             if (capture) Capture("rooms-open");
@@ -445,7 +483,18 @@ public partial class Front
             while (client.Pending || rival.Room!.Guest == null) yield return 0;
             yield return 0;
         }
-        foreach (int step in JoinRival(capture: true)) yield return step;
+        for (int slots = 5; slots <= 10; slots++)
+        {
+            foreach (int step in JoinRival(capture: slots == 5, slots: slots)) yield return step;
+            rival.SetReady(true, _decks[1].Cards);
+            while (!client.Room!.HostReady || rival.Pending) yield return 0;
+            Click(800, 773);
+            while (_page != Page.Match || Age < .55f || Busy || !other.CanSubmit) yield return 0;
+            Capture($"room-deploy-{slots}");
+            foreach (int step in PlayEdges(slots)) yield return step;
+        }
+        other.Snapshot -= OnRivalView;
+        foreach (int step in JoinRival()) yield return step;
         Click(405, 631);
         yield return 0;
         Check(_deckDialog == DeckDialog.Pick && client.Room?.Listing.Host == "云帆", "guest can also switch decks");

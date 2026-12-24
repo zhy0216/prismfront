@@ -81,6 +81,7 @@ internal static partial class SessionTests
             "ranked players each get their own tower skill");
         foreach (var (peer, deck) in new[] { (a, deckA), (b, deckB) })
         {
+            Check((int)peer.View["rules"]!["board"]!["slots"]! == 9, "ranked play keeps nine lanes");
             var heroes = peer.View["zones"]![$"p{peer.Seat}:fountain"]!.AsArray()
                 .Select(id => (string)peer.View["entities"]![id!.ToString()]!["cardId"]!);
             Check(heroes.SequenceEqual(GameMatch.DeckHeroes(deck).Take(2)) &&

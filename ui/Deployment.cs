@@ -31,14 +31,15 @@ public partial class Front
     }
 
     // Include the half-gaps between cards but stop above the floating heroes.
-    private static Rect2 DeploymentHit(int lane)
+    private Rect2 DeploymentHit(int lane)
     {
         var box = Lane(true, lane);
-        return Center(box.GetCenter(), new(LaneStep, box.Size.Y)).GrowSide(Side.Top, 10);
+        float left = Mathf.Round(LaneX(lane - .5f)), right = Mathf.Round(LaneX(lane + .5f));
+        return new(left, box.Position.Y - 10, right - left, box.Size.Y + 10);
     }
     private int LaneUnderPointer()
     {
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < LaneCount; i++)
             if (DeploymentHit(i).HasPoint(_pointer)) return i;
         return -1;
     }
