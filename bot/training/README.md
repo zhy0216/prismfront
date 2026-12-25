@@ -129,6 +129,8 @@ dotnet run -c Release --project bot/training -- \
 
 上例每种模式打 2,000 局，双方面对相同的换边种子。每个版本按自己的配置选牌和出牌。输出目录保存完整的 `baseline.json`、`challenger.json`、`report.json` 和 `summary.md`，只做对照，不替换任何配置。复测时可将 `--from` 指向之前保存的 `baseline.json`，并核实卡包和双方指纹。
 
+在 `pairs.csv` 中，每行是一组换边对局，列出模式、种子、双方牌组编号和挑战者先后手各自的结果。构筑编号从 1 开始，轮抽留空。每完成 100 组和每个模式结束时写入一次。中途取消时可用它排查问题，最终是否达标请看完整报告。构筑成绩按挑战者的牌组和对手的牌组分别汇总。
+
 ## 让排位服使用新结果
 
 把验收后的 `profile.json` 放在 `bot/profiles/` 下，用文件中的 `bundle` 值命名并保留 `.json` 后缀。例如 `bot/profiles/pf1@3cc96c64270d4c39.json`。重新构建后运行 `./tests/ranked.sh`。按[排位服发布说明](../../docs/联机与模拟.md#正式服)发布后，核对 `/health` 中的 `bundle` 和 `botProfile` 与中文报告一致。
