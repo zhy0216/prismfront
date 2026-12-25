@@ -28,6 +28,7 @@ dotnet run -c Release --project bot/training -- \
 | `--model-share` | 未指定 | 配合 `verify --policy`，指定第二个局面模型的权重，必须大于 0 且小于 1 |
 | `--challenger` | 未指定 | `challenge` 模式下的挑战者配置文件，也可用 `original` 或 `current`。对手由 `--from` 指定 |
 | `--target` | 90 | `challenge` 模式下构筑和轮抽各自要求的最低纯胜率，单位为百分比 |
+| `--resume` | 未指定 | 从上次中断的 `challenge` 目录读取已完成的换边组，结果写入新的 `--out` 目录 |
 | `--from` | `current` | 从当前打包配置、初始配置 `original` 或指定的配置文件开始 |
 | `--seed` | 27001 | 确定变异、选牌和每场对局的种子。复现实验时沿用，继续训练或复验时换一段新的种子 |
 | `--generations` | 4 | 决策和构筑两个阶段各自的训练代数 |
@@ -185,6 +186,19 @@ dotnet run -c Release --project bot/training -- \
 上例每种模式打 2,000 局，双方面对相同的换边种子。每个版本按自己的配置选牌和出牌。输出目录保存完整的 `baseline.json`、`challenger.json`、`report.json` 和 `summary.md`，只做对照，不替换任何配置。复测时可将 `--from` 指向之前保存的 `baseline.json`，并核实卡包和双方指纹。
 
 在 `pairs.csv` 中，每行是一组换边对局，列出模式、种子、双方牌组编号和挑战者先后手各自的结果。构筑编号从 1 开始，轮抽留空。每完成 100 组和每个模式结束时写入一次。中途取消时可用它排查问题，最终是否达标请看完整报告。构筑成绩按挑战者的牌组和对手的牌组分别汇总。
+
+### 继续中断的对照赛
+
+如果上面的命令中途停止，保留原目录，使用同一版程序、卡包、种子、组数和目标继续。只使用自己保留的原始记录。对照赛会复用已完成的胜负，换了程序或策略后请重新开始。
+
+```sh
+previous=build/bot-challenge-01
+dotnet run -c Release --project bot/training -- \
+  --phase challenge --from "$previous/baseline.json" --challenger "$previous/challenger.json" \
+  --seed 471591 --validation 1000 --target 90 --resume "$previous" --out build/bot-challenge-resumed
+```
+
+训练器核实双方完整配置，检查每行的模式、种子、牌组顺序和胜负格式。若末行未写完，重新对战这一组。每种已有记录的模式会重打最后一组，先后手结果必须都与原记录一致。每组只统计一次。`resume.json` 列出此前记录的组数、直接复用的组数和本次实际打的局数。
 
 ## 让排位服使用新结果
 

@@ -58,6 +58,25 @@ grep -q '"games": 8,' "$work/challenge/report.json"
 for format in constructed draft; do
     test "$(grep -Ec "^$format,.*,(win|loss|draw),(win|loss|draw)$" "$work/challenge/pairs.csv")" -eq 2
 done
+# Interrupt midway through draft. A broken line cannot supply either outcome.
+mkdir "$work/partial"
+cp "$work/challenge"/{baseline,challenger}.json "$work/partial"
+head -n 4 "$work/challenge/pairs.csv" >"$work/partial/pairs.csv"
+printf 'draft,31' >>"$work/partial/pairs.csv"
+dotnet run --project bot/training -c Release --no-build -- \
+    --phase challenge --from "$work/verify/initial.json" --challenger current \
+    --seed 147391 --validation 2 --resume "$work/partial" --out "$work/continued"
+cmp "$work/continued/pairs.csv" "$work/challenge/pairs.csv"
+cmp "$work/continued/report.json" "$work/challenge/report.json"
+grep -q '"reusedPairs": 1,' "$work/continued/resume.json"
+if dotnet run --project bot/training -c Release --no-build -- \
+    --phase challenge --from "$work/verify/initial.json" --challenger current \
+    --seed 147392 --validation 2 --resume "$work/partial" --out "$work/wrong-seed" 2>"$work/rejected.log"; then
+    echo 'Reused challenge outcomes for a different seed' >&2
+    exit 1
+fi
+grep -q 'seed or deck mismatch' "$work/rejected.log"
+test ! -e "$work/wrong-seed/report.json"
 dotnet run --project server/tests/AccountTests.csproj
 ranked=server/bin/Debug/net10.0/Prismfront.Server.dll
 start_server "$ranked"
