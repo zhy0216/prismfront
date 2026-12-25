@@ -294,7 +294,6 @@ public static partial class EffectsTests
         var khan = game.Entities[63];
         var left = Place(game, "G03", 1, 3);
         var right = Place(game, "G02", 1, 5);
-        game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
         var wall = game.Create(0, "PF1_R52", "hand");
         var forecast = GameMatch.Predict(game.View(0), wall.Id, choice: khan.Id)!;
         Check(forecast.BaseDamage[1] == 6 && forecast.Fallen.Contains(right.Id) && !forecast.Fallen.Contains(left.Id),
@@ -304,7 +303,7 @@ public static partial class EffectsTests
         Step(game, 0, new() { ["t"] = "respond", ["chosen"] = khan.Id });
         Check(khan.ArmorLeft == 6 && khan.HasTaunt && game.Players[0].Crystals == 0 &&
             GameMatch.Predict(game.View(1))!.Fallen.SetEquals(forecast.Fallen),
-            "the opposing preview reconstructs the enchanted hero");
+            "the opening five crystals fund the wall and the opposing preview reconstructs the enchanted hero");
         game.ResolveRound();
         Check(khan.Armor == 0 && !khan.HasTaunt && khan.Damage == 3 && left.Damage == 3 && right.Slot == null &&
             game.Entities[game.Players[1].BaseId].Damage == 6 &&
@@ -341,6 +340,16 @@ public static partial class EffectsTests
         var tree = game.Entities[game.Slots[0][0]!.Value];
         Check(tree.CardId == "PF1_TREE" && tree.HasTaunt && tree.Attack == 3 && tree.MaxHealth == 5 &&
             buds[0].Slot == null && buds[1].Slot == 1, "rooting replaces only the chosen sapling");
+
+        game = SkillField("TEMPEST");
+        var left = Place(game, "G03", 1, 2);
+        var center = Place(game, "G03", 1, 3);
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
+        Play(game, "B58", 3);
+        Check(game.Players[0].Crystals == 0 && left.Damage == 3 && center.Damage == 0 && game.Entities[66].Damage == 3,
+            "the six-crystal giant hits only the neighbors of the opposite enemy");
+        Place(game, "B58", 0, 1);
+        Check(left.Damage == 3, "the giant cannot hit an adjacent enemy across an empty lane");
     }
 
     private static void SpentArmorAuras()
@@ -418,6 +427,13 @@ public static partial class EffectsTests
             events.Count(e => (string?)e!["name"] == "card_drawn") == 1 &&
             !events.Any(e => (string?)e!["name"] == "unit_summoned"),
             "a stunned blue hero still enables the draw on a full row");
+
+        Pass(game);
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 7;
+        events = Play(game, "G60", 1);
+        Check(events.Where(e => (string?)e!["name"] == "unit_summoned")
+            .Select(e => (string?)e!["cardId"]).SequenceEqual(["PF1_G60"]),
+            "replacing a minion on a full row leaves no space for the keeper's entry bud");
     }
 
     private static void StrikeFirst()

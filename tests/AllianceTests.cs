@@ -230,7 +230,8 @@ public static partial class EffectsTests
         left = Place(game, "G05", 0, 3);
         right = Place(game, "G03", 0, 5);
         var bear = Place(game, "G34", 0, 4);
-        Check(bear.Attack == bear.BaseStats.Attack + 2 * bonus, "red bear receives its own attack bonus");
+        Check(bear.Cost == 5 && bear.Attack == bear.BaseStats.Attack + 2 * bonus,
+            "the five-crystal bear receives its own red support bonus");
         game.Effects.TriggerEvent("combat_ended");
         left.Damage = 5;
         right.Damage = 2;

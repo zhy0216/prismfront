@@ -161,7 +161,7 @@ public static partial class EffectsTests
         var keeper = Place(game, "G21", 0, 4);
         Cast(game, "B16", keeper.Id); // Leave both lanes open so only retaliation can hit the attackers.
         game.ResolveRound();
-        Check(guard.Damage == left.Attack + right.Attack - 3 && guard.ArmorLeft == 0
+        Check(guard.Cost == 7 && guard.Damage == left.Attack + right.Attack - 3 && guard.ArmorLeft == 0
             && left.Damage == 1 && right.Damage == 1, "armor absorbs once, taunt retaliates against each attacker");
 
         game = new GameMatch();
@@ -298,7 +298,7 @@ public static partial class EffectsTests
         Check(line.All(e => !e.IsStunned), "frost wears off after combat");
 
         game = SkillField("FROST");
-        game.Players[0].Crystals = game.Players[0].CrystalCap = 8;
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 7;
         var card = game.Create(0, "PF1_B23", "hand");
         var guard = Place(game, "G05", 1, 3);
         game.EventLog.Clear();
@@ -306,7 +306,7 @@ public static partial class EffectsTests
         var events = Step(game, 0, new() { ["t"] = "play_card", ["card"] = card.Id, ["slot"] = 3 });
         Check(events.Select(e => (string)e!["name"]!).SequenceEqual(
             ["action_taken", "card_played", "unit_summoned", "armor_absorbed", "damaged"]) &&
-            guard.ArmorLeft == 0 && guard.Damage == 2 && preview.BeforeCombat.Any(e =>
+            game.Players[0].Crystals == 0 && guard.ArmorLeft == 0 && guard.Damage == 2 && preview.BeforeCombat.Any(e =>
                 (string?)e["name"] == "damaged" && (int)e["target"]! == guard.Id && (int)e["amount"]! == 2),
             "the warden's four normal damage resolves just after summoning in play and preview");
         Place(game, "B23", 0, 1);

@@ -184,7 +184,14 @@ public static partial class RulesTests
         {
             var costs = heroes.Where(h => GameMatch.HeroColors[h] == color)
                 .SelectMany(GameMatch.ExclusiveCards).Select(id => GameMatch.Definitions[id].Cost!.Value);
-            Check(costs.ToHashSet().SetEquals(Enumerable.Range(1, 8)), $"{color} covers every cost from one to eight");
+            int[] expectedCosts = color switch
+            {
+                "red" => [1, 2, 3, 4, 5, 7],
+                "green" => [1, 2, 3, 4, 5, 6, 7, 8],
+                "blue" => [1, 2, 3, 4, 5, 6, 7],
+                _ => throw new InvalidOperationException(color)
+            };
+            Check(costs.ToHashSet().SetEquals(expectedCosts), $"{color} exclusive card costs");
             var deck = GameMatch.Presets.GetProperty(color).EnumerateArray().Select(v => v.GetString()!).ToArray();
             Check(GameMatch.DeckHeroes(deck).All(h => GameMatch.HeroColors[h] == color), $"{color} single-color lineup");
             if (color == "red") continue;

@@ -297,7 +297,7 @@ public partial class Front
         var expensive = _hits.Single(h => h.Hand && h.Card?.Id == "PF1_B23");
         Hover(expensive.Box.GetCenter());
         for (int i = 0; i < 9; i++) yield return 0;
-        Check(expensive.Source == 0 && _popover != null && !ShowPrediction && CardBlockReason(_hoveredCard).Contains("还差 2 点"),
+        Check(expensive.Source == 0 && _popover != null && !ShowPrediction && CardBlockReason(_hoveredCard).Contains("还差 1 点"),
             "an unaffordable card explains how much more mana is needed");
         Capture("hand-low-mana");
         var skill = SkillBox(Lane(true, 3)).GetCenter();

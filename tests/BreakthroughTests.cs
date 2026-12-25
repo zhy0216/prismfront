@@ -477,19 +477,30 @@ public static partial class EffectsTests
     private static void BeforeAndAfterCombat()
     {
         var game = Field(green: true);
-        Play(game, "G14", 4);
-        int mother = game.Slots[0][4]!.Value;
-        var keeper = Place(game, "G60", 0, 6);
+        var mother = Place(game, "G14", 0, 4);
+        var tiger = Place(game, "R36", 1, 1);
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 7;
+        var keeper = game.Create(0, "PF1_G60", "hand");
         game.EventLog.Clear();
-        Check(GameMatch.Predict(game.View(0))!.Summons.Count == 0, "new summoners wait for next round");
+        var preview = GameMatch.Predict(game.View(0), keeper.Id, 6)!;
+        var entry = Step(game, 0, new() { ["t"] = "play_card", ["card"] = keeper.Id, ["slot"] = 6 });
+        int bud = game.Slots[0][1]!.Value;
+        var summons = entry.Where(e => (string?)e!["name"] == "unit_summoned").ToArray();
+        Check(summons.Select(e => (int)e!["target"]!).SequenceEqual([keeper.Id, bud]) &&
+            (int?)summons[1]!["source"] == keeper.Id && game.Players[0].Crystals == 0,
+            "the keeper lands before summoning one bud in the leftmost vacancy");
+        Check(preview.Summons.Single().Key == bud && preview.Summons[bud] is { Slot: 1, Card: "PF1_BUD" } &&
+            preview.Fallen.Contains(bud) && preview.Fallen.Contains(tiger.Id),
+            "the entry bud fights the tiger this round in the preview");
+        Check(GameMatch.Predict(game.View(0))!.Summons.Count == 0, "combat does not repeat the entry summon");
         Pass(game);
-        Check(Pass(game).All(e => (string?)e!["name"] != "unit_summoned") && game.Phase == "deploy",
-            "neither combat nor round start summons before the heroes arrive");
+        Check(Pass(game).All(e => (string?)e!["name"] != "unit_summoned") && game.Phase == "deploy" &&
+            game.Entities[bud].Slot == null && tiger.Slot == null, "the trade leaves both slots open until deployment");
         Step(game, 1, MatchBot.Fallback(game.View(1), game.Legal(1)));
         var reveal = Step(game, 0, MatchBot.Fallback(game.View(0), game.Legal(0)));
         var spawned = reveal.Where(e => (string?)e!["name"] == "unit_summoned").ToArray();
         int wolf = (int)spawned[0]!["target"]!;
-        Check(spawned.Select(e => (int)e!["source"]!).SequenceEqual([mother, keeper.Id]) &&
+        Check(spawned.Select(e => (int)e!["source"]!).SequenceEqual([mother.Id, keeper.Id]) &&
             game.Slots[0][1] == 65 && game.Slots[0][2] == wolf && game.Entities[wolf].ArmorLeft == 1 &&
             game.Entities[game.Slots[0][3]!.Value].CardId == "PF1_BUD",
             "deployment takes the first vacancy, then summons take the next two in play order");

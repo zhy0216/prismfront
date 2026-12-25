@@ -244,10 +244,11 @@ public static partial class EffectsTests
         Use(game, pupil.Id);
         Check(game.Priority == 0 && pupil.ArmorLeft == 2, "quick stance before duel");
         Cast(game, "G11", pupil.Id, monster.Id);
-        Check(monster.Slot == null && monster.Damage == pupil.BaseStats.Attack + 2 && pupil.Damage == monster.BaseStats.Attack - 2 &&
+        Check(monster.Slot == 2 && monster.CurrentHealth == 2 && monster.Damage == pupil.BaseStats.Attack + 2 &&
+            pupil.Damage == monster.BaseStats.Attack - 2 &&
             pupil.Attack == pupil.BaseStats.Attack + 3 && pupil.MaxHealth == pupil.BaseStats.Health + 1 &&
             game.Entities[63].Attack == game.Entities[63].BaseStats.Attack,
-            "the surviving minion earns growth while the teacher stays unchanged");
+            "the seven-health behemoth survives the duel and only the pupil earns growth");
         game.Effects.Expire("end_of_round");
         Check(pupil.Attack == pupil.BaseStats.Attack + 1 && pupil.Armor == 0, "stance ends and growth remains");
 

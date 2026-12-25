@@ -139,7 +139,8 @@ public static partial class EffectsTests
         game.Effects.RefreshStats();
         Play(game, "R37", 2);
         var fighter = game.Entities[game.Slots[0][2]!.Value];
-        Check(Options(game).SequenceEqual([63]) && (bool)game.PendingInput!["optional"]!, "opt into helping a wounded hero");
+        Check(game.Players[0].Crystals == 1 && Options(game).SequenceEqual([63]) && (bool)game.PendingInput!["optional"]!,
+            "the seven-crystal fighter can opt into helping a wounded hero");
         Answer(game, 63);
         Check(Options(game).SequenceEqual([1, 2]) &&
             game.Submit(0, new() { ["t"] = "respond", ["chosen"] = 3 }).Reason == "invalid_choice",
