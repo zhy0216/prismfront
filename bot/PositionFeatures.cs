@@ -13,9 +13,11 @@ internal static class PositionFeatures
     // and exclude unspent crystals and options that expire with the round.
     internal static void Close(Span<float> board)
     {
-        for (int offset = 0; offset < 2 * Size; offset += Size)
+        int n = board.Length / 2;
+        for (int i = 0; i < 2; ++i)
         {
-            var side = board.Slice(offset, Size);
+            var side = board.Slice(i * n, n);
+            if (n == HandFeatures.Size) HandFeatures.Close(side);
             side[..82].Clear();
             side[82] = 1 - side[82];
             side[83..95].Clear();

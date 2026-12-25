@@ -77,7 +77,8 @@ internal sealed class Arena(int workers, CancellationToken stop)
     // Deliver complete trajectories in seed order, even with multiple workers.
     // Only the final outcome is added by the referee. Feature extraction gets
     // the same detached snapshot as a player.
-    public void Observe(BotProfile policy, int seed, int count, Action<int, List<ValueTraining.Frame>, float> collect)
+    public void Observe(BotProfile policy, int seed, int count, int size,
+        Action<int, List<ValueTraining.Frame>, float> collect)
     {
         for (int start = 0; start < count; start += 64)
         {
@@ -95,7 +96,7 @@ internal sealed class Arena(int workers, CancellationToken stop)
                 bool explore = i % 5 != 0 && rng.Next(2) == 0;
                 var frames = new List<ValueTraining.Frame>();
                 int outcome = Game(new(seed + i, policy, policy, Deck(), Deck()), 0,
-                    explore ? [[], []] : null, explore ? new string[2] : null, frames);
+                    explore ? [[], []] : null, explore ? new string[2] : null, frames, sampleSize: size);
                 batch[j] = (frames, outcome / 2f);
             });
             Games += batch.Length;
@@ -106,7 +107,7 @@ internal sealed class Arena(int workers, CancellationToken stop)
     // No hosted server, sockets or ladder. The referee is the only object
     // that ever sees both hands. Never count an unfinished game as a draw.
     private int Game(Duel duel, int seat, List<string>[]? picks = null, string[]? towers = null,
-        List<ValueTraining.Frame>? frames = null, bool paired = false)
+        List<ValueTraining.Frame>? frames = null, bool paired = false, int sampleSize = PositionFeatures.Size)
     {
         var first = seat == 0 ? duel.Deck : duel.Opponent;
         var second = seat == 0 ? duel.Opponent : duel.Deck;
@@ -155,7 +156,13 @@ internal sealed class Arena(int workers, CancellationToken stop)
                 var view = game.View(actor);
                 move = players[actor].Choose(view, legal, stop);
                 if (frames != null && game.Phase == "actions" && view["pendingInput"] == null)
-                    frames.Add(ValueTraining.Capture(view, move));
+                {
+                    // Vary the observer independently of who has priority. No
+                    // feature row ever contains cards from both hands.
+                    int observer = sampleSize == PositionFeatures.Size ? actor : frames.Count / 2 % 2;
+                    var observed = observer == actor ? view : game.View(observer);
+                    frames.Add(ValueTraining.Capture(observed, move, observer, sampleSize));
+                }
             }
             var result = game.Submit(actor, move);
             if (!result.Ok || game.Seq > 512)

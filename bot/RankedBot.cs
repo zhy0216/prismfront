@@ -37,6 +37,9 @@ public sealed partial class RankedBot
         private readonly int[] _decks = [(int)view["zoneCounts"]!["p0:deck"]!, (int)view["zoneCounts"]!["p1:deck"]!];
         private readonly bool _deploying = (string?)view["phase"] == "deploy";
         private int Opponent => 1 - seat;
+        private readonly string[]? _reserves = planning?.Model?.Active.Size == HandFeatures.Size
+            ? [(string)view["deckLists"]![0]!["heroes"]![2]!, (string)view["deckLists"]![1]!["heroes"]![2]!]
+            : null;
         private int _trials;
         private int _limit;
 
@@ -256,12 +259,23 @@ public sealed partial class RankedBot
             double extra = planning != null && !closingPass
                 ? Potential(trial, seat, Hand(seat), false) - Potential(trial, Opponent, Hand(Opponent), false) : 0;
             var model = closingPass ? planning?.Model?.End : planning?.Model?.Active;
-            Span<float> rows = model == null ? [] : stackalloc float[PositionFeatures.Size * 2];
+            int size = model?.Size ?? 0;
+            void Snapshot(Span<float> board, bool after)
+            {
+                for (int side = 0; side < 2; ++side)
+                {
+                    var row = board.Slice(side * size, size);
+                    int hand = Hand(side);
+                    PositionFeatures.Write(trial, side, hand, trial.ConsecutivePasses == 1, row, after);
+                    if (_reserves != null)
+                        HandFeatures.Write(trial, side, hand, row, after, side == seat && !_deploying, _reserves[side]);
+                }
+            }
+            Span<float> rows = stackalloc float[size * 2];
             if (model != null)
             {
                 rows.Clear();
-                for (int side = 0; side < 2; ++side)
-                    PositionFeatures.Write(trial, side, Hand(side), trial.ConsecutivePasses == 1, rows[(side * PositionFeatures.Size)..]);
+                Snapshot(rows, false);
             }
             trial.ResolveRound();
             if (trial.Winner != null && (closingPass || model == null))
@@ -317,8 +331,7 @@ public sealed partial class RankedBot
             score += extra;
             if (!closingPass) score += 2 * (trial.Players[Opponent].TowerUses - trial.Players[seat].TowerUses);
             if (model == null) return score;
-            for (int side = 0; side < 2; ++side)
-                PositionFeatures.Write(trial, side, Hand(side), false, rows[(side * PositionFeatures.Size)..], after: true);
+            Snapshot(rows, true);
             if (closingPass) PositionFeatures.Close(rows);
             // A winning combat forecast can still be answered until both players pass.
             if (trial.Winner != null) score = material = Result(projectedWin);

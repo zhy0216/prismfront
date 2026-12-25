@@ -5,23 +5,37 @@ namespace Prismfront.Bot.Training;
 
 internal static class ValueTraining
 {
-    private const int Size = PositionFeatures.Size;
     internal sealed record Frame(float[] Input, bool Closes);
     internal sealed record FitReport(string Network, int Seen, int Training, int Validation,
         double? StartingLoss, int BestEpoch, List<double> ValidationLoss);
     private sealed record Example(float[] Input, float Score, bool Test);
 
-    internal static Frame Capture(JsonObject view, JsonObject move)
+    internal static Frame Capture(JsonObject view, JsonObject move, int observer, int size)
     {
         var trial = new GameMatch(view);
+        if (size == HandFeatures.Size)
+        {
+            foreach (var node in view["zones"]![$"p{observer}:hand"]!.AsArray())
+                trial.CopyVisible(view, (int)node!);
+            for (int side = 0; side < 2; ++side)
+                foreach (var node in view["zones"]![$"p{side}:fountain"]!.AsArray())
+                {
+                    var hero = trial.CopyVisible(view, (int)node!);
+                    hero.RespawnAt = (int?)view["entities"]![hero.Id.ToString()]!["respawnAt"];
+                }
+        }
         bool passed = (int)view["consecutivePasses"]! > 0;
-        float[] row = new float[Size * 2];
+        float[] row = new float[size * 2];
         void Snapshot(bool after)
         {
             for (int side = 0; side < 2; ++side)
             {
                 int hand = (int)view["zoneCounts"]![$"p{side}:hand"]!;
-                PositionFeatures.Write(trial, side, hand, passed, row.AsSpan(side * Size), after);
+                var fields = row.AsSpan(side * size, size);
+                PositionFeatures.Write(trial, side, hand, passed, fields, after);
+                if (size == HandFeatures.Size)
+                    HandFeatures.Write(trial, side, hand, fields, after, observer == side,
+                        (string)view["deckLists"]![side]!["heroes"]![2]!);
             }
         }
         Snapshot(false);
@@ -58,17 +72,20 @@ internal static class ValueTraining
 
             // Estimate one scale per feature across both seats. Fold it into
             // the exported layer so that inference works on unscaled inputs.
-            var mean = new double[Size];
-            var square = new double[Size];
+            int size = train[0].Input.Length / 2;
+            if ((initial != null && initial.Size != size) || _samples.Any(row => row.Input.Length != size * 2))
+                throw new InvalidDataException("Mismatched training feature sets.");
+            var mean = new double[size];
+            var square = new double[size];
             foreach (var sample in train)
                 for (int j = 0; j < sample.Input.Length; j++)
                 {
                     double x = sample.Input[j];
-                    mean[j % Size] += x;
-                    square[j % Size] += x * x;
+                    mean[j % size] += x;
+                    square[j % size] += x * x;
                 }
-            var scale = new double[Size];
-            for (int j = 0; j < Size; ++j)
+            var scale = new double[size];
+            for (int j = 0; j < size; ++j)
             {
                 mean[j] /= 2 * train.Length;
                 double variance = square[j] / (2 * train.Length) - mean[j] * mean[j];
@@ -80,7 +97,7 @@ internal static class ValueTraining
             {
                 stop.ThrowIfCancellationRequested();
                 for (int j = 0; j < sample.Input.Length; j++)
-                    sample.Input[j] = (float)((sample.Input[j] - mean[j % Size]) * scale[j % Size]);
+                    sample.Input[j] = (float)((sample.Input[j] - mean[j % size]) * scale[j % size]);
             }
 
             var network = new Learner(random, mean, scale, initial);
@@ -113,15 +130,18 @@ internal static class ValueTraining
     // cross-entropy on the difference of the two outputs using Adam.
     private sealed class Learner
     {
-        private const int Width = 2 * Size, Stride = Width + 2;
+        private readonly int _size, _width, _stride;
         private readonly int _units;
         private readonly float[] _parameters, _gradient, _first, _second;
         private int _steps;
 
         public Learner(Random random, double[] mean, double[] scale, ValueNetwork? initial)
         {
+            _size = mean.Length;
+            _width = 2 * _size;
+            _stride = _width + 2;
             _units = initial?.Weights.Length ?? 32;
-            _parameters = new float[_units * Stride];
+            _parameters = new float[_units * _stride];
             _gradient = new float[_parameters.Length];
             _first = new float[_parameters.Length];
             _second = new float[_parameters.Length];
@@ -131,26 +151,26 @@ internal static class ValueTraining
                 // remains immutable so it can also play in the validation arena.
                 for (int k = 0; k < _units; ++k)
                 {
-                    var w = _parameters.AsSpan(k * Stride, Stride);
+                    var w = _parameters.AsSpan(k * _stride, _stride);
                     double bias = initial.Bias[k];
-                    for (int i = 0; i < Width; ++i)
+                    for (int i = 0; i < _width; ++i)
                     {
                         float weight = initial.Weights[k][i];
-                        w[i] = (float)(weight / scale[i % Size]);
-                        bias += weight * mean[i % Size];
+                        w[i] = (float)(weight / scale[i % _size]);
+                        bias += weight * mean[i % _size];
                     }
-                    w[Width] = (float)bias;
-                    w[Width + 1] = initial.Output[k];
+                    w[_width] = (float)bias;
+                    w[_width + 1] = initial.Output[k];
                 }
                 return;
             }
             int features = scale.Count(s => s > 0);
             float Normal() => (float)(Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) *
                 Math.Cos(2 * Math.PI * random.NextDouble()));
-            for (int offset = 0; offset < _parameters.Length; offset += Stride)
+            for (int offset = 0; offset < _parameters.Length; offset += _stride)
             {
-                for (int j = 0; j < Width; ++j) _parameters[offset + j] = Normal() / MathF.Sqrt(Math.Max(1, features));
-                _parameters[offset + Width + 1] = .15f * Normal();
+                for (int j = 0; j < _width; ++j) _parameters[offset + j] = Normal() / MathF.Sqrt(Math.Max(1, features));
+                _parameters[offset + _width + 1] = .15f * Normal();
             }
         }
 
@@ -161,25 +181,25 @@ internal static class ValueTraining
             float logit = 0;
             for (int k = 0; k < _units; k++)
             {
-                var w = _parameters.AsSpan(k * Stride, Stride);
-                (a[k], b[k]) = ValueNetwork.Project(input, w, w[Width]);
-                logit += w[Width + 1] * (ValueNetwork.Activate(a[k]) - ValueNetwork.Activate(b[k]));
+                var w = _parameters.AsSpan(k * _stride, _stride);
+                (a[k], b[k]) = ValueNetwork.Project(input, w, w[_width]);
+                logit += w[_width + 1] * (ValueNetwork.Activate(a[k]) - ValueNetwork.Activate(b[k]));
             }
             if (!backward) return logit;
             float error = 1 / (1 + MathF.Exp(-logit)) - sample.Score;
             for (int k = 0; k < _units; k++)
             {
-                var grad = _gradient.AsSpan(k * Stride, Stride);
-                float delta = error * _parameters[k * Stride + Width + 1];
+                var grad = _gradient.AsSpan(k * _stride, _stride);
+                float delta = error * _parameters[k * _stride + _width + 1];
                 float da = delta * (a[k] >= 0 ? 1 : .07f), db = delta * (b[k] >= 0 ? 1 : .07f);
-                grad[Width + 1] += error * (ValueNetwork.Activate(a[k]) - ValueNetwork.Activate(b[k]));
-                grad[Width] += da - db;
-                for (int i = 0; i < Size; i += Vector<float>.Count)
+                grad[_width + 1] += error * (ValueNetwork.Activate(a[k]) - ValueNetwork.Activate(b[k]));
+                grad[_width] += da - db;
+                for (int i = 0; i < _size; i += Vector<float>.Count)
                 {
                     var left = new Vector<float>(input[i..]);
-                    var right = new Vector<float>(input[(i + Size)..]);
+                    var right = new Vector<float>(input[(i + _size)..]);
                     var x = grad[i..];
-                    var y = grad[(i + Size)..];
+                    var y = grad[(i + _size)..];
                     (new Vector<float>(x) + da * left - db * right).CopyTo(x);
                     (new Vector<float>(y) + da * right - db * left).CopyTo(y);
                 }
@@ -219,28 +239,46 @@ internal static class ValueTraining
             var result = new ValueNetwork(new float[_units][], new float[_units], new float[_units]);
             for (int k = 0; k < _units; ++k)
             {
-                var w = _parameters.AsSpan(k * Stride, Stride);
-                var row = result.Weights[k] = new float[Width];
-                double bias = w[Width];
-                for (int i = 0; i < Width; ++i)
+                var w = _parameters.AsSpan(k * _stride, _stride);
+                var row = result.Weights[k] = new float[_width];
+                double bias = w[_width];
+                for (int i = 0; i < _width; ++i)
                 {
-                    row[i] = (float)(w[i] * scale[i % Size]);
-                    bias -= row[i] * mean[i % Size];
+                    row[i] = (float)(w[i] * scale[i % _size]);
+                    bias -= row[i] * mean[i % _size];
                 }
                 result.Bias[k] = (float)bias;
-                result.Output[k] = w[Width + 1];
+                result.Output[k] = w[_width + 1];
             }
             result.Validate();
             return result;
         }
     }
 
-    internal static PositionModel Fit(Arena arena, BotProfile policy, int seed, int games, int epochs,
-        CancellationToken stop, Action<FitReport> report)
+    // Preserve the old score at epoch zero. Pad each seat independently so the
+    // rival's first features do not get mistaken for our new hand features.
+    internal static ValueNetwork Extend(ValueNetwork source)
     {
+        if (source.Size == HandFeatures.Size) return source;
+        float[] Pad(float[] row)
+        {
+            var padded = new float[2 * HandFeatures.Size];
+            for (int side = 0; side < 2; ++side)
+                Array.Copy(row, side * source.Size, padded, side * HandFeatures.Size, source.Size);
+            return padded;
+        }
+        return source with { Weights = source.Weights.Select(Pad).ToArray() };
+    }
+
+    internal static PositionModel Fit(Arena arena, BotProfile policy, int seed, int games, int epochs,
+        bool useHand, CancellationToken stop, Action<FitReport> report)
+    {
+        var initial = policy.Planning?.Model;
+        if (useHand && initial != null) initial = new(Extend(initial.Active), Extend(initial.End));
+        int size = useHand ? HandFeatures.Size : initial?.Active.Size ?? PositionFeatures.Size;
         var active = new Buffer(350_000, new Random(seed));
         var end = new Buffer(50_000, new Random(seed ^ 0x22ca));
-        arena.Observe(policy, seed, games, (i, frames, score) =>
+        arena.Observe(policy, seed, games, size, (i, frames, score) =>
         {
             foreach (var frame in frames)
             {
@@ -253,7 +291,6 @@ internal static class ValueTraining
             }
             if ((i + 1) % 256 == 0 || i + 1 == games) Console.WriteLine($"value/self-play {i + 1}/{games}");
         });
-        var initial = policy.Planning?.Model;
         return new(active.Fit("active", initial?.Active, epochs, stop, report),
             end.Fit("end", initial?.End, epochs, stop, report));
     }

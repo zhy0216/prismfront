@@ -5,12 +5,52 @@ namespace Prismfront.Bot.Training;
 
 internal static class TrainerChecks
 {
+    private static void Check(bool condition, string label)
+    {
+        if (!condition) throw new InvalidOperationException(label);
+    }
+
+    private static void CheckHandFeatures()
+    {
+        var game = new GameMatch();
+        for (int seat = 0; seat < 2; ++seat)
+            Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "Deploy both sides");
+        foreach (int card in game.Zones["p0:hand"].ToArray()) game.Move(card, "graveyard");
+        foreach (string key in new[] { "PF1_R45", "PF1_R47", "PF1_B02" }) game.Create(0, key, "hand");
+        game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
+        const int n = HandFeatures.Size;
+        float[] Capture(int seat) =>
+            ValueTraining.Capture(game.View(seat), new() { ["t"] = "pass" }, seat, n).Input;
+        var mine = Capture(0);
+        var theirs = Capture(1);
+        Check(mine[196] == 1 && mine[197] == 2 && mine[203] == 6 && mine[208] == 0 &&
+            mine[(n + 196)..].All(value => value == 0) && theirs[196..n].All(value => value == 0) &&
+            theirs[n + 196] == 1, "Only one observer's hand contributes, and the locked blue card cannot be used");
+        int draw = game.Zones["p1:deck"][0];
+        game.Move(game.Zones["p1:hand"][0], "deck");
+        game.Move(draw, "hand");
+        Check(mine.SequenceEqual(Capture(0)), "Changing the hidden hand leaves the observation unchanged");
+        PositionFeatures.Close(mine);
+        Check(mine[160..176].All(value => value == 0) && mine[196..210].All(value => value == 0) &&
+            mine[210] == 1 && mine[(n + 196)..].All(value => value == 0),
+            "End features retain only our next-round hand information");
+
+        const int size = PositionFeatures.Size;
+        var weights = new float[2 * size];
+        weights[0] = 1; weights[size] = 2;
+        var source = new ValueNetwork([weights], [1], [1]);
+        var larger = ValueTraining.Extend(source);
+        var board = new float[2 * n];
+        board[0] = 1; board[n] = 5; board[196] = 17; board[n + 210] = 8;
+        Check(larger.Size == n && source.Size == size && ReferenceEquals(larger, ValueTraining.Extend(larger)) &&
+            source.Score([.. board[..size], .. board[n..(n + size)]]) == larger.Score(board) &&
+            larger.Score(board) == -larger.Score([.. board[n..], .. board[..n]]),
+            "Extending a checkpoint preserves both perspectives and starts new weights at zero");
+    }
+
     public static void Run()
     {
-        static void Check(bool condition, string label)
-        {
-            if (!condition) throw new InvalidOperationException(label);
-        }
+        CheckHandFeatures();
         static BotProfile RoundTrip(BotProfile model)
         {
             using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(model, BotProfile.Json));
@@ -51,6 +91,11 @@ internal static class TrainerChecks
         var sample = new float[2 * size];
         sample[0] = 1; sample[82] = 1;
         var network = new ValueNetwork([sample], [0], [1]);
+        var extended = ValueTraining.Extend(network);
+        Reject(original with { Planning = new(Model: new(network, extended)) });
+        var mixedWidth = new ValueNetwork([sample, extended.Weights[0]], [0, 0], [1, 1]);
+        Reject(original with { Planning = new(Model: new(mixedWidth, mixedWidth)) });
+        RankedBotScenarios.Run(RoundTrip(original with { Planning = new(Blend: 0, Model: new(extended, extended)) }));
         var trained = RoundTrip(original with { Planning = new(Model: new(network, network)) });
         var loadedNetwork = trained.Planning!.Model!.Active;
         Check(loadedNetwork.Score(sample) > 0 &&

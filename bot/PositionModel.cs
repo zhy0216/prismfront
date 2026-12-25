@@ -14,19 +14,23 @@ internal sealed record PositionModel(ValueNetwork Active, ValueNetwork End)
             throw new InvalidDataException("Incompatible position model.");
         Active.Validate();
         End.Validate();
+        if (Active.Size != End.Size) throw new InvalidDataException("Mismatched position feature sets.");
     }
 }
 
 internal sealed record ValueNetwork(
     [property: JsonConverter(typeof(WeightRows))] float[][] Weights, float[] Bias, float[] Output)
 {
+    internal int Size => Weights[0].Length / 2;
+
     internal void Validate()
     {
         static bool Valid(float[]? row, int size) =>
             row?.Length == size && row.All(value => float.IsFinite(value) && Math.Abs(value) <= 100);
         if (Weights == null || Weights.Length is < 1 or > 64 ||
             !Valid(Bias, Weights.Length) || !Valid(Output, Weights.Length) ||
-            Weights.Any(row => !Valid(row, 2 * PositionFeatures.Size)))
+            Weights[0]?.Length is not (2 * PositionFeatures.Size or 2 * HandFeatures.Size) ||
+            Weights.Any(row => !Valid(row, Weights[0].Length)))
             throw new InvalidDataException("Invalid position network.");
     }
 
@@ -36,7 +40,7 @@ internal sealed record ValueNetwork(
     // feature must negate the log odds, including the initiative features.
     internal static (float First, float Second) Project(ReadOnlySpan<float> board, ReadOnlySpan<float> row, float bias)
     {
-        const int n = PositionFeatures.Size;
+        int n = board.Length / 2;
         Vector<float> first = default, second = default;
         for (int i = 0; i < n; i += Vector<float>.Count)
         {

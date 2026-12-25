@@ -124,14 +124,16 @@ internal sealed class Trainer(Options config, CancellationToken stop)
     {
         int seed = Seed(18);
         var networks = new List<ValueTraining.FitReport>();
-        var model = ValueTraining.Fit(_arena, _initial, seed, config.ValueGames, config.Epochs, stop, networks.Add);
+        var model = ValueTraining.Fit(_arena, _initial, seed, config.ValueGames, config.Epochs,
+            config.UseHand, stop, networks.Add);
         var settings = _initial.Planning ?? new Planning();
         var candidate = _initial with
         {
             Weights = _initial.Planning == null ? _initial.Weights with { Response = .93 } : _initial.Weights,
             Planning = settings with { Model = model }
         };
-        _history.Add(new { stage = "value/fit", seed, count = config.ValueGames, config.Epochs, networks });
+        _history.Add(new { stage = "value/fit", seed, count = config.ValueGames, config.Epochs,
+            featuresPerSeat = model.Active.Size, networks });
         try { StrategySearch.CheckTactics(candidate); }
         catch (BotTests.TacticFailure ex)
         {
