@@ -7,23 +7,21 @@ public sealed class RankedBot
 {
     public static string ProfileId { get; } = BotProfile.Current.Fingerprint();
     private readonly Random _random;
-    private readonly Weights _weights;
-    private readonly IReadOnlyDictionary<string, double>? _draft;
+    private readonly BotProfile _profile;
 
-    public RankedBot(int seed) : this(seed, BotProfile.Current.Weights, BotProfile.Current.Draft) { }
+    public RankedBot(int seed) : this(seed, BotProfile.Current) { }
 
-    internal RankedBot(int seed, Weights weights, IReadOnlyDictionary<string, double>? draft = null)
+    internal RankedBot(int seed, BotProfile profile)
     {
         _random = new(seed);
-        _weights = weights;
-        _draft = draft;
+        _profile = profile;
     }
 
     public JsonObject Choose(JsonObject view, JsonObject legal, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (view["draft"] != null) return Lineups.Draft(view, legal, _random, _draft);
-        var search = new Search(view, (int)legal["player"]!, _random, _weights, cancellation);
+        if (view["draft"] != null) return Lineups.Draft(view, legal, _random, _profile.Draft);
+        var search = new Search(view, (int)legal["player"]!, _random, _profile.Weights, cancellation);
         return (string?)view["phase"] == "deploy"
             ? search.Deploy(legal["deploy"]!.AsObject()) : search.Act(legal);
     }

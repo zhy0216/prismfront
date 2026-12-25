@@ -94,7 +94,6 @@ internal static class TrainerChecks
         Check(filtered.SequenceEqual(candidates.Skip(1).Take(2)), "Rejected candidates are replaced before scoring");
         var none = StrategySearch.Breed(new Random(42), [original.Weights], 2, 0, _ => false);
         Check(none.SequenceEqual([original.Weights]), "Parents survive if no eligible mutation can be found");
-        var w0 = original.Weights;
         var draft = new GameMatch(seedValue: 3208, draft: true);
         var legal = draft.Legal(0);
         var ratings = heroes.ToDictionary(id => id, _ => 0d);
@@ -103,13 +102,13 @@ internal static class TrainerChecks
             string hero = (string)offer!;
             ratings[hero] = 8;
             var loaded = RoundTrip(original with { Draft = ratings });
-            var move = new RankedBot(7, w0, loaded.Draft).Choose(draft.View(0), legal);
+            var move = new RankedBot(7, loaded).Choose(draft.View(0), legal);
             Check((string?)move["hero"] == hero, "Ranked drafts honour the learned priorities");
             ratings[hero] = 0;
         }
         ratings[heroes[0]] = 10;
         Reject(current with { Draft = ratings });
-        var picks = new Arena(2, default).Explore(w0, 6007, 3);
+        var picks = new Arena(2, default).Explore(original, 6007, 3);
         Check(picks.All(p => p.First.Length == 3 && p.Second.Length == 3 &&
             p.First.Concat(p.Second).Distinct().Count() == 6), "Explore complete legal drafts");
         var winner = picks[0].First;
@@ -122,9 +121,9 @@ internal static class TrainerChecks
         var tied = DraftSearch.Fit([new(winner, loser, .5)], prior);
         Check(tied.Values.All(value => value == 4), "A drawn game between equal teams is neutral");
         var challenges = new Duel[] {
-            new(1403, w0, w0, decks[1], decks[2]),
-            new(1404, w0, w0, null, null),
-            new(1405, candidates[0], w0, decks[0], decks[0])
+            new(1403, original, original, decks[1], decks[2]),
+            new(1404, original, original, null, null),
+            new(1405, original with { Weights = candidates[0] }, original, decks[0], decks[0])
         };
         var a = new Arena(1, default).Play([challenges])[0];
         var b = new Arena(2, default).Play([challenges])[0];

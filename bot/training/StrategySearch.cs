@@ -42,10 +42,10 @@ internal static class StrategySearch
         return population.Count > 0 ? population.ToArray() : parents;
     }
 
-    public static void CheckTactics(Weights weights)
+    public static void CheckTactics(BotProfile profile)
     {
-        weights.Validate();
-        BotTests.Run((view, legal, seed) => new RankedBot(seed, weights).Choose(view, legal));
-        RankedBotScenarios.Run(weights);
+        profile.Validate();
+        BotTests.Run((view, legal, seed) => new RankedBot(seed, profile).Choose(view, legal));
+        RankedBotScenarios.Run(profile);
     }
 }

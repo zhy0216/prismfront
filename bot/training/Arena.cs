@@ -4,8 +4,7 @@ namespace Prismfront.Bot.Training;
 
 // Null decks select hero draft. Both games start from the same seed. Each
 // competitor gets first play once, and randomness is tied to the seat.
-internal sealed record Duel(int Seed, Weights Challenger, Weights Rival, BotDeck? Deck, BotDeck? Opponent,
-    Dictionary<string, double>? Draft = null, Dictionary<string, double>? RivalDraft = null);
+internal sealed record Duel(int Seed, BotProfile Challenger, BotProfile Rival, BotDeck? Deck, BotDeck? Opponent);
 
 internal readonly record struct Pair(int First, int Second)
 {
@@ -54,7 +53,7 @@ internal sealed class Arena(int workers, CancellationToken stop)
 
     // Randomise only the public hero choices. Use the same policy for both
     // seats during setup and combat, and keep one observation per draft.
-    public DraftGame[] Explore(Weights policy, int seed, int count)
+    public DraftGame[] Explore(BotProfile policy, int seed, int count)
     {
         var samples = new DraftGame[count];
         Parallel.For(0, count, _parallel, i =>
@@ -78,8 +77,8 @@ internal sealed class Arena(int workers, CancellationToken stop)
             deck: first?.Cards, opponentDeck: second?.Cards,
             towerSkill: first?.TowerSkill ?? GameMatch.DefaultTowerSkill, opponentTowerSkill: second?.TowerSkill);
         RankedBot[] players = [
-            new(duel.Seed, seat == 0 ? duel.Challenger : duel.Rival, seat == 0 ? duel.Draft : duel.RivalDraft),
-            new(duel.Seed ^ 0x52859, seat == 1 ? duel.Challenger : duel.Rival, seat == 1 ? duel.Draft : duel.RivalDraft)
+            new(duel.Seed, seat == 0 ? duel.Challenger : duel.Rival),
+            new(duel.Seed ^ 0x52859, seat == 1 ? duel.Challenger : duel.Rival)
         ];
         var random = picks == null ? null : new Random(duel.Seed ^ 0x179AB);
         while (game.Winner == null)

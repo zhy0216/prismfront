@@ -50,11 +50,11 @@ internal static class RankedBotScenarios
         Check(Rejected(board), "suspended effects must replay the prefix");
     }
 
-    public static void Run(Weights? strategy = null)
+    public static void Run(BotProfile? strategy = null)
     {
         CheckBranches();
-        var weights = strategy ?? BotProfile.Current.Weights;
-        JsonObject Choose(GameMatch state) => new RankedBot(19, weights).Choose(state.View(0), state.Legal(0));
+        var profile = strategy ?? BotProfile.Current;
+        JsonObject Choose(GameMatch state) => new RankedBot(19, profile).Choose(state.View(0), state.Legal(0));
 
         var game = Position("R45", "R47");
         game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
@@ -74,7 +74,7 @@ internal static class RankedBotScenarios
         game = Position("R17", "G26", "R54");
         var before = game.View(0);
         var legal = game.Legal(0);
-        var original = new RankedBot(19, weights).Choose(before, legal);
+        var original = new RankedBot(19, profile).Choose(before, legal);
         int draw = game.Zones["p1:deck"][0];
         game.Move(game.Zones["p1:hand"][0], "deck");
         game.Move(draw, "hand");
@@ -103,7 +103,7 @@ internal static class RankedBotScenarios
         var fresh = new GameMatch();
         try
         {
-            new RankedBot(3, weights).Choose(fresh.View(0), fresh.Legal(0), stop.Token);
+            new RankedBot(3, profile).Choose(fresh.View(0), fresh.Legal(0), stop.Token);
             throw new InvalidOperationException("cancelled search continued");
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }

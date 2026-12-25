@@ -66,9 +66,8 @@ internal static class Challenge
         Breakdown Play(string name, int seed, bool draft)
         {
             var batch = Enumerable.Range(0, config.Validation).Select(i =>
-                new Duel(seed + i, challenger.Weights, baseline.Weights,
-                    draft ? null : challenger.Decks[i % decks], draft ? null : baseline.Decks[i / decks % decks],
-                    challenger.Draft, baseline.Draft)).ToArray();
+                new Duel(seed + i, challenger, baseline,
+                    draft ? null : challenger.Decks[i % decks], draft ? null : baseline.Decks[i / decks % decks])).ToArray();
             var result = Count(arena.Play([batch])[0], draft ? 0 : decks);
             var row = result.Overall;
             report.AppendLine($"| {name} | {row.Wins} | {row.Losses} | {row.Draws} | {Rate(row)} | {Rate(result.First)} | {Rate(result.Second)} |");

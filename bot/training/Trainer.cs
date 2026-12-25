@@ -39,7 +39,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
 
     // Compare decisions independently of deck strength. Include both unfamiliar
     // hands and full drafts. Only the referee knows the draws or concealed picks.
-    private Duel PolicyMatch(Weights candidate, Weights rival, int seed, int i)
+    private Duel PolicyMatch(BotProfile candidate, BotProfile rival, int seed, int i)
     {
         var rng = new Random(seed);
         BotDeck? deck = (i % 4) switch
@@ -49,7 +49,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
             2 => null,
             _ => DeckSearch.RandomDeck(rng)
         };
-        return new(seed, candidate, rival, deck, deck, _initial.Draft, _initial.Draft);
+        return new(seed, candidate, rival, deck, deck);
     }
 
     private BotProfile Policy()
@@ -61,7 +61,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         bool Eligible(Weights candidate)
         {
             stop.ThrowIfCancellationRequested();
-            try { StrategySearch.CheckTactics(candidate); return true; }
+            try { StrategySearch.CheckTactics(_initial with { Weights = candidate }); return true; }
             catch (BotTests.TacticFailure ex)
             {
                 rejected[ex.Message] = rejected.GetValueOrDefault(ex.Message) + 1;
@@ -72,7 +72,8 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         {
             var players = StrategySearch.Breed(rng, elite, config.Population, round, Eligible);
             var scores = Score(players, config.Pairs, Seed(2, round), (candidate, seed, i) =>
-                PolicyMatch(candidate, i % 3 == 0 ? _initial.Weights : elite[0], seed, i));
+                PolicyMatch(_initial with { Weights = candidate },
+                    i % 3 == 0 ? _initial : _initial with { Weights = elite[0] }, seed, i));
             int[] order = Enumerable.Range(0, players.Length).OrderByDescending(i => scores[i].Score).ToArray();
             elite = order.Take(Math.Max(2, config.Population / 4)).Select(i => players[i]).ToArray();
             finalists.AddRange(elite.Take(2));
@@ -85,7 +86,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         // Retest the three leaders more extensively before exposing one
         // candidate to the holdout. Keep all their paired playoff games.
         Duel[] Matches(Weights w, int seed, int pairs) => Enumerable.Range(0, pairs)
-            .Select(i => PolicyMatch(w, _initial.Weights, seed + i, i)).ToArray();
+            .Select(i => PolicyMatch(_initial with { Weights = w }, _initial, seed + i, i)).ToArray();
         var playoff = _arena.Play(choices.Select(w => Matches(w, Seed(3), config.Pairs * 3)).ToArray());
         var top = Enumerable.Range(0, choices.Length).OrderByDescending(i => Results.Count(playoff[i]).Score)
             .Take(3).ToArray();
@@ -114,7 +115,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
     {
         Save("policy-candidate", candidate);
         return Validate("policy", 4, ["preset", "ranked", "draft", "custom"],
-            (seed, i) => PolicyMatch(candidate.Weights, _initial.Weights, seed, i)) ? candidate : _initial;
+            (seed, i) => PolicyMatch(candidate, _initial, seed, i)) ? candidate : _initial;
     }
 
     private BotProfile Decks(BotProfile current)
@@ -124,7 +125,6 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         var eligible = index < 0 ? null : DeckSearch.Replacement(current.Decks, index);
         BotDeck[] elite = index < 0 ? current.Decks : [current.Decks[index]];
         var finalists = elite.ToList();
-        var weights = current.Weights;
 
         Duel Match(BotDeck candidate, int seed, int i)
         {
@@ -136,7 +136,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
                 3 => DeckSearch.Preset(random),
                 _ => DeckSearch.RandomDeck(random)
             };
-            return new(seed, weights, weights, candidate, opponent);
+            return new(seed, current, current, candidate, opponent);
         }
 
         for (int round = 0; round < config.Generations; ++round)
@@ -178,9 +178,9 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         // A specialised counter to one weak deck is not enough. Test the new
         // lineup by itself against the whole pool on another set of seeds.
         if (!Validate("replacement", 16, label, (seed, _) =>
-            new(seed, current.Weights, current.Weights, replacement, current.Decks[index]))) return current;
+            new(seed, candidate, current, replacement, current.Decks[index]))) return current;
         return Validate("field", 17, label, (seed, i) =>
-            new(seed, current.Weights, current.Weights, replacement, current.Decks[i % current.Decks.Length]))
+            new(seed, candidate, current, replacement, current.Decks[i % current.Decks.Length]))
             ? candidate : current;
     }
 
@@ -193,7 +193,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
             // Cycle through every pair of rosters before repeating a matchup.
             int n = rival.Decks.Length;
             return Validate(phase, stage, Enumerable.Range(1, n).Select(i => $"deck{i}").ToArray(), (seed, i) =>
-                new(seed, candidate.Weights, rival.Weights, candidate.Decks[i % n], rival.Decks[i / n % n]));
+                new(seed, candidate, rival, candidate.Decks[i % n], rival.Decks[i / n % n]));
         }
         // First isolate deck quality. If both components improved, check the
         // combined bot against the initial one with a third set of games.
@@ -206,7 +206,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
     {
         if (ratings == null)
         {
-            var samples = _arena.Explore(current.Weights, Seed(11), config.DraftGames);
+            var samples = _arena.Explore(current, Seed(11), config.DraftGames);
             ratings = DraftSearch.Fit(samples, current.Draft);
             Console.WriteLine($"draft/fit  samples={samples.Length}  games={_arena.Games}");
             _history.Add(new { stage = "draft/fit", seed = Seed(11), count = samples.Length, ratings });
@@ -215,7 +215,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         candidate.Validate();
         Save("draft-candidate", candidate);
         bool Beats(BotProfile rival, int stage, string phase) => Validate(phase, stage, ["draft"], (seed, _) =>
-            new(seed, current.Weights, rival.Weights, null, null, ratings, rival.Draft));
+            new(seed, candidate, rival, null, null));
         if (!Beats(current, 12, "draft")) return current;
         if (current.Weights != _initial.Weights && !Beats(_initial, 13, "draft-combined")) return current;
         return candidate;
@@ -227,10 +227,10 @@ internal sealed class Trainer(Options config, CancellationToken stop)
     {
         int seed = Seed(10);
         var before = Enumerable.Range(0, config.Validation).Select(i =>
-            new Duel(seed + i, _initial.Weights, _initial.Weights, _initial.Decks[i % _initial.Decks.Length],
+            new Duel(seed + i, _initial, _initial, _initial.Decks[i % _initial.Decks.Length],
                 i % 2 == 0 ? DeckSearch.Preset(i / 2) : DeckSearch.RandomDeck(new Random(seed + i)))).ToArray();
         var after = before.Select((duel, i) =>
-            duel with { Challenger = final.Weights, Deck = final.Decks[i % final.Decks.Length] }).ToArray();
+            duel with { Challenger = final, Deck = final.Decks[i % final.Decks.Length] }).ToArray();
         var games = _arena.Play([before, after]);
         var groups = new Dictionary<string, object>();
         foreach (int offset in new[] { 0, 1 })
@@ -246,9 +246,8 @@ internal sealed class Trainer(Options config, CancellationToken stop)
 
     public void Run()
     {
-        _initial.Validate();
-        StrategySearch.CheckTactics(_initial.Weights);
-        var policy = config.PolicyFile == null ? null : Options.Load(config.PolicyFile).Weights;
+        StrategySearch.CheckTactics(_initial);
+        var policy = config.PolicyFile == null ? null : _initial with { Weights = Options.Load(config.PolicyFile).Weights };
         var decks = config.DecksFile == null ? null : Options.Load(config.DecksFile).Decks;
         var draft = config.DraftFile == null ? null : Options.Load(config.DraftFile).Draft
             ?? throw new InvalidDataException("The supplied profile has no learned draft ratings.");
@@ -259,7 +258,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         var next = config.Phase switch
         {
             "decks" or "draft" => _initial,
-            "verify" => policy == null ? _initial : ValidatePolicy(_initial with { Weights = policy }),
+            "verify" => policy == null ? _initial : ValidatePolicy(policy),
             _ => Policy()
         };
         if (config.Phase is "all" or "policy" or "verify") Save("after-policy", next);
