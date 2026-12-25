@@ -43,6 +43,8 @@ internal sealed class TrainingReport
         text.AppendLine("# 排位机器人离线训练结果").AppendLine();
         text.AppendLine($"规则 {final.Rules}，卡包 `{final.Bundle}`。模式 `{config.Phase}`，种子 {config.Seed}，共完成 {games:N0} 局离线对弈。");
         if (config.TuneDeck > 0) text.AppendLine($"本次只优化第 {config.TuneDeck} 套，其他牌组保持不变。");
+        if (config.ModelShare is double share)
+            text.AppendLine($"候选局面评分由起始模型和指定模型按 {Rate(1 - share)} 和 {Rate(share)} 加权。");
         text.AppendLine($"起始配置 `{initial.Fingerprint()}`，输出配置 `{final.Fingerprint()}`。").AppendLine();
         text.AppendLine("## 独立验收").AppendLine();
         if (_checks.Count == 0) text.AppendLine("没有候选策略通过战术检查，沿用起始配置。");

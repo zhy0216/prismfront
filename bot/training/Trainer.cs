@@ -293,6 +293,15 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         StrategySearch.CheckTactics(_initial);
         var supplied = config.PolicyFile == null ? null : Options.Load(config.PolicyFile);
         var policy = supplied == null ? null : _initial with { Weights = supplied.Weights, Planning = supplied.Planning };
+        if (config.ModelShare is double share)
+        {
+            if (_initial.Planning?.Model is not { } first || supplied?.Planning?.Model is not { } second)
+                throw new InvalidDataException("--model-share requires position models in both --from and --policy.");
+            var combined = ValueTraining.Combine(first, second, share);
+            policy = _initial with { Planning = _initial.Planning with { Model = combined } };
+            _history.Add(new { stage = "value/combine", first = _initial.Fingerprint(), second = supplied.Fingerprint(),
+                share, candidate = policy.Fingerprint() });
+        }
         var decks = config.DecksFile == null ? null : Options.Load(config.DecksFile).Decks;
         var draft = config.DraftFile == null ? null : Options.Load(config.DraftFile);
         if (draft is { Draft: null, Selection: null })

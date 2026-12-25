@@ -21,13 +21,14 @@ internal sealed record PositionModel(ValueNetwork Active, ValueNetwork End)
 internal sealed record ValueNetwork(
     [property: JsonConverter(typeof(WeightRows))] float[][] Weights, float[] Bias, float[] Output)
 {
+    internal const int MaxUnits = 64;
     internal int Size => Weights[0].Length / 2;
 
     internal void Validate()
     {
         static bool Valid(float[]? row, int size) =>
             row?.Length == size && row.All(value => float.IsFinite(value) && Math.Abs(value) <= 100);
-        if (Weights == null || Weights.Length is < 1 or > 64 ||
+        if (Weights == null || Weights.Length is < 1 or > MaxUnits ||
             !Valid(Bias, Weights.Length) || !Valid(Output, Weights.Length) ||
             Weights[0]?.Length is not (2 * PositionFeatures.Size or 2 * HandFeatures.Size) ||
             Weights.Any(row => !Valid(row, Weights[0].Length)))

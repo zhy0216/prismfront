@@ -4,7 +4,8 @@ namespace Prismfront.Bot.Training;
 
 internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames, int TuneDeck,
     int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile,
-    string? Challenger, int Target, int ValueGames, int Epochs, string? Opponent, bool UseHand, double Lambda)
+    string? Challenger, int Target, int ValueGames, int Epochs, string? Opponent, bool UseHand, double Lambda,
+    double? ModelShare)
 {
     public const string Help = """
         dotnet run -c Release --project bot/training -- --out DIR [options]
@@ -18,6 +19,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
           --epochs 8                   Maximum passes over the position samples
           --phase verify               Retest saved candidates with new seeds
           --policy FILE --decks FILE --draft FILE  Supply one or more profiles for verify
+          --model-share F              Mix only the value model from --policy into --from (0 < F < 1)
           --phase challenge --challenger FILE  Play both complete modes against --from
           --target 90                  Required win percentage for each mode in challenge
           --from current|original|FILE Initial profile (default: packaged profile)
@@ -59,6 +61,14 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
         values.Remove("--draft", out var draft);
         if ((phase == "verify") != (policy != null || decks != null || draft != null))
             throw new ArgumentException("Use --phase verify with --policy, --decks and/or --draft.");
+        double? modelShare = null;
+        if (values.Remove("--model-share", out var share))
+        {
+            if (policy == null || !double.TryParse(share, NumberStyles.Float, CultureInfo.InvariantCulture, out double f)
+                || !double.IsFinite(f) || f is <= 0 or >= 1)
+                throw new ArgumentException("Use --model-share strictly between 0 and 1 with --phase verify --policy FILE.");
+            modelShare = f;
+        }
         values.Remove("--challenger", out var challenger);
         if ((phase == "challenge") != (challenger != null) || phase != "challenge" && values.ContainsKey("--target"))
             throw new ArgumentException("Use --phase challenge with --challenger and an optional --target.");
@@ -80,7 +90,8 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
             Number("--draft-games", 1600, 1, 100_000), Number("--tune-deck", 0, 1, Lineups.Count),
             Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
             phase, from, output, policy, decks, draft, challenger, Number("--target", 90, 1, 100),
-            Number("--value-games", 8400, 24, 100_000), Number("--epochs", 8, 1, 100), opponent, features == "hand", lambda);
+            Number("--value-games", 8400, 24, 100_000), Number("--epochs", 8, 1, 100), opponent, features == "hand", lambda,
+            modelShare);
         if (opponent != null && (phase != "teams" || options.DraftGames < 4))
             throw new ArgumentException("Use --opponent with --phase teams and at least four draft games.");
         if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");

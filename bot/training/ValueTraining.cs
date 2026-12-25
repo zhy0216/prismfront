@@ -270,6 +270,26 @@ internal static class ValueTraining
         return source with { Weights = source.Weights.Select(Pad).ToArray() };
     }
 
+    // A single hidden layer with a linear readout can evaluate the weighted
+    // average of two independently trained models in one pass. Pairing hidden
+    // units by index would incorrectly assume that they learned the same thing.
+    internal static PositionModel Combine(PositionModel first, PositionModel second, double share)
+    {
+        if (!double.IsFinite(share) || share is <= 0 or >= 1)
+            throw new ArgumentOutOfRangeException(nameof(share));
+        ValueNetwork Join(ValueNetwork a, ValueNetwork b)
+        {
+            if (a.Weights.Length + b.Weights.Length > ValueNetwork.MaxUnits)
+                throw new InvalidDataException($"Combined networks must fit the {ValueNetwork.MaxUnits}-unit limit per phase.");
+            if (a.Size != b.Size) { a = Extend(a); b = Extend(b); }
+            return new(a.Weights.Concat(b.Weights).Select(row => row.ToArray()).ToArray(), [.. a.Bias, .. b.Bias],
+                [.. a.Output.Select(v => (float)((1 - share) * v)), .. b.Output.Select(v => (float)(share * v))]);
+        }
+        var combined = new PositionModel(Join(first.Active, second.Active), Join(first.End, second.End));
+        combined.Validate();
+        return combined;
+    }
+
     // The network predicts seat 0 throughout a trajectory. Priority changes
     // and quick actions do not change the perspective of the target.
     internal static float[] Targets(IReadOnlyList<Frame> frames, float outcome, PositionModel? teacher,

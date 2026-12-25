@@ -25,6 +25,7 @@ dotnet run -c Release --project bot/training -- \
 | `--value-games` | 8400 | `value` 的自我对弈局数，范围 24 至 100,000 |
 | `--features` | `auto` | `value` 使用起始模型的输入格式。指定 `hand` 时加入己方手牌和复活信息 |
 | `--epochs` | 8 | `value` 训练每个网络的最大轮数，范围 1 至 100 |
+| `--model-share` | 未指定 | 配合 `verify --policy`，指定第二个局面模型的权重，必须大于 0 且小于 1 |
 | `--challenger` | 未指定 | `challenge` 模式下的挑战者配置文件，也可用 `original` 或 `current`。对手由 `--from` 指定 |
 | `--target` | 90 | `challenge` 模式下构筑和轮抽各自要求的最低纯胜率，单位为百分比 |
 | `--from` | `current` | 从当前打包配置、初始配置 `original` 或指定的配置文件开始 |
@@ -74,6 +75,19 @@ dotnet run -c Release --project bot/training -- \
 ```
 
 新策略先过战术检查，再用另一批种子验收对战表现。训练结果与搜索参数一并保存在 `planning`。用 `--phase verify --policy build/bot-value-01/policy-candidate.json` 可单独复验。要测两种模式的纯胜率，请使用完整配置运行 `challenge`。训练损失和晋级用的得分率都不能代替这项对照。
+
+### 合并两个局面模型
+
+可以对两批自我对弈分别训练，再按比例合并评分。下面的命令保留第一份配置的搜索、构筑和轮抽策略，只对局面模型做组合。第一份模型占 46%，第二份占 54%。
+
+```sh
+dotnet run -c Release --project bot/training -- \
+  --phase verify --from build/bot-value-01/policy-candidate.json \
+  --policy build/bot-value-02/policy-candidate.json --model-share 0.54 \
+  --seed 2719233 --validation 500 --out build/bot-combined-01
+```
+
+训练器分别合并可行动和回合结束时的网络。两个网络的隐藏单元数相加，每类上限为 64。若只有一份模型使用手牌信息，另一份模型为双方各自补零。合并结果要经过战术检查和换边验收。输出的 `policy-candidate.json` 可用于完整的 `challenge` 对照，`profile.json` 只接受通过验收的改动。
 
 ### 复验后续行动搜索
 

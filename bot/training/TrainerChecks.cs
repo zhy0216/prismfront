@@ -46,6 +46,21 @@ internal static class TrainerChecks
             source.Score([.. board[..size], .. board[n..(n + size)]]) == larger.Score(board) &&
             larger.Score(board) == -larger.Score([.. board[n..], .. board[..n]]),
             "Extending a checkpoint preserves both perspectives and starts new weights at zero");
+        var withHand = new ValueNetwork([new float[2 * n]], [2], [.5f]);
+        withHand.Weights[0][196] = 1;
+        var mixed = ValueTraining.Combine(new(source, source), new(withHand, larger), .25);
+        Check(mixed.Active.Score(board) == .75 * larger.Score(board) + .25 * withHand.Score(board) &&
+            mixed.End.Score(board) == larger.Score(board) && mixed.Active.Size == n &&
+            !ReferenceEquals(mixed.Active.Weights[1], withHand.Weights[0]),
+            "Combine both networks with independent copies and preserve the extended hand features");
+        var wide = new ValueNetwork(Enumerable.Repeat(weights, ValueNetwork.MaxUnits).ToArray(),
+            new float[ValueNetwork.MaxUnits], new float[ValueNetwork.MaxUnits]);
+        try
+        {
+            ValueTraining.Combine(new(source, wide), new(source, source), .5);
+            throw new InvalidOperationException("Accepted an oversized end network.");
+        }
+        catch (InvalidDataException) { }
     }
 
     private static void CheckTargets()
