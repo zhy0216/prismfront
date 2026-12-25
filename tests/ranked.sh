@@ -46,6 +46,18 @@ for run in "$work/train" "$work/verify"; do
     test -s "$run/report.json"
     test -s "$run/summary.md"
 done
+# A challenge must preserve both complete versions and record both seats
+# in each mode. Two pairs per mode are never enough for a passing result.
+dotnet run --project bot/training -c Release --no-build -- \
+    --phase challenge --from "$work/verify/initial.json" --challenger current \
+    --seed 147391 --validation 2 --target 90 --out "$work/challenge"
+cmp "$work/verify/initial.json" "$work/challenge/baseline.json"
+cmp "$work/train/initial.json" "$work/challenge/challenger.json"
+grep -q '"reached": false' "$work/challenge/report.json"
+grep -q '"games": 8,' "$work/challenge/report.json"
+for format in constructed draft; do
+    test "$(grep -Ec "^$format,.*,(win|loss|draw),(win|loss|draw)$" "$work/challenge/pairs.csv")" -eq 2
+done
 dotnet run --project server/tests/AccountTests.csproj
 ranked=server/bin/Debug/net10.0/Prismfront.Server.dll
 start_server "$ranked"
