@@ -19,7 +19,9 @@ var intent = bot.Choose(view, legal, cancellationToken);
 ```
 
 - [Lineups.cs](Lineups.cs) 提供五套起始牌组。构筑从当前配置中随机选择一套牌和对应塔技能，选牌独立于对手的牌组。轮抽会考虑英雄配合、颜色和首发顺序。
-- [RankedBot.cs](RankedBot.cs) 比较整组部署、落点、技能、卡牌目标和连续行动，推演战斗及疲劳伤害，并检查对手能用公开技能做出的回应。单次搜索最多试算 600 个分支。对手手牌、抽牌顺序和未揭示的站位都不提供给策略。
+- [RankedBot.cs](RankedBot.cs) 比较整组部署、落点、技能、卡牌目标和连续行动，推演战斗及疲劳伤害。基础策略每次最多试算 600 个分支。对手手牌、抽牌顺序和未揭示的站位都不提供给策略。
+- 配置包含 `planning` 时，[多步推演](Planning.cs)会按公开牌表、剩余张数和手牌数量估计反击概率，比较不同回应后的行动，每次最多试算 1,280 个分支。[部署](Deployment.cs)按公开的复活时间和可用位置估计对方阵型。若配置带有[局面模型](PositionModel.cs)，机器人会结合战斗前后的状态给分。
+- 配置包含 `selection` 时，[轮抽策略](DraftPlan.cs)从公开英雄池模拟后续候选，按双方的搭配、克制和首发选择评估每个选项。
 - [RankedBots.cs](../server/RankedBots.cs) 负责等待时间、机器人席位和提交通道。策略与排位服同进程运行，搜索移到后台，最多同时运行两个任务。暂停、结算和新局面会撤销旧任务。到出手时间再等两秒仍没有可用决策时，裁判用已有的超时策略补完操作。
 
 ## 自我对弈训练与自动构筑
@@ -30,7 +32,7 @@ var intent = bot.Choose(view, legal, cancellationToken);
 dotnet run --project bot/training -c Release -- --out build/training-run --seed 27001
 ```
 
-训练结束后看输出目录中的 `summary.md`。通过验收的改动才会进入 `profile.json`。排位服只加载打包时选定的配置，找不到对应卡包的配置时沿用起始策略和牌组。
+默认训练会调整权重、牌组和选将。用 `--phase value` 单独训练局面模型，`--phase teams` 单独训练阵容模型。训练结束后看输出目录中的 `summary.md`。通过验收的改动才会进入 `profile.json`。排位服只加载打包时选定的配置，找不到对应卡包的配置时沿用起始策略和牌组。
 
 ### 与上一版排位机器人对照
 

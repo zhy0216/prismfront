@@ -68,9 +68,39 @@ internal sealed class Arena(int workers, CancellationToken stop)
         return samples;
     }
 
+    // Deliver complete trajectories in seed order, even with multiple workers.
+    // Only the final outcome is added by the referee. Feature extraction gets
+    // the same detached snapshot as a player.
+    public void Observe(BotProfile policy, int seed, int count, Action<int, List<ValueTraining.Frame>, float> collect)
+    {
+        for (int start = 0; start < count; start += 64)
+        {
+            var batch = new (List<ValueTraining.Frame> Frames, float Outcome)[Math.Min(64, count - start)];
+            Parallel.For(0, batch.Length, _parallel, j =>
+            {
+                int i = start + j;
+                var rng = new Random((seed + i) ^ 0x67aec3);
+                BotDeck? Deck() => i % 5 != 0 ? null : rng.Next(5) switch
+                {
+                    0 => DeckSearch.Preset(rng),
+                    1 => DeckSearch.RandomDeck(rng),
+                    _ => policy.Decks[rng.Next(policy.Decks.Length)]
+                };
+                bool explore = i % 5 != 0 && rng.Next(2) == 0;
+                var frames = new List<ValueTraining.Frame>();
+                int outcome = Game(new(seed + i, policy, policy, Deck(), Deck()), 0,
+                    explore ? [[], []] : null, explore ? new string[2] : null, frames);
+                batch[j] = (frames, outcome / 2f);
+            });
+            Games += batch.Length;
+            for (int j = 0; j < batch.Length; ++j) collect(start + j, batch[j].Frames, batch[j].Outcome);
+        }
+    }
+
     // No hosted server, sockets or ladder. The referee is the only object
     // that ever sees both hands. Never count an unfinished game as a draw.
-    private int Game(Duel duel, int seat, List<string>[]? picks = null, string[]? towers = null)
+    private int Game(Duel duel, int seat, List<string>[]? picks = null, string[]? towers = null,
+        List<ValueTraining.Frame>? frames = null)
     {
         var first = seat == 0 ? duel.Deck : duel.Opponent;
         var second = seat == 0 ? duel.Opponent : duel.Deck;
@@ -107,7 +137,13 @@ internal sealed class Arena(int workers, CancellationToken stop)
                     ["heroes"] = new JsonArray(order[0], order[1], order[2])
                 };
             }
-            else move = players[actor].Choose(game.View(actor), legal, stop);
+            else
+            {
+                var view = game.View(actor);
+                move = players[actor].Choose(view, legal, stop);
+                if (frames != null && game.Phase == "actions" && view["pendingInput"] == null)
+                    frames.Add(ValueTraining.Capture(view, move));
+            }
             var result = game.Submit(actor, move);
             if (!result.Ok || game.Seq > 512)
                 throw new InvalidDataException($"seed={duel.Seed} seat={seat} seq={game.Seq} {move} {result.Reason}");

@@ -79,6 +79,13 @@ internal sealed class TrainingReport
         double[] before = initial.Weights.Values, after = final.Weights.Values;
         for (int i = 0; i < labels.Length; ++i)
             text.AppendLine(FormattableString.Invariant($"| {labels[i]} | {before[i]} | {after[i]} |"));
+        if (final.Planning is { } search)
+        {
+            text.AppendLine().AppendLine("## 多步推演").AppendLine();
+            text.AppendLine(FormattableString.Invariant($"己方后续行动权重 {search.Follow}，远期回应权重 {search.Horizon}。"));
+            if (search.Model is { } model)
+                text.AppendLine(FormattableString.Invariant($"局面模型占比 {search.Blend:P0}，行动中和回合结束时分别使用 {model.Active.Weights.Length} 和 {model.End.Weights.Length} 个隐藏单元。"));
+        }
 
         static string Tower(string skill) => skill switch
         {

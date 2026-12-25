@@ -8,6 +8,8 @@ internal sealed class Trainer(Options config, CancellationToken stop)
     private readonly List<object> _history = [];
     private readonly TrainingReport _report = new();
     private readonly BotProfile _initial = Options.Load(config.From);
+    private bool PolicyChanged(BotProfile profile) =>
+        profile.Weights != _initial.Weights || profile.Planning != _initial.Planning;
 
     // Disjoint ranges for training, selection and final validation. Within
     // a round every candidate faces exactly the same scenarios.
@@ -118,6 +120,30 @@ internal sealed class Trainer(Options config, CancellationToken stop)
             (seed, i) => PolicyMatch(candidate, _initial, seed, i)) ? candidate : _initial;
     }
 
+    private BotProfile Value()
+    {
+        int seed = Seed(18);
+        var networks = new List<ValueTraining.FitReport>();
+        var model = ValueTraining.Fit(_arena, _initial, seed, config.ValueGames, config.Epochs, stop, networks.Add);
+        var settings = _initial.Planning ?? new Planning();
+        var candidate = _initial with
+        {
+            Weights = _initial.Planning == null ? _initial.Weights with { Response = .93 } : _initial.Weights,
+            Planning = settings with { Model = model }
+        };
+        _history.Add(new { stage = "value/fit", seed, count = config.ValueGames, config.Epochs, networks });
+        try { StrategySearch.CheckTactics(candidate); }
+        catch (BotTests.TacticFailure ex)
+        {
+            Save("policy-candidate", candidate);
+            Console.WriteLine($"value/rejected {ex.Message}");
+            _history.Add(new { stage = "value/rejected", reason = ex.Message });
+            Save("report", new { config, _initial.Bundle, _initial.Rules, _arena.Games, stages = _history });
+            return _initial;
+        }
+        return ValidatePolicy(candidate);
+    }
+
     private BotProfile Decks(BotProfile current)
     {
         var rng = new Random(Seed(5));
@@ -198,7 +224,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         // First isolate deck quality. If both components improved, check the
         // combined bot against the initial one with a third set of games.
         if (!Beats(current, 8, "decks")) return current;
-        if (current.Weights != _initial.Weights && !Beats(_initial, 9, "combined")) return current;
+        if (PolicyChanged(current) && !Beats(_initial, 9, "combined")) return current;
         return candidate;
     }
 
@@ -223,7 +249,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         bool Beats(BotProfile rival, int stage, string phase) => Validate(phase, stage, ["draft"], (seed, _) =>
             new(seed, candidate, rival, null, null));
         if (!Beats(current, 12, "draft")) return current;
-        if (current.Weights != _initial.Weights && !Beats(_initial, 13, "draft-combined")) return current;
+        if (PolicyChanged(current) && !Beats(_initial, 13, "draft-combined")) return current;
         return candidate;
     }
 
@@ -253,7 +279,8 @@ internal sealed class Trainer(Options config, CancellationToken stop)
     public void Run()
     {
         StrategySearch.CheckTactics(_initial);
-        var policy = config.PolicyFile == null ? null : _initial with { Weights = Options.Load(config.PolicyFile).Weights };
+        var supplied = config.PolicyFile == null ? null : Options.Load(config.PolicyFile);
+        var policy = supplied == null ? null : _initial with { Weights = supplied.Weights, Planning = supplied.Planning };
         var decks = config.DecksFile == null ? null : Options.Load(config.DecksFile).Decks;
         var draft = config.DraftFile == null ? null : Options.Load(config.DraftFile);
         if (draft is { Draft: null, Selection: null })
@@ -265,10 +292,11 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         var next = config.Phase switch
         {
             "decks" or "draft" or "teams" => _initial,
+            "value" => Value(),
             "verify" => policy == null ? _initial : ValidatePolicy(policy),
             _ => Policy()
         };
-        if (config.Phase is "all" or "policy" or "verify") Save("after-policy", next);
+        if (config.Phase is "all" or "policy" or "value" or "verify") Save("after-policy", next);
         if (decks != null) next = ValidateDecks(next, next with { Decks = decks });
         else if (config.Phase is "all" or "decks") next = Decks(next);
         if (config.Phase == "all" || decks != null) Save("after-decks", next);
@@ -278,7 +306,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         stop.ThrowIfCancellationRequested();
         File.WriteAllText(Path.Combine(config.Output, "summary.md"), _report.Summary(_initial, next, _arena.Games, config));
         Save("profile", next);
-        Console.WriteLine($"TRAINING_OK games={_arena.Games} policyChanged={next.Weights != _initial.Weights} " +
+        Console.WriteLine($"TRAINING_OK games={_arena.Games} policyChanged={PolicyChanged(next)} " +
             $"decksChanged={next.Decks != _initial.Decks} draftChanged={next.Draft != _initial.Draft || next.Selection != _initial.Selection} " +
             $"profile={next.Fingerprint()} output={config.Output}");
     }

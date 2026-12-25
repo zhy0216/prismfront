@@ -25,7 +25,8 @@ internal sealed record Weights(double Hand, double Mana, double Attack, double H
 // bundle with no profile starts with the original strategy and legal lineups.
 internal sealed record BotProfile(int Schema, int Rules, string Bundle, Weights Weights, BotDeck[] Decks,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, double>? Draft = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DraftPlan? Selection = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DraftPlan? Selection = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Planning? Planning = null)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -65,6 +66,7 @@ internal sealed record BotProfile(int Schema, int Rules, string Bundle, Weights 
             throw new InvalidDataException("The bot profile does not match this card bundle or rules version.");
         Weights.Validate();
         Selection?.Validate();
+        Planning?.Validate();
         if (Draft != null && (Draft.Count != GameMatch.HeroColors.Count || Draft.Any(pair =>
             !GameMatch.HeroColors.ContainsKey(pair.Key) || !double.IsFinite(pair.Value) || pair.Value is < 0 or > 8)))
             throw new InvalidDataException("Expected one valid draft rating per hero.");

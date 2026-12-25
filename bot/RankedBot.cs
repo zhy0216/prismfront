@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Prismfront.Bot;
 
 /// <summary>Search a detached seat projection. No access to the live match or its random stream.</summary>
-public sealed class RankedBot
+public sealed partial class RankedBot
 {
     public static string ProfileId { get; } = BotProfile.Current.Fingerprint();
     private readonly Random _random;
@@ -23,17 +23,22 @@ public sealed class RankedBot
         if (view["draft"] != null)
             return _profile.Selection?.Choose(view, legal, _profile.Draft, cancellation)
                 ?? Lineups.Draft(view, legal, _random, _profile.Draft);
-        var search = new Search(view, (int)legal["player"]!, _random, _profile.Weights, cancellation);
+        var search = new Search(view, (int)legal["player"]!, _random, _profile.Weights, _profile.Planning, cancellation);
         return (string?)view["phase"] == "deploy"
             ? search.Deploy(legal["deploy"]!.AsObject()) : search.Act(legal);
     }
 
-    private sealed class Search(JsonObject view, int seat, Random random, Weights weights, CancellationToken cancellation)
+    private sealed partial class Search(JsonObject view, int seat, Random random, Weights weights,
+        Planning? planning, CancellationToken cancellation)
     {
         private const double Win = 10_000;
-        private const int Budget = 600;
+        private readonly int Budget = planning == null ? 600 : 1280;
         private readonly int[] _hands = [(int)view["zoneCounts"]!["p0:hand"]!, (int)view["zoneCounts"]!["p1:hand"]!];
+        private readonly int[] _decks = [(int)view["zoneCounts"]!["p0:deck"]!, (int)view["zoneCounts"]!["p1:deck"]!];
+        private readonly bool _deploying = (string?)view["phase"] == "deploy";
+        private int Opponent => 1 - seat;
         private int _trials;
+        private int _limit;
 
         // Trials know our current hand and both public fountains. Projected draws only
         // decrement a count. Hidden picks, the opponent's hand and both decks stay empty.
@@ -43,7 +48,11 @@ public sealed class RankedBot
             void Copy(string zone)
             {
                 foreach (var node in view["zones"]![zone]!.AsArray())
-                    game.CopyVisible(view, (int)node!);
+                {
+                    var unit = game.CopyVisible(view, (int)node!);
+                    if (planning != null && unit.IsHero)
+                        unit.RespawnAt = (int?)view["entities"]![unit.Id.ToString()]!["respawnAt"];
+                }
             }
             Copy($"p{seat}:hand");
             Copy("p0:fountain");
@@ -51,56 +60,10 @@ public sealed class RankedBot
             return game;
         }
 
-        // Try whole formations, including the choice to defer an optional replacement.
-        // Reveal only our picks; even a confirmed opponent deployment is still private.
-        public JsonObject Deploy(JsonObject legal)
-        {
-            int required = (int)legal["required"]!;
-            int[] heroes = legal["heroes"]!.AsArray().Select(n => (int)n!).ToArray();
-            int[] slots = legal["slots"]!.AsArray().Select(n => (int)n!).ToArray();
-            // Extra hero copies can make a full enumeration factorial. Sample
-            // the lanes in seeded order when the formation exceeds our budget.
-            random.Shuffle(slots);
-            var board = new GameMatch(view);
-            foreach (int id in heroes) board.CopyVisible(view, id);
-            int[] chosen = new int[heroes.Length];
-            double best = double.NegativeInfinity;
-            JsonArray picks = [];
-            void Place(int count)
-            {
-                cancellation.ThrowIfCancellationRequested();
-                if (count >= required)
-                {
-                    _trials++;
-                    var trial = board.ForkPreview();
-                    for (int i = 0; i < count; i++)
-                        trial.DeployHero(trial.Entities[heroes[i]], chosen[i]);
-                    trial.FinishDeployment(count > 0);
-                    double score = Evaluate(trial) + random.NextDouble() * .15;
-                    if (score > best)
-                    {
-                        best = score;
-                        picks = [];
-                        for (int i = 0; i < count; i++)
-                            picks.Add(new JsonObject { ["hero"] = heroes[i], ["slot"] = chosen[i] });
-                    }
-                }
-                if (count == heroes.Length) return;
-                foreach (int slot in slots)
-                {
-                    if (_trials >= Budget) break;
-                    if (chosen.AsSpan(0, count).Contains(slot)) continue;
-                    chosen[count] = slot;
-                    Place(count + 1);
-                }
-            }
-            Place(0);
-            return new() { ["t"] = "deploy", ["picks"] = picks };
-        }
-
         // Replay just the prefix needed to branch again. A suspended effect holds
         // private callbacks, so JSON-copying a half-played spell would lose its target.
-        private sealed record Line(JsonObject Intent, Func<GameMatch> Replay, int Next, double Score);
+        private sealed record Line(JsonObject Intent, Func<GameMatch> Replay, int Next, double Score,
+            int Balance, bool Defeat);
 
         private static IEnumerable<JsonObject> Moves(GameMatch game, int actor, JsonObject? legal)
         {
@@ -143,7 +106,7 @@ public sealed class RankedBot
             foreach (var intent in Moves(parent, actor, legal))
             {
                 cancellation.ThrowIfCancellationRequested();
-                if (++_trials > Budget) yield break;
+                if (++_trials > (_limit == 0 ? Budget : _limit)) yield break;
                 bool closingPass = closes && (string?)intent["t"] == "pass";
                 GameMatch Replay()
                 {
@@ -160,7 +123,12 @@ public sealed class RankedBot
                     continue;
                 }
                 int next = trial.Winner != null || closingPass ? -1 : trial.Priority;
-                yield return new(first ?? intent, Replay, next, Evaluate(trial, closingPass));
+                double score = Evaluate(trial, closingPass);
+                // Evaluation resolves combat on this copy. Keep the result separate
+                // from a win or loss that has already happened during the action.
+                int balance = planning == null ? 0 : trial.Zones[seat == 0 ? "p0:board" : "p1:board"].Count
+                    - trial.Zones[seat == 0 ? "p1:board" : "p0:board"].Count;
+                yield return new(first ?? intent, Replay, next, score, balance, trial.Winner is int winner && winner != seat);
             }
         }
 
@@ -174,13 +142,26 @@ public sealed class RankedBot
 
             // Quick spells, the initiative tower and skill resets can guarantee
             // another action. Explore complete paid sequences while we hold priority.
+            bool finishing = planning != null && (bool?)view["players"]![seat]!["quickReady"] == true;
             var quick = options.Where(line => line.Next == seat)
-                .OrderByDescending(line => (string?)line.Intent["skill"] == "initiative").Take(4);
+                .OrderByDescending(line => (string?)line.Intent["skill"] == "initiative").Take(finishing ? 12 : 4);
             var lines = options.Where(line => line.Next != seat).ToList();
             foreach (var start in quick)
             {
-                var best = Expand(start.Replay, seat).MaxBy(line => line.Score);
+                var followUps = Expand(start.Replay, seat).ToArray();
+                var best = followUps.MaxBy(line => line.Score);
                 if (best == null) { lines.Add(start); continue; }
+                // Buying priority can make a refresh followed by a strike
+                // decisive, even if the refresh alone scores below another move.
+                if (planning != null && (string?)start.Intent["skill"] == "initiative")
+                {
+                    foreach (var next in followUps.Where(line => line.Next == seat && line != best))
+                    {
+                        if (_trials >= Budget / 2) break;
+                        if (Expand(next.Replay, seat).Any(line => line.Score >= Win))
+                            return start.Intent.DeepClone().AsObject();
+                    }
+                }
                 if (best.Next == seat && _trials < Budget / 2)
                 {
                     var third = Expand(best.Replay, seat).MaxBy(line => line.Score);
@@ -189,6 +170,8 @@ public sealed class RankedBot
                 lines.Add(best with { Intent = start.Intent });
                 if (best.Score >= Win) return start.Intent.DeepClone().AsObject();
             }
+
+            if (planning != null && lines.Count > 1) return Plan(lines, planning);
 
             // The opponent can always pass, or answer with visible hero/tower
             // abilities. Don't assume that an exposed combat win is already forced.
@@ -214,8 +197,17 @@ public sealed class RankedBot
 
         private double Evaluate(GameMatch trial, bool closingPass = false)
         {
-            double Result(double value) => trial.Winner is int winner ? winner == seat ? value : -value : 0;
+            double Result(double value) => trial.Winner is int winner ? winner == seat ? value : -value :
+                planning != null && value >= Win ? -12 : 0;
             if (trial.Winner != null) return Result(Win);
+            double projectedWin = planning == null ? 120 : 55;
+            int Hand(int side)
+            {
+                int drawn = _decks[side] - trial.ProjectedDeckCounts![side];
+                int hand = trial.Zones[side == 0 ? "p0:hand" : "p1:hand"].Count + drawn;
+                if (side == Opponent) return hand + _hands[side] - _hypothetical;
+                return _deploying ? hand + _hands[side] : hand;
+            }
 
             // Keep some weight on the board before combat: a stunned hero loses
             // the chance to activate or unlock its color even if it would survive.
@@ -238,8 +230,18 @@ public sealed class RankedBot
                 return score;
             }
             double tempo = Ready(seat) - Ready(1 - seat);
+            double extra = planning != null && !closingPass
+                ? Potential(trial, seat, Hand(seat), false) - Potential(trial, Opponent, Hand(Opponent), false) : 0;
+            var model = closingPass ? planning?.Model?.End : planning?.Model?.Active;
+            Span<float> rows = model == null ? [] : stackalloc float[PositionFeatures.Size * 2];
+            if (model != null)
+            {
+                rows.Clear();
+                for (int side = 0; side < 2; ++side)
+                    PositionFeatures.Write(trial, side, Hand(side), trial.ConsecutivePasses == 1, rows[(side * PositionFeatures.Size)..]);
+            }
             trial.ResolveRound();
-            if (trial.Winner != null) return Result(closingPass ? Win : 120);
+            if (trial.Winner != null && (closingPass || model == null)) return Result(closingPass ? Win : projectedWin);
 
             // An empty deck can kill a base before the next action. On simultaneous
             // fatigue the next starting player takes damage first.
@@ -253,20 +255,17 @@ public sealed class RankedBot
                 return hp;
             }
             int next = closingPass || trial.ConsecutivePasses == 1 ? 1 - trial.Priority : trial.Priority;
-            if (Health(next) <= 0 || Health(1 - next) <= 0)
+            if (trial.Winner == null && (Health(next) <= 0 || Health(1 - next) <= 0))
             {
                 int loser = Health(next) <= 0 ? next : 1 - next;
-                return (loser == seat ? -1 : 1) * (closingPass ? Win : 120);
+                return (loser == seat ? -1 : 1) * (closingPass ? Win : projectedWin);
             }
 
             double Value(int side)
             {
                 var player = trial.Players[side];
                 int hp = Health(side);
-                int drawn = (int)view["zoneCounts"]![$"p{side}:deck"]! - trial.ProjectedDeckCounts![side];
-                int hand = trial.Zones[$"p{side}:hand"].Count + drawn;
-                if (side != seat || (string?)view["phase"] == "deploy") hand += _hands[side];
-                double value = hp - weights.Danger * Math.Max(0, 15 - hp) + weights.Hand * hand;
+                double value = hp - weights.Danger * Math.Max(0, 15 - hp) + weights.Hand * Hand(side);
                 if (!closingPass) value += weights.Mana * player.Crystals;
                 foreach (int id in trial.Zones[$"p{side}:board"])
                 {
@@ -282,7 +281,19 @@ public sealed class RankedBot
                 }
                 return value;
             }
-            return Value(seat) - Value(1 - seat) + weights.Tempo * tempo;
+            double score = Value(seat) - Value(Opponent) + weights.Tempo * tempo;
+            if (planning == null) return score;
+            extra += Potential(trial, seat, Hand(seat), true) - Potential(trial, Opponent, Hand(Opponent), true);
+            score += extra;
+            if (!closingPass) score += 2 * (trial.Players[Opponent].TowerUses - trial.Players[seat].TowerUses);
+            if (model == null) return score;
+            for (int side = 0; side < 2; ++side)
+                PositionFeatures.Write(trial, side, Hand(side), false, rows[(side * PositionFeatures.Size)..], after: true);
+            if (closingPass) PositionFeatures.Close(rows);
+            // A winning combat forecast can still be answered until both players pass.
+            if (trial.Winner != null) score = Result(projectedWin);
+            double prediction = model.Score(rows) * (seat == 0 ? 11d : -11d);
+            return planning.Blend * prediction + (1 - planning.Blend) * score;
         }
     }
 }

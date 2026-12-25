@@ -27,6 +27,30 @@ internal static class TrainerChecks
         var baseline = original.Fingerprint();
         var current = BotProfile.Current;
         Check(RoundTrip(current).Fingerprint() == RankedBot.ProfileId, "Packaged profile round trip");
+        var planner = RoundTrip(original with { Planning = new() });
+        Check(planner.Planning != null && planner.Fingerprint() != baseline, "Keep the planning profile separate");
+        Reject(original with { Planning = new(Blend: 1.2) });
+        var invalid = new ValueNetwork([[1, 2]], [1], [1]);
+        Reject(original with { Planning = new(Model: new(invalid, invalid)) });
+        const int size = PositionFeatures.Size;
+        var sample = new float[2 * size];
+        sample[0] = 1; sample[82] = 1;
+        var network = new ValueNetwork([sample], [0], [1]);
+        var trained = RoundTrip(original with { Planning = new(Model: new(network, network)) });
+        var loadedNetwork = trained.Planning!.Model!.Active;
+        Check(loadedNetwork.Score(sample) > 0 &&
+            loadedNetwork.Score(sample) == -loadedNetwork.Score([.. sample[size..], .. sample[..size]]),
+            "Seat reversal negates the learned position value after profile round trip");
+        sample[95] = 12; sample[size + 30] = 6; sample[size + PositionFeatures.After + 30] = 6;
+        PositionFeatures.Close(sample);
+        Check(sample[82] == 0 && sample[size + 82] == 1 && sample[95] == 12 &&
+            sample[size + 30] == 0 && sample[size + PositionFeatures.After + 30] == 0,
+            "After passing twice only the next priority and remaining resources carry over");
+        Check(Planning.Missing(10, 0, 3) == 1 && Planning.Missing(10, 8, 3) == 0 &&
+            Math.Abs(Planning.Missing(10, 2, 3) - 21.0 / 45) < 1e-12 &&
+            Math.Abs(Planning.Missing(10, 2, 1) * Planning.Missing(9, 2, 2) - 21.0 / 45) < 1e-12,
+            "Reply probabilities condition on absent card types without replacement");
+        RankedBotScenarios.Run(planner);
         Reject(current with { Bundle = "other" });
         Reject(current with { Rules = current.Rules + 1 });
         Reject(current with { Schema = -1 });
