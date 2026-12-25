@@ -1,7 +1,9 @@
 namespace Prismfront.Bot.Training;
 
+// Score always belongs to seat zero. A null learner denotes equal-policy self-play.
 internal sealed record DraftGame(string[] First, string[] Second, double Score,
-    string FirstTower = GameMatch.DefaultTowerSkill, string SecondTower = GameMatch.DefaultTowerSkill);
+    string FirstTower = GameMatch.DefaultTowerSkill, string SecondTower = GameMatch.DefaultTowerSkill,
+    int? Learner = null);
 
 internal static class DraftSearch
 {

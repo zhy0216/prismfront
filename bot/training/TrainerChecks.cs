@@ -150,6 +150,17 @@ internal static class TrainerChecks
         var learnedTeam = RoundTrip(original with { Selection = teams });
         Check(teams.TowerSkill == "purify" && teams.Ratings.Where(r => winner.Contains(r.Hero)).All(r => r.Strength > 0)
             && learnedTeam.Fingerprint() != baseline, "Train lineup and tower preferences across both seats");
+        var practice = new Arena(2, default).Explore(original, 7102, 4, true, learnedTeam);
+        Check(practice.Select(g => g.Learner).SequenceEqual(new int?[] { 0, 1, null, null }) &&
+            practice[0].SecondTower == "purify" && practice[1].FirstTower == "purify" &&
+            practice.All(g => g.First.Concat(g.Second).Distinct().Count() == 6),
+            "Keep the opponent's setup during swapped practice and collect complete teams");
+        var specialist = TeamTraining.Fit([
+            new(winner, loser, 1, Learner: 0), new(loser, winner, 0, Learner: 1),
+            new(winner, loser, 0, Learner: 1), new(loser, winner, 1, Learner: 0)
+        ], default);
+        Check(specialist.Ratings.Where(r => winner.Concat(loser).Contains(r.Hero)).All(r => r.Strength > r.Rival),
+            "A hero's impact can differ between policies independently of seat");
         Reject(original with { Selection = teams with { Ratings = [.. teams.Ratings.Skip(1)] } });
         Reject(original with { Selection = teams with { Ratings = [
             teams.Ratings[0] with { Counters = [1] }, .. teams.Ratings.Skip(1)] } });

@@ -31,7 +31,8 @@ dotnet run -c Release --project bot/training -- \
 | `--generations` | 4 | 决策和构筑两个阶段各自的训练代数 |
 | `--population` | 12 | 每代候选数量。构筑阶段还保留上代的五套牌 |
 | `--pairs` | 12 | 每个候选每代的对战组数。每组两局，复赛打三倍组数，策略复赛前三名再加赛六倍组数 |
-| `--draft-games` | 1600 | 轮抽选将的探索对局数，双方都从当轮公开的候选中随机选择 |
+| `--draft-games` | 1600 | 轮抽选将的探索对局数，默认双方都从当轮公开的候选中随机选择 |
+| `--opponent` | 未指定 | `teams` 的固定陪练配置，支持文件、`current` 或 `original`。指定时至少训练四局 |
 | `--tune-deck` | 未指定 | 在 `--phase decks` 时指定 1 至 5，只替换该编号的牌组 |
 | `--validation` | 300 | 每项验收的对战组数。建议使用 100 的倍数，均匀覆盖四类场景和 25 种对阵 |
 | `--workers` | CPU 核数的一半，最多 8 | 控制本地同时运行的对局数。调整并发数不会改变随机种子和选择顺序 |
@@ -72,6 +73,16 @@ dotnet run -c Release --project bot/training -- \
 ```
 
 模型保存在候选配置的 `selection` 字段。选将时从公开英雄池抽样估计后续候选，并模拟双方选将。每个选项使用同一组独立于对局的随机种子。选完后按首发组合和后备评分决定出场顺序。用 `--phase verify --draft build/bot-teams-01/draft-candidate.json` 可以复验完整选将模型，保留原有出牌策略。
+
+如果已经保存了上一版配置，可以将它作为固定陪练，学习同一位英雄在不同打法下的表现。
+
+```sh
+dotnet run -c Release --project bot/training -- \
+  --phase teams --from build/bot-value-01/profile.json --opponent build/bot-value-01/initial.json \
+  --draft-games 12000 --validation 500 --seed 817903 --out build/bot-teams-02
+```
+
+上例包含 3,000 组换边对局，另外 6,000 局由两个版本各自自我对弈。换边时固定陪练使用自己的完整策略，训练方每次有 40% 的概率随机选将，并随机调整首发和塔技能。拟合时单独估计两套策略的整体差距，再按己方和陪练分别估计英雄及颜色的影响。报告会列出陪练指纹和换边对局数。训练结束后仍要与起始策略独立对照，配合 `challenge` 才能确认对指定版本的纯胜率。
 
 ### 单独改进一套牌
 

@@ -236,13 +236,19 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         else
         {
             bool teams = config.Phase == "teams" || current.Selection != null;
-            var samples = _arena.Explore(current, Seed(11), config.DraftGames, varySetup: teams);
-            candidate = teams
-                ? current with { Selection = TeamTraining.Fit(samples, stop) }
-                : current with { Draft = DraftSearch.Fit(samples, current.Draft) };
+            var opponent = config.Opponent == null ? null : Options.Load(config.Opponent);
+            var samples = _arena.Explore(current, Seed(11), config.DraftGames, teams, opponent);
+            if (teams)
+            {
+                var selection = TeamTraining.Fit(samples, stop);
+                if (opponent?.Selection != null) selection = selection with { RivalPrior = .35 };
+                candidate = current with { Selection = selection, Draft = opponent == null ? current.Draft : opponent.Draft };
+            }
+            else candidate = current with { Draft = DraftSearch.Fit(samples, current.Draft) };
             string stage = teams ? "teams/fit" : "draft/fit";
             Console.WriteLine($"{stage}  samples={samples.Length}  games={_arena.Games}");
-            _history.Add(new { stage, seed = Seed(11), count = samples.Length, ratings = candidate.Draft });
+            _history.Add(new { stage, seed = Seed(11), count = samples.Length, ratings = candidate.Draft,
+                opponent = opponent?.Fingerprint(), practice = samples.Count(s => s.Learner != null) });
         }
         candidate.Validate();
         Save("draft-candidate", candidate);

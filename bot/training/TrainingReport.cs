@@ -96,9 +96,9 @@ internal sealed class TrainingReport
         {
             text.AppendLine().AppendLine("## 轮抽选将").AppendLine();
             text.AppendLine($"塔技能为{Tower(plan.TowerSkill)}。选将会模拟后续轮次，考虑搭配、克制和首发组合。").AppendLine();
-            text.AppendLine("| 英雄 | 基础评分 | 后备加分 |").AppendLine("| --- | ---: | ---: |");
+            text.AppendLine("| 英雄 | 己方评分 | 对手评分 | 后备加分 |").AppendLine("| --- | ---: | ---: | ---: |");
             foreach (var row in plan.Ratings.OrderByDescending(row => row.Strength))
-                text.AppendLine(FormattableString.Invariant($"| {Name(row.Hero)} | {row.Strength:F3} | {row.Reserve:F3} |"));
+                text.AppendLine(FormattableString.Invariant($"| {Name(row.Hero)} | {row.Strength:F3} | {row.Rival:F3} | {row.Reserve:F3} |"));
         }
         else if (final.Draft != null)
         {

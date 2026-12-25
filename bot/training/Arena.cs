@@ -51,18 +51,24 @@ internal sealed class Arena(int workers, CancellationToken stop)
         return results;
     }
 
-    // Randomise only the public hero choices. Use the same policy for both
-    // seats during setup and combat, and keep one observation per draft.
-    public DraftGame[] Explore(BotProfile policy, int seed, int count, bool varySetup = false)
+    // With a fixed opponent, use half the games for swapped-seat practice
+    // and split the other half between the two policies playing themselves.
+    public DraftGame[] Explore(BotProfile policy, int seed, int count, bool varySetup = false,
+        BotProfile? opponent = null)
     {
         var samples = new DraftGame[count];
         Parallel.For(0, count, _parallel, i =>
         {
             List<string>[] picks = [[], []];
-            string[]? towers = varySetup ? new string[2] : null;
-            int points = Game(new(seed + i, policy, policy, null, null), 0, picks, towers);
-            samples[i] = new([.. picks[0]], [.. picks[1]], points / 2.0,
-                towers?[0] ?? GameMatch.DefaultTowerSkill, towers?[1] ?? GameMatch.DefaultTowerSkill);
+            bool paired = opponent != null && i < count / 4 * 2;
+            int seat = paired ? i % 2 : 0;
+            string[]? towers = varySetup || paired ? new string[2] : null;
+            var player = !paired && i % 2 == 1 && opponent != null ? opponent : policy;
+            var duel = new Duel(seed + i - seat, player, paired ? opponent! : player, null, null);
+            int points = Game(duel, seat, picks, towers, paired: paired);
+            samples[i] = new([.. picks[0]], [.. picks[1]], (seat == 0 ? points : 2 - points) / 2.0,
+                towers?[0] ?? GameMatch.DefaultTowerSkill, towers?[1] ?? GameMatch.DefaultTowerSkill,
+                paired ? seat : null);
         });
         Games += count;
         return samples;
@@ -100,7 +106,7 @@ internal sealed class Arena(int workers, CancellationToken stop)
     // No hosted server, sockets or ladder. The referee is the only object
     // that ever sees both hands. Never count an unfinished game as a draw.
     private int Game(Duel duel, int seat, List<string>[]? picks = null, string[]? towers = null,
-        List<ValueTraining.Frame>? frames = null)
+        List<ValueTraining.Frame>? frames = null, bool paired = false)
     {
         var first = seat == 0 ? duel.Deck : duel.Opponent;
         var second = seat == 0 ? duel.Opponent : duel.Deck;
@@ -120,22 +126,29 @@ internal sealed class Arena(int workers, CancellationToken stop)
             JsonObject move;
             if (random != null && legal["draft"] is JsonArray { Count: > 0 } offers)
             {
-                string hero = (string)offers[random.Next(offers.Count)]!;
-                picks![actor].Add(hero);
-                move = new() { ["t"] = "draft", ["hero"] = hero };
+                // Keep the sparring partner intact. The learner sometimes
+                // tries another offered hero to cover alternative rosters.
+                move = paired && (actor != seat || random.NextDouble() >= .4)
+                    ? players[actor].Choose(game.View(actor), legal, stop)
+                    : new() { ["t"] = "draft", ["hero"] = (string)offers[random.Next(offers.Count)]! };
+                picks![actor].Add((string)move["hero"]!);
             }
             else if (towers != null && legal["draftSetup"] != null)
             {
-                // Vary which two heroes start and the tower independently of hero strength.
-                var order = picks![actor].ToArray();
-                random!.Shuffle(order);
-                picks[actor] = [.. order];
-                towers[actor] = random.Next(2) == 0 ? "shift" : "purify";
-                move = new()
+                if (paired && actor != seat)
+                    move = players[actor].Choose(game.View(actor), legal, stop);
+                else
                 {
-                    ["t"] = "draft_setup", ["towerSkill"] = towers[actor],
-                    ["heroes"] = new JsonArray(order[0], order[1], order[2])
-                };
+                    var order = picks![actor].ToArray();
+                    random!.Shuffle(order);
+                    move = new()
+                    {
+                        ["t"] = "draft_setup", ["towerSkill"] = random.Next(2) == 0 ? "shift" : "purify",
+                        ["heroes"] = new JsonArray(order[0], order[1], order[2])
+                    };
+                }
+                picks![actor] = move["heroes"]!.AsArray().Select(id => (string)id!).ToList();
+                towers[actor] = (string)move["towerSkill"]!;
             }
             else
             {

@@ -2,12 +2,13 @@ namespace Prismfront.Bot.Training;
 
 internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames, int TuneDeck,
     int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile,
-    string? Challenger, int Target, int ValueGames, int Epochs)
+    string? Challenger, int Target, int ValueGames, int Epochs, string? Opponent)
 {
     public const string Help = """
         dotnet run -c Release --project bot/training -- --out DIR [options]
           --phase all|policy|decks|draft  Train all components or select one
           --phase teams                Learn draft pairings, counters, tower and reserve choices
+          --opponent FILE              Include a fixed sparring partner in teams training
           --phase value                Learn public position values from self-play
           --value-games 8400           Self-play games for the value model
           --epochs 8                   Maximum passes over the position samples
@@ -59,6 +60,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
             throw new ArgumentException("Use --phase challenge with --challenger and an optional --target.");
         if (phase != "value" && (values.ContainsKey("--value-games") || values.ContainsKey("--epochs")))
             throw new ArgumentException("Use --phase value with --value-games or --epochs.");
+        values.Remove("--opponent", out var opponent);
         if (!values.Remove("--from", out string? from)) from = "current";
         var options = new Options(Number("--seed", 27001, 1, 1_000_000_000),
             Number("--generations", 4, 1, 100), Number("--population", 12, 2, 128),
@@ -66,7 +68,9 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
             Number("--draft-games", 1600, 1, 100_000), Number("--tune-deck", 0, 1, Lineups.Count),
             Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
             phase, from, output, policy, decks, draft, challenger, Number("--target", 90, 1, 100),
-            Number("--value-games", 8400, 24, 100_000), Number("--epochs", 8, 1, 100));
+            Number("--value-games", 8400, 24, 100_000), Number("--epochs", 8, 1, 100), opponent);
+        if (opponent != null && (phase != "teams" || options.DraftGames < 4))
+            throw new ArgumentException("Use --opponent with --phase teams and at least four draft games.");
         if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");
         if (options.TuneDeck != 0 && phase != "decks")
             throw new ArgumentException("Use --tune-deck only with --phase decks.");
