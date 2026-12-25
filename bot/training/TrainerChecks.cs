@@ -30,6 +30,21 @@ internal static class TrainerChecks
         var planner = RoundTrip(original with { Planning = new() });
         Check(planner.Planning != null && planner.Fingerprint() != baseline, "Keep the planning profile separate");
         Reject(original with { Planning = new(Blend: 1.2) });
+        var sampling = RoundTrip(original with { Planning = new(Continuation: new()) });
+        Check(sampling.Planning?.Continuation == new Continuations() && sampling.Fingerprint() != planner.Fingerprint(),
+            "Continuation settings survive serialization and identify a distinct policy");
+        Reject(original with { Planning = new(Continuation: new(Samples: 9)) });
+        Reject(original with { Planning = new(Continuation: new(FinishWidth: -1)) });
+        Reject(original with { Planning = new(Continuation: new(Weight: 1.01)) });
+        var unseen = new Dictionary<string, int> { ["A"] = 2, ["B"] = 1, ["C"] = 2 };
+        var draws = Continuations.Draws(unseen, 5).ToArray();
+        Check(draws.Length == 5 && draws.All(hand => string.Concat(hand.Order()) == "AABCC") &&
+            draws.Select(hand => string.Concat(hand)).Distinct().Count() > 1 &&
+            draws.Zip(Continuations.Draws(unseen, 5)).All(pair => pair.First.SequenceEqual(pair.Second)),
+            "Contenders use reproducible, independent permutations with the public copy counts");
+        draws[0][0] = "modified";
+        Check(draws.Skip(1).All(hand => !hand.Contains("modified")) && unseen.Values.Sum() == 5,
+            "A simulated play never consumes a card in another sample");
         var invalid = new ValueNetwork([[1, 2]], [1], [1]);
         Reject(original with { Planning = new(Model: new(invalid, invalid)) });
         const int size = PositionFeatures.Size;
@@ -73,6 +88,7 @@ internal static class TrainerChecks
             Math.Abs(Planning.Missing(10, 2, 1) * Planning.Missing(9, 2, 2) - 21.0 / 45) < 1e-12,
             "Reply probabilities condition on absent card types without replacement");
         RankedBotScenarios.Run(planner);
+        RankedBotScenarios.Run(sampling);
         Reject(current with { Bundle = "other" });
         Reject(current with { Rules = current.Rules + 1 });
         Reject(current with { Schema = -1 });

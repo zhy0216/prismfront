@@ -1,11 +1,13 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace Prismfront.Bot;
 
 // The server and offline arena use the same search limits. Profiles without
 // this section keep their original search and can serve as frozen opponents.
 internal sealed record Planning(double Follow = .91, double Horizon = .77, double Blend = .77,
-    PositionModel? Model = null)
+    PositionModel? Model = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Continuations? Continuation = null)
 {
     internal void Validate()
     {
@@ -13,6 +15,7 @@ internal sealed record Planning(double Follow = .91, double Horizon = .77, doubl
             Follow is < 0 or > 1 || Horizon is < 0 or > 1 || Blend is < 0 or > 1)
             throw new InvalidDataException("Invalid planning weights.");
         Model?.Validate();
+        Continuation?.Validate();
     }
 
     // Conditional probability that a hand contains no copies of one type
@@ -59,6 +62,10 @@ public sealed partial class RankedBot
         private static double Utility(double score) =>
             score >= Win ? Certain : score <= -Win ? -Certain : 28 * Math.Tanh(score / 28);
 
+        private double PassCost(Line line) =>
+            line.Next >= 0 && (string?)line.Intent["t"] == "pass"
+                ? .8 * Math.Min(3, (int)view["players"]![seat]!["crystals"]!) : 0;
+
         // Account for effects that outlive one exchange, especially accumulated
         // lightning charges, control of an open lane and access to spells.
         private static double Potential(GameMatch state, int side, int hand, bool after)
@@ -99,23 +106,27 @@ public sealed partial class RankedBot
         private sealed record Belief(Dictionary<string, int> Unseen, int Spent);
         private sealed record Reply(Line Play, double Probability, Belief Belief);
 
+        private HandAlternatives Plausible(GameMatch state, IEnumerable<string> pool)
+        {
+            var candidates = new HandAlternatives();
+            int mana = state.Players[Opponent].Crystals;
+            if (mana == 0) return candidates;
+            foreach (string key in pool)
+            {
+                var card = GameMatch.Definitions[key];
+                if (card.Cost > mana || card.Colors.Any(color => !state.HasHeroColor(Opponent, color))) continue;
+                candidates.Add(state.Create(Opponent, key, "hand"));
+            }
+            return candidates;
+        }
+
         private List<Reply> Responses(GameMatch state, Belief belief)
         {
             int total = belief.Unseen.Values.Sum();
             int drawn = _decks[Opponent] - state.ProjectedDeckCounts![Opponent];
             int hand = Math.Clamp(_hands[Opponent] + drawn - belief.Spent, 0, total);
-            int mana = state.Players[Opponent].Crystals;
-            var candidates = new HandAlternatives();
-            if (hand > 0 && mana > 0)
-            {
-                foreach (var (key, copies) in belief.Unseen)
-                {
-                    if (copies == 0) continue;
-                    var card = GameMatch.Definitions[key];
-                    if (card.Cost > mana || card.Colors.Any(color => !state.HasHeroColor(Opponent, color))) continue;
-                    candidates.Add(state.Create(Opponent, key, "hand"));
-                }
-            }
+            var candidates = hand == 0 ? new HandAlternatives()
+                : Plausible(state, belief.Unseen.Where(entry => entry.Value > 0).Select(entry => entry.Key));
 
             // Evaluate each possible target once per card type. The copies in
             // this simulation must never be scored as additional hand resources.
@@ -199,6 +210,7 @@ public sealed partial class RankedBot
             var choices = actions.Concat(ranked).DistinctBy(line => line.Intent.ToJsonString())
                 .Take(Width).OrderByDescending(line => line.Score).ToArray();
             var chosen = choices[0];
+            List<(Line Move, double Score)>? close = plan.Continuation is { Samples: > 0, Weight: > 0 } ? [] : null;
             double best = double.NegativeInfinity;
             for (int i = 0; i < choices.Length; ++i)
             {
@@ -211,13 +223,14 @@ public sealed partial class RankedBot
                     // tree prefers waiting for a speculative future response.
                     if (choices[i].Defeat) score -= 10;
                     score += .7 * choices[i].Balance;
-                    if (choices[i].Next >= 0 && (string?)choices[i].Intent["t"] == "pass")
-                        score -= .8 * Math.Min(3, (int)view["players"]![seat]!["crystals"]!);
+                    score -= PassCost(choices[i]);
                     score = Math.Clamp(score, 1 - Certain, Certain - 1);
                 }
+                close?.Add((choices[i], score));
                 if (score > best) { best = score; chosen = choices[i]; }
                 if (best >= Certain) break;
             }
+            if (close is { Count: > 1 }) chosen = Refine(close, cards, plan.Continuation!);
             return chosen.Intent.DeepClone().AsObject();
         }
     }

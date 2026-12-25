@@ -85,6 +85,24 @@ internal static class RankedBotScenarios
         }
         Check(game.Winner is 0 && game.Round == 1, "two-card lethal before combat");
 
+        if (profile.Planning?.Continuation is { FinishWidth: > 0 })
+        {
+            game = Position("R45", "R47");
+            game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
+            game.Players[1].Crystals = 0;
+            nexus = game.Entities[game.Players[1].BaseId];
+            nexus.Damage = nexus.MaxHealth - 9;
+            // Moving the khan to an open lane and buffing him also deals
+            // exactly nine. Both lines are forced with no crystals to reply.
+            for (int step = 0; step < 8 && game.Winner == null && game.Round == 1; ++step)
+            {
+                int actor = MatchBot.Actor(game);
+                var move = actor == 0 ? Choose(game) : new JsonObject { ["t"] = "pass" };
+                Check(game.Submit(actor, move).Ok, "finish a forced sequence through quick actions and prompts");
+            }
+            Check(game.Winner is 0 && game.Round == 1, "convert lethal against an exhausted opponent");
+        }
+
         // A hidden change to the opponent's hand cannot change the decision, even
         // though the authoritative states differ and the opponent sees other cards.
         game = Position("R17", "G26", "R54");

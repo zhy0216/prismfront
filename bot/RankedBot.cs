@@ -63,7 +63,7 @@ public sealed partial class RankedBot
         // Replay just the prefix needed to branch again. A suspended effect holds
         // private callbacks, so JSON-copying a half-played spell would lose its target.
         private sealed record Line(JsonObject Intent, Func<GameMatch> Replay, int Next, double Score,
-            int Balance, bool Defeat);
+            int Balance, bool Defeat, double Material);
 
         private static IEnumerable<JsonObject> Moves(GameMatch game, int actor, JsonObject? legal)
         {
@@ -134,12 +134,12 @@ public sealed partial class RankedBot
                     continue;
                 }
                 int next = trial.Winner != null || closingPass ? -1 : trial.Priority;
-                double score = Evaluate(trial, closingPass, used);
+                double score = Evaluate(trial, closingPass, used, out double material);
                 // Evaluation resolves combat on this copy. Keep the result separate
                 // from a win or loss that has already happened during the action.
                 int balance = planning == null ? 0 : trial.Zones[seat == 0 ? "p0:board" : "p1:board"].Count
                     - trial.Zones[seat == 0 ? "p1:board" : "p0:board"].Count;
-                yield return new(first ?? intent, Replay, next, score, balance, trial.Winner is int winner && winner != seat);
+                yield return new(first ?? intent, Replay, next, score, balance, trial.Winner is int winner && winner != seat, material);
             }
         }
 
@@ -150,6 +150,10 @@ public sealed partial class RankedBot
                 return new() { ["t"] = "pass" };
             var options = Expand(Position, seat, legal).OrderByDescending(line => line.Score).ToList();
             if (options.Count == 1 || options[0].Score >= Win) return options[0].Intent.DeepClone().AsObject();
+
+            if (planning?.Continuation is { FinishWidth: > 0 } plan &&
+                (view["pendingInput"] != null || (int)view["players"]![seat]!["crystals"]! > 0) &&
+                Finish(options, plan.FinishWidth) is { } sequence) return sequence;
 
             // Quick spells, the initiative tower and skill resets can guarantee
             // another action. Explore complete paid sequences while we hold priority.
@@ -206,11 +210,19 @@ public sealed partial class RankedBot
             return choice.DeepClone().AsObject();
         }
 
-        private double Evaluate(GameMatch trial, bool closingPass = false, int spent = 0)
+        private double Evaluate(GameMatch trial, bool closingPass = false, int spent = 0) =>
+            Evaluate(trial, closingPass, spent, out _);
+
+        private double Evaluate(GameMatch trial, bool closingPass, int spent, out double material)
         {
             double Result(double value) => trial.Winner is int winner ? winner == seat ? value : -value :
                 planning != null && value >= Win ? -12 : 0;
-            if (trial.Winner != null) return Result(Win);
+            if (trial.Winner != null)
+            {
+                double value = Result(Win);
+                material = trial.Winner is int ? value : 0;
+                return value;
+            }
             double projectedWin = planning == null ? 120 : 55;
             int Hand(int side)
             {
@@ -252,7 +264,12 @@ public sealed partial class RankedBot
                     PositionFeatures.Write(trial, side, Hand(side), trial.ConsecutivePasses == 1, rows[(side * PositionFeatures.Size)..]);
             }
             trial.ResolveRound();
-            if (trial.Winner != null && (closingPass || model == null)) return Result(closingPass ? Win : projectedWin);
+            if (trial.Winner != null && (closingPass || model == null))
+            {
+                double value = Result(closingPass ? Win : projectedWin);
+                material = trial.Winner is int ? value : 0;
+                return value;
+            }
 
             // An empty deck can kill a base before the next action. On simultaneous
             // fatigue the next starting player takes damage first.
@@ -269,7 +286,8 @@ public sealed partial class RankedBot
             if (trial.Winner == null && (Health(next) <= 0 || Health(1 - next) <= 0))
             {
                 int loser = Health(next) <= 0 ? next : 1 - next;
-                return (loser == seat ? -1 : 1) * (closingPass ? Win : projectedWin);
+                material = (loser == seat ? -1 : 1) * (closingPass ? Win : projectedWin);
+                return material;
             }
 
             double Value(int side)
@@ -293,6 +311,7 @@ public sealed partial class RankedBot
                 return value;
             }
             double score = Value(seat) - Value(Opponent) + weights.Tempo * tempo;
+            material = score;
             if (planning == null) return score;
             extra += Potential(trial, seat, Hand(seat), true) - Potential(trial, Opponent, Hand(Opponent), true);
             score += extra;
@@ -302,7 +321,7 @@ public sealed partial class RankedBot
                 PositionFeatures.Write(trial, side, Hand(side), false, rows[(side * PositionFeatures.Size)..], after: true);
             if (closingPass) PositionFeatures.Close(rows);
             // A winning combat forecast can still be answered until both players pass.
-            if (trial.Winner != null) score = Result(projectedWin);
+            if (trial.Winner != null) score = material = Result(projectedWin);
             double prediction = model.Score(rows) * (seat == 0 ? 11d : -11d);
             return planning.Blend * prediction + (1 - planning.Blend) * score;
         }
