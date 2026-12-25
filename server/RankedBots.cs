@@ -11,7 +11,7 @@ internal sealed partial class RankedLobby
     private readonly SemaphoreSlim _workers = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 2));
     private long _retryBotAt;
 
-    private static int WaitSeconds(string? setting) => setting == null ? 15 :
+    private static int WaitSeconds(string? setting) => setting == null ? 60 :
         int.TryParse(setting, out int value) && value is >= 0 and <= 3600 ? value :
         throw new InvalidOperationException("PRISMFRONT_BOT_WAIT_SECONDS must be between 0 and 3600.");
 
@@ -24,7 +24,7 @@ internal sealed partial class RankedLobby
         if (now < _retryBotAt) return;
         foreach (var entry in _waiting.ToArray())
         {
-            if (now - entry.QueuedAt < BotWaitSeconds * 1000L) continue;
+            if (now - entry.QueuedAt <= BotWaitSeconds * 1000L) continue;
             // Reuse the lowest free identity. A concurrent match needs its own
             // rating row until Settle has committed, including during reconnects.
             int index = 1;

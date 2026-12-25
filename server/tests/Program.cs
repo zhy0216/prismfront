@@ -353,14 +353,14 @@ static void CheckBotQueue()
     lobby.Receive(botA, queue);
     lobby.Receive(botB, queue);
     lobby.Receive(botA, new() { ["cmd"] = "queueDraft" });
-    Advance(30_000);
+    Advance(60_001);
     Check(botA.Match == null && botB.Match == null && ladder.Read(botA.Name).Top.Length == 0,
         "two bots can never match, including via timeout");
     var a = Login("First");
     var b = Login("Second");
     lobby.Receive(a, queue);
-    Advance(14_999);
-    Check(a.Match == null, "leave time for a real opponent");
+    Advance(60_000);
+    Check(lobby.BotWaitSeconds == 60 && a.Match == null, "give humans the full minute, including its boundary");
     lobby.Receive(b, queue);
     Advance(1000);
     Check(a.Match != null && a.Match == b.Match && a.Match.Game.Seq == 0, "a human always takes the open seat");
@@ -369,17 +369,17 @@ static void CheckBotQueue()
 
     var human = Login("Third");
     lobby.Receive(human, queue);
-    Advance(14_999);
+    Advance(59_999);
     lobby.Receive(human, new() { ["cmd"] = "cancel" });
     lobby.Receive(human, queue);
     Advance(100);
     Check(human.Match == null, "an old deadline does not follow the player back into the queue");
     lobby.Leave(human);
-    Advance(16_000);
+    Advance(60_001);
     Check(human.Match == null, "a waiting disconnect cannot start a ranked game");
     human = Login("Third");
     lobby.Receive(human, queue);
-    Advance(14_999);
+    Advance(60_000);
     lobby.Receive(human, new() { ["cmd"] = "queueDraft" });
     lobby.Receive(human, new() { ["cmd"] = "board" });
     Advance(1);
@@ -407,7 +407,7 @@ static void CheckBotQueue()
         ladder.Read(opponent.Name).Me is { Rating: 1016, Wins: 1 }, "one rated disconnect loss, then release both seats");
     human = Login("Third");
     lobby.Receive(human, queue);
-    Advance(15_000);
+    Advance(60_001);
     Check((string?)last["view"]!["ranked"]!["opponent"]!["name"] == opponent.Name &&
         (int)last["view"]!["ranked"]!["opponent"]!["rating"]! == 1016, "reuse the bot's actual rating");
     lobby.Receive(human, new() { ["seq"] = 0, ["intent"] = new JsonObject { ["t"] = "concede" } });
