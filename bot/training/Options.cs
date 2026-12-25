@@ -1,13 +1,16 @@
 namespace Prismfront.Bot.Training;
 
 internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames, int TuneDeck,
-    int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile)
+    int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile,
+    string? Challenger, int Target)
 {
     public const string Help = """
         dotnet run -c Release --project bot/training -- --out DIR [options]
           --phase all|policy|decks|draft  Train all components or select one
           --phase verify               Retest saved candidates with new seeds
           --policy FILE --decks FILE --draft FILE  Supply one or more profiles for verify
+          --phase challenge --challenger FILE  Play both complete modes against --from
+          --target 90                  Required win percentage for each mode in challenge
           --from current|original|FILE Initial profile (default: packaged profile)
           --seed 27001                 First seed; use new seeds for subsequent training
           --generations 4              Generations per phase
@@ -40,19 +43,23 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
             throw new ArgumentException("Use a new directory. Previous training results are preserved.");
         if (!values.Remove("--phase", out string? phase)) phase = "all";
-        if (phase is not ("all" or "policy" or "decks" or "draft" or "verify")) throw new ArgumentException("Invalid phase.");
+        if (phase is not ("all" or "policy" or "decks" or "draft" or "verify" or "challenge"))
+            throw new ArgumentException("Invalid phase.");
         values.Remove("--policy", out var policy);
         values.Remove("--decks", out var decks);
         values.Remove("--draft", out var draft);
         if ((phase == "verify") != (policy != null || decks != null || draft != null))
             throw new ArgumentException("Use --phase verify with --policy, --decks and/or --draft.");
+        values.Remove("--challenger", out var challenger);
+        if ((phase == "challenge") != (challenger != null) || phase != "challenge" && values.ContainsKey("--target"))
+            throw new ArgumentException("Use --phase challenge with --challenger and an optional --target.");
         if (!values.Remove("--from", out string? from)) from = "current";
         var options = new Options(Number("--seed", 27001, 1, 1_000_000_000),
             Number("--generations", 4, 1, 100), Number("--population", 12, 2, 128),
             Number("--pairs", 12, 1, 1000), Number("--validation", 300, 1, 10_000),
             Number("--draft-games", 1600, 1, 100_000), Number("--tune-deck", 0, 1, Lineups.Count),
             Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
-            phase, from, output, policy, decks, draft);
+            phase, from, output, policy, decks, draft, challenger, Number("--target", 90, 1, 100));
         if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");
         if (options.TuneDeck != 0 && phase != "decks")
             throw new ArgumentException("Use --tune-deck only with --phase decks.");

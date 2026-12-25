@@ -132,5 +132,13 @@ internal static class TrainerChecks
         Check(Results.Count([new(2, 2)]).Passed == false, "A tiny trial cannot be promoted");
         Check(!Results.Count(Enumerable.Repeat(new Pair(2, 0), 100).ToArray()).Passed, "Ties keep the incumbent");
         Check(Results.Count(Enumerable.Repeat(new Pair(2, 1), 100).ToArray()).Passed, "Clear improvement is eligible");
+        var mixed = Challenge.Count(Enumerable.Repeat(new Pair(2, 1), 100).ToArray(), Lineups.Count);
+        Check(mixed.Overall == new Challenge.Record(100, 0, 100) && mixed.Overall.WinRate == .5 &&
+            mixed.First.WinRate == 1 && mixed.Second.WinRate == 0 && !mixed.Overall.Reaches(90),
+            "Draws stay in the denominator and never count toward the win target");
+        Check(mixed.Opponents.Length == Lineups.Count && mixed.Opponents.All(r => r.Games == 40),
+            "Balance the complete grid against each frozen opponent");
+        Check(new Challenge.Record(180, 9, 11).Reaches(90) && !new Challenge.Record(179, 0, 21).Reaches(90) &&
+            !new Challenge.Record(18, 1, 1).Reaches(90), "Apply the minimum sample and unrounded percentage");
     }
 }

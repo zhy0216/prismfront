@@ -21,7 +21,9 @@ dotnet run -c Release --project bot/training -- \
 
 | 参数 | 默认值 | 作用 |
 | --- | --- | --- |
-| `--phase` | `all` | `policy` 训练出牌与部署，`decks` 优化构筑，`draft` 训练选将，`all` 依次做三项，`verify` 复验已有结果 |
+| `--phase` | `all` | `policy` 训练出牌与部署，`decks` 优化构筑，`draft` 训练选将，`all` 依次做三项，`verify` 复验已有结果，`challenge` 对比两个完整版本的纯胜率 |
+| `--challenger` | 未指定 | `challenge` 模式下的挑战者配置文件，也可用 `original` 或 `current`。对手由 `--from` 指定 |
+| `--target` | 90 | `challenge` 模式下构筑和轮抽各自要求的最低纯胜率，单位为百分比 |
 | `--from` | `current` | 从当前打包配置、初始配置 `original` 或指定的配置文件开始 |
 | `--seed` | 27001 | 确定变异、选牌和每场对局的种子。复现实验时沿用，继续训练或复验时换一段新的种子 |
 | `--generations` | 4 | 决策和构筑两个阶段各自的训练代数 |
@@ -73,6 +75,18 @@ dotnet run -c Release --project bot/training -- \
   --policy build/bot-run-01/profile.json --decks build/bot-run-01/profile.json \
   --out build/bot-check-02
 ```
+
+## 对固定版本验收纯胜率
+
+训练时的得分率给平局半分。要考察完整机器人的胜率，用 `challenge` 将两个版本直接对战。纯胜率等于胜局数除以全部局数，含平局。两个模式都至少完成 100 组换边对局并分别达到目标才会标记达标。使用未参与搜索或筛选的种子，构筑建议使用 25 的倍数组，覆盖两边五套阵容的所有组合。
+
+```sh
+dotnet run -c Release --project bot/training -- \
+  --phase challenge --from current --challenger build/bot-run-01/profile.json \
+  --seed 471591 --validation 1000 --target 90 --out build/bot-challenge-01
+```
+
+上例每种模式打 2,000 局，双方面对相同的换边种子。每个版本按自己的配置选牌和出牌。输出目录保存完整的 `baseline.json`、`challenger.json`、`report.json` 和 `summary.md`，只做对照，不替换任何配置。复测时可将 `--from` 指向之前保存的 `baseline.json`，并核实卡包和双方指纹。
 
 ## 让排位服使用新结果
 

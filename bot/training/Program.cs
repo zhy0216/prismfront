@@ -16,7 +16,8 @@ try
         return 0;
     }
     var config = Options.Parse(args);
-    new Trainer(config, stop.Token).Run();
+    if (config.Phase == "challenge") Challenge.Run(config, stop.Token);
+    else new Trainer(config, stop.Token).Run();
     return 0;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested)
