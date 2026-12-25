@@ -8,7 +8,7 @@ internal static class ValueTraining
     private const int Size = PositionFeatures.Size;
     internal sealed record Frame(float[] Input, bool Closes);
     internal sealed record FitReport(string Network, int Seen, int Training, int Validation,
-        int BestEpoch, List<double> ValidationLoss);
+        double? StartingLoss, int BestEpoch, List<double> ValidationLoss);
     private sealed record Example(float[] Input, float Score, bool Test);
 
     internal static Frame Capture(JsonObject view, JsonObject move)
@@ -32,7 +32,7 @@ internal static class ValueTraining
 
     // Sample uniformly with bounded memory. Split by match before sampling so
     // that states from one trajectory cannot appear in both sets.
-    private sealed class Buffer(int capacity, Random random)
+    internal sealed class Buffer(int capacity, Random random)
     {
         private readonly List<Example> _samples = [];
         private int _seen;
@@ -48,7 +48,8 @@ internal static class ValueTraining
             }
         }
 
-        public ValueNetwork Fit(string name, int epochs, CancellationToken stop, Action<FitReport> report)
+        public ValueNetwork Fit(string name, ValueNetwork? initial, int epochs, CancellationToken stop,
+            Action<FitReport> report)
         {
             var train = _samples.Where(s => !s.Test).ToArray();
             var test = _samples.Where(s => s.Test).ToArray();
@@ -71,7 +72,9 @@ internal static class ValueTraining
             {
                 mean[j] /= 2 * train.Length;
                 double variance = square[j] / (2 * train.Length) - mean[j] * mean[j];
-                scale[j] = variance < .00005 ? 0 : 1 / Math.Max(.55, Math.Sqrt(variance));
+                // A feature absent from this batch can still have a useful
+                // learned weight. Leave its scale invertible when resuming.
+                scale[j] = variance < .00005 ? (initial == null ? 0 : 1) : 1 / Math.Max(.55, Math.Sqrt(variance));
             }
             foreach (var sample in _samples)
             {
@@ -80,10 +83,13 @@ internal static class ValueTraining
                     sample.Input[j] = (float)((sample.Input[j] - mean[j % Size]) * scale[j % Size]);
             }
 
-            var network = new Learner(random, scale.Count(s => s > 0));
+            var network = new Learner(random, mean, scale, initial);
             var losses = new List<double>();
-            ValueNetwork? best = null;
-            double minimum = double.PositiveInfinity;
+            ValueNetwork? best = initial;
+            double? startingLoss = initial == null ? null : network.Loss(test);
+            double minimum = startingLoss ?? double.PositiveInfinity;
+            if (startingLoss.HasValue)
+                Console.WriteLine(FormattableString.Invariant($"value/{name} epoch=0 testLoss={minimum:F6}"));
             int last = 0;
             for (int epoch = 1; epoch <= epochs && epoch - last <= 4; ++epoch)
             {
@@ -98,7 +104,7 @@ internal static class ValueTraining
                 last = epoch;
                 best = network.Export(mean, scale);
             }
-            report(new(name, _seen, train.Length, test.Length, last, losses));
+            report(new(name, _seen, train.Length, test.Length, startingLoss, last, losses));
             return best ?? throw new InvalidDataException("No usable value model.");
         }
     }
@@ -107,15 +113,38 @@ internal static class ValueTraining
     // cross-entropy on the difference of the two outputs using Adam.
     private sealed class Learner
     {
-        private const int Units = 32, Width = 2 * Size, Stride = Width + 2;
-        private readonly float[] _parameters = new float[Units * Stride];
-        private readonly float[] _gradient = new float[Units * Stride];
-        private readonly float[] _first = new float[Units * Stride];
-        private readonly float[] _second = new float[Units * Stride];
+        private const int Width = 2 * Size, Stride = Width + 2;
+        private readonly int _units;
+        private readonly float[] _parameters, _gradient, _first, _second;
         private int _steps;
 
-        public Learner(Random random, int features)
+        public Learner(Random random, double[] mean, double[] scale, ValueNetwork? initial)
         {
+            _units = initial?.Weights.Length ?? 32;
+            _parameters = new float[_units * Stride];
+            _gradient = new float[_parameters.Length];
+            _first = new float[_parameters.Length];
+            _second = new float[_parameters.Length];
+            if (initial != null)
+            {
+                // Invert Export for this batch's normalisation. The old profile
+                // remains immutable so it can also play in the validation arena.
+                for (int k = 0; k < _units; ++k)
+                {
+                    var w = _parameters.AsSpan(k * Stride, Stride);
+                    double bias = initial.Bias[k];
+                    for (int i = 0; i < Width; ++i)
+                    {
+                        float weight = initial.Weights[k][i];
+                        w[i] = (float)(weight / scale[i % Size]);
+                        bias += weight * mean[i % Size];
+                    }
+                    w[Width] = (float)bias;
+                    w[Width + 1] = initial.Output[k];
+                }
+                return;
+            }
+            int features = scale.Count(s => s > 0);
             float Normal() => (float)(Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) *
                 Math.Cos(2 * Math.PI * random.NextDouble()));
             for (int offset = 0; offset < _parameters.Length; offset += Stride)
@@ -128,9 +157,9 @@ internal static class ValueTraining
         private float Predict(Example sample, bool backward)
         {
             ReadOnlySpan<float> input = sample.Input;
-            Span<float> a = stackalloc float[Units], b = stackalloc float[Units];
+            Span<float> a = stackalloc float[_units], b = stackalloc float[_units];
             float logit = 0;
-            for (int k = 0; k < Units; k++)
+            for (int k = 0; k < _units; k++)
             {
                 var w = _parameters.AsSpan(k * Stride, Stride);
                 (a[k], b[k]) = ValueNetwork.Project(input, w, w[Width]);
@@ -138,7 +167,7 @@ internal static class ValueTraining
             }
             if (!backward) return logit;
             float error = 1 / (1 + MathF.Exp(-logit)) - sample.Score;
-            for (int k = 0; k < Units; k++)
+            for (int k = 0; k < _units; k++)
             {
                 var grad = _gradient.AsSpan(k * Stride, Stride);
                 float delta = error * _parameters[k * Stride + Width + 1];
@@ -187,8 +216,8 @@ internal static class ValueTraining
 
         internal ValueNetwork Export(double[] mean, double[] scale)
         {
-            var result = new ValueNetwork(new float[Units][], new float[Units], new float[Units]);
-            for (int k = 0; k < Units; ++k)
+            var result = new ValueNetwork(new float[_units][], new float[_units], new float[_units]);
+            for (int k = 0; k < _units; ++k)
             {
                 var w = _parameters.AsSpan(k * Stride, Stride);
                 var row = result.Weights[k] = new float[Width];
@@ -224,6 +253,8 @@ internal static class ValueTraining
             }
             if ((i + 1) % 256 == 0 || i + 1 == games) Console.WriteLine($"value/self-play {i + 1}/{games}");
         });
-        return new(active.Fit("active", epochs, stop, report), end.Fit("end", epochs, stop, report));
+        var initial = policy.Planning?.Model;
+        return new(active.Fit("active", initial?.Active, epochs, stop, report),
+            end.Fit("end", initial?.End, epochs, stop, report));
     }
 }

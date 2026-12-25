@@ -60,6 +60,14 @@ dotnet run -c Release --project bot/training -- \
 
 每 11 局留出一整局选择训练轮数，同一局的样本只进一个集合。两个网络分别最多保留 35 万和 5 万条样本，超出时均匀抽样。网络对两个座位共用参数，交换座位后评分变号。训练器用 Adam 降低交叉熵，连续四轮没有改善就停止。可在 `report.json` 的 `value/fit` 记录中检查各网络的样本数、每轮验证损失和选中的轮次。
 
+续训时把上一次的配置交给 `--from`，换一批种子并指定新目录。配置带有局面模型时，训练器继承两个网络的权重和宽度，在新样本上重新计算归一化参数，并重置 Adam 的动量。每个网络先记录原模型在这批验证局上的损失 `startingLoss`。如果所有新轮次都未改善，保留该网络的原始权重，报告中 `bestEpoch` 为 0。
+
+```sh
+dotnet run -c Release --project bot/training -- \
+  --phase value --from build/bot-value-01/profile.json --value-games 16000 --epochs 8 \
+  --seed 966012 --validation 500 --out build/bot-value-02
+```
+
 新策略先过战术检查，再用另一批种子验收对战表现。训练结果与搜索参数一并保存在 `planning`。用 `--phase verify --policy build/bot-value-01/policy-candidate.json` 可单独复验。要测两种模式的纯胜率，请使用完整配置运行 `challenge`。训练损失和晋级用的得分率都不能代替这项对照。
 
 ## 训练轮抽阵容

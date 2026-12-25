@@ -41,6 +41,28 @@ internal static class TrainerChecks
         Check(loadedNetwork.Score(sample) > 0 &&
             loadedNetwork.Score(sample) == -loadedNetwork.Score([.. sample[size..], .. sample[..size]]),
             "Seat reversal negates the learned position value after profile round trip");
+        // The old network has one unit, a non-zero training mean, and an
+        // initiative weight which is absent from all training positions.
+        var resume = new ValueTraining.Buffer(4, new Random(13));
+        var frame = new float[2 * size];
+        frame[0] = 5;
+        frame[size] = 1;
+        resume.Add([.. frame], 0, false);
+        frame[82] = 1;
+        resume.Add([.. frame], 1, true);
+        var before = loadedNetwork.Score(frame);
+        ValueTraining.FitReport? fit = null;
+        var retained = resume.Fit("resume", loadedNetwork, 1, default, row => fit = row);
+        Check(fit is { BestEpoch: 0, StartingLoss: double loss } &&
+            Math.Abs(loss - Math.Log(1 + Math.Exp(-before))) < 1e-6 &&
+            fit.ValidationLoss.Single() > loss && ReferenceEquals(retained, loadedNetwork) &&
+            loadedNetwork.Score(frame) == before, "Resuming preserves a stronger checkpoint and its original weights");
+        var improve = new ValueTraining.Buffer(4, new Random(13));
+        improve.Add([.. frame], 1, false);
+        improve.Add([.. frame], 1, true);
+        var updated = improve.Fit("resume", loadedNetwork, 1, default, row => fit = row);
+        Check(fit is { BestEpoch: 1 } && updated.Weights.Length == 1 && updated.Score(frame) > before &&
+            loadedNetwork.Score(frame) == before, "An improved checkpoint keeps the learned network width");
         sample[95] = 12; sample[size + 30] = 6; sample[size + PositionFeatures.After + 30] = 6;
         PositionFeatures.Close(sample);
         Check(sample[82] == 0 && sample[size + 82] == 1 && sample[95] == 12 &&
