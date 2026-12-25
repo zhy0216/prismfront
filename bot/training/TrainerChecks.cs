@@ -79,10 +79,38 @@ internal static class TrainerChecks
             "Bootstrapping cannot cross a game boundary");
     }
 
+    private static void CheckTowers()
+    {
+        string[] a = DraftPlan.Heroes[..3], b = DraftPlan.Heroes[3..6], c = DraftPlan.Heroes[6..9];
+        string Pick(DraftPlan plan, string[] allies, string[] rivals)
+        {
+            var draft = new JsonObject { ["picks"] = JsonSerializer.SerializeToNode(new[] { allies, rivals }) };
+            var view = new JsonObject { ["draft"] = draft };
+            var legal = new JsonObject { ["player"] = 0, ["draftSetup"] = new JsonArray("shift", "purify") };
+            return (string)plan.Choose(view, legal, null, default)["towerSkill"]!;
+        }
+
+        // Keep the opponent and both rosters fixed within each comparison.
+        var plan = TeamTraining.Fit([
+            new(a, c, 1, "shift", "shift"), new(a, c, 0, "purify", "shift"),
+            new(b, c, 0, "shift", "shift"), new(b, c, 1, "purify", "shift")
+        ], default);
+        Check(Pick(plan, a, c) == "shift" && Pick(plan, b, c) == "purify",
+            "Choose different towers for different allied teams");
+        var versus = TeamTraining.Fit([
+            new(c, a, 1, "shift", "shift"), new(c, a, 0, "purify", "shift"),
+            new(c, b, 0, "shift", "shift"), new(c, b, 1, "purify", "shift")
+        ], default);
+        Check(Pick(versus, c, a) == "shift" && Pick(versus, c, b) == "purify" &&
+            Pick(versus with { Tower = null }, c, b) == versus.TowerSkill,
+            "Use only the public opposing picks and preserve fixed tower profiles");
+    }
+
     public static void Run()
     {
         CheckHandFeatures();
         CheckTargets();
+        CheckTowers();
         static BotProfile RoundTrip(BotProfile model)
         {
             using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(model, BotProfile.Json));
@@ -279,6 +307,10 @@ internal static class TrainerChecks
         Reject(original with { Selection = teams with { Ratings = [.. teams.Ratings.Skip(1)] } });
         Reject(original with { Selection = teams with { Ratings = [
             teams.Ratings[0] with { Counters = [1] }, .. teams.Ratings.Skip(1)] } });
+        var tower = teams.Tower!;
+        foreach (var bad in new[] { tower with { Alternative = teams.TowerSkill }, tower with { Alternative = "unknown" },
+            tower with { Bias = 9 }, tower with { Allies = [1] }, tower with { Rivals = [] } })
+            Reject(original with { Selection = teams with { Tower = bad } });
         var proposals = DeckSearch.Breed(new Random(54), original.Decks, 64, prior: learnedTeam);
         Check(proposals.Any(d => d.TowerSkill == teams.TowerSkill) && proposals.Select(DeckSearch.Key)
             .SequenceEqual(DeckSearch.Breed(new Random(54), original.Decks, 64, prior: learnedTeam).Select(DeckSearch.Key)),

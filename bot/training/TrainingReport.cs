@@ -95,7 +95,10 @@ internal sealed class TrainingReport
         if (final.Selection is { } plan)
         {
             text.AppendLine().AppendLine("## 轮抽选将").AppendLine();
-            text.AppendLine($"塔技能为{Tower(plan.TowerSkill)}。选将会模拟后续轮次，考虑搭配、克制和首发组合。").AppendLine();
+            string choice = plan.Tower is { } option
+                ? $"根据双方阵容选择{Tower(plan.TowerSkill)}或{Tower(option.Alternative)}"
+                : $"塔技能为{Tower(plan.TowerSkill)}";
+            text.AppendLine($"{choice}。选将会模拟后续轮次，考虑搭配、克制和首发组合。").AppendLine();
             text.AppendLine("| 英雄 | 己方评分 | 对手评分 | 后备加分 |").AppendLine("| --- | ---: | ---: | ---: |");
             foreach (var row in plan.Ratings.OrderByDescending(row => row.Strength))
                 text.AppendLine(FormattableString.Invariant($"| {Name(row.Hero)} | {row.Strength:F3} | {row.Rival:F3} | {row.Reserve:F3} |"));

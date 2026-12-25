@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace Prismfront.Bot;
 
@@ -7,8 +8,12 @@ namespace Prismfront.Bot;
 internal sealed record HeroRating(string Hero, double Strength, double Rival, double Reserve,
     double[] Partners, double[] Counters, double[] Opening);
 
+// A nonnegative margin keeps the default tower. Both arrays follow Ratings.
+internal sealed record TowerChoice(string Alternative, double Bias, double[] Allies, double[] Rivals);
+
 internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double Mono, double Rainbow,
-    double OffColor, double RivalWeight = 1, double RivalPrior = 1)
+    double OffColor, double RivalWeight = 1, double RivalPrior = 1,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TowerChoice? Tower = null)
 {
     internal static readonly string[] Heroes = GameMatch.HeroColors.Keys.Order(StringComparer.Ordinal).ToArray();
     private static readonly int[] Colors = Heroes.Select(hero =>
@@ -26,6 +31,10 @@ internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double
             !Valid(Mono) || !Valid(Rainbow) || !Valid(OffColor) || RivalWeight is < 0 or > 2 ||
             !Valid(RivalWeight) || RivalPrior is < 0 or > 1 || !Valid(RivalPrior))
             throw new InvalidDataException("Invalid team draft parameters.");
+        if (Tower is { } tower && (tower.Alternative == null || !GameMatch.TowerCosts.ContainsKey(tower.Alternative) ||
+            TowerSkill == tower.Alternative || !Valid(tower.Bias) ||
+            !Row(tower.Allies, Heroes.Length) || !Row(tower.Rivals, Heroes.Length)))
+            throw new InvalidDataException("Invalid tower choice parameters.");
         foreach (var (i, row) in Ratings.Index())
             if (row == null || row.Hero != Heroes[i] || !Valid(row.Strength) || !Valid(row.Reserve) ||
                 !Valid(row.Rival) || !Row(row.Partners, i) || !Row(row.Counters, i) || !Row(row.Opening, i))
@@ -167,6 +176,14 @@ internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double
         return Math.Tanh(margin / 2);
     }
 
+    private string DecideTower(Team us, Team them)
+    {
+        if (Tower == null) return TowerSkill;
+        static double Score(Team team, double[] ratings) => ratings[team.A] + ratings[team.B] + ratings[team.C];
+        double margin = Tower.Bias + Score(us, Tower.Allies) + Score(them, Tower.Rivals);
+        return margin >= 0 ? TowerSkill : Tower.Alternative;
+    }
+
     internal JsonObject Choose(JsonObject view, JsonObject legal, IReadOnlyDictionary<string, double>? prior,
         CancellationToken cancellation)
     {
@@ -179,7 +196,7 @@ internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double
             var order = Order(us);
             return new()
             {
-                ["t"] = "draft_setup", ["towerSkill"] = TowerSkill,
+                ["t"] = "draft_setup", ["towerSkill"] = DecideTower(us, them),
                 ["heroes"] = new JsonArray(order[0], order[1], order[2])
             };
         }

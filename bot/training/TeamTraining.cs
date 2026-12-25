@@ -62,7 +62,8 @@ internal static class TeamTraining
         var pair = Pairs(24);
         var opening = Pairs(52);
         var counter = Pairs(45);
-        var tower = new[] { "shift", "purify" }.ToDictionary(t => t, _ => (Bias: Single(6), Bonus: Row(65)));
+        var tower = new[] { "shift", "purify" }.ToDictionary(t => t, _ =>
+            (Bias: Single(6), Bonus: Row(65), Against: Row(65)));
         var colors = heroes.Select(h => GameMatch.HeroColors[h]).ToArray();
         // An intercept accounts for the gap between the two policies. The
         // regularised adjustments borrow strength from the shared hero ratings.
@@ -70,7 +71,7 @@ internal static class TeamTraining
         var roles = new[] { true, false }.ToDictionary(learner => learner, _ =>
             (Hero: Row(24), Color: colors.Distinct().ToDictionary(color => color, _ => Single(26))));
         var preference = tower.Keys.ToDictionary(skill => skill, _ => Single(8));
-        void Record(int game, int seat, int[] team, string skill)
+        void Record(int game, int seat, int[] team, int[] rivals, string skill)
         {
             int sign = seat == 0 ? 1 : -1;
             var learner = games[game].Learner;
@@ -78,6 +79,7 @@ internal static class TeamTraining
             {
                 effect.Bias.Add(game, sign);
                 if (learner == seat) preference[skill].Add(game, sign);
+                foreach (int hero in rivals) effect.Against[hero].Add(game, sign);
             }
             foreach (int hero in team)
             {
@@ -106,8 +108,8 @@ internal static class TeamTraining
             var b = sample.Second.Select(h => index[h]).ToArray();
             first.Add(i, 1);
             if (sample.Learner is int seat) advantage.Add(i, seat == 0 ? 1 : -1);
-            Record(i, 0, a, sample.FirstTower);
-            Record(i, 1, b, sample.SecondTower);
+            Record(i, 0, a, b, sample.FirstTower);
+            Record(i, 1, b, a, sample.SecondTower);
             foreach (int x in a)
                 foreach (int y in b)
                     counter[Math.Max(x, y)][Math.Min(x, y)].Add(i, x > y ? 1 : -1);
@@ -120,7 +122,14 @@ internal static class TeamTraining
         }
         static double Round(double value) => Math.Round(value, 6);
         static double[] Scores(Feature[] row, double shrink) => row.Select(f => Round(shrink * f.Weight)).ToArray();
-        string skill = tower.MaxBy(t => t.Value.Bias.Weight + preference[t.Key].Weight).Key;
+        double Bias(string name) => tower[name].Bias.Weight + preference[name].Weight;
+        string skill = tower.Keys.MaxBy(Bias)!;
+        string other = tower.Keys.Single(name => name != skill);
+        double[] Difference(Feature[] left, Feature[] right) =>
+            left.Zip(right, (a, b) => Round(a.Weight - b.Weight)).ToArray();
+        var choice = new TowerChoice(other, Round(Bias(skill) - Bias(other)),
+            Difference(tower[skill].Bonus, tower[other].Bonus),
+            Difference(tower[skill].Against, tower[other].Against));
         string rivalSkill = games.Where(g => g.Learner != null)
             .Select(g => g.Learner == 0 ? g.SecondTower : g.FirstTower)
             .CountBy(t => t).OrderByDescending(pair => pair.Value).Select(pair => pair.Key)
@@ -134,6 +143,6 @@ internal static class TeamTraining
         var ratings = heroes.Index().Select(p => new HeroRating(p.Item,
             Value(p.Index, true), Value(p.Index, false), Round(reserve[p.Index].Weight),
             Scores(pair[p.Index], .72), Scores(counter[p.Index], .72), Scores(opening[p.Index], .8))).ToArray();
-        return new(skill, ratings, Round(mono.Weight), Round(rainbow.Weight), Round(off.Weight));
+        return new(skill, ratings, Round(mono.Weight), Round(rainbow.Weight), Round(off.Weight), Tower: choice);
     }
 }
