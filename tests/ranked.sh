@@ -33,12 +33,19 @@ start_server() {
 }
 dotnet run --project bot/tests/BotTests.csproj -c Release
 dotnet run --project bot/training/Prismfront.Training.csproj -c Release -- --check
-# A tiny holdout can exercise both paths but must never promote a profile.
+# Train all three components, then import the candidates for an independent
+# check. Neither run has enough validation games to replace its starting bot.
 dotnet run --project bot/training -c Release --no-build -- \
-    --phase verify --from original --policy current --decks current --validation 4 --out "$work/verify"
-cmp "$work/verify/initial.json" "$work/verify/profile.json"
-test -s "$work/verify/report.json"
-test -s "$work/verify/summary.md"
+    --generations 1 --population 2 --pairs 1 --draft-games 4 --validation 4 --out "$work/train"
+dotnet run --project bot/training -c Release --no-build -- \
+    --phase verify --from original --validation 4 --out "$work/verify" \
+    --policy "$work/train/policy-candidate.json" --decks "$work/train/decks-candidate.json" \
+    --draft "$work/train/draft-candidate.json"
+for run in "$work/train" "$work/verify"; do
+    cmp "$run/initial.json" "$run/profile.json"
+    test -s "$run/report.json"
+    test -s "$run/summary.md"
+done
 dotnet run --project server/tests/AccountTests.csproj
 ranked=server/bin/Debug/net10.0/Prismfront.Server.dll
 start_server "$ranked"
