@@ -47,7 +47,20 @@ internal static class TrainerChecks
         var repeated = DeckSearch.Breed(new Random(7), original.Decks, 128);
         Check(decks.Select(DeckSearch.Key).SequenceEqual(repeated.Select(DeckSearch.Key)), "Deterministic deck generation");
         Check(decks.Select(DeckSearch.Key).Distinct().Count() == decks.Length, "No duplicate candidates");
-        foreach (var deck in decks)
+        // Give three heroes missing from every starting deck an unambiguous
+        // advantage. Guided proposals should try them together and still explore.
+        var leaders = heroes.Except(original.Decks.SelectMany(d => GameMatch.DeckHeroes(d.Cards)))
+            .Take(GameMatch.HeroesPerDeck).ToHashSet();
+        var guidedProfile = original with { Draft = heroes.ToDictionary(id => id, id => leaders.Contains(id) ? 8d : 0d) };
+        var guideId = guidedProfile.Fingerprint();
+        BotDeck[] Guided() => DeckSearch.Breed(new Random(7), original.Decks, 128, prior: guidedProfile);
+        var guided = Guided();
+        Check(guided.Select(DeckSearch.Key).SequenceEqual(Guided().Select(DeckSearch.Key)), "Deterministic guided search");
+        Check(guided.Select(DeckSearch.Key).Distinct().Count() == decks.Length, "Distinct guided proposals");
+        int matches = guided.Skip(original.Decks.Length).Count(d => leaders.SetEquals(GameMatch.DeckHeroes(d.Cards)));
+        Check(matches > 0 && matches < 128, "Use learned draft priorities without replacing other mutations");
+        Check(guideId == guidedProfile.Fingerprint(), "Guided search keeps the starting profile intact");
+        foreach (var deck in decks.Concat(guided))
         {
             GameMatch.ValidateDeck(deck.Cards);
             GameMatch.DeckTowerSkill(deck.TowerSkill);

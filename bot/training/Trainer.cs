@@ -141,7 +141,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
 
         for (int round = 0; round < config.Generations; ++round)
         {
-            var decks = DeckSearch.Breed(rng, elite, config.Population, eligible);
+            var decks = DeckSearch.Breed(rng, elite, config.Population, eligible, current);
             var scores = Score(decks, config.Pairs, Seed(6, round), Match);
             var order = Enumerable.Range(0, decks.Length).OrderByDescending(i => scores[i].Score);
             elite = order.Select(i => decks[i]).DistinctBy(DeckSearch.Roster).Take(current.Decks.Length).ToArray();
