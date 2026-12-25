@@ -1,0 +1,135 @@
+{
+  "seed": 581289527,
+  "target": 90,
+  "validation": 1000,
+  "games": 4000,
+  "bundle": "pf1@3cc96c64270d4c39",
+  "rules": 27,
+  "baseline": "d7fc98670c75",
+  "challenger": "e4d98d5b8033",
+  "constructedSeed": 881289527,
+  "draftSeed": 891289527,
+  "constructed": {
+    "overall": {
+      "wins": 1903,
+      "losses": 84,
+      "draws": 13,
+      "games": 2000,
+      "winRate": 0.9515
+    },
+    "first": {
+      "wins": 951,
+      "losses": 40,
+      "draws": 9,
+      "games": 1000,
+      "winRate": 0.951
+    },
+    "second": {
+      "wins": 952,
+      "losses": 44,
+      "draws": 4,
+      "games": 1000,
+      "winRate": 0.952
+    },
+    "opponents": [
+      {
+        "wins": 381,
+        "losses": 18,
+        "draws": 1,
+        "games": 400,
+        "winRate": 0.9525
+      },
+      {
+        "wins": 380,
+        "losses": 20,
+        "draws": 0,
+        "games": 400,
+        "winRate": 0.95
+      },
+      {
+        "wins": 374,
+        "losses": 24,
+        "draws": 2,
+        "games": 400,
+        "winRate": 0.935
+      },
+      {
+        "wins": 378,
+        "losses": 13,
+        "draws": 9,
+        "games": 400,
+        "winRate": 0.945
+      },
+      {
+        "wins": 390,
+        "losses": 9,
+        "draws": 1,
+        "games": 400,
+        "winRate": 0.975
+      }
+    ],
+    "lineups": [
+      {
+        "wins": 392,
+        "losses": 4,
+        "draws": 4,
+        "games": 400,
+        "winRate": 0.98
+      },
+      {
+        "wins": 380,
+        "losses": 19,
+        "draws": 1,
+        "games": 400,
+        "winRate": 0.95
+      },
+      {
+        "wins": 377,
+        "losses": 21,
+        "draws": 2,
+        "games": 400,
+        "winRate": 0.9425
+      },
+      {
+        "wins": 382,
+        "losses": 17,
+        "draws": 1,
+        "games": 400,
+        "winRate": 0.955
+      },
+      {
+        "wins": 372,
+        "losses": 23,
+        "draws": 5,
+        "games": 400,
+        "winRate": 0.93
+      }
+    ]
+  },
+  "draft": {
+    "overall": {
+      "wins": 1838,
+      "losses": 121,
+      "draws": 41,
+      "games": 2000,
+      "winRate": 0.919
+    },
+    "first": {
+      "wins": 913,
+      "losses": 62,
+      "draws": 25,
+      "games": 1000,
+      "winRate": 0.913
+    },
+    "second": {
+      "wins": 925,
+      "losses": 59,
+      "draws": 16,
+      "games": 1000,
+      "winRate": 0.925
+    },
+    "opponents": [],
+    "lineups": []
+  },
+  "reached": true
+}
