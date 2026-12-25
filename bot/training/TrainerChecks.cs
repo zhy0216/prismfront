@@ -311,11 +311,19 @@ internal static class TrainerChecks
         foreach (var bad in new[] { tower with { Alternative = teams.TowerSkill }, tower with { Alternative = "unknown" },
             tower with { Bias = 9 }, tower with { Allies = [1] }, tower with { Rivals = [] } })
             Reject(original with { Selection = teams with { Tower = bad } });
+        Reject(original with { Selection = teams with { Lookahead = -1 } });
+        Reject(original with { Selection = teams with { Lookahead = 97 } });
+        Reject(original with { Selection = teams with { Advantage = 1 } });
+        Reject(original with { Selection = teams with { Lookahead = 48, Advantage = 9 } });
         var proposals = DeckSearch.Breed(new Random(54), original.Decks, 64, prior: learnedTeam);
         Check(proposals.Any(d => d.TowerSkill == teams.TowerSkill) && proposals.Select(DeckSearch.Key)
             .SequenceEqual(DeckSearch.Breed(new Random(54), original.Decks, 64, prior: learnedTeam).Select(DeckSearch.Key)),
             "Reuse the lineup model for reproducible constructed proposals without single-hero ratings");
         foreach (var proposal in proposals) GameMatch.ValidateDeck(proposal.Cards);
+        var lookahead = RoundTrip(learnedTeam with { Selection = teams with { Lookahead = 12, Advantage = .9 } });
+        Check(lookahead.Selection is { Lookahead: 12, Advantage: .9 } &&
+            RoundTrip(learnedTeam).Fingerprint() == learnedTeam.Fingerprint(), "Preserve the draft search settings");
+        foreach (var draftProfile in new[] { learnedTeam, lookahead })
         foreach (int firstPlayer in new[] { 0, 1 })
         {
             var match = new GameMatch(seedValue: 4836, firstPlayer: firstPlayer, draft: true);
@@ -324,8 +332,8 @@ internal static class TrainerChecks
                 int actor = MatchBot.Actor(match);
                 var view = match.View(actor);
                 var offers = match.Legal(actor);
-                var move = new RankedBot(2, learnedTeam).Choose(view, offers);
-                Check(JsonNode.DeepEquals(move, new RankedBot(798, learnedTeam).Choose(view, offers)),
+                var move = new RankedBot(2, draftProfile).Choose(view, offers);
+                Check(JsonNode.DeepEquals(move, new RankedBot(798, draftProfile).Choose(view, offers)),
                     "Future draft samples cannot depend on the referee's random seed");
                 if (match.Phase == "draft_setup")
                     Check((string?)move["towerSkill"] == "purify", "Use the learned tower");

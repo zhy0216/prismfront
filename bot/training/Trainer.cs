@@ -243,6 +243,8 @@ internal sealed class Trainer(Options config, CancellationToken stop)
             if (teams)
             {
                 var selection = TeamTraining.Fit(samples, stop);
+                if (current.Selection is { Lookahead: > 0 } prior)
+                    selection = selection with { Lookahead = prior.Lookahead, Advantage = prior.Advantage };
                 if (opponent?.Selection != null) selection = selection with { RivalPrior = .35 };
                 candidate = current with { Selection = selection, Draft = opponent == null ? current.Draft : opponent.Draft };
             }

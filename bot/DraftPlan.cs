@@ -13,7 +13,9 @@ internal sealed record TowerChoice(string Alternative, double Bias, double[] All
 
 internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double Mono, double Rainbow,
     double OffColor, double RivalWeight = 1, double RivalPrior = 1,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TowerChoice? Tower = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TowerChoice? Tower = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Lookahead = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Advantage = 0)
 {
     internal static readonly string[] Heroes = GameMatch.HeroColors.Keys.Order(StringComparer.Ordinal).ToArray();
     private static readonly int[] Colors = Heroes.Select(hero =>
@@ -35,6 +37,8 @@ internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double
             TowerSkill == tower.Alternative || !Valid(tower.Bias) ||
             !Row(tower.Allies, Heroes.Length) || !Row(tower.Rivals, Heroes.Length)))
             throw new InvalidDataException("Invalid tower choice parameters.");
+        if (Lookahead is < 0 or > 96 || !Valid(Advantage) || (Lookahead == 0 && Advantage != 0))
+            throw new InvalidDataException("Invalid draft search parameters.");
         foreach (var (i, row) in Ratings.Index())
             if (row == null || row.Hero != Heroes[i] || !Valid(row.Strength) || !Valid(row.Reserve) ||
                 !Valid(row.Rival) || !Row(row.Partners, i) || !Row(row.Counters, i) || !Row(row.Opening, i))
@@ -184,6 +188,77 @@ internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double
         return margin >= 0 ? TowerSkill : Tower.Alternative;
     }
 
+    // At each future offer compare all three choices before committing.
+    // Each candidate sees identical local sampling streams. Neither future
+    // offers nor the opponent's setup come from the live game.
+    private sealed class DraftTree(DraftPlan plan, bool openLater, IReadOnlyDictionary<string, double>? prior,
+        CancellationToken stop)
+    {
+        private readonly Dictionary<ulong, double> _ours = [], _theirs = [];
+
+        private double Payoff(Team us, Team them)
+        {
+            if (!_ours.TryGetValue(us.Picks, out double a)) _ours[us.Picks] = a = plan.Strength(us, false);
+            if (!_theirs.TryGetValue(them.Picks, out double b)) _theirs[them.Picks] = b = plan.Strength(them, true);
+            double margin = a - plan.RivalWeight * b +
+                plan.Matchup(us.A, them) + plan.Matchup(us.B, them) + plan.Matchup(us.C, them);
+            return Math.Tanh((margin + plan.Advantage) / 2);
+        }
+
+        private double Follow(Team us, Team them, ulong used, ReadOnlySpan<int> offered, int pick, int seed, bool root)
+        {
+            us = us.Add(pick);
+            if (them.Count == 3) return Payoff(us, them);
+            int samples = root ? plan.Lookahead : us.Count == 3 ? 4 : 5;
+            double sum = 0;
+            Span<int> row = stackalloc int[offered.Length];
+            for (int i = 0; i < samples; ++i)
+            {
+                stop.ThrowIfCancellationRequested();
+                int key = unchecked(seed * 741103597 + i * 36493 + 95783);
+                var random = new Random(key);
+                ulong seen = used;
+                var enemy = them;
+                if (us.Count > enemy.Count)
+                {
+                    offered.CopyTo(row);
+                    row[Colors[pick]] = Draw(Colors[pick], ref seen, random);
+                    enemy = enemy.Add(plan.Select(us, enemy, true, row, prior, random));
+                }
+                if (us.Count == 3)
+                {
+                    sum += Payoff(us, enemy);
+                    continue;
+                }
+                for (int color = 0; color < row.Length; ++color) row[color] = Draw(color, ref seen, random);
+                if (!openLater)
+                {
+                    int first = plan.Select(us, enemy, true, row, prior, random);
+                    enemy = enemy.Add(first);
+                    row[Colors[first]] = Draw(Colors[first], ref seen, random);
+                }
+                double best = double.NegativeInfinity;
+                foreach (int hero in row) best = Math.Max(best, Follow(us, enemy, seen, row, hero, key, false));
+                sum += best;
+            }
+            return sum / samples;
+        }
+
+        internal int Pick(Team us, Team them, ReadOnlySpan<int> offers)
+        {
+            ulong used = us.Picks | them.Picks;
+            foreach (int h in offers) used |= 1UL << h;
+            int best = offers[0];
+            double high = double.NegativeInfinity;
+            foreach (int h in offers)
+            {
+                double value = Follow(us, them, used, offers, h, 37657, true);
+                if (value > high) { best = h; high = value; }
+            }
+            return best;
+        }
+    }
+
     internal JsonObject Choose(JsonObject view, JsonObject legal, IReadOnlyDictionary<string, double>? prior,
         CancellationToken cancellation)
     {
@@ -210,6 +285,11 @@ internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double
         // The second player opens both remaining rounds. Give every candidate
         // the same draws from a local generator independent of the game seed.
         bool openLater = (int)view["initiative"]! != seat;
+        if (Lookahead > 0)
+        {
+            var tree = new DraftTree(this, openLater, prior, cancellation);
+            return new() { ["t"] = "draft", ["hero"] = Heroes[tree.Pick(us, them, offers)] };
+        }
         int samples = them.Count == 3 ? 1 : 96;
         double best = double.NegativeInfinity;
         int choice = offers[0];
