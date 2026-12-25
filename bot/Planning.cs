@@ -26,13 +26,35 @@ internal sealed record Planning(double Follow = .91, double Horizon = .77, doubl
     }
 }
 
+// A single collection of alternatives is valid only for the current decision.
+// A minion played in the simulation and bounced back later is a known card on
+// that branch. It must survive when the next set of alternatives is removed.
+internal sealed class HandAlternatives
+{
+    private readonly Dictionary<int, Entity> _cards = [];
+    internal int Count => _cards.Count;
+    internal void Add(Entity card) => _cards.Add(card.Id, card);
+    internal Entity? Find(JsonObject move) => _cards.GetValueOrDefault((int?)move["card"] ?? -1);
+
+    internal void Detach(GameMatch board, int side)
+    {
+        board.Zones[$"p{side}:hand"].RemoveAll(_cards.ContainsKey);
+        foreach (int id in _cards.Keys) board.Entities.Remove(id);
+    }
+
+    internal static void Include(GameMatch branch, Entity card)
+    {
+        branch.Entities.Add(card.Id, card.ForPreview());
+        branch.Zones[card.Zone].Add(card.Id);
+    }
+}
+
 public sealed partial class RankedBot
 {
     private sealed partial class Search
     {
         private const int Depth = 5, Width = 4, Replies = 2;
         private const double Certain = 52;
-        private int _hypothetical;
 
         private static double Utility(double score) =>
             score >= Win ? Certain : score <= -Win ? -Certain : 28 * Math.Tanh(score / 28);
@@ -74,20 +96,16 @@ public sealed partial class RankedBot
 
         // Each branch owns its candidate hand. Only the original public deck
         // counters, the number of cards in hand and the simulated plays inform it.
-        private sealed record Belief(Dictionary<string, int> Unseen, int Spent, HashSet<int> Candidates);
+        private sealed record Belief(Dictionary<string, int> Unseen, int Spent);
         private sealed record Reply(Line Play, double Probability, Belief Belief);
 
         private List<Reply> Responses(GameMatch state, Belief belief)
         {
-            var handZone = state.Zones[$"p{Opponent}:hand"];
-            foreach (int id in belief.Candidates)
-                if (handZone.Remove(id)) state.Entities.Remove(id);
-
             int total = belief.Unseen.Values.Sum();
             int drawn = _decks[Opponent] - state.ProjectedDeckCounts![Opponent];
             int hand = Math.Clamp(_hands[Opponent] + drawn - belief.Spent, 0, total);
             int mana = state.Players[Opponent].Crystals;
-            var candidates = new HashSet<int>();
+            var candidates = new HandAlternatives();
             if (hand > 0 && mana > 0)
             {
                 foreach (var (key, copies) in belief.Unseen)
@@ -95,33 +113,32 @@ public sealed partial class RankedBot
                     if (copies == 0) continue;
                     var card = GameMatch.Definitions[key];
                     if (card.Cost > mana || card.Colors.Any(color => !state.HasHeroColor(Opponent, color))) continue;
-                    candidates.Add(state.Create(Opponent, key, "hand").Id);
+                    candidates.Add(state.Create(Opponent, key, "hand"));
                 }
             }
 
             // Evaluate each possible target once per card type. The copies in
             // this simulation must never be scored as additional hand resources.
-            _hypothetical = candidates.Count + belief.Spent;
-            var choices = Expand(() => state, Opponent).OrderBy(line => line.Score);
+            var choices = Expand(() => state, Opponent, alternatives: candidates, spent: belief.Spent)
+                .OrderBy(line => line.Score);
             var remaining = new Dictionary<string, int>(belief.Unseen);
             var result = new List<Reply>();
             double probability = 1;
             foreach (var choice in choices)
             {
-                int id = (int?)choice.Intent["card"] ?? -1;
-                if (!candidates.Contains(id))
+                if (candidates.Find(choice.Intent) is not { } card)
                 {
-                    // A public skill, a tower move or a pass is guaranteed to be available.
-                    result.Add(new(choice, probability, new(remaining, belief.Spent, candidates)));
+                    // Includes known cards returned to hand, public skills, tower moves and passes.
+                    result.Add(new(choice, probability, new(remaining, belief.Spent)));
                     break;
                 }
-                string key = state.Entities[id].CardId;
+                string key = card.CardId;
                 if (!remaining.Remove(key, out int count)) continue;
                 double absent = Planning.Missing(total, hand, count);
                 if (probability * (1 - absent) > .00001)
                 {
                     var after = new Dictionary<string, int>(remaining) { [key] = count - 1 };
-                    result.Add(new(choice, probability * (1 - absent), new(after, belief.Spent + 1, candidates)));
+                    result.Add(new(choice, probability * (1 - absent), new(after, belief.Spent + 1)));
                 }
                 total -= count;
                 probability *= absent;
@@ -140,8 +157,7 @@ public sealed partial class RankedBot
             {
                 // Our own hand is known. Continue the most promising legal line,
                 // including quick actions that retain priority.
-                _hypothetical = belief.Spent + state.Zones[$"p{Opponent}:hand"].Count(belief.Candidates.Contains);
-                var best = Expand(() => state, seat).MaxBy(line => line.Score);
+                var best = Expand(() => state, seat, spent: belief.Spent).MaxBy(line => line.Score);
                 return best == null ? immediate : Forecast(best, belief, depth - 1, cap, plan);
             }
 
@@ -175,7 +191,7 @@ public sealed partial class RankedBot
             var cards = view["deckLists"]![Opponent]!["cards"]!.AsObject()
                 .Where(entry => (int)entry.Value!["remaining"]! > 0)
                 .ToDictionary(entry => entry.Key, entry => (int)entry.Value!["remaining"]!);
-            var belief = new Belief(cards, 0, []);
+            var belief = new Belief(cards, 0);
             var ranked = lines.OrderByDescending(line => line.Score).ToArray();
             // Avoid spending the whole search on several lanes for the same minion.
             var actions = ranked.DistinctBy(line => ((string?)line.Intent["t"],
@@ -188,7 +204,6 @@ public sealed partial class RankedBot
             {
                 int cap = _trials + (Budget - _trials) / (choices.Length - i);
                 if (_trials + 5 >= cap && i > 0) break;
-                _hypothetical = 0;
                 double score = Forecast(choices[i], belief, Depth, cap, plan);
                 if (Math.Abs(score) < Certain)
                 {

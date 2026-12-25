@@ -31,6 +31,22 @@ internal static class RankedBotScenarios
         var live = Position("R17");
         Check(Rejected(live), "cannot branch from a full match with hidden cards");
         var board = GameMatch.Trial(live.View(0))!;
+        var options = new HandAlternatives();
+        var recruit = board.Create(1, "PF1_R44", "hand");
+        options.Add(recruit);
+        options.Add(board.Create(1, "PF1_R42", "hand"));
+        options.Detach(board, 1);
+        var branch = board.ForkPreview();
+        HandAlternatives.Include(branch, recruit);
+        Check(branch.Zones["p1:hand"].SequenceEqual([recruit.Id]) && board.Zones["p1:hand"].Count == 0,
+            "Only the card under consideration belongs to this branch");
+        branch.Move(recruit.Id, "board", Array.IndexOf(branch.Slots[1], null));
+        branch.Bounce(branch.Players[0].BaseId, branch.Entities[recruit.Id]);
+        var later = new HandAlternatives();
+        later.Add(branch.Create(1, "PF1_R42", "hand"));
+        later.Detach(branch, 1);
+        Check(branch.Zones["p1:hand"].SequenceEqual([recruit.Id]) && branch.Entities.ContainsKey(recruit.Id) &&
+            later.Find(new() { ["card"] = recruit.Id }) == null, "Keep a known bounced card available for replay");
         int hero = board.Zones["p0:board"][0];
         board.Entities[hero].SpentAuraArmor = new() { [hero] = 1 };
         board.Players[0].RoundBuffs = [new(hero, "test", [hero])];

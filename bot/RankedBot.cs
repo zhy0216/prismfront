@@ -99,18 +99,29 @@ public sealed partial class RankedBot
         }
 
         private IEnumerable<Line> Expand(Func<GameMatch> position, int actor, JsonObject? legal = null,
-            JsonObject? first = null)
+            JsonObject? first = null, HandAlternatives? alternatives = null, int spent = 0)
         {
             var parent = position();
             bool closes = (legal == null ? parent.ConsecutivePasses : (int)view["consecutivePasses"]!) > 0;
-            foreach (var intent in Moves(parent, actor, legal))
+            var moves = Moves(parent, actor, legal);
+            if (alternatives is { Count: > 0 })
+            {
+                // Use the rules engine to list all possible plays once. Each
+                // branch needs only the card being tried, even on a replay.
+                moves = moves.ToArray();
+                alternatives.Detach(parent, actor);
+            }
+            foreach (var intent in moves)
             {
                 cancellation.ThrowIfCancellationRequested();
                 if (++_trials > (_limit == 0 ? Budget : _limit)) yield break;
+                var candidate = alternatives?.Find(intent);
+                int used = spent + (candidate == null ? 0 : 1);
                 bool closingPass = closes && (string?)intent["t"] == "pass";
                 GameMatch Replay()
                 {
                     var copy = parent.PendingInput == null ? parent.ForkPreview() : position();
+                    if (candidate != null) HandAlternatives.Include(copy, candidate);
                     if (!closingPass && !copy.Submit(actor, intent).Ok)
                         throw new InvalidOperationException("Invalid move in a public simulation.");
                     return copy;
@@ -118,12 +129,12 @@ public sealed partial class RankedBot
                 var trial = Replay();
                 if (trial.PendingInput != null)
                 {
-                    foreach (var branch in Expand(Replay, actor, first: first ?? intent))
+                    foreach (var branch in Expand(Replay, actor, first: first ?? intent, spent: used))
                         yield return branch;
                     continue;
                 }
                 int next = trial.Winner != null || closingPass ? -1 : trial.Priority;
-                double score = Evaluate(trial, closingPass);
+                double score = Evaluate(trial, closingPass, used);
                 // Evaluation resolves combat on this copy. Keep the result separate
                 // from a win or loss that has already happened during the action.
                 int balance = planning == null ? 0 : trial.Zones[seat == 0 ? "p0:board" : "p1:board"].Count
@@ -195,7 +206,7 @@ public sealed partial class RankedBot
             return choice.DeepClone().AsObject();
         }
 
-        private double Evaluate(GameMatch trial, bool closingPass = false)
+        private double Evaluate(GameMatch trial, bool closingPass = false, int spent = 0)
         {
             double Result(double value) => trial.Winner is int winner ? winner == seat ? value : -value :
                 planning != null && value >= Win ? -12 : 0;
@@ -205,7 +216,7 @@ public sealed partial class RankedBot
             {
                 int drawn = _decks[side] - trial.ProjectedDeckCounts![side];
                 int hand = trial.Zones[side == 0 ? "p0:hand" : "p1:hand"].Count + drawn;
-                if (side == Opponent) return hand + _hands[side] - _hypothetical;
+                if (side == Opponent) return hand + _hands[side] - spent;
                 return _deploying ? hand + _hands[side] : hand;
             }
 
