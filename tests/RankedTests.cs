@@ -32,6 +32,7 @@ internal static partial class SessionTests
             Check(c.Client.Board!.Me is { Wins: 1, Rating: 1016 } && d.Client.Board!.Me is { Losses: 1, Rating: 984 },
                 "saved win and loss");
             FullLadder(c, d, address, directory);
+            RankedBots(a, b, sun, directory);
             GD.Print("RANKED_RESTART_OK");
             return;
         }
@@ -151,6 +152,57 @@ internal static partial class SessionTests
         Check(a.Client.Board!.Top.Sum(s => s.Rating) == 4000 &&
             a.Client.Board.Top.All(s => s.Wins + s.Losses + s.Draws == 1), "one settlement per match");
         GD.Print($"RANKED_TESTS_OK winner={a.View["winner"]} round={a.View["round"]} seq={a.View["seq"]}");
+    }
+
+    // The restarted fixture has a two-second wait, shorter than PumpUntil's deadline.
+    private static void RankedBots(Peer constructed, Peer draft, RankedProfile profile, string directory)
+    {
+        void Wait(Func<bool> done) => PumpUntil(done, constructed, draft);
+        static Standing Opponent(Peer p) =>
+            p.View["ranked"]!["opponent"]!.Deserialize<Standing>(JsonSerializerOptions.Web)!;
+        var original = constructed.Client.Board!.Me;
+        constructed.Client.Queue(GameMatch.Presets.GetProperty("mixed").Deserialize<string[]>()!, "draw");
+        draft.Client.QueueDraft();
+        Wait(() => constructed.Client.Board?.Queued == true && draft.Client.Board?.Queued == true);
+        Check(constructed.Status.Contains("AI") && draft.Status.Contains("AI"), "tell both queues about rated AI");
+        Wait(() => constructed.Session.CanSubmit && draft.Session.CanSubmit);
+        var bot = Opponent(constructed);
+        Check(bot.IsBot && !RankedProtocol.ValidName(bot.Name) && Opponent(draft).IsBot &&
+            Opponent(draft).Name != bot.Name, "different AI identities for concurrent games");
+        Check((string?)constructed.View["phase"] == "deploy" && (string?)draft.View["phase"] == "draft" &&
+            (string?)constructed.View["players"]![constructed.Seat]!["towerSkill"] == "draw", "preserve queue formats and deck");
+
+        // Leave before the AI has locked its secret deployment, then resume.
+        constructed.Session.Close();
+        constructed.Session.ConnectRanked(profile, directory, TimeSpan.FromSeconds(5));
+        Wait(() => constructed.Session.CanSubmit);
+        Check(Opponent(constructed) == bot, "the assigned bot survives a reconnect");
+        constructed.Session.Submit(MatchBot.Fallback(constructed.View, constructed.Legal));
+        Wait(() => (string?)constructed.View["phase"] == "actions");
+        int afterBotAction = (int)constructed.View["seq"]! + (constructed.MyTurn ? 2 : 1);
+        if (constructed.MyTurn) constructed.Session.Submit(new() { ["t"] = "pass" });
+        Wait(() => (int)constructed.View["seq"]! >= afterBotAction);
+        constructed.Session.Submit(new() { ["t"] = "concede" });
+        Wait(() => constructed.Client.Board != null);
+        var me = constructed.Client.Board!.Me;
+        var winner = Opponent(constructed);
+        int delta = (int)constructed.View["ranked"]!["change"]!;
+        Check(winner.Wins == 1 && me.Losses == original.Losses + 1 && delta < 0 &&
+            winner.Rating == bot.Rating - delta && me.Rating == original.Rating + delta &&
+            constructed.Client.Board.Top.Contains(winner), "one Elo settlement and a visible AI standing");
+
+        while ((string?)draft.View["phase"] is "draft" or "draft_setup" or "deploy")
+        {
+            int seq = (int)draft.View["seq"]!;
+            if (draft.MyTurn) draft.Session.Submit(MatchBot.Fallback(draft.View, draft.Legal));
+            Wait(() => (int)draft.View["seq"]! > seq);
+        }
+        Check((string?)draft.View["phase"] == "actions" && draft.View["deckLists"]!.AsArray().Count == 2,
+            "AI drafts, confirms its lineup and deploys");
+        draft.Session.Submit(new() { ["t"] = "concede" });
+        Wait(() => draft.Client.Board != null);
+        Check(Opponent(draft).Wins == 1, "independent draft settlement");
+        GD.Print("RANKED_BOTS_OK");
     }
 
     private static void RankedDraft(Peer c, Peer d, RankedProfile third, string directory)

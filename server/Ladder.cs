@@ -53,6 +53,18 @@ internal sealed class Ladder : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    // Only matchmaking can create these identities. Neither a guest nor an email
+    // registration can use the reserved separator or authenticate with an empty hash.
+    public void EnsureBot(string name)
+    {
+        if (!RankedProtocol.IsBotName(name) || RankedProtocol.ValidName(name))
+            throw new ArgumentException("Expected a reserved bot name.", nameof(name));
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "INSERT INTO players(name, key_hash) VALUES ($name, X'') ON CONFLICT(name) DO NOTHING";
+        cmd.Parameters.AddWithValue("$name", name);
+        cmd.ExecuteNonQuery();
+    }
+
     public bool IsBound(string name)
     {
         using var cmd = _db.CreateCommand();

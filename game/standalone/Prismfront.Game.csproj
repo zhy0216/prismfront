@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The server and the bot share one rules assembly and one copy of the card bundle.
+       Godot continues to compile the same sources and load resources from res://. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Prismfront</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Cards/*.cs;../State/*.cs;../Rules/*.cs;../Effects/*.cs;../Projection/*.cs" />
+    <Compile Include="../MatchRandom.cs;../DeckValidation.cs" />
+    <EmbeddedResource Include="../../data/cards.json;../../data/presets.json" LogicalName="data/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Prismfront.Server" />
+    <InternalsVisibleTo Include="Prismfront.Bot" />
+    <InternalsVisibleTo Include="BotTests" />
+  </ItemGroup>
+</Project>

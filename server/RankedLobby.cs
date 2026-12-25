@@ -7,13 +7,16 @@ namespace Prismfront;
 
 /// <summary>Serialize queue, clock, seat and rating changes. A send only enqueues bytes
 /// for one socket, so a slow peer never holds the lobby lock during network I/O.</summary>
-internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> log)
+internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> log,
+    IConfiguration? configuration = null, Func<long>? milliseconds = null)
 {
     public const int MaxPlayers = 256;
+    private long Now => milliseconds?.Invoke() ?? Environment.TickCount64;
 
     internal sealed class Player(string name)
     {
         public string Name { get; } = name;
+        public bool IsBot => RankedProtocol.IsBotName(Name);
         public byte[]? SessionHash;
         public bool LoggedOut;
         public bool VariableSlots;
@@ -29,6 +32,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
     private sealed record Entry(Player Player, string[]? Deck = null, string TowerSkill = GameMatch.DefaultTowerSkill)
     {
         public bool Draft => Deck == null;
+        public long QueuedAt { get; init; }
     }
 
     // At most one waiting player per format, and one format per player.
@@ -156,7 +160,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
             {
                 if (existing.Send != null) return Reject("该玩家已在线，请先断开原连接", retry: true);
                 var match = existing.Match!;
-                match.Tick(Environment.TickCount64);
+                match.Tick(Now);
                 if (match.Game.Winner == null)
                 {
                     if (!variableSlots && match.Game.Rules.Board.Slots != MatchSettings.Standard.Slots)
@@ -274,6 +278,8 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
 
     private void Queue(Entry entry)
     {
+        // Only a human can wait for an opponent, even for an internal request.
+        if (entry.Player.IsBot) return;
         _browsingRooms.Remove(entry.Player);
         if (_waiting.Find(other => other.Draft == entry.Draft) is { } first)
         {
@@ -282,15 +288,24 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         }
         else
         {
-            _waiting.Add(entry);
+            _waiting.Add(entry with { QueuedAt = Now });
+            if (BotWaitSeconds > 0)
+                entry.Player.Send?.Invoke(new()
+                {
+                    ["push"] = true,
+                    ["status"] = $"优先匹配其他玩家，{BotWaitSeconds} 秒后由 AI 补位，正常计入排位积分"
+                });
             Board(entry.Player);
         }
     }
 
-    private void Start(Entry first, Entry second, RoomListing? room = null)
+    private void Start(Entry first, Entry second, RoomListing? room = null, BotSeat? bot = null)
     {
         var (a, deckA, skillA) = first;
         var (b, deckB, skillB) = second;
+        // The first seat must always be human. The only legal bot is the
+        // server-assigned second seat in a ranked match, never another bot's rival.
+        if (a.IsBot || b.IsBot != (bot != null) || room != null && b.IsBot) return;
         Player[] players = [a, b];
         Standing[]? scores = room == null ? [ladder.Read(a.Name).Me, ladder.Read(b.Name).Me] : null;
         int? change = null;
@@ -298,8 +313,9 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         var game = new GameMatch(seedValue: BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))),
             firstPlayer: -1, deck: deckA, opponentDeck: deckB, towerSkill: skillA, opponentTowerSkill: skillB,
             draft: first.Draft, settings: room?.Settings);
-        var match = new MatchAuthority(game, "server");
+        var match = new MatchAuthority(game, "server", milliseconds: milliseconds);
         _matches.Add(match);
+        if (bot != null) _bots.Add(match, bot);
         for (int i = 0; i < 2; i++)
         {
             players[i].Match = match;
@@ -307,6 +323,11 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         }
         match.Output += (seat, message) =>
         {
+            if (bot != null && seat == 1)
+            {
+                bot.Observe(message, Now);
+                return;
+            }
             if (message["view"] is JsonObject view)
             {
                 if (room != null)
@@ -335,6 +356,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
                 }
             }
             _matches.Remove(match);
+            _bots.Remove(match);
             foreach (var player in players)
             {
                 player.Match = null;
@@ -349,6 +371,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         lock (_gate)
         {
             foreach (var match in _matches.ToArray()) match.Tick(now);
+            TickBots(now);
             PublishRooms();
         }
     }

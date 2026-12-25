@@ -27,7 +27,11 @@ app.UseWebSockets(new()
     KeepAliveInterval = TimeSpan.FromSeconds(10),
     KeepAliveTimeout = TimeSpan.FromSeconds(10)
 });
-app.MapGet("/health", () => new { status = "ok", version = RankedProtocol.Version, bundle = GameMatch.BundleId });
+app.MapGet("/health", (RankedLobby lobby) => new
+{
+    status = "ok", version = RankedProtocol.Version, bundle = GameMatch.BundleId,
+    botWaitSeconds = lobby.BotWaitSeconds
+});
 app.Map(RankedProtocol.Path, RankedSocket.Handle);
 app.Run();
 

@@ -45,6 +45,8 @@ jobs:
         run: |
           set -o pipefail
           xvfb-run -a tests/ranked.sh --ui 2>&1 | tee "$RUNNER_TEMP/ui.log"
+          grep -q BOT_TACTICS_OK "$RUNNER_TEMP/ui.log"
+          grep -q RANKED_BOTS_OK "$RUNNER_TEMP/ui.log"
           grep -q RANKED_TESTS_OK "$RUNNER_TEMP/ui.log"
           grep -q RANKED_RESTART_OK "$RUNNER_TEMP/ui.log"
           grep -q UI_TESTS_OK "$RUNNER_TEMP/ui.log"

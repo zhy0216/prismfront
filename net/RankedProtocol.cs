@@ -3,7 +3,10 @@ using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
-internal sealed record Standing(string Name, int Rating = 1000, int Wins = 0, int Losses = 0, int Draws = 0, int Rank = 0);
+internal sealed record Standing(string Name, int Rating = 1000, int Wins = 0, int Losses = 0, int Draws = 0, int Rank = 0)
+{
+    public bool IsBot => RankedProtocol.IsBotName(Name);
+}
 internal sealed record Ranking(Standing Me, Standing[] Top, bool Queued, bool EmailBound = false, bool Draft = false,
     bool RoomsEnabled = false, bool VariableSlots = false);
 internal sealed record RankedMatchInfo(Standing Me, Standing Opponent, int? Change = null, string? Reason = null);
@@ -41,6 +44,10 @@ internal static class RankedProtocol
     public const int Version = MatchAuthority.ProtocolVersion, Port = 27356, MaxName = 12, TopCount = 10;
     public const string Path = "/pvp";
     public const string NameHint = "昵称限 1 至 12 个汉字、英文字母、数字、短横线或下划线";
+
+    // The separator is outside ValidName. The label is visible to older clients too.
+    internal const string BotPrefix = "AI·";
+    internal static bool IsBotName(string name) => name.StartsWith(BotPrefix, StringComparison.Ordinal);
 
     internal static readonly JsonSerializerOptions StrictJson = new()
     {

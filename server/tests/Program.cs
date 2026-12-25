@@ -26,6 +26,7 @@ if (args.Length == 0)
     CheckAccounts();
     CheckDeckSync();
     CheckRoomCompatibility();
+    CheckBotQueue();
     Console.WriteLine("ACCOUNT_TESTS_OK");
     return;
 }
@@ -331,6 +332,92 @@ void CheckAccounts()
             "The same email cannot be used to register a second nickname");
     }
     finally { File.Delete(db); }
+}
+
+static void CheckBotQueue()
+{
+    using var ladder = new Ladder(":memory:");
+    long now = 0;
+    var log = NullLogger<RankedLobby>.Instance;
+    var lobby = new RankedLobby(ladder, log, milliseconds: () => now);
+    void Advance(int ms) => lobby.Tick(now += ms);
+    var key = RandomNumberGenerator.GetHexString(64);
+    JsonObject last = new();
+    RankedLobby.Player Login(string name) =>
+        lobby.Login(new() { ["name"] = name, ["key"] = key }, packet => last = packet)!;
+    var queue = new JsonObject { ["cmd"] = "queue", ["deck"] = JsonNode.Parse(GameMatch.Presets.GetProperty("red").GetRawText()) };
+    // Even if a future internal caller tries to queue a bot, it must neither
+    // pair with a second bot nor trigger a timed bot replacement for itself.
+    var botA = new RankedLobby.Player("AI·棱镜1");
+    var botB = new RankedLobby.Player("AI·棱镜2");
+    lobby.Receive(botA, queue);
+    lobby.Receive(botB, queue);
+    lobby.Receive(botA, new() { ["cmd"] = "queueDraft" });
+    Advance(30_000);
+    Check(botA.Match == null && botB.Match == null && ladder.Read(botA.Name).Top.Length == 0,
+        "two bots can never match, including via timeout");
+    var a = Login("First");
+    var b = Login("Second");
+    lobby.Receive(a, queue);
+    Advance(14_999);
+    Check(a.Match == null, "leave time for a real opponent");
+    lobby.Receive(b, queue);
+    Advance(1000);
+    Check(a.Match != null && a.Match == b.Match && a.Match.Game.Seq == 0, "a human always takes the open seat");
+    lobby.Receive(b, new() { ["seq"] = 0, ["intent"] = new JsonObject { ["t"] = "concede" } });
+    Check(ladder.Read(a.Name).Top.All(s => !s.IsBot), "a human match never creates a bot result");
+
+    var human = Login("Third");
+    lobby.Receive(human, queue);
+    Advance(14_999);
+    lobby.Receive(human, new() { ["cmd"] = "cancel" });
+    lobby.Receive(human, queue);
+    Advance(100);
+    Check(human.Match == null, "an old deadline does not follow the player back into the queue");
+    lobby.Leave(human);
+    Advance(16_000);
+    Check(human.Match == null, "a waiting disconnect cannot start a ranked game");
+    human = Login("Third");
+    lobby.Receive(human, queue);
+    Advance(14_999);
+    lobby.Receive(human, new() { ["cmd"] = "queueDraft" });
+    lobby.Receive(human, new() { ["cmd"] = "board" });
+    Advance(1);
+    var match = human.Match!;
+    Check(match.Game.Phase == "deploy", "refresh and duplicate queue preserve the original format and deadline");
+    var opponent = last["view"]!["ranked"]!["opponent"]!.Deserialize<Standing>(JsonSerializerOptions.Web)!;
+    Check(opponent.IsBot && !RankedProtocol.ValidName(opponent.Name) && ladder.Login(opponent.Name, new byte[32]) == null,
+        "bot identity cannot be claimed by a client");
+    lobby.Leave(human);
+    Advance(5000);
+    Check(match.Game.Seq == 0, "bot cannot submit a queued decision while the game is paused");
+    human = Login("Third");
+    Advance(1000);
+    Check(SpinWait.SpinUntil(() => { lobby.Tick(now); return match.Game.Seq == 1; }, 5000) &&
+        match.Game.Deployed[1] && (int)last["view"]!["seq"]! == 0, "only the bot sees its private confirmation");
+    lobby.Receive(human, new()
+    {
+        ["seq"] = 0, ["intent"] = MatchBot.Fallback(last["view"]!.AsObject(), last["legal"]!.AsObject())
+    });
+    Check(match.Game.Seq == 2 && match.Game.Phase == "actions", "accept the other seat's unmodified sequence");
+    lobby.Leave(human);
+    Advance(90_000);
+    Advance(90_000);
+    Check(human.Match == null && ladder.Read(human.Name).Me is { Rating: 984, Losses: 1 } &&
+        ladder.Read(opponent.Name).Me is { Rating: 1016, Wins: 1 }, "one rated disconnect loss, then release both seats");
+    human = Login("Third");
+    lobby.Receive(human, queue);
+    Advance(15_000);
+    Check((string?)last["view"]!["ranked"]!["opponent"]!["name"] == opponent.Name &&
+        (int)last["view"]!["ranked"]!["opponent"]!["rating"]! == 1016, "reuse the bot's actual rating");
+    lobby.Receive(human, new() { ["seq"] = 0, ["intent"] = new JsonObject { ["t"] = "concede" } });
+
+    var settings = new ConfigurationManager { ["PRISMFRONT_BOT_WAIT_SECONDS"] = "0" };
+    var disabled = new RankedLobby(ladder, log, settings, () => now);
+    var solo = disabled.Login(new() { ["name"] = "Solo", ["key"] = key }, _ => { })!;
+    disabled.Receive(solo, new() { ["cmd"] = "queueDraft" });
+    disabled.Tick(now += 3_600_000);
+    Check(solo.Match == null, "zero disables bot matchmaking");
 }
 
 static void CheckRoomCompatibility()

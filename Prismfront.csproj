@@ -7,7 +7,7 @@
     <RootNamespace>Prismfront</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="server/**/*.cs;web/**/*.cs;build/**/*.cs" />
+    <Compile Remove="server/**/*.cs;web/**/*.cs;build/**/*.cs;bot/**/*.cs;game/standalone/**/*.cs" />
   </ItemGroup>
   <Import Project="web/2dog.props" Condition="'$(GodotTargetPlatform)' == 'web'" />
 </Project>

@@ -9,9 +9,6 @@ internal static class BotTests
         if (!ok) throw new InvalidOperationException($"Bot: {label}");
     }
 
-    private static JsonObject Choose(GameMatch game, int seed = 1) =>
-        new MatchBot(seed: seed).Choose(game.View(0), game.Legal(0));
-
     private static GameMatch Start(string towerSkill, params string[] cards)
     {
         var game = new GameMatch(towerSkill: towerSkill);
@@ -51,8 +48,11 @@ internal static class BotTests
         return game;
     }
 
-    public static void Run()
+    public static void Run(Func<JsonObject, JsonObject, int, JsonObject>? strategy = null)
     {
+        strategy ??= (view, legal, seed) => new MatchBot(seed: seed).Choose(view, legal);
+        JsonObject Choose(GameMatch state, int seed = 1) => strategy(state.View(0), state.Legal(0), seed);
+
         var game = Start("shift", "B02", "B07", "G01");
         var plan = Choose(game);
         Check(JsonNode.DeepEquals(plan, Choose(game)), "seeded deployment");
