@@ -125,14 +125,14 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         int seed = Seed(18);
         var networks = new List<ValueTraining.FitReport>();
         var model = ValueTraining.Fit(_arena, _initial, seed, config.ValueGames, config.Epochs,
-            config.UseHand, stop, networks.Add);
+            config.UseHand, config.Lambda, stop, networks.Add);
         var settings = _initial.Planning ?? new Planning();
         var candidate = _initial with
         {
             Weights = _initial.Planning == null ? _initial.Weights with { Response = .93 } : _initial.Weights,
             Planning = settings with { Model = model }
         };
-        _history.Add(new { stage = "value/fit", seed, count = config.ValueGames, config.Epochs,
+        _history.Add(new { stage = "value/fit", seed, count = config.ValueGames, config.Epochs, config.Lambda,
             featuresPerSeat = model.Active.Size, networks });
         try { StrategySearch.CheckTactics(candidate); }
         catch (BotTests.TacticFailure ex)
@@ -286,6 +286,8 @@ internal sealed class Trainer(Options config, CancellationToken stop)
 
     public void Run()
     {
+        if (config.Lambda < 1 && _initial.Planning?.Model == null)
+            throw new ArgumentException("--lambda below 1 requires a starting position model in --from.");
         StrategySearch.CheckTactics(_initial);
         var supplied = config.PolicyFile == null ? null : Options.Load(config.PolicyFile);
         var policy = supplied == null ? null : _initial with { Weights = supplied.Weights, Planning = supplied.Planning };

@@ -7,6 +7,8 @@ internal static class HandFeatures
     internal const int Size = 224;
     private const int Before = 160, After = 176, Hand = 196, NextHand = 210;
 
+    internal static void HideCards(Span<float> row) => row[Hand..].Clear();
+
     internal static void Close(Span<float> row)
     {
         row[Before..After].Clear();

@@ -270,8 +270,44 @@ internal static class ValueTraining
         return source with { Weights = source.Weights.Select(Pad).ToArray() };
     }
 
+    // The network predicts seat 0 throughout a trajectory. Priority changes
+    // and quick actions do not change the perspective of the target.
+    internal static float[] Targets(IReadOnlyList<Frame> frames, float outcome, PositionModel? teacher,
+        double lambda, bool test)
+    {
+        var labels = new float[frames.Count];
+        if (test || lambda == 1)
+        {
+            Array.Fill(labels, outcome);
+            return labels;
+        }
+        ArgumentNullException.ThrowIfNull(teacher);
+        int size = teacher.Active.Size;
+        Span<float> board = stackalloc float[2 * size];
+        double target = outcome;
+        for (int i = frames.Count - 1; i >= 0; --i)
+        {
+            labels[i] = (float)target;
+            if (i == 0) break;
+            var next = frames[i];
+            next.Input.CopyTo(board);
+            // Observers can change between snapshots. Bootstrap from public
+            // information only, retaining the observer's cards in the input.
+            if (size == HandFeatures.Size)
+            {
+                HandFeatures.HideCards(board[..size]);
+                HandFeatures.HideCards(board[size..]);
+            }
+            if (next.Closes) PositionFeatures.Close(board);
+            var network = next.Closes ? teacher.End : teacher.Active;
+            double prediction = 1 / (1 + Math.Exp(-network.Score(board)));
+            target = lambda * target + (1 - lambda) * prediction;
+        }
+        return labels;
+    }
+
     internal static PositionModel Fit(Arena arena, BotProfile policy, int seed, int games, int epochs,
-        bool useHand, CancellationToken stop, Action<FitReport> report)
+        bool useHand, double lambda, CancellationToken stop, Action<FitReport> report)
     {
         var initial = policy.Planning?.Model;
         if (useHand && initial != null) initial = new(Extend(initial.Active), Extend(initial.End));
@@ -280,14 +316,16 @@ internal static class ValueTraining
         var end = new Buffer(50_000, new Random(seed ^ 0x22ca));
         arena.Observe(policy, seed, games, size, (i, frames, score) =>
         {
-            foreach (var frame in frames)
+            bool test = i % 11 == 0;
+            var labels = Targets(frames, score, initial, lambda, test);
+            for (int j = 0; j < frames.Count; ++j)
             {
-                bool test = i % 11 == 0;
-                active.Add(frame.Input, score, test);
+                var frame = frames[j];
+                active.Add(frame.Input, labels[j], test);
                 if (!frame.Closes) continue;
                 var row = (float[])frame.Input.Clone();
                 PositionFeatures.Close(row);
-                end.Add(row, score, test);
+                end.Add(row, labels[j], test);
             }
             if ((i + 1) % 256 == 0 || i + 1 == games) Console.WriteLine($"value/self-play {i + 1}/{games}");
         });

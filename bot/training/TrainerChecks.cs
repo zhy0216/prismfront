@@ -48,9 +48,41 @@ internal static class TrainerChecks
             "Extending a checkpoint preserves both perspectives and starts new weights at zero");
     }
 
+    private static void CheckTargets()
+    {
+        const int size = HandFeatures.Size;
+        ValueNetwork Predictor(float sign)
+        {
+            float[] weights = new float[2 * size];
+            weights[95] = sign * MathF.Log(3);
+            weights[196] = 8;
+            weights[210] = 8;
+            return new([weights], [2], [1]);
+        }
+        var teacher = new PositionModel(Predictor(1), Predictor(-1));
+        var frames = Enumerable.Range(0, 3).Select(i => new ValueTraining.Frame(new float[2 * size], i == 2))
+            .ToArray();
+        frames[1].Input[95] = frames[2].Input[95] = 1;
+        frames[1].Input[size + 196] = 1;
+        frames[2].Input[210] = 1;
+        frames[2].Input[0] = 12;
+        var labels = ValueTraining.Targets(frames, 1, teacher, .5, false);
+        Check(Math.Abs(labels[0] - .6875) < .00001 && Math.Abs(labels[1] - .625) < .00001 && labels[2] == 1,
+            "A return blends downstream active and closing predictions with the final result");
+        Check(frames[1].Input[size + 196] == 1 && frames[2].Input[210] == 1 && frames[2].Input[0] == 12,
+            "Masking future private cards and closing combat never mutate the training inputs");
+        Check(ValueTraining.Targets(frames, 0, teacher, 0, true).All(x => x == 0) &&
+            ValueTraining.Targets(frames, .5f, null, 1, false).All(x => x == .5f),
+            "Held-out games and outcome-only training use exact results");
+        var single = ValueTraining.Targets([frames[1]], 0, teacher, 0, false);
+        Check(single is [0] && ValueTraining.Targets([], 1, teacher, 0, false).Length == 0,
+            "Bootstrapping cannot cross a game boundary");
+    }
+
     public static void Run()
     {
         CheckHandFeatures();
+        CheckTargets();
         static BotProfile RoundTrip(BotProfile model)
         {
             using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(model, BotProfile.Json));

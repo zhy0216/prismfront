@@ -65,9 +65,11 @@ dotnet run -c Release --project bot/training -- \
 
 续训时把上一次的配置交给 `--from`，换一批种子并指定新目录。配置带有局面模型时，训练器继承两个网络的权重和宽度，在新样本上重新计算归一化参数，并重置 Adam 的动量。每个网络先记录原模型在这批验证局上的损失 `startingLoss`。如果所有新轮次都未改善，保留该网络的原始权重，报告中 `bestEpoch` 为 0。
 
+默认 `--lambda 1` 只用终局结果。起始配置已有局面模型时，可用 `--lambda 0.92` 启用 TD(λ) 续训。最后一个局面用实际得分，向前每一步取后续训练目标的 92% 和原模型对下一局面预测的 8%。预测时会屏蔽双方的手牌内容。每局单独计算，留出局与最终对照始终按实际赛果评估。
+
 ```sh
 dotnet run -c Release --project bot/training -- \
-  --phase value --from build/bot-value-01/profile.json --value-games 16000 --epochs 8 \
+  --phase value --from build/bot-value-01/profile.json --value-games 16000 --epochs 8 --lambda 0.92 \
   --seed 966012 --validation 500 --out build/bot-value-02
 ```
 

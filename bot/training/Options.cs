@@ -1,8 +1,10 @@
+using System.Globalization;
+
 namespace Prismfront.Bot.Training;
 
 internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames, int TuneDeck,
     int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile,
-    string? Challenger, int Target, int ValueGames, int Epochs, string? Opponent, bool UseHand)
+    string? Challenger, int Target, int ValueGames, int Epochs, string? Opponent, bool UseHand, double Lambda)
 {
     public const string Help = """
         dotnet run -c Release --project bot/training -- --out DIR [options]
@@ -12,6 +14,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
           --phase value                Learn public position values from self-play
           --value-games 8400           Self-play games for the value model
           --features auto|hand         Keep the feature set or add the observer's own hand
+          --lambda 1                   TD(lambda) on value resumes (0 to 1, 1 uses outcomes only)
           --epochs 8                   Maximum passes over the position samples
           --phase verify               Retest saved candidates with new seeds
           --policy FILE --decks FILE --draft FILE  Supply one or more profiles for verify
@@ -64,6 +67,11 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
         if (values.Remove("--features", out var features) &&
             (phase != "value" || features is not ("auto" or "hand")))
             throw new ArgumentException("Use --features auto or --features hand with --phase value.");
+        double lambda = 1;
+        if (values.Remove("--lambda", out var trace) &&
+            (phase != "value" || !double.TryParse(trace, NumberStyles.Float, CultureInfo.InvariantCulture, out lambda)
+                || !double.IsFinite(lambda) || lambda is < 0 or > 1))
+            throw new ArgumentException("Use --lambda between 0 and 1 with --phase value.");
         values.Remove("--opponent", out var opponent);
         if (!values.Remove("--from", out string? from)) from = "current";
         var options = new Options(Number("--seed", 27001, 1, 1_000_000_000),
@@ -72,7 +80,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
             Number("--draft-games", 1600, 1, 100_000), Number("--tune-deck", 0, 1, Lineups.Count),
             Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
             phase, from, output, policy, decks, draft, challenger, Number("--target", 90, 1, 100),
-            Number("--value-games", 8400, 24, 100_000), Number("--epochs", 8, 1, 100), opponent, features == "hand");
+            Number("--value-games", 8400, 24, 100_000), Number("--epochs", 8, 1, 100), opponent, features == "hand", lambda);
         if (opponent != null && (phase != "teams" || options.DraftGames < 4))
             throw new ArgumentException("Use --opponent with --phase teams and at least four draft games.");
         if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");
