@@ -62,6 +62,18 @@ internal static class TrainerChecks
             "the strongest hero cannot appear in every lineup");
         Check(pool.SelectMany(d => GameMatch.DeckHeroes(d.Cards)).Distinct().Count() >= 10,
             "the pool retains the original lineups' hero variety");
+        var eligible = DeckSearch.Replacement(original.Decks, 4);
+        Check(eligible(original.Decks[4]) && !eligible(original.Decks[0]), "Keep the other four lineups distinct");
+        var replacements = DeckSearch.Breed(new Random(321), [original.Decks[4]], 24, eligible);
+        Check(replacements.Length == 25 && replacements.All(eligible), "Breed only legal replacements");
+        foreach (var replacement in replacements)
+        {
+            BotDeck[] changed = [.. original.Decks.Take(4), replacement];
+            (original with { Decks = changed }).Validate();
+            Check(changed.SelectMany(d => GameMatch.DeckHeroes(d.Cards)).Distinct().Count() >= 10,
+                "Single-deck tuning preserves hero coverage");
+        }
+        Check(original.Fingerprint() == baseline, "Single-deck tuning leaves the input profile intact");
         var candidates = StrategySearch.Breed(new Random(42), [original.Weights], 10, 0);
         foreach (var w in candidates) w.Validate();
         Check(candidates.Distinct().Count() == 10, "Distinct policies");

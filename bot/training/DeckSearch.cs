@@ -31,6 +31,24 @@ internal static class DeckSearch
 
     public static string Key(BotDeck deck) => string.Join('/', deck.Cards.Append(deck.TowerSkill));
 
+    private static readonly int MinHeroes = Lineups.Originals().SelectMany(d => GameMatch.DeckHeroes(d.Cards)).Distinct().Count();
+
+    // Keep the other four lineups fixed. A new roster may not crowd out
+    // the rest of the hero pool or copy another lineup.
+    public static Func<BotDeck, bool> Replacement(BotDeck[] pool, int index)
+    {
+        var fixedDecks = pool.Where((_, i) => i != index).ToArray();
+        var rosters = fixedDecks.Select(Roster).ToHashSet();
+        var counts = fixedDecks.SelectMany(d => GameMatch.DeckHeroes(d.Cards)).CountBy(id => id).ToDictionary();
+        return deck =>
+        {
+            var heroes = GameMatch.DeckHeroes(deck.Cards);
+            return heroes.All(id => counts.GetValueOrDefault(id) < Lineups.MaxLineupsPerHero)
+                && counts.Count + heroes.Count(id => !counts.ContainsKey(id)) >= MinHeroes
+                && !rosters.Contains(Roster(deck));
+        };
+    }
+
     // The strongest individual decks can all revolve around one hero. Pick
     // the highest-scoring five-deck pool with distinct rosters, retaining
     // at least the original pool's hero variety. The original rosters make
@@ -38,9 +56,7 @@ internal static class DeckSearch
     public static int[] SelectPool(BotDeck[] candidates, Results[] playoff)
     {
         int size = Lineups.Count;
-        var baseDecks = Lineups.Originals();
-        var originals = baseDecks.Select(Roster).ToHashSet();
-        int minHeroes = baseDecks.SelectMany(d => GameMatch.DeckHeroes(d.Cards)).Distinct().Count();
+        var originals = Lineups.Originals().Select(Roster).ToHashSet();
         var shortlist = Enumerable.Range(0, candidates.Length)
             .OrderByDescending(i => playoff[i].Score)
             .DistinctBy(i => Roster(candidates[i]))
@@ -53,7 +69,7 @@ internal static class DeckSearch
         {
             if (count == size)
             {
-                if (total > high && counts.Values.Count(n => n > 0) >= minHeroes)
+                if (total > high && counts.Values.Count(n => n > 0) >= MinHeroes)
                 {
                     best = [.. picks];
                     high = total;
@@ -121,15 +137,15 @@ internal static class DeckSearch
         return new(cards, tower);
     }
 
-    public static BotDeck[] Breed(Random rng, BotDeck[] elites, int count)
+    public static BotDeck[] Breed(Random rng, BotDeck[] elites, int count, Func<BotDeck, bool>? eligible = null)
     {
         var pool = elites.ToList();
         var seen = elites.Select(Key).ToHashSet(StringComparer.Ordinal);
-        while (pool.Count < elites.Length + count)
+        for (int tries = 0; tries < count * 64 && pool.Count < elites.Length + count; ++tries)
         {
-            var child = rng.Next(10) == 0 ? RandomDeck(rng) :
+            var child = rng.Next(10) < (eligible == null ? 1 : 3) ? RandomDeck(rng) :
                 Child(rng, elites[rng.Next(elites.Length)], elites[rng.Next(elites.Length)]);
-            if (seen.Add(Key(child))) pool.Add(child);
+            if ((eligible == null || eligible(child)) && seen.Add(Key(child))) pool.Add(child);
         }
         return pool.ToArray();
     }

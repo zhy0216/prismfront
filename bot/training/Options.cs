@@ -1,6 +1,6 @@
 namespace Prismfront.Bot.Training;
 
-internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames,
+internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames, int TuneDeck,
     int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile)
 {
     public const string Help = """
@@ -14,6 +14,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
           --population 12              Candidates per generation, before deck elites
           --pairs 12                   Swapped-seat training pairs per candidate
           --draft-games 1600           Complete exploration games for draft learning
+          --tune-deck N                Replace just deck N (1 to 5) in --phase decks
           --validation 300             Reserved test pairs per phase (minimum 100 to promote)
           --workers N                  Local parallel matches (default: half the CPU cores)
           --check                      Run short offline trainer checks without saving
@@ -49,10 +50,12 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
         var options = new Options(Number("--seed", 27001, 1, 1_000_000_000),
             Number("--generations", 4, 1, 100), Number("--population", 12, 2, 128),
             Number("--pairs", 12, 1, 1000), Number("--validation", 300, 1, 10_000),
-            Number("--draft-games", 1600, 1, 100_000),
+            Number("--draft-games", 1600, 1, 100_000), Number("--tune-deck", 0, 1, Lineups.Count),
             Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
             phase, from, output, policy, decks, draft);
         if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");
+        if (options.TuneDeck != 0 && phase != "decks")
+            throw new ArgumentException("Use --tune-deck only with --phase decks.");
         return options;
     }
 

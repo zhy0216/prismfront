@@ -120,8 +120,10 @@ internal sealed class Trainer(Options config, CancellationToken stop)
     private BotProfile Decks(BotProfile current)
     {
         var rng = new Random(Seed(5));
-        var elite = current.Decks;
-        var finalists = current.Decks.ToList();
+        int index = config.TuneDeck - 1;
+        var eligible = index < 0 ? null : DeckSearch.Replacement(current.Decks, index);
+        BotDeck[] elite = index < 0 ? current.Decks : [current.Decks[index]];
+        var finalists = elite.ToList();
         var weights = current.Weights;
 
         Duel Match(BotDeck candidate, int seed, int i)
@@ -139,7 +141,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
 
         for (int round = 0; round < config.Generations; ++round)
         {
-            var decks = DeckSearch.Breed(rng, elite, config.Population);
+            var decks = DeckSearch.Breed(rng, elite, config.Population, eligible);
             var scores = Score(decks, config.Pairs, Seed(6, round), Match);
             var order = Enumerable.Range(0, decks.Length).OrderByDescending(i => scores[i].Score);
             elite = order.Select(i => decks[i]).DistinctBy(DeckSearch.Roster).Take(current.Decks.Length).ToArray();
@@ -149,13 +151,37 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         }
 
         // Retest both the original pool and the generation winners on new games.
-        var choices = finalists.Concat(elite).Concat(Lineups.Originals()).DistinctBy(DeckSearch.Key).ToArray();
+        var choices = finalists.Concat(Lineups.Originals()).Where(d => eligible == null || eligible(d))
+            .DistinctBy(DeckSearch.Key).ToArray();
+        if (choices.Length == 0) throw new InvalidDataException("No eligible replacement for the selected deck.");
         var playoff = Score(choices, config.Pairs * 3, Seed(7), Match);
+        if (index >= 0)
+        {
+            int best = Enumerable.Range(0, choices.Length).MaxBy(i => playoff[i].Score);
+            Progress("decks/selection", playoff[best], new { seed = Seed(7), config.TuneDeck });
+            return ReplaceDeck(current, index, choices[best]);
+        }
         int[] ranking = DeckSearch.SelectPool(choices, playoff);
         var candidate = current with { Decks = ranking.Select(i => choices[i]).ToArray() };
         Progress("decks/selection", playoff[ranking[0]], new { seed = Seed(7),
             scores = ranking.Select(i => playoff[i]).ToArray() });
         return ValidateDecks(current, candidate);
+    }
+
+    private BotProfile ReplaceDeck(BotProfile current, int index, BotDeck replacement)
+    {
+        var candidate = current with { Decks = [.. current.Decks] };
+        candidate.Decks[index] = replacement;
+        candidate.Validate();
+        Save("decks-candidate", candidate);
+        string[] label = [$"deck{index + 1}"];
+        // A specialised counter to one weak deck is not enough. Test the new
+        // lineup by itself against the whole pool on another set of seeds.
+        if (!Validate("replacement", 16, label, (seed, _) =>
+            new(seed, current.Weights, current.Weights, replacement, current.Decks[index]))) return current;
+        return Validate("field", 17, label, (seed, i) =>
+            new(seed, current.Weights, current.Weights, replacement, current.Decks[i % current.Decks.Length]))
+            ? candidate : current;
     }
 
     private BotProfile ValidateDecks(BotProfile current, BotProfile candidate)
