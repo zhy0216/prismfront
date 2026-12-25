@@ -66,7 +66,7 @@ public sealed partial class RankedBot
         // Replay just the prefix needed to branch again. A suspended effect holds
         // private callbacks, so JSON-copying a half-played spell would lose its target.
         private sealed record Line(JsonObject Intent, Func<GameMatch> Replay, int Next, double Score,
-            int Balance, bool Defeat, double Material);
+            int Balance, bool Defeat, double Material, bool Exhausted, bool Lethal);
 
         private static IEnumerable<JsonObject> Moves(GameMatch game, int actor, JsonObject? legal)
         {
@@ -137,12 +137,14 @@ public sealed partial class RankedBot
                     continue;
                 }
                 int next = trial.Winner != null || closingPass ? -1 : trial.Priority;
+                bool exhausted = trial.Players[seat].Crystals == 0;
                 double score = Evaluate(trial, closingPass, used, out double material);
                 // Evaluation resolves combat on this copy. Keep the result separate
                 // from a win or loss that has already happened during the action.
                 int balance = planning == null ? 0 : trial.Zones[seat == 0 ? "p0:board" : "p1:board"].Count
                     - trial.Zones[seat == 0 ? "p1:board" : "p0:board"].Count;
-                yield return new(first ?? intent, Replay, next, score, balance, trial.Winner is int winner && winner != seat, material);
+                yield return new(first ?? intent, Replay, next, score, balance, trial.Winner is int winner && winner != seat,
+                    material, exhausted, trial.Winner is int victor && victor == seat);
             }
         }
 
@@ -336,6 +338,17 @@ public sealed partial class RankedBot
             // A winning combat forecast can still be answered until both players pass.
             if (trial.Winner != null) score = material = Result(projectedWin);
             double prediction = model.Score(rows) * (seat == 0 ? 11d : -11d);
+            if (!closingPass && planning.Resources is { } resources)
+            {
+                // Retained crystals matter more with cards left to play.
+                // The only hand information needed here is the public count.
+                double PotentialSpend(int side)
+                {
+                    int mana = trial.Players[side].Crystals;
+                    return (Math.Min(4, mana) + .25 * mana) * Math.Clamp(Hand(side) / 2d, .2, 1);
+                }
+                prediction += resources.Saving * (PotentialSpend(seat) - PotentialSpend(Opponent));
+            }
             return planning.Blend * prediction + (1 - planning.Blend) * score;
         }
     }

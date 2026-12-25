@@ -136,6 +136,20 @@ internal static class TrainerChecks
         Reject(original with { Planning = new(Continuation: new(Samples: 9)) });
         Reject(original with { Planning = new(Continuation: new(FinishWidth: -1)) });
         Reject(original with { Planning = new(Continuation: new(Weight: 1.01)) });
+        var resources = new ResourceWeights(Pass: .8, Board: .2, Defeat: 7.5, Shift: .6, Counter: 1.1,
+            Last: 1.25, Saving: .35);
+        var saving = RoundTrip(sampling with { Planning = sampling.Planning! with { Resources = resources } });
+        Check(saving.Planning?.Resources == resources && saving.Fingerprint() != sampling.Fingerprint() &&
+            sampling.Planning?.Resources == null, "Optional resource weights preserve the original policy");
+        Reject(original with { Planning = new(Resources: resources with { Last = -1 }) });
+        Reject(original with { Planning = new(Resources: resources with { Counter = 21 }) });
+        Check(resources.Commitment(0, true, true, true, false) == 0 &&
+            resources.Commitment(3, true, true, true, true) == 0,
+            "Spend freely against an exhausted opponent or to force a lethal response");
+        Check(resources.Commitment(2, true, true, true, false) == resources.Shift + resources.Counter + resources.Last &&
+            resources.Commitment(1, false, true, false, false) == resources.Shift / 2 &&
+            resources.Commitment(1, true, false, true, false) == resources.Last,
+            "Reserve a tower response and a final crystal independently");
         var unseen = new Dictionary<string, int> { ["A"] = 2, ["B"] = 1, ["C"] = 2 };
         var draws = Continuations.Draws(unseen, 5).ToArray();
         Check(draws.Length == 5 && draws.All(hand => string.Concat(hand.Order()) == "AABCC") &&

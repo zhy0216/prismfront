@@ -3,11 +3,39 @@ using System.Text.Json.Serialization;
 
 namespace Prismfront.Bot;
 
+internal sealed record ResourceWeights(double Pass, double Board, double Defeat,
+    double Shift, double Counter, double Last, double Saving)
+{
+    internal void Validate()
+    {
+        static bool Valid(double value) => double.IsFinite(value) && value is >= 0 and <= 20;
+        if (!Valid(Pass) || !Valid(Board) || !Valid(Defeat) || !Valid(Shift) ||
+            !Valid(Counter) || !Valid(Last) || !Valid(Saving))
+            throw new InvalidDataException("Invalid resource weights.");
+    }
+
+    // Using shift first can leave a lane exposed to the other tower.
+    // An unanswered lethal already forces the opponent to spend a response.
+    internal double Commitment(int rivalCrystals, bool rivalTowerUnused, bool shifting, bool exhausted, bool lethal)
+    {
+        if (rivalCrystals <= 0 || lethal) return 0;
+        double cost = 0;
+        if (shifting)
+        {
+            cost += Shift * Math.Min(1, rivalCrystals / 2d);
+            if (rivalTowerUnused) cost += Counter;
+        }
+        if (exhausted) cost += Last;
+        return cost;
+    }
+}
+
 // The server and offline arena use the same search limits. Profiles without
 // this section keep their original search and can serve as frozen opponents.
 internal sealed record Planning(double Follow = .91, double Horizon = .77, double Blend = .77,
     PositionModel? Model = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Continuations? Continuation = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Continuations? Continuation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResourceWeights? Resources = null)
 {
     internal void Validate()
     {
@@ -16,6 +44,7 @@ internal sealed record Planning(double Follow = .91, double Horizon = .77, doubl
             throw new InvalidDataException("Invalid planning weights.");
         Model?.Validate();
         Continuation?.Validate();
+        Resources?.Validate();
     }
 
     // Conditional probability that a hand contains no copies of one type
@@ -64,7 +93,7 @@ public sealed partial class RankedBot
 
         private double PassCost(Line line) =>
             line.Next >= 0 && (string?)line.Intent["t"] == "pass"
-                ? .8 * Math.Min(3, (int)view["players"]![seat]!["crystals"]!) : 0;
+                ? (planning?.Resources?.Pass ?? .8) * Math.Min(3, (int)view["players"]![seat]!["crystals"]!) : 0;
 
         // Account for effects that outlive one exchange, especially accumulated
         // lightning charges, control of an open lane and access to spells.
@@ -221,9 +250,16 @@ public sealed partial class RankedBot
                 {
                     // Preserve a concrete block or a favourable trade when the
                     // tree prefers waiting for a speculative future response.
-                    if (choices[i].Defeat) score -= 10;
-                    score += .7 * choices[i].Balance;
-                    score -= PassCost(choices[i]);
+                    var line = choices[i];
+                    if (line.Defeat) score -= plan.Resources?.Defeat ?? 10;
+                    score += (plan.Resources?.Board ?? .7) * line.Balance;
+                    score -= PassCost(line);
+                    if (plan.Resources is { } resources)
+                    {
+                        var rival = view["players"]![Opponent]!;
+                        score -= resources.Commitment((int)rival["crystals"]!, (int?)rival["towerUses"] == 0,
+                            (string?)line.Intent["t"] == "shift", line.Next >= 0 && line.Exhausted, line.Lethal);
+                    }
                     score = Math.Clamp(score, 1 - Certain, Certain - 1);
                 }
                 close?.Add((choices[i], score));
