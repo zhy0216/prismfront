@@ -1,8 +1,11 @@
+using System.Text.Json.Nodes;
+
 namespace Prismfront.Bot.Training;
 
 // Null decks select hero draft. Both games start from the same seed. Each
 // competitor gets first play once, and randomness is tied to the seat.
-internal sealed record Duel(int Seed, Weights Challenger, Weights Rival, BotDeck? Deck, BotDeck? Opponent);
+internal sealed record Duel(int Seed, Weights Challenger, Weights Rival, BotDeck? Deck, BotDeck? Opponent,
+    Dictionary<string, double>? Draft = null, Dictionary<string, double>? RivalDraft = null);
 
 internal readonly record struct Pair(int First, int Second)
 {
@@ -49,9 +52,24 @@ internal sealed class Arena(int workers, CancellationToken stop)
         return results;
     }
 
+    // Randomise only the public hero choices. Use the same policy for both
+    // seats during setup and combat, and keep one observation per draft.
+    public DraftGame[] Explore(Weights policy, int seed, int count)
+    {
+        var samples = new DraftGame[count];
+        Parallel.For(0, count, _parallel, i =>
+        {
+            List<string>[] picks = [[], []];
+            int points = Game(new(seed + i, policy, policy, null, null), 0, picks);
+            samples[i] = new([.. picks[0]], [.. picks[1]], points / 2.0);
+        });
+        Games += count;
+        return samples;
+    }
+
     // No hosted server, sockets or ladder. The referee is the only object
     // that ever sees both hands. Never count an unfinished game as a draw.
-    private int Game(Duel duel, int seat)
+    private int Game(Duel duel, int seat, List<string>[]? picks = null)
     {
         var first = seat == 0 ? duel.Deck : duel.Opponent;
         var second = seat == 0 ? duel.Opponent : duel.Deck;
@@ -60,13 +78,22 @@ internal sealed class Arena(int workers, CancellationToken stop)
             deck: first?.Cards, opponentDeck: second?.Cards,
             towerSkill: first?.TowerSkill ?? GameMatch.DefaultTowerSkill, opponentTowerSkill: second?.TowerSkill);
         RankedBot[] players = [
-            new(duel.Seed, seat == 0 ? duel.Challenger : duel.Rival),
-            new(duel.Seed ^ 0x52859, seat == 1 ? duel.Challenger : duel.Rival)
+            new(duel.Seed, seat == 0 ? duel.Challenger : duel.Rival, seat == 0 ? duel.Draft : duel.RivalDraft),
+            new(duel.Seed ^ 0x52859, seat == 1 ? duel.Challenger : duel.Rival, seat == 1 ? duel.Draft : duel.RivalDraft)
         ];
+        var random = picks == null ? null : new Random(duel.Seed ^ 0x179AB);
         while (game.Winner == null)
         {
             int actor = MatchBot.Actor(game);
-            var move = players[actor].Choose(game.View(actor), game.Legal(actor), stop);
+            var legal = game.Legal(actor);
+            JsonObject move;
+            if (random != null && legal["draft"] is JsonArray { Count: > 0 } offers)
+            {
+                string hero = (string)offers[random.Next(offers.Count)]!;
+                picks![actor].Add(hero);
+                move = new() { ["t"] = "draft", ["hero"] = hero };
+            }
+            else move = players[actor].Choose(game.View(actor), legal, stop);
             var result = game.Submit(actor, move);
             if (!result.Ok || game.Seq > 512)
                 throw new InvalidDataException($"seed={duel.Seed} seat={seat} seq={game.Seq} {move} {result.Reason}");

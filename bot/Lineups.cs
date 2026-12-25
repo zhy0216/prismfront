@@ -50,7 +50,7 @@ public static class Lineups
 
     // Prefer heroes whose packages work without setup. The second color enables
     // support; a third one makes opening hands much harder to play.
-    private static double Strength(string hero) => hero switch
+    internal static double Strength(string hero) => hero switch
     {
         "PF1_HERO_FROST" or "PF1_HERO_TEMPEST" or "PF1_HERO_SPRING" => 5,
         "PF1_HERO_BREACH" or "PF1_HERO_TIGER" or "PF1_HERO_MOON" or "PF1_HERO_DUEL" => 4.6,
@@ -73,7 +73,8 @@ public static class Lineups
         return (Has(a, b) ? .65 : 0) + (Has(b, a) ? .65 : 0);
     }
 
-    internal static JsonObject Draft(JsonObject view, JsonObject legal, Random random)
+    internal static JsonObject Draft(JsonObject view, JsonObject legal, Random random,
+        IReadOnlyDictionary<string, double>? ratings)
     {
         int seat = (int)legal["player"]!;
         var picks = view["draft"]!["picks"]![seat]!.AsArray().Select(n => (string)n!).ToArray();
@@ -81,7 +82,7 @@ public static class Lineups
         {
             var colors = picks.Select(id => GameMatch.HeroColors[id]).ToHashSet();
             var best = legal["draft"]!.AsArray().Select(n => (string)n!).MaxBy(id =>
-                Strength(id) + picks.Sum(other => Pair(id, other)) + random.NextDouble() * .35
+                (ratings?[id] ?? Strength(id)) + picks.Sum(other => Pair(id, other)) + random.NextDouble() * .35
                 - (colors.Count == 2 && !colors.Contains(GameMatch.HeroColors[id]) ? 1.1 : 0));
             return new() { ["t"] = "draft", ["hero"] = best };
         }

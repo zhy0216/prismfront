@@ -31,6 +31,7 @@ internal static class TrainerChecks
         Reject(current with { Schema = -1 });
         Reject(current with { Weights = current.Weights with { Response = 1.01 } });
         Reject(current with { Decks = [] });
+        Reject(current with { Draft = [] });
         var heroes = GameMatch.HeroColors.Keys.ToArray();
         Reject(current with { Decks = heroes.Skip(2).Take(Lineups.Count).Select(id =>
             new BotDeck(GameMatch.BuildDeck(heroes[0], heroes[1], id), GameMatch.DefaultTowerSkill)).ToArray() });
@@ -69,6 +70,32 @@ internal static class TrainerChecks
         var none = StrategySearch.Breed(new Random(42), [original.Weights], 2, 0, _ => false);
         Check(none.SequenceEqual([original.Weights]), "Parents survive if no eligible mutation can be found");
         var w0 = original.Weights;
+        var draft = new GameMatch(seedValue: 3208, draft: true);
+        var legal = draft.Legal(0);
+        var ratings = heroes.ToDictionary(id => id, _ => 0d);
+        foreach (var offer in legal["draft"]!.AsArray())
+        {
+            string hero = (string)offer!;
+            ratings[hero] = 8;
+            var loaded = RoundTrip(original with { Draft = ratings });
+            var move = new RankedBot(7, w0, loaded.Draft).Choose(draft.View(0), legal);
+            Check((string?)move["hero"] == hero, "Ranked drafts honour the learned priorities");
+            ratings[hero] = 0;
+        }
+        ratings[heroes[0]] = 10;
+        Reject(current with { Draft = ratings });
+        var picks = new Arena(2, default).Explore(w0, 6007, 3);
+        Check(picks.All(p => p.First.Length == 3 && p.Second.Length == 3 &&
+            p.First.Concat(p.Second).Distinct().Count() == 6), "Explore complete legal drafts");
+        var winner = picks[0].First;
+        var loser = picks[0].Second;
+        DraftGame[] examples = [new(winner, loser, 1), new(loser, winner, 0)];
+        var prior = heroes.ToDictionary(id => id, _ => 4d);
+        var learned = DraftSearch.Fit(examples, prior);
+        Check(winner.All(id => learned[id] > 4) && loser.All(id => learned[id] < 4) &&
+            prior.Values.All(value => value == 4), "Results train hero ratings independently of starting seat");
+        var tied = DraftSearch.Fit([new(winner, loser, .5)], prior);
+        Check(tied.Values.All(value => value == 4), "A drawn game between equal teams is neutral");
         var challenges = new Duel[] {
             new(1403, w0, w0, decks[1], decks[2]),
             new(1404, w0, w0, null, null),

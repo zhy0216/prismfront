@@ -1,18 +1,19 @@
 namespace Prismfront.Bot.Training;
 
-internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation,
-    int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile)
+internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames,
+    int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile)
 {
     public const string Help = """
         dotnet run -c Release --project bot/training -- --out DIR [options]
-          --phase all|policy|decks     Train the policy, the deck pool or both
+          --phase all|policy|decks|draft  Train all components or select one
           --phase verify               Retest saved candidates with new seeds
-          --policy FILE --decks FILE   Supply either or both profiles for verify
+          --policy FILE --decks FILE --draft FILE  Supply one or more profiles for verify
           --from current|original|FILE Initial profile (default: packaged profile)
           --seed 27001                 First seed; use new seeds for subsequent training
           --generations 4              Generations per phase
           --population 12              Candidates per generation, before deck elites
           --pairs 12                   Swapped-seat training pairs per candidate
+          --draft-games 1600           Complete exploration games for draft learning
           --validation 300             Reserved test pairs per phase (minimum 100 to promote)
           --workers N                  Local parallel matches (default: half the CPU cores)
           --check                      Run short offline trainer checks without saving
@@ -38,17 +39,19 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
             throw new ArgumentException("Use a new directory. Previous training results are preserved.");
         if (!values.Remove("--phase", out string? phase)) phase = "all";
-        if (phase is not ("all" or "policy" or "decks" or "verify")) throw new ArgumentException("Invalid phase.");
+        if (phase is not ("all" or "policy" or "decks" or "draft" or "verify")) throw new ArgumentException("Invalid phase.");
         values.Remove("--policy", out var policy);
         values.Remove("--decks", out var decks);
-        if ((phase == "verify") != (policy != null || decks != null))
-            throw new ArgumentException("Use --phase verify with --policy and/or --decks.");
+        values.Remove("--draft", out var draft);
+        if ((phase == "verify") != (policy != null || decks != null || draft != null))
+            throw new ArgumentException("Use --phase verify with --policy, --decks and/or --draft.");
         if (!values.Remove("--from", out string? from)) from = "current";
         var options = new Options(Number("--seed", 27001, 1, 1_000_000_000),
             Number("--generations", 4, 1, 100), Number("--population", 12, 2, 128),
             Number("--pairs", 12, 1, 1000), Number("--validation", 300, 1, 10_000),
+            Number("--draft-games", 1600, 1, 100_000),
             Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
-            phase, from, output, policy, decks);
+            phase, from, output, policy, decks, draft);
         if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");
         return options;
     }

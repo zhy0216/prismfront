@@ -24,7 +24,7 @@ var intent = bot.Choose(view, legal, cancellationToken);
 
 ## 自我对弈训练与自动构筑
 
-[训练器](training/README.md)在本地用裁判引擎让候选机器人对弈，调整十项局面评分权重，搜索英雄组合、专属卡配比、首发顺序和塔技能。策略与构筑分开验收，两者都更新时加测组合效果。训练不进入正式匹配，不读写积分库，也不占用排位服务的后台任务。
+[训练器](training/README.md)在本地用裁判引擎让候选机器人对弈，调整十项局面评分权重，搜索英雄组合、专属卡配比、首发顺序和塔技能，还会从轮抽胜负中学习选将优先级。出牌策略、构筑与选将分别验收，搭配新策略时加测组合效果。训练不进入正式匹配，不读写积分库，也不占用排位服务的后台任务。
 
 ```sh
 dotnet run --project bot/training -c Release -- --out build/training-run --seed 27001

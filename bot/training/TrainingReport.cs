@@ -17,9 +17,14 @@ internal sealed class TrainingReport
 
     public void Validation(string phase, Results result, Dictionary<string, Results> groups, bool accepted)
     {
-        string name = phase switch { "policy" => "策略", "decks" => "构筑", _ => "组合" };
+        string name = phase switch
+        {
+            "policy" => "出牌与部署", "decks" => "构筑", "combined" => "构筑与策略",
+            "draft" => "轮抽选将", "draft-combined" => "轮抽选将与策略", _ => phase
+        };
         _checks.Add($"| {name} | {result.Wins} | {result.Losses} | {result.Draws} | " +
             $"{Rate(result.Score)} | {Rate(result.LowerBound)} | {(accepted ? "通过" : "未通过")} |");
+        if (groups.Count == 1) return;
         foreach (var (key, group) in groups)
         {
             string label = key switch
@@ -46,8 +51,11 @@ internal sealed class TrainingReport
             text.AppendLine("| 项目 | 胜 | 负 | 平 | 得分率 | 估算下限 | 验收 |");
             text.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | --- |");
             foreach (var row in _checks) text.AppendLine(row);
+        }
+        if (_groups.Count > 0)
+        {
             text.AppendLine().AppendLine("## 分项表现").AppendLine();
-            text.AppendLine("策略对照使用相同牌组或双方独立轮抽。构筑对照固定策略，组合对照让新策略和新牌组一起挑战起始配置。");
+            text.AppendLine("出牌和部署对照使用相同牌组或双方独立轮抽。构筑和选将分别固定出牌策略，组合对照再与起始配置比较。");
             text.AppendLine("下表记录候选版本的成绩。未通过验收时，输出会保留相应的起始配置。").AppendLine();
             text.AppendLine("| 项目 | 分组 | 胜 | 负 | 平 | 得分率 |");
             text.AppendLine("| --- | --- | ---: | ---: | ---: | ---: |");
@@ -69,6 +77,19 @@ internal sealed class TrainingReport
         double[] before = initial.Weights.Values, after = final.Weights.Values;
         for (int i = 0; i < labels.Length; ++i)
             text.AppendLine(FormattableString.Invariant($"| {labels[i]} | {before[i]} | {after[i]} |"));
+
+        if (final.Draft != null)
+        {
+            text.AppendLine().AppendLine("## 轮抽选将").AppendLine();
+            text.AppendLine("选将时还会考虑已选英雄的配合和颜色。").AppendLine();
+            text.AppendLine("| 英雄 | 起始 | 输出 |");
+            text.AppendLine("| --- | ---: | ---: |");
+            foreach (var (hero, value) in final.Draft.OrderByDescending(pair => pair.Value))
+            {
+                double start = initial.Draft?[hero] ?? Lineups.Strength(hero);
+                text.AppendLine(FormattableString.Invariant($"| {Name(hero)} | {start} | {value} |"));
+            }
+        }
 
         text.AppendLine().AppendLine("## 输出牌组").AppendLine();
         text.AppendLine("每套牌的前两位英雄首发，第三位在第二轮登场。");

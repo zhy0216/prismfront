@@ -49,7 +49,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
             2 => null,
             _ => DeckSearch.RandomDeck(rng)
         };
-        return new(seed, candidate, rival, deck, deck);
+        return new(seed, candidate, rival, deck, deck, _initial.Draft, _initial.Draft);
     }
 
     private BotProfile Policy()
@@ -176,6 +176,25 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         return candidate;
     }
 
+    private BotProfile Draft(BotProfile current, Dictionary<string, double>? ratings)
+    {
+        if (ratings == null)
+        {
+            var samples = _arena.Explore(current.Weights, Seed(11), config.DraftGames);
+            ratings = DraftSearch.Fit(samples, current.Draft);
+            Console.WriteLine($"draft/fit  samples={samples.Length}  games={_arena.Games}");
+            _history.Add(new { stage = "draft/fit", seed = Seed(11), count = samples.Length, ratings });
+        }
+        var candidate = current with { Draft = ratings };
+        candidate.Validate();
+        Save("draft-candidate", candidate);
+        bool Beats(BotProfile rival, int stage, string phase) => Validate(phase, stage, ["draft"], (seed, _) =>
+            new(seed, current.Weights, rival.Weights, null, null, ratings, rival.Draft));
+        if (!Beats(current, 12, "draft")) return current;
+        if (current.Weights != _initial.Weights && !Beats(_initial, 13, "draft-combined")) return current;
+        return candidate;
+    }
+
     // Measure how much of the gain carries over beyond the five decks that
     // defined the promotion test. These games never influence search or selection.
     private void CompareOpponents(BotProfile final)
@@ -205,25 +224,30 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         StrategySearch.CheckTactics(_initial.Weights);
         var policy = config.PolicyFile == null ? null : Options.Load(config.PolicyFile).Weights;
         var decks = config.DecksFile == null ? null : Options.Load(config.DecksFile).Decks;
+        var draft = config.DraftFile == null ? null : Options.Load(config.DraftFile).Draft
+            ?? throw new InvalidDataException("The supplied profile has no learned draft ratings.");
         if (policy != null) StrategySearch.CheckTactics(policy);
         Directory.CreateDirectory(config.Output);
         Save("initial", _initial);
         Console.WriteLine($"{_initial.Bundle}  {config.Phase}  seed={config.Seed}  workers={config.Workers}");
         var next = config.Phase switch
         {
-            "decks" => _initial,
+            "decks" or "draft" => _initial,
             "verify" => policy == null ? _initial : ValidatePolicy(_initial with { Weights = policy }),
             _ => Policy()
         };
-        if (config.Phase != "decks") Save("after-policy", next);
+        if (config.Phase is "all" or "policy" or "verify") Save("after-policy", next);
         if (decks != null) next = ValidateDecks(next, next with { Decks = decks });
         else if (config.Phase is "all" or "decks") next = Decks(next);
+        if (config.Phase == "all" || decks != null) Save("after-decks", next);
+        if (draft != null || config.Phase is "all" or "draft") next = Draft(next, draft);
         next.Validate();
         if (config.Phase == "verify" && next.Decks != _initial.Decks) CompareOpponents(next);
         stop.ThrowIfCancellationRequested();
         File.WriteAllText(Path.Combine(config.Output, "summary.md"), _report.Summary(_initial, next, _arena.Games, config));
         Save("profile", next);
         Console.WriteLine($"TRAINING_OK games={_arena.Games} policyChanged={next.Weights != _initial.Weights} " +
-            $"decksChanged={next.Decks != _initial.Decks} profile={next.Fingerprint()} output={config.Output}");
+            $"decksChanged={next.Decks != _initial.Decks} draftChanged={next.Draft != _initial.Draft} " +
+            $"profile={next.Fingerprint()} output={config.Output}");
     }
 }
