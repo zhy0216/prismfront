@@ -53,14 +53,16 @@ internal sealed class Arena(int workers, CancellationToken stop)
 
     // Randomise only the public hero choices. Use the same policy for both
     // seats during setup and combat, and keep one observation per draft.
-    public DraftGame[] Explore(BotProfile policy, int seed, int count)
+    public DraftGame[] Explore(BotProfile policy, int seed, int count, bool varySetup = false)
     {
         var samples = new DraftGame[count];
         Parallel.For(0, count, _parallel, i =>
         {
             List<string>[] picks = [[], []];
-            int points = Game(new(seed + i, policy, policy, null, null), 0, picks);
-            samples[i] = new([.. picks[0]], [.. picks[1]], points / 2.0);
+            string[]? towers = varySetup ? new string[2] : null;
+            int points = Game(new(seed + i, policy, policy, null, null), 0, picks, towers);
+            samples[i] = new([.. picks[0]], [.. picks[1]], points / 2.0,
+                towers?[0] ?? GameMatch.DefaultTowerSkill, towers?[1] ?? GameMatch.DefaultTowerSkill);
         });
         Games += count;
         return samples;
@@ -68,7 +70,7 @@ internal sealed class Arena(int workers, CancellationToken stop)
 
     // No hosted server, sockets or ladder. The referee is the only object
     // that ever sees both hands. Never count an unfinished game as a draw.
-    private int Game(Duel duel, int seat, List<string>[]? picks = null)
+    private int Game(Duel duel, int seat, List<string>[]? picks = null, string[]? towers = null)
     {
         var first = seat == 0 ? duel.Deck : duel.Opponent;
         var second = seat == 0 ? duel.Opponent : duel.Deck;
@@ -91,6 +93,19 @@ internal sealed class Arena(int workers, CancellationToken stop)
                 string hero = (string)offers[random.Next(offers.Count)]!;
                 picks![actor].Add(hero);
                 move = new() { ["t"] = "draft", ["hero"] = hero };
+            }
+            else if (towers != null && legal["draftSetup"] != null)
+            {
+                // Vary which two heroes start and the tower independently of hero strength.
+                var order = picks![actor].ToArray();
+                random!.Shuffle(order);
+                picks[actor] = [.. order];
+                towers[actor] = random.Next(2) == 0 ? "shift" : "purify";
+                move = new()
+                {
+                    ["t"] = "draft_setup", ["towerSkill"] = towers[actor],
+                    ["heroes"] = new JsonArray(order[0], order[1], order[2])
+                };
             }
             else move = players[actor].Choose(game.View(actor), legal, stop);
             var result = game.Submit(actor, move);

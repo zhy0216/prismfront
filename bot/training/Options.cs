@@ -7,6 +7,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
     public const string Help = """
         dotnet run -c Release --project bot/training -- --out DIR [options]
           --phase all|policy|decks|draft  Train all components or select one
+          --phase teams                Learn draft pairings, counters, tower and reserve choices
           --phase verify               Retest saved candidates with new seeds
           --policy FILE --decks FILE --draft FILE  Supply one or more profiles for verify
           --phase challenge --challenger FILE  Play both complete modes against --from
@@ -43,7 +44,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
             throw new ArgumentException("Use a new directory. Previous training results are preserved.");
         if (!values.Remove("--phase", out string? phase)) phase = "all";
-        if (phase is not ("all" or "policy" or "decks" or "draft" or "verify" or "challenge"))
+        if (phase is not ("all" or "policy" or "decks" or "draft" or "teams" or "verify" or "challenge"))
             throw new ArgumentException("Invalid phase.");
         values.Remove("--policy", out var policy);
         values.Remove("--decks", out var decks);

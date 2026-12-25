@@ -80,7 +80,20 @@ internal sealed class TrainingReport
         for (int i = 0; i < labels.Length; ++i)
             text.AppendLine(FormattableString.Invariant($"| {labels[i]} | {before[i]} | {after[i]} |"));
 
-        if (final.Draft != null)
+        static string Tower(string skill) => skill switch
+        {
+            "shift" => "调遣", "purify" => "净化", "bounce" => "弹开",
+            "recall" => "召回", "initiative" => "抢先", "draw" => "抽卡", _ => skill
+        };
+        if (final.Selection is { } plan)
+        {
+            text.AppendLine().AppendLine("## 轮抽选将").AppendLine();
+            text.AppendLine($"塔技能为{Tower(plan.TowerSkill)}。选将会模拟后续轮次，考虑搭配、克制和首发组合。").AppendLine();
+            text.AppendLine("| 英雄 | 基础评分 | 后备加分 |").AppendLine("| --- | ---: | ---: |");
+            foreach (var row in plan.Ratings.OrderByDescending(row => row.Strength))
+                text.AppendLine(FormattableString.Invariant($"| {Name(row.Hero)} | {row.Strength:F3} | {row.Reserve:F3} |"));
+        }
+        else if (final.Draft != null)
         {
             text.AppendLine().AppendLine("## 轮抽选将").AppendLine();
             text.AppendLine("选将时还会考虑已选英雄的配合和颜色。").AppendLine();
@@ -97,11 +110,7 @@ internal sealed class TrainingReport
         text.AppendLine("每套牌的前两位英雄首发，第三位在第二轮登场。");
         foreach (var (index, deck) in final.Decks.Index())
         {
-            string tower = deck.TowerSkill switch
-            {
-                "shift" => "调遣", "purify" => "净化", "bounce" => "弹开",
-                "recall" => "召回", "initiative" => "抢先", "draw" => "抽卡", _ => deck.TowerSkill
-            };
+            string tower = Tower(deck.TowerSkill);
             text.AppendLine().AppendLine($"### 第 {index + 1} 套 · {tower}").AppendLine();
             foreach (string hero in GameMatch.DeckHeroes(deck.Cards))
             {

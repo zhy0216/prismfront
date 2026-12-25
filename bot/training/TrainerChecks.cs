@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Prismfront.Bot.Training;
 
@@ -120,6 +121,36 @@ internal static class TrainerChecks
             prior.Values.All(value => value == 4), "Results train hero ratings independently of starting seat");
         var tied = DraftSearch.Fit([new(winner, loser, .5)], prior);
         Check(tied.Values.All(value => value == 4), "A drawn game between equal teams is neutral");
+        var teams = TeamTraining.Fit([new(winner, loser, 1, "purify", "shift"),
+            new(loser, winner, 0, "shift", "purify")], default);
+        var learnedTeam = RoundTrip(original with { Selection = teams });
+        Check(teams.TowerSkill == "purify" && teams.Ratings.Where(r => winner.Contains(r.Hero)).All(r => r.Strength > 0)
+            && learnedTeam.Fingerprint() != baseline, "Train lineup and tower preferences across both seats");
+        Reject(original with { Selection = teams with { Ratings = [.. teams.Ratings.Skip(1)] } });
+        Reject(original with { Selection = teams with { Ratings = [
+            teams.Ratings[0] with { Counters = [1] }, .. teams.Ratings.Skip(1)] } });
+        var proposals = DeckSearch.Breed(new Random(54), original.Decks, 64, prior: learnedTeam);
+        Check(proposals.Any(d => d.TowerSkill == teams.TowerSkill) && proposals.Select(DeckSearch.Key)
+            .SequenceEqual(DeckSearch.Breed(new Random(54), original.Decks, 64, prior: learnedTeam).Select(DeckSearch.Key)),
+            "Reuse the lineup model for reproducible constructed proposals without single-hero ratings");
+        foreach (var proposal in proposals) GameMatch.ValidateDeck(proposal.Cards);
+        foreach (int firstPlayer in new[] { 0, 1 })
+        {
+            var match = new GameMatch(seedValue: 4836, firstPlayer: firstPlayer, draft: true);
+            while (match.Phase is "draft" or "draft_setup")
+            {
+                int actor = MatchBot.Actor(match);
+                var view = match.View(actor);
+                var offers = match.Legal(actor);
+                var move = new RankedBot(2, learnedTeam).Choose(view, offers);
+                Check(JsonNode.DeepEquals(move, new RankedBot(798, learnedTeam).Choose(view, offers)),
+                    "Future draft samples cannot depend on the referee's random seed");
+                if (match.Phase == "draft_setup")
+                    Check((string?)move["towerSkill"] == "purify", "Use the learned tower");
+                Check(match.Submit(actor, move).Ok, "Complete both sides of a legal simulated draft");
+            }
+            Check(match.Phase == "deploy", "Learned drafts reach deployment");
+        }
         var challenges = new Duel[] {
             new(1403, original, original, decks[1], decks[2]),
             new(1404, original, original, null, null),

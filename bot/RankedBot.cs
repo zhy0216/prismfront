@@ -20,7 +20,9 @@ public sealed class RankedBot
     public JsonObject Choose(JsonObject view, JsonObject legal, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (view["draft"] != null) return Lineups.Draft(view, legal, _random, _profile.Draft);
+        if (view["draft"] != null)
+            return _profile.Selection?.Choose(view, legal, _profile.Draft, cancellation)
+                ?? Lineups.Draft(view, legal, _random, _profile.Draft);
         var search = new Search(view, (int)legal["player"]!, _random, _profile.Weights, cancellation);
         return (string?)view["phase"] == "deploy"
             ? search.Deploy(legal["deploy"]!.AsObject()) : search.Act(legal);

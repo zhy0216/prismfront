@@ -202,16 +202,22 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         return candidate;
     }
 
-    private BotProfile Draft(BotProfile current, Dictionary<string, double>? ratings)
+    private BotProfile Draft(BotProfile current, BotProfile? supplied)
     {
-        if (ratings == null)
+        BotProfile candidate;
+        if (supplied != null)
+            candidate = current with { Draft = supplied.Draft, Selection = supplied.Selection };
+        else
         {
-            var samples = _arena.Explore(current, Seed(11), config.DraftGames);
-            ratings = DraftSearch.Fit(samples, current.Draft);
-            Console.WriteLine($"draft/fit  samples={samples.Length}  games={_arena.Games}");
-            _history.Add(new { stage = "draft/fit", seed = Seed(11), count = samples.Length, ratings });
+            bool teams = config.Phase == "teams" || current.Selection != null;
+            var samples = _arena.Explore(current, Seed(11), config.DraftGames, varySetup: teams);
+            candidate = teams
+                ? current with { Selection = TeamTraining.Fit(samples, stop) }
+                : current with { Draft = DraftSearch.Fit(samples, current.Draft) };
+            string stage = teams ? "teams/fit" : "draft/fit";
+            Console.WriteLine($"{stage}  samples={samples.Length}  games={_arena.Games}");
+            _history.Add(new { stage, seed = Seed(11), count = samples.Length, ratings = candidate.Draft });
         }
-        var candidate = current with { Draft = ratings };
         candidate.Validate();
         Save("draft-candidate", candidate);
         bool Beats(BotProfile rival, int stage, string phase) => Validate(phase, stage, ["draft"], (seed, _) =>
@@ -249,15 +255,16 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         StrategySearch.CheckTactics(_initial);
         var policy = config.PolicyFile == null ? null : _initial with { Weights = Options.Load(config.PolicyFile).Weights };
         var decks = config.DecksFile == null ? null : Options.Load(config.DecksFile).Decks;
-        var draft = config.DraftFile == null ? null : Options.Load(config.DraftFile).Draft
-            ?? throw new InvalidDataException("The supplied profile has no learned draft ratings.");
+        var draft = config.DraftFile == null ? null : Options.Load(config.DraftFile);
+        if (draft is { Draft: null, Selection: null })
+            throw new InvalidDataException("The supplied profile has no learned draft ratings.");
         if (policy != null) StrategySearch.CheckTactics(policy);
         Directory.CreateDirectory(config.Output);
         Save("initial", _initial);
         Console.WriteLine($"{_initial.Bundle}  {config.Phase}  seed={config.Seed}  workers={config.Workers}");
         var next = config.Phase switch
         {
-            "decks" or "draft" => _initial,
+            "decks" or "draft" or "teams" => _initial,
             "verify" => policy == null ? _initial : ValidatePolicy(policy),
             _ => Policy()
         };
@@ -265,14 +272,14 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         if (decks != null) next = ValidateDecks(next, next with { Decks = decks });
         else if (config.Phase is "all" or "decks") next = Decks(next);
         if (config.Phase == "all" || decks != null) Save("after-decks", next);
-        if (draft != null || config.Phase is "all" or "draft") next = Draft(next, draft);
+        if (draft != null || config.Phase is "all" or "draft" or "teams") next = Draft(next, draft);
         next.Validate();
         if (config.Phase == "verify" && next.Decks != _initial.Decks) CompareOpponents(next);
         stop.ThrowIfCancellationRequested();
         File.WriteAllText(Path.Combine(config.Output, "summary.md"), _report.Summary(_initial, next, _arena.Games, config));
         Save("profile", next);
         Console.WriteLine($"TRAINING_OK games={_arena.Games} policyChanged={next.Weights != _initial.Weights} " +
-            $"decksChanged={next.Decks != _initial.Decks} draftChanged={next.Draft != _initial.Draft} " +
+            $"decksChanged={next.Decks != _initial.Decks} draftChanged={next.Draft != _initial.Draft || next.Selection != _initial.Selection} " +
             $"profile={next.Fingerprint()} output={config.Output}");
     }
 }

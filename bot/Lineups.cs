@@ -59,7 +59,7 @@ public static class Lineups
         _ => 3.3
     };
 
-    private static double Pair(string a, string b)
+    internal static double Pair(string a, string b)
     {
         static bool Has(string hero, string partner) => (hero, GameMatch.HeroColors[partner]) switch
         {

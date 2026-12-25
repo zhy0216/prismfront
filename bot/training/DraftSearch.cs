@@ -1,6 +1,7 @@
 namespace Prismfront.Bot.Training;
 
-internal sealed record DraftGame(string[] First, string[] Second, double Score);
+internal sealed record DraftGame(string[] First, string[] Second, double Score,
+    string FirstTower = GameMatch.DefaultTowerSkill, string SecondTower = GameMatch.DefaultTowerSkill);
 
 internal static class DraftSearch
 {

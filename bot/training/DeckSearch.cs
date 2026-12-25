@@ -100,15 +100,16 @@ internal static class DeckSearch
     // fraction of proposals guided, and never bias the benchmark opponents.
     private static BotDeck FromDraft(Random rng, BotProfile prior)
     {
-        var heroes = Heroes.OrderByDescending(id => prior.Draft![id] + 1.6 * rng.NextDouble())
+        var heroes = prior.Selection?.Propose(rng) ?? Heroes.OrderByDescending(id => prior.Draft![id] + 1.6 * rng.NextDouble())
             .Take(GameMatch.HeroesPerDeck).ToArray();
-        rng.Shuffle(heroes);
+        if (prior.Selection == null) rng.Shuffle(heroes);
         string[] Group(string hero)
         {
             var known = prior.Decks.Where(d => GameMatch.DeckHeroes(d.Cards).Contains(hero)).ToArray();
             return known.Length > 0 && rng.Next(2) == 0 ? CardsOf(known[rng.Next(known.Length)], hero) : Package(hero, rng);
         }
-        return new(heroes.SelectMany(Group).ToArray(), prior.Decks[rng.Next(prior.Decks.Length)].TowerSkill);
+        return new(heroes.SelectMany(Group).ToArray(),
+            prior.Selection?.TowerSkill ?? prior.Decks[rng.Next(prior.Decks.Length)].TowerSkill);
     }
 
     private static BotDeck Child(Random rng, BotDeck parent, BotDeck donor)
@@ -159,7 +160,7 @@ internal static class DeckSearch
         var seen = elites.Select(Key).ToHashSet(StringComparer.Ordinal);
         for (int tries = 0; tries < count * 64 && pool.Count < elites.Length + count; ++tries)
         {
-            var child = prior?.Draft != null && rng.Next(4) == 0 ? FromDraft(rng, prior) :
+            var child = (prior?.Draft != null || prior?.Selection != null) && rng.Next(4) == 0 ? FromDraft(rng, prior) :
                 rng.Next(10) < (eligible == null ? 1 : 3) ? RandomDeck(rng) :
                 Child(rng, elites[rng.Next(elites.Length)], elites[rng.Next(elites.Length)]);
             if ((eligible == null || eligible(child)) && seen.Add(Key(child))) pool.Add(child);
