@@ -121,11 +121,45 @@ internal static class TrainerChecks
             "Use only the public opposing picks and preserve fixed tower profiles");
     }
 
+    private static void CheckSampleCache()
+    {
+        var folder = Directory.CreateTempSubdirectory("prismfront-value-");
+        try
+        {
+            const int seed = 257731, size = HandFeatures.Size;
+            var policy = BotProfile.Original;
+            var first = new Arena(2, default, folder.FullName);
+            var saved = new List<Trajectory>();
+            first.Observe(policy, seed, 2, size, (_, frames, score) => saved.Add(new(frames, score)));
+            var second = new Arena(1, default, folder.FullName);
+            second.Observe(policy, seed, 2, size, (i, frames, score) =>
+            {
+                var original = saved[i];
+                Check(score == original.Outcome && frames.Count == original.Frames.Count &&
+                    frames.Zip(original.Frames).All(pair => pair.First.Closes == pair.Second.Closes &&
+                        pair.First.Input.SequenceEqual(pair.Second.Input)), "Restore every frame in seed order");
+            });
+            Check(saved.Count == 2 && first.Games == 2 && first.ReusedGames == 0 &&
+                second.Games == 0 && second.ReusedGames == 2, "Only count each newly played game once");
+            void Reject(BotProfile profile, int start, int width)
+            {
+                try { new SampleCache(folder.FullName, profile, start, width).Read(0, 2); }
+                catch (InvalidDataException) { return; }
+                throw new InvalidOperationException("Reused incompatible self-play data.");
+            }
+            Reject(policy with { Planning = new() }, seed, size);
+            Reject(policy, seed + 1, size);
+            Reject(policy, seed, PositionFeatures.Size);
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     public static void Run()
     {
         CheckHandFeatures();
         CheckTargets();
         CheckTowers();
+        CheckSampleCache();
         static BotProfile RoundTrip(BotProfile model)
         {
             using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(model, BotProfile.Json));

@@ -4,7 +4,7 @@ namespace Prismfront.Bot.Training;
 
 internal sealed class Trainer(Options config, CancellationToken stop)
 {
-    private readonly Arena _arena = new(config.Workers, stop);
+    private readonly Arena _arena = new(config.Workers, stop, config.SampleCache);
     private readonly List<object> _history = [];
     private readonly TrainingReport _report = new();
     private readonly BotProfile _initial = Options.Load(config.From);
@@ -133,7 +133,7 @@ internal sealed class Trainer(Options config, CancellationToken stop)
             Planning = settings with { Model = model }
         };
         _history.Add(new { stage = "value/fit", seed, count = config.ValueGames, config.Epochs, config.Lambda,
-            featuresPerSeat = model.Active.Size, networks });
+            featuresPerSeat = model.Active.Size, _arena.ReusedGames, networks });
         try { StrategySearch.CheckTactics(candidate); }
         catch (BotTests.TacticFailure ex)
         {
@@ -325,7 +325,8 @@ internal sealed class Trainer(Options config, CancellationToken stop)
         next.Validate();
         if (config.Phase == "verify" && next.Decks != _initial.Decks) CompareOpponents(next);
         stop.ThrowIfCancellationRequested();
-        File.WriteAllText(Path.Combine(config.Output, "summary.md"), _report.Summary(_initial, next, _arena.Games, config));
+        File.WriteAllText(Path.Combine(config.Output, "summary.md"),
+            _report.Summary(_initial, next, _arena.Games, config, _arena.ReusedGames));
         Save("profile", next);
         Console.WriteLine($"TRAINING_OK games={_arena.Games} policyChanged={PolicyChanged(next)} " +
             $"decksChanged={next.Decks != _initial.Decks} draftChanged={next.Draft != _initial.Draft || next.Selection != _initial.Selection} " +

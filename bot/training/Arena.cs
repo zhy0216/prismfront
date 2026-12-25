@@ -32,10 +32,11 @@ internal sealed record Results(int Wins, int Losses, int Draws, double Score, do
     public bool Passed => Wins + Losses + Draws >= 200 && LowerBound > .5;
 }
 
-internal sealed class Arena(int workers, CancellationToken stop)
+internal sealed class Arena(int workers, CancellationToken stop, string? sampleCache = null)
 {
     private readonly ParallelOptions _parallel = new() { MaxDegreeOfParallelism = workers, CancellationToken = stop };
     public int Games { get; private set; }
+    public int ReusedGames { get; private set; }
 
     // Schedule independently of thread completion order. Only the caller's
     // seeded generator chooses the decks, mutations and match seeds.
@@ -80,26 +81,40 @@ internal sealed class Arena(int workers, CancellationToken stop)
     public void Observe(BotProfile policy, int seed, int count, int size,
         Action<int, List<ValueTraining.Frame>, float> collect)
     {
+        Trajectory PlayOne(int i)
+        {
+            var rng = new Random((seed + i) ^ 0x67aec3);
+            BotDeck? Deck() => i % 5 != 0 ? null : rng.Next(5) switch
+            {
+                0 => DeckSearch.Preset(rng),
+                1 => DeckSearch.RandomDeck(rng),
+                _ => policy.Decks[rng.Next(policy.Decks.Length)]
+            };
+            bool explore = i % 5 != 0 && rng.Next(2) == 0;
+            var frames = new List<ValueTraining.Frame>();
+            int outcome = Game(new(seed + i, policy, policy, Deck(), Deck()), 0,
+                explore ? [[], []] : null, explore ? new string[2] : null, frames, sampleSize: size);
+            return new(frames, outcome / 2f);
+        }
+
+        var cache = sampleCache == null ? null : new SampleCache(sampleCache, policy, seed, size);
         for (int start = 0; start < count; start += 64)
         {
-            var batch = new (List<ValueTraining.Frame> Frames, float Outcome)[Math.Min(64, count - start)];
-            Parallel.For(0, batch.Length, _parallel, j =>
+            stop.ThrowIfCancellationRequested();
+            int length = Math.Min(64, count - start);
+            var batch = cache?.Read(start, length);
+            if (batch == null)
             {
-                int i = start + j;
-                var rng = new Random((seed + i) ^ 0x67aec3);
-                BotDeck? Deck() => i % 5 != 0 ? null : rng.Next(5) switch
-                {
-                    0 => DeckSearch.Preset(rng),
-                    1 => DeckSearch.RandomDeck(rng),
-                    _ => policy.Decks[rng.Next(policy.Decks.Length)]
-                };
-                bool explore = i % 5 != 0 && rng.Next(2) == 0;
-                var frames = new List<ValueTraining.Frame>();
-                int outcome = Game(new(seed + i, policy, policy, Deck(), Deck()), 0,
-                    explore ? [[], []] : null, explore ? new string[2] : null, frames, sampleSize: size);
-                batch[j] = (frames, outcome / 2f);
-            });
-            Games += batch.Length;
+                batch = new Trajectory[length];
+                Parallel.For(0, length, _parallel, j => batch[j] = PlayOne(start + j));
+                cache?.Write(start, batch);
+                Games += length;
+            }
+            else
+            {
+                ReusedGames += length;
+                Console.WriteLine($"value/reused {start + length}/{count}");
+            }
             for (int j = 0; j < batch.Length; ++j) collect(start + j, batch[j].Frames, batch[j].Outcome);
         }
     }

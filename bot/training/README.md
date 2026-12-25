@@ -23,6 +23,7 @@ dotnet run -c Release --project bot/training -- \
 | --- | --- | --- |
 | `--phase` | `all` | `policy` 训练出牌与部署，`decks` 优化构筑，`draft` 训练选将，`all` 依次做三项，`teams` 训练轮抽阵容，`value` 训练局面模型，`verify` 复验已有结果，`challenge` 对比两个完整版本的纯胜率 |
 | `--value-games` | 8400 | `value` 的自我对弈局数，范围 24 至 100,000 |
+| `--sample-cache` | 未指定 | `value` 保存和复用完整的自我对弈样本批次，默认只在内存中处理 |
 | `--features` | `auto` | `value` 使用起始模型的输入格式。指定 `hand` 时加入己方手牌和复活信息 |
 | `--epochs` | 8 | `value` 训练每个网络的最大轮数，范围 1 至 100 |
 | `--model-share` | 未指定 | 配合 `verify --policy`，指定第二个局面模型的权重，必须大于 0 且小于 1 |
@@ -76,6 +77,20 @@ dotnet run -c Release --project bot/training -- \
 ```
 
 新策略先过战术检查，再用另一批种子验收对战表现。训练结果与搜索参数一并保存在 `planning`。用 `--phase verify --policy build/bot-value-01/policy-candidate.json` 可单独复验。要测两种模式的纯胜率，请使用完整配置运行 `challenge`。训练损失和晋级用的得分率都不能代替这项对照。
+
+### 中断后继续收集样本
+
+长时间训练时，可以从第一轮开始指定一个单独的缓存目录。训练器按种子顺序每 64 局保存一批，最后一批可少于 64 局。每批完整写入后才可复用。
+
+```sh
+dotnet run -c Release --project bot/training -- \
+  --phase value --from current --seed 713599 --value-games 16000 \
+  --sample-cache build/self-play-713599 --out build/value-attempt-01
+```
+
+中断后沿用上述命令，只把 `--out` 改为新目录，例如 `build/value-attempt-02`。可以调整并发数。训练器会核对裁判、机器人和训练器的构建标识、起始配置指纹、种子及输入维度。切换版本或策略时请使用新的缓存目录。缓存只用于本地训练，可在实验结束后删除。
+
+缓存保存每局的原始观察和终局得分。重新运行时会从头拟合网络，并重新进行战术检查和验收对局。报告中 `games` 只统计本次实际进行的对局，`value/fit` 中的 `count` 统计全部自我对弈局数，其中 `reusedGames` 来自缓存。
 
 ### 合并两个局面模型
 

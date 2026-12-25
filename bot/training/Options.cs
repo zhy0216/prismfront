@@ -5,7 +5,7 @@ namespace Prismfront.Bot.Training;
 internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation, int DraftGames, int TuneDeck,
     int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile, string? DraftFile,
     string? Challenger, int Target, int ValueGames, int Epochs, string? Opponent, bool UseHand, double Lambda,
-    double? ModelShare, string? Resume)
+    double? ModelShare, string? Resume, string? SampleCache)
 {
     public const string Help = """
         dotnet run -c Release --project bot/training -- --out DIR [options]
@@ -14,6 +14,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
           --opponent FILE              Include a fixed sparring partner in teams training
           --phase value                Learn public position values from self-play
           --value-games 8400           Self-play games for the value model
+          --sample-cache DIR           Save or reuse complete self-play batches in value training
           --features auto|hand         Keep the feature set or add the observer's own hand
           --lambda 1                   TD(lambda) on value resumes (0 to 1, 1 uses outcomes only)
           --epochs 8                   Maximum passes over the position samples
@@ -77,6 +78,8 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
             throw new ArgumentException("--resume requires a previous challenge directory and --phase challenge.");
         if (phase != "value" && (values.ContainsKey("--value-games") || values.ContainsKey("--epochs")))
             throw new ArgumentException("Use --phase value with --value-games or --epochs.");
+        if (values.Remove("--sample-cache", out var cache) && (phase != "value" || string.IsNullOrWhiteSpace(cache)))
+            throw new ArgumentException("Use --sample-cache DIR with --phase value.");
         if (values.Remove("--features", out var features) &&
             (phase != "value" || features is not ("auto" or "hand")))
             throw new ArgumentException("Use --features auto or --features hand with --phase value.");
@@ -94,7 +97,7 @@ internal sealed record Options(int Seed, int Generations, int Population, int Pa
             Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
             phase, from, output, policy, decks, draft, challenger, Number("--target", 90, 1, 100),
             Number("--value-games", 8400, 24, 100_000), Number("--epochs", 8, 1, 100), opponent, features == "hand", lambda,
-            modelShare, resume);
+            modelShare, resume, cache);
         if (opponent != null && (phase != "teams" || options.DraftGames < 4))
             throw new ArgumentException("Use --opponent with --phase teams and at least four draft games.");
         if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");
