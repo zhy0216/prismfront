@@ -4,9 +4,11 @@ namespace Prismfront;
 
 internal static class BotTests
 {
+    internal sealed class TacticFailure(string label) : InvalidOperationException($"Bot: {label}");
+
     private static void Check(bool ok, string label)
     {
-        if (!ok) throw new InvalidOperationException($"Bot: {label}");
+        if (!ok) throw new TacticFailure(label);
     }
 
     private static GameMatch Start(string towerSkill, params string[] cards)

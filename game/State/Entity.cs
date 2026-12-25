@@ -48,9 +48,9 @@ public sealed class Entity
     internal int PersonalArmorSpent => ArmorSpent - _activeAuraSpent;
     internal Dictionary<int, int>? SpentAuraArmor { get; set; }
 
-    internal HashSet<UnitFlag> BaseFlags { get; } = [];
-    internal HashSet<UnitFlag> Flags { get; } = [];
-    internal List<Attached> Enchantments { get; } = [];
+    internal HashSet<UnitFlag> BaseFlags { get; private set; } = [];
+    internal HashSet<UnitFlag> Flags { get; private set; } = [];
+    internal List<Attached> Enchantments { get; private set; } = [];
     public bool IsStunned => Flags.Contains(UnitFlag.Stunned);
     public bool IsSilenced => Flags.Contains(UnitFlag.Silenced);
     public bool HasTaunt => Flags.Contains(UnitFlag.Taunt);
@@ -59,6 +59,19 @@ public sealed class Entity
     public bool HasQuickstrike => Flags.Contains(UnitFlag.Quickstrike);
     internal int StrikePower(Entity target) => target.IsHero && Flags.Contains(UnitFlag.HeroCrit) ? Attack * 2 : Attack;
     internal bool CanStrike => Attack > 0 && !IsStunned;
+
+    // Printed definitions are shared. Damage, spent auras, dispels and
+    // temporary flags in one simulated line must not affect its siblings.
+    internal Entity ForPreview()
+    {
+        var copy = (Entity)MemberwiseClone();
+        copy.BaseFlags = new(BaseFlags);
+        copy.Flags = new(Flags);
+        copy.Enchantments = [.. Enchantments];
+        if (_armorAuras != null) copy._armorAuras = new(_armorAuras);
+        if (SpentAuraArmor != null) copy.SpentAuraArmor = new(SpentAuraArmor);
+        return copy;
+    }
 
     internal Entity(int id, string cardId, int owner, string zone, int baseHp, HeroCopy? copy = null)
     {

@@ -3,20 +3,30 @@ using System.Text.Json.Nodes;
 namespace Prismfront.Bot;
 
 /// <summary>Search a detached seat projection. No access to the live match or its random stream.</summary>
-public sealed class RankedBot(int seed)
+public sealed class RankedBot
 {
-    private readonly Random _random = new(seed);
+    public static string ProfileId { get; } = BotProfile.Current.Fingerprint();
+    private readonly Random _random;
+    private readonly Weights _weights;
+
+    public RankedBot(int seed) : this(seed, BotProfile.Current.Weights) { }
+
+    internal RankedBot(int seed, Weights weights)
+    {
+        _random = new(seed);
+        _weights = weights;
+    }
 
     public JsonObject Choose(JsonObject view, JsonObject legal, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
         if (view["draft"] != null) return Lineups.Draft(view, legal, _random);
-        var search = new Search(view, (int)legal["player"]!, _random, cancellation);
+        var search = new Search(view, (int)legal["player"]!, _random, _weights, cancellation);
         return (string?)view["phase"] == "deploy"
             ? search.Deploy(legal["deploy"]!.AsObject()) : search.Act(legal);
     }
 
-    private sealed class Search(JsonObject view, int seat, Random random, CancellationToken cancellation)
+    private sealed class Search(JsonObject view, int seat, Random random, Weights weights, CancellationToken cancellation)
     {
         private const double Win = 10_000;
         private const int Budget = 600;
@@ -49,6 +59,8 @@ public sealed class RankedBot(int seed)
             // Extra hero copies can make a full enumeration factorial. Sample
             // the lanes in seeded order when the formation exceeds our budget.
             random.Shuffle(slots);
+            var board = new GameMatch(view);
+            foreach (int id in heroes) board.CopyVisible(view, id);
             int[] chosen = new int[heroes.Length];
             double best = double.NegativeInfinity;
             JsonArray picks = [];
@@ -58,8 +70,7 @@ public sealed class RankedBot(int seed)
                 if (count >= required)
                 {
                     _trials++;
-                    var trial = new GameMatch(view);
-                    foreach (int id in heroes) trial.CopyVisible(view, id);
+                    var trial = board.ForkPreview();
                     for (int i = 0; i < count; i++)
                         trial.DeployHero(trial.Entities[heroes[i]], chosen[i]);
                     trial.FinishDeployment(count > 0);
@@ -134,7 +145,7 @@ public sealed class RankedBot(int seed)
                 bool closingPass = closes && (string?)intent["t"] == "pass";
                 GameMatch Replay()
                 {
-                    var copy = position();
+                    var copy = parent.PendingInput == null ? parent.ForkPreview() : position();
                     if (!closingPass && !copy.Submit(actor, intent).Ok)
                         throw new InvalidOperationException("Invalid move in a public simulation.");
                     return copy;
@@ -190,7 +201,7 @@ public sealed class RankedBot(int seed)
                     if (_trials >= Budget && high > double.NegativeInfinity) break;
                     var reply = Expand(line.Replay, 1 - seat).MinBy(move => move.Score);
                     if (reply != null && reply.Score < score)
-                        score = reply.Score <= -Win ? -Win : score * .34 + reply.Score * .66;
+                        score = reply.Score <= -Win ? -Win : score * (1 - weights.Response) + reply.Score * weights.Response;
                 }
                 if (score <= high) continue;
                 high = score;
@@ -253,23 +264,23 @@ public sealed class RankedBot(int seed)
                 int drawn = (int)view["zoneCounts"]![$"p{side}:deck"]! - trial.ProjectedDeckCounts![side];
                 int hand = trial.Zones[$"p{side}:hand"].Count + drawn;
                 if (side != seat || (string?)view["phase"] == "deploy") hand += _hands[side];
-                double value = hp - .6 * Math.Max(0, 15 - hp) + 1.7 * hand;
-                if (!closingPass) value += .6 * player.Crystals;
+                double value = hp - weights.Danger * Math.Max(0, 15 - hp) + weights.Hand * hand;
+                if (!closingPass) value += weights.Mana * player.Crystals;
                 foreach (int id in trial.Zones[$"p{side}:board"])
                 {
                     var unit = trial.Entities[id];
-                    value += 1.2 * unit.Attack + .55 * unit.CurrentHealth + 1.1 * unit.Armor
+                    value += weights.Attack * unit.Attack + weights.Health * unit.CurrentHealth + weights.Armor * unit.Armor
                         + (unit.HasDivineShield ? 2.3 : 0) + (unit.HasQuickstrike ? 1.7 : 0)
-                        + (unit.IsHero ? 2 : 0);
+                        + (unit.IsHero ? weights.Hero : 0);
                 }
                 foreach (int id in trial.Zones[$"p{side}:fountain"])
                 {
                     var hero = trial.Entities[id];
-                    if (hero.RespawnAt <= trial.Round + 1) value += .7 * hero.Attack + 2;
+                    if (hero.RespawnAt <= trial.Round + 1) value += weights.Reserve * (.7 * hero.Attack + 2);
                 }
                 return value;
             }
-            return Value(seat) - Value(1 - seat) + tempo;
+            return Value(seat) - Value(1 - seat) + weights.Tempo * tempo;
         }
     }
 }

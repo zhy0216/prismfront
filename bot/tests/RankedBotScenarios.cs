@@ -6,7 +6,7 @@ internal static class RankedBotScenarios
 {
     private static void Check(bool ok, string label)
     {
-        if (!ok) throw new InvalidOperationException(label);
+        if (!ok) throw new BotTests.TacticFailure(label);
     }
 
     private static GameMatch Position(params string[] hand)
@@ -19,11 +19,43 @@ internal static class RankedBotScenarios
         return game;
     }
 
-    private static JsonObject Choose(GameMatch game) =>
-        new RankedBot(19).Choose(game.View(0), game.Legal(0));
-
-    public static void Run()
+    private static void CheckBranches()
     {
+        static bool Rejected(GameMatch match)
+        {
+            try { match.ForkPreview(); }
+            catch (InvalidOperationException) { return true; }
+            return false;
+        }
+
+        var live = Position("R17");
+        Check(Rejected(live), "cannot branch from a full match with hidden cards");
+        var board = GameMatch.Trial(live.View(0))!;
+        int hero = board.Zones["p0:board"][0];
+        board.Entities[hero].SpentAuraArmor = new() { [hero] = 1 };
+        board.Players[0].RoundBuffs = [new(hero, "test", [hero])];
+        var copy = board.ForkPreview();
+        copy.Entities[hero].BaseFlags.Add(UnitFlag.Stunned);
+        copy.Entities[hero].Flags.Add(UnitFlag.Stunned);
+        copy.Entities[hero].SpentAuraArmor!.Clear();
+        copy.Players[0].RoundBuffs![0].Recipients.Clear();
+        copy.Zones["p0:board"].Clear();
+        copy.Slots[0][0] = null;
+        copy.ProjectedDeckCounts![0] = 0;
+        Check(!board.Entities[hero].IsStunned && !board.Entities[hero].BaseFlags.Contains(UnitFlag.Stunned) &&
+            board.Entities[hero].SpentAuraArmor![hero] == 1 && board.Players[0].RoundBuffs![0].Recipients.Contains(hero) &&
+            board.Zones["p0:board"].Contains(hero) && board.Slots[0][0] == hero && board.ProjectedDeckCounts![0] > 0,
+            "one simulation cannot change another");
+        board.PendingInput = new();
+        Check(Rejected(board), "suspended effects must replay the prefix");
+    }
+
+    public static void Run(Weights? strategy = null)
+    {
+        CheckBranches();
+        var weights = strategy ?? BotProfile.Current.Weights;
+        JsonObject Choose(GameMatch state) => new RankedBot(19, weights).Choose(state.View(0), state.Legal(0));
+
         var game = Position("R45", "R47");
         game.Players[0].Crystals = game.Players[0].CrystalCap = 6;
         var nexus = game.Entities[game.Players[1].BaseId];
@@ -42,7 +74,7 @@ internal static class RankedBotScenarios
         game = Position("R17", "G26", "R54");
         var before = game.View(0);
         var legal = game.Legal(0);
-        var original = new RankedBot(19).Choose(before, legal);
+        var original = new RankedBot(19, weights).Choose(before, legal);
         int draw = game.Zones["p1:deck"][0];
         game.Move(game.Zones["p1:hand"][0], "deck");
         game.Move(draw, "hand");
@@ -71,7 +103,7 @@ internal static class RankedBotScenarios
         var fresh = new GameMatch();
         try
         {
-            new RankedBot(3).Choose(fresh.View(0), fresh.Legal(0), stop.Token);
+            new RankedBot(3, weights).Choose(fresh.View(0), fresh.Legal(0), stop.Token);
             throw new InvalidOperationException("cancelled search continued");
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }

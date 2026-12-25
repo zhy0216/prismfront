@@ -1,0 +1,63 @@
+namespace Prismfront.Bot.Training;
+
+internal sealed record Options(int Seed, int Generations, int Population, int Pairs, int Validation,
+    int Workers, string Phase, string From, string Output, string? PolicyFile, string? DecksFile)
+{
+    public const string Help = """
+        dotnet run -c Release --project bot/training -- --out DIR [options]
+          --phase all|policy|decks     Train the policy, the deck pool or both
+          --phase verify               Retest saved candidates with new seeds
+          --policy FILE --decks FILE   Supply either or both profiles for verify
+          --from current|original|FILE Initial profile (default: packaged profile)
+          --seed 27001                 First seed; use new seeds for subsequent training
+          --generations 4              Generations per phase
+          --population 12              Candidates per generation, before deck elites
+          --pairs 12                   Swapped-seat training pairs per candidate
+          --validation 300             Reserved test pairs per phase (minimum 100 to promote)
+          --workers N                  Local parallel matches (default: half the CPU cores)
+          --check                      Run short offline trainer checks without saving
+        """;
+
+    public static Options Parse(string[] args)
+    {
+        var values = new Dictionary<string, string>();
+        for (int i = 0; i < args.Length; i += 2)
+        {
+            if (i + 1 == args.Length || !args[i].StartsWith("--") || args[i + 1].StartsWith("--") ||
+                !values.TryAdd(args[i], args[i + 1]))
+                throw new ArgumentException($"Expected one value for {args[i]}.");
+        }
+        int Number(string key, int fallback, int min, int max)
+        {
+            if (!values.Remove(key, out var arg)) return fallback;
+            if (int.TryParse(arg, out int value) && value >= min && value <= max) return value;
+            throw new ArgumentException($"{key} must be between {min} and {max}.");
+        }
+        if (!values.Remove("--out", out var output) || string.IsNullOrWhiteSpace(output))
+            throw new ArgumentException("Specify a new output directory with --out.");
+        if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+            throw new ArgumentException("Use a new directory. Previous training results are preserved.");
+        if (!values.Remove("--phase", out string? phase)) phase = "all";
+        if (phase is not ("all" or "policy" or "decks" or "verify")) throw new ArgumentException("Invalid phase.");
+        values.Remove("--policy", out var policy);
+        values.Remove("--decks", out var decks);
+        if ((phase == "verify") != (policy != null || decks != null))
+            throw new ArgumentException("Use --phase verify with --policy and/or --decks.");
+        if (!values.Remove("--from", out string? from)) from = "current";
+        var options = new Options(Number("--seed", 27001, 1, 1_000_000_000),
+            Number("--generations", 4, 1, 100), Number("--population", 12, 2, 128),
+            Number("--pairs", 12, 1, 1000), Number("--validation", 300, 1, 10_000),
+            Number("--workers", Math.Clamp(Environment.ProcessorCount / 2, 1, 8), 1, 64),
+            phase, from, output, policy, decks);
+        if (values.Count > 0) throw new ArgumentException($"Unknown option {values.Keys.First()}.");
+        return options;
+    }
+
+    public static BotProfile Load(string source)
+    {
+        if (source == "current") return BotProfile.Current;
+        if (source == "original") return BotProfile.Original;
+        using var stream = File.OpenRead(source);
+        return BotProfile.Read(stream);
+    }
+}

@@ -22,6 +22,8 @@ builder.Services.AddHostedService<MatchClock>();
 var app = builder.Build();
 // Open SQLite before accepting health checks so an unusable volume fails startup.
 _ = app.Services.GetRequiredService<Ladder>();
+// Validate the embedded policy and all five decks before serving any ranked games.
+string botProfile = Prismfront.Bot.RankedBot.ProfileId;
 app.UseWebSockets(new()
 {
     KeepAliveInterval = TimeSpan.FromSeconds(10),
@@ -30,7 +32,7 @@ app.UseWebSockets(new()
 app.MapGet("/health", (RankedLobby lobby) => new
 {
     status = "ok", version = RankedProtocol.Version, bundle = GameMatch.BundleId,
-    botWaitSeconds = lobby.BotWaitSeconds
+    botWaitSeconds = lobby.BotWaitSeconds, botProfile
 });
 app.Map(RankedProtocol.Path, RankedSocket.Handle);
 app.Run();

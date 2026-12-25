@@ -34,9 +34,11 @@ foreach (var format in formats)
         for (int seat = 0; seat < 2; seat++)
         {
             // The same seed, starting seat, cards and draws. Swap controllers.
-            string[]? deck = format == "ladder" ? Lineups.PickDeck(new Random(seed)) : null;
+            var deck = format == "ladder" ? Lineups.Pick(new Random(seed)) : null;
             var game = new GameMatch(preset, seed, opponentPreset: preset, draft: format == "draft",
-                deck: seat == 0 ? deck : null, opponentDeck: seat == 1 ? deck : null);
+                deck: seat == 0 ? deck?.Cards : null, opponentDeck: seat == 1 ? deck?.Cards : null,
+                towerSkill: seat == 0 && deck != null ? deck.TowerSkill : GameMatch.DefaultTowerSkill,
+                opponentTowerSkill: seat == 1 ? deck?.TowerSkill : null);
             var bot = new RankedBot(seed);
             var rival = new MatchBot(seed: seed);
             while (game.Winner == null)

@@ -385,6 +385,12 @@ static void CheckBotQueue()
     Advance(1);
     var match = human.Match!;
     Check(match.Game.Phase == "deploy", "refresh and duplicate queue preserve the original format and deadline");
+    // The referee allocates the card IDs in deck order before shuffling.
+    var botCards = match.Game.Zones["p1:hand"].Concat(match.Game.Zones["p1:deck"])
+        .Order().Select(id => match.Game.Entities[id].CardId).ToArray();
+    Check(Prismfront.Bot.BotProfile.Current.Decks.Any(deck =>
+        deck.Cards.SequenceEqual(botCards) && deck.TowerSkill == match.Game.Players[1].TowerSkill),
+        "ranked seats use a complete deck and its own tower skill from the packaged profile");
     var opponent = last["view"]!["ranked"]!["opponent"]!.Deserialize<Standing>(JsonSerializerOptions.Web)!;
     Check(opponent.IsBot && !RankedProtocol.ValidName(opponent.Name) && ladder.Login(opponent.Name, new byte[32]) == null,
         "bot identity cannot be claimed by a client");

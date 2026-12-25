@@ -32,6 +32,13 @@ start_server() {
     exit 1
 }
 dotnet run --project bot/tests/BotTests.csproj -c Release
+dotnet run --project bot/training/Prismfront.Training.csproj -c Release -- --check
+# A tiny holdout can exercise both paths but must never promote a profile.
+dotnet run --project bot/training -c Release --no-build -- \
+    --phase verify --from original --policy current --decks current --validation 4 --out "$work/verify"
+cmp "$work/verify/initial.json" "$work/verify/profile.json"
+test -s "$work/verify/report.json"
+test -s "$work/verify/summary.md"
 dotnet run --project server/tests/AccountTests.csproj
 ranked=server/bin/Debug/net10.0/Prismfront.Server.dll
 start_server "$ranked"

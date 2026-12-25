@@ -1,0 +1,95 @@
+using System.Globalization;
+using System.Text;
+
+namespace Prismfront.Bot.Training;
+
+internal sealed class TrainingReport
+{
+    private readonly List<string> _checks = [], _groups = [], _comparisons = [];
+
+    private static string Rate(double value) => (value * 100).ToString("F2", CultureInfo.InvariantCulture) + "%";
+
+    public void Comparison(string opponent, Results initial, Results updated)
+    {
+        int games = initial.Wins + initial.Losses + initial.Draws;
+        _comparisons.Add($"| {opponent} | {games} | {Rate(initial.Score)} | {Rate(updated.Score)} |");
+    }
+
+    public void Validation(string phase, Results result, Dictionary<string, Results> groups, bool accepted)
+    {
+        string name = phase switch { "policy" => "策略", "decks" => "构筑", _ => "组合" };
+        _checks.Add($"| {name} | {result.Wins} | {result.Losses} | {result.Draws} | " +
+            $"{Rate(result.Score)} | {Rate(result.LowerBound)} | {(accepted ? "通过" : "未通过")} |");
+        foreach (var (key, group) in groups)
+        {
+            string label = key switch
+            {
+                "preset" => "预构筑", "ranked" => "排位牌组", "draft" => "轮抽", "custom" => "随机合法牌组",
+                _ => $"候选第 {key[4..]} 套"
+            };
+            _groups.Add($"| {name} | {label} | {group.Wins} | {group.Losses} | {group.Draws} | {Rate(group.Score)} |");
+        }
+    }
+
+    public string Summary(BotProfile initial, BotProfile final, int games, Options config)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("# 排位机器人离线训练结果").AppendLine();
+        text.AppendLine($"规则 {final.Rules}，卡包 `{final.Bundle}`。模式 `{config.Phase}`，种子 {config.Seed}，共完成 {games:N0} 局离线对弈。");
+        text.AppendLine($"起始配置 `{initial.Fingerprint()}`，输出配置 `{final.Fingerprint()}`。").AppendLine();
+        text.AppendLine("## 独立验收").AppendLine();
+        if (_checks.Count == 0) text.AppendLine("没有候选策略通过战术检查，沿用起始配置。");
+        else
+        {
+            text.AppendLine("每个种子交换先手打两局，胜一分、平半分。下限按每组两局的平均得分和组间标准误估算。");
+            text.AppendLine("结果只反映机器人之间的对照表现。").AppendLine();
+            text.AppendLine("| 项目 | 胜 | 负 | 平 | 得分率 | 估算下限 | 验收 |");
+            text.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | --- |");
+            foreach (var row in _checks) text.AppendLine(row);
+            text.AppendLine().AppendLine("## 分项表现").AppendLine();
+            text.AppendLine("策略对照使用相同牌组或双方独立轮抽。构筑对照固定策略，组合对照让新策略和新牌组一起挑战起始配置。");
+            text.AppendLine("下表记录候选版本的成绩。未通过验收时，输出会保留相应的起始配置。").AppendLine();
+            text.AppendLine("| 项目 | 分组 | 胜 | 负 | 平 | 得分率 |");
+            text.AppendLine("| --- | --- | ---: | ---: | ---: | ---: |");
+            foreach (var row in _groups) text.AppendLine(row);
+        }
+        if (_comparisons.Count > 0)
+        {
+            text.AppendLine().AppendLine("## 对战其他牌组").AppendLine();
+            text.AppendLine("验收后，起始和输出配置分别挑战同一批对手。对手使用起始策略，双方交换先手，对战种子相同。");
+            text.AppendLine("这些对局只用于观察对其他牌组的表现。").AppendLine();
+            text.AppendLine("| 对手牌组 | 每版局数 | 起始得分率 | 输出得分率 |");
+            text.AppendLine("| --- | ---: | ---: | ---: |");
+            foreach (var row in _comparisons) text.AppendLine(row);
+        }
+        text.AppendLine().AppendLine("## 评分权重").AppendLine();
+        text.AppendLine("| 因素 | 起始 | 输出 |");
+        text.AppendLine("| --- | ---: | ---: |");
+        string[] labels = ["手牌", "魔力", "攻击", "生命", "护甲", "英雄", "待命英雄", "战前行动能力", "基地低血风险", "对手反击"];
+        double[] before = initial.Weights.Values, after = final.Weights.Values;
+        for (int i = 0; i < labels.Length; ++i)
+            text.AppendLine(FormattableString.Invariant($"| {labels[i]} | {before[i]} | {after[i]} |"));
+
+        text.AppendLine().AppendLine("## 输出牌组").AppendLine();
+        text.AppendLine("每套牌的前两位英雄首发，第三位在第二轮登场。");
+        foreach (var (index, deck) in final.Decks.Index())
+        {
+            string tower = deck.TowerSkill switch
+            {
+                "shift" => "调遣", "purify" => "净化", "bounce" => "弹开",
+                "recall" => "召回", "initiative" => "抢先", "draw" => "抽卡", _ => deck.TowerSkill
+            };
+            text.AppendLine().AppendLine($"### 第 {index + 1} 套 · {tower}").AppendLine();
+            foreach (string hero in GameMatch.DeckHeroes(deck.Cards))
+            {
+                var cards = deck.Cards.Where(id => GameMatch.ExclusiveCards(hero).Contains(id))
+                    .GroupBy(id => id).Select(g => $"{Name(g.Key)} × {g.Count()}");
+                text.AppendLine($"- **{Name(hero)}**　{string.Join("、", cards)}");
+            }
+        }
+        return text.ToString();
+    }
+
+    private static string Name(string id) => GameMatch.Cards.GetProperty(id).GetProperty("data")
+        .GetProperty("name").GetProperty("zh").GetString() ?? id;
+}

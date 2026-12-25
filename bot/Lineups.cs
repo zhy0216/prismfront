@@ -33,7 +33,20 @@ public static class Lineups
         return deck;
     }
 
-    public static string[] PickDeck(Random random) => [.. Decks[random.Next(Decks.Length)]];
+    internal static int Count => Decks.Length;
+    internal const int MaxLineupsPerHero = 3;
+
+    internal static BotDeck[] Originals() =>
+        Decks.Select(deck => new BotDeck([.. deck], GameMatch.DefaultTowerSkill)).ToArray();
+
+    public static BotDeck Pick(Random random)
+    {
+        var pool = BotProfile.Current.Decks;
+        var chosen = pool[random.Next(pool.Length)];
+        return chosen with { Cards = [.. chosen.Cards] };
+    }
+
+    public static string[] PickDeck(Random random) => Pick(random).Cards;
 
     // Prefer heroes whose packages work without setup. The second color enables
     // support; a third one makes opening hands much harder to play.

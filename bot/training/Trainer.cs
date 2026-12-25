@@ -1,0 +1,229 @@
+using System.Text.Json;
+
+namespace Prismfront.Bot.Training;
+
+internal sealed class Trainer(Options config, CancellationToken stop)
+{
+    private readonly Arena _arena = new(config.Workers, stop);
+    private readonly List<object> _history = [];
+    private readonly TrainingReport _report = new();
+    private readonly BotProfile _initial = Options.Load(config.From);
+
+    // Disjoint ranges for training, selection and final validation. Within
+    // a round every candidate faces exactly the same scenarios.
+    // Even a verify run with the default seed must not replay training's holdout.
+    private int Seed(int stage, int round = 0) =>
+        config.Seed + (config.Phase == "verify" ? 100_000_000 : 0) + stage * 10_000_000 + round * 10_000;
+
+    private void Save<T>(string name, T value)
+    {
+        string path = Path.Combine(config.Output, name + ".json");
+        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(value, BotProfile.Json) + "\n");
+        File.Move(path + ".tmp", path, overwrite: true);
+    }
+
+    private void Progress(string stage, Results result, object details)
+    {
+        Console.WriteLine($"{stage}  W/L/D {result.Wins}/{result.Losses}/{result.Draws}  " +
+            $"score={result.Score:P2}  games={_arena.Games}");
+        _history.Add(new { stage, result, details });
+        Save("report", new { config, _initial.Bundle, _initial.Rules, _arena.Games, stages = _history });
+    }
+
+    private Results[] Score<T>(T[] candidates, int pairs, int seed, Func<T, int, int, Duel> duel)
+    {
+        var batch = candidates.Select(c => Enumerable.Range(0, pairs)
+            .Select(i => duel(c, seed + i, i)).ToArray()).ToArray();
+        return _arena.Play(batch).Select(Results.Count).ToArray();
+    }
+
+    // Compare decisions independently of deck strength. Include both unfamiliar
+    // hands and full drafts. Only the referee knows the draws or concealed picks.
+    private Duel PolicyMatch(Weights candidate, Weights rival, int seed, int i)
+    {
+        var rng = new Random(seed);
+        BotDeck? deck = (i % 4) switch
+        {
+            0 => DeckSearch.Preset(rng),
+            1 => _initial.Decks[rng.Next(_initial.Decks.Length)],
+            2 => null,
+            _ => DeckSearch.RandomDeck(rng)
+        };
+        return new(seed, candidate, rival, deck, deck);
+    }
+
+    private BotProfile Policy()
+    {
+        var rng = new Random(Seed(1));
+        Weights[] elite = [_initial.Weights];
+        var finalists = new List<Weights>();
+        var rejected = new Dictionary<string, int>();
+        bool Eligible(Weights candidate)
+        {
+            stop.ThrowIfCancellationRequested();
+            try { StrategySearch.CheckTactics(candidate); return true; }
+            catch (BotTests.TacticFailure ex)
+            {
+                rejected[ex.Message] = rejected.GetValueOrDefault(ex.Message) + 1;
+                return false;
+            }
+        }
+        for (int round = 0; round < config.Generations; ++round)
+        {
+            var players = StrategySearch.Breed(rng, elite, config.Population, round, Eligible);
+            var scores = Score(players, config.Pairs, Seed(2, round), (candidate, seed, i) =>
+                PolicyMatch(candidate, i % 3 == 0 ? _initial.Weights : elite[0], seed, i));
+            int[] order = Enumerable.Range(0, players.Length).OrderByDescending(i => scores[i].Score).ToArray();
+            elite = order.Take(Math.Max(2, config.Population / 4)).Select(i => players[i]).ToArray();
+            finalists.AddRange(elite.Take(2));
+            Progress($"policy/{round + 1}", scores[order[0]], new { seed = Seed(2, round), elite,
+                tacticalRejections = new Dictionary<string, int>(rejected) });
+        }
+
+        finalists.Add(StrategySearch.Breed(rng, elite, 1, config.Generations, Eligible)[0]);
+        var choices = finalists.Distinct().ToArray();
+        // Retest the three leaders more extensively before exposing one
+        // candidate to the holdout. Keep all their paired playoff games.
+        Duel[] Matches(Weights w, int seed, int pairs) => Enumerable.Range(0, pairs)
+            .Select(i => PolicyMatch(w, _initial.Weights, seed + i, i)).ToArray();
+        var playoff = _arena.Play(choices.Select(w => Matches(w, Seed(3), config.Pairs * 3)).ToArray());
+        var top = Enumerable.Range(0, choices.Length).OrderByDescending(i => Results.Count(playoff[i]).Score)
+            .Take(3).ToArray();
+        Progress("policy/playoff", Results.Count(playoff[top[0]]), new { seed = Seed(3), rejected });
+        var extra = _arena.Play(top.Select(i => Matches(choices[i], Seed(3, 1), config.Pairs * 6)).ToArray());
+        var winner = top.Select((i, j) => (Weights: choices[i], Result: Results.Count([.. playoff[i], .. extra[j]])))
+            .MaxBy(x => x.Result.Score);
+        Progress("policy/selection", winner.Result, new { seed = Seed(3, 1), winner.Weights });
+        return ValidatePolicy(_initial with { Weights = winner.Weights });
+    }
+
+    private bool Validate(string phase, int stage, string[] categories, Func<int, int, Duel> match)
+    {
+        int seed = Seed(stage);
+        var validation = _arena.Play([Enumerable.Range(0, config.Validation).Select(i => match(seed + i, i)).ToArray()])[0];
+        var total = Results.Count(validation);
+        var groups = validation.Index().GroupBy(x => x.Index % categories.Length)
+            .ToDictionary(g => categories[g.Key], g => Results.Count(g.Select(x => x.Item).ToArray()));
+        bool promoted = total.Passed && (phase != "policy" || groups.Values.All(g => g.Score >= .45));
+        _report.Validation(phase, total, groups, promoted);
+        Progress($"{phase}/validation", total, new { seed, groups, promoted });
+        return promoted;
+    }
+
+    private BotProfile ValidatePolicy(BotProfile candidate)
+    {
+        Save("policy-candidate", candidate);
+        return Validate("policy", 4, ["preset", "ranked", "draft", "custom"],
+            (seed, i) => PolicyMatch(candidate.Weights, _initial.Weights, seed, i)) ? candidate : _initial;
+    }
+
+    private BotProfile Decks(BotProfile current)
+    {
+        var rng = new Random(Seed(5));
+        var elite = current.Decks;
+        var finalists = current.Decks.ToList();
+        var weights = current.Weights;
+
+        Duel Match(BotDeck candidate, int seed, int i)
+        {
+            var random = new Random(seed);
+            var opponent = (i % 5) switch
+            {
+                0 or 1 => current.Decks[(i / 5 + i % 5 + seed / 10000) % current.Decks.Length],
+                2 => elite[random.Next(elite.Length)],
+                3 => DeckSearch.Preset(random),
+                _ => DeckSearch.RandomDeck(random)
+            };
+            return new(seed, weights, weights, candidate, opponent);
+        }
+
+        for (int round = 0; round < config.Generations; ++round)
+        {
+            var decks = DeckSearch.Breed(rng, elite, config.Population);
+            var scores = Score(decks, config.Pairs, Seed(6, round), Match);
+            var order = Enumerable.Range(0, decks.Length).OrderByDescending(i => scores[i].Score);
+            elite = order.Select(i => decks[i]).DistinctBy(DeckSearch.Roster).Take(current.Decks.Length).ToArray();
+            finalists.AddRange(elite);
+            Progress($"decks/{round + 1}", scores[order.First()], new { seed = Seed(6, round),
+                rosters = elite.Select(DeckSearch.Roster).ToArray() });
+        }
+
+        // Retest both the original pool and the generation winners on new games.
+        var choices = finalists.Concat(elite).Concat(Lineups.Originals()).DistinctBy(DeckSearch.Key).ToArray();
+        var playoff = Score(choices, config.Pairs * 3, Seed(7), Match);
+        int[] ranking = DeckSearch.SelectPool(choices, playoff);
+        var candidate = current with { Decks = ranking.Select(i => choices[i]).ToArray() };
+        Progress("decks/selection", playoff[ranking[0]], new { seed = Seed(7),
+            scores = ranking.Select(i => playoff[i]).ToArray() });
+        return ValidateDecks(current, candidate);
+    }
+
+    private BotProfile ValidateDecks(BotProfile current, BotProfile candidate)
+    {
+        candidate.Validate();
+        Save("decks-candidate", candidate);
+        bool Beats(BotProfile rival, int stage, string phase)
+        {
+            // Cycle through every pair of rosters before repeating a matchup.
+            int n = rival.Decks.Length;
+            return Validate(phase, stage, Enumerable.Range(1, n).Select(i => $"deck{i}").ToArray(), (seed, i) =>
+                new(seed, candidate.Weights, rival.Weights, candidate.Decks[i % n], rival.Decks[i / n % n]));
+        }
+        // First isolate deck quality. If both components improved, check the
+        // combined bot against the initial one with a third set of games.
+        if (!Beats(current, 8, "decks")) return current;
+        if (current.Weights != _initial.Weights && !Beats(_initial, 9, "combined")) return current;
+        return candidate;
+    }
+
+    // Measure how much of the gain carries over beyond the five decks that
+    // defined the promotion test. These games never influence search or selection.
+    private void CompareOpponents(BotProfile final)
+    {
+        int seed = Seed(10);
+        var before = Enumerable.Range(0, config.Validation).Select(i =>
+            new Duel(seed + i, _initial.Weights, _initial.Weights, _initial.Decks[i % _initial.Decks.Length],
+                i % 2 == 0 ? DeckSearch.Preset(i / 2) : DeckSearch.RandomDeck(new Random(seed + i)))).ToArray();
+        var after = before.Select((duel, i) =>
+            duel with { Challenger = final.Weights, Deck = final.Decks[i % final.Decks.Length] }).ToArray();
+        var games = _arena.Play([before, after]);
+        var groups = new Dictionary<string, object>();
+        foreach (int offset in new[] { 0, 1 })
+        {
+            Results Group(Pair[] pairs) => Results.Count(pairs.Where((_, i) => i % 2 == offset).ToArray());
+            var initial = Group(games[0]);
+            var updated = Group(games[1]);
+            groups[offset == 0 ? "preset" : "custom"] = new { initial, updated };
+            _report.Comparison(offset == 0 ? "预构筑" : "随机合法牌组", initial, updated);
+        }
+        Progress("benchmark", Results.Count(games[1]), new { seed, initial = Results.Count(games[0]), groups });
+    }
+
+    public void Run()
+    {
+        _initial.Validate();
+        StrategySearch.CheckTactics(_initial.Weights);
+        var policy = config.PolicyFile == null ? null : Options.Load(config.PolicyFile).Weights;
+        var decks = config.DecksFile == null ? null : Options.Load(config.DecksFile).Decks;
+        if (policy != null) StrategySearch.CheckTactics(policy);
+        Directory.CreateDirectory(config.Output);
+        Save("initial", _initial);
+        Console.WriteLine($"{_initial.Bundle}  {config.Phase}  seed={config.Seed}  workers={config.Workers}");
+        var next = config.Phase switch
+        {
+            "decks" => _initial,
+            "verify" => policy == null ? _initial : ValidatePolicy(_initial with { Weights = policy }),
+            _ => Policy()
+        };
+        if (config.Phase != "decks") Save("after-policy", next);
+        if (decks != null) next = ValidateDecks(next, next with { Decks = decks });
+        else if (config.Phase is "all" or "decks") next = Decks(next);
+        next.Validate();
+        if (config.Phase == "verify" && next.Decks != _initial.Decks) CompareOpponents(next);
+        stop.ThrowIfCancellationRequested();
+        File.WriteAllText(Path.Combine(config.Output, "summary.md"), _report.Summary(_initial, next, _arena.Games, config));
+        Save("profile", next);
+        Console.WriteLine($"TRAINING_OK games={_arena.Games} policyChanged={next.Weights != _initial.Weights} " +
+            $"decksChanged={next.Decks != _initial.Decks} profile={next.Fingerprint()} output={config.Output}");
+    }
+}

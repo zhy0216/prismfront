@@ -33,7 +33,8 @@ internal sealed partial class RankedLobby
             try
             {
                 ladder.EnsureBot(name);
-                var opponent = new Entry(new Player(name), entry.Draft ? null : Lineups.PickDeck(Random.Shared));
+                var deck = entry.Draft ? null : Lineups.Pick(Random.Shared);
+                var opponent = new Entry(new Player(name), deck?.Cards, deck?.TowerSkill ?? GameMatch.DefaultTowerSkill);
                 Start(entry, opponent, bot: new BotSeat(index, _workers, log));
             }
             catch (SqliteException error)

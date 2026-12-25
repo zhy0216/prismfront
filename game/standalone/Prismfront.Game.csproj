@@ -13,6 +13,7 @@
     <EmbeddedResource Include="../../data/cards.json;../../data/presets.json" LogicalName="data/%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Prismfront.Server" />
     <InternalsVisibleTo Include="Prismfront.Bot" />
+    <InternalsVisibleTo Include="Prismfront.Training" />
     <InternalsVisibleTo Include="BotTests" />
   </ItemGroup>
 </Project>
