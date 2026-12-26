@@ -18,8 +18,19 @@ main { grid-template-columns: clamp(270px, 21.5vw, 342px) minmax(0, 1fr) clamp(4
 #suggestedOnly { margin-left: auto; font-size: 12px; padding: 4px 7px; border: 1px solid var(--edge); border-radius: 6px; gap: 5px }
 #suggestedOnly b { font: 500 12px var(--mono) }
 #suggestedOnly[aria-pressed=true] { color: var(--gold); background: #362f25; border-color: #826d48 }
+#suggestionFilter { display: flex; margin: 0 0 12px; gap: 4px; background: var(--base); border-radius: 7px; padding: 3px }
+#suggestionFilter button { flex: 1; height: 28px; gap: 5px; padding-inline: 4px; font-size: 12px; border-radius: 5px }
+#suggestionFilter button:first-child { flex: .7 }
+#suggestionFilter button[aria-pressed=true] { color: var(--text); background: #303845 }
+#suggestionFilter b { font: 500 11px var(--mono); color: var(--gold) }
+#suggestionFilter [data-status=done] b { color: #91dfba }
 #close { margin-left: 0 }
 .saved-mark { flex: none; width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold); border-radius: 1px }
+.saved-mark[data-status=done] { width: 11px; height: 6px; transform: translateY(-1px) rotate(-45deg); background: none;
+  border: solid #91dfba; border-width: 0 0 2px 2px }
+.review-status { flex: none; white-space: nowrap; font-family: inherit; font-size: 11px; font-weight: 500; line-height: 16px;
+  color: var(--gold); padding: 2px 6px; border-radius: 5px; background: #f5c57018 }
+.review-status[data-status=done] { color: #91dfba; background: #68d9a01a }
 #compare { color: var(--gold) }
 #compare[aria-pressed=true] { background: #211e18; box-shadow: 0 0 0 1px #a78b5a; padding: 0 10px; border-radius: 6px }
 #tabs, #error { flex: none }
@@ -43,10 +54,14 @@ main { grid-template-columns: clamp(270px, 21.5vw, 342px) minmax(0, 1fr) clamp(4
 #outdated { color: #f2c888; margin-bottom: 8px; font-size: 12px }
 #note { min-height: 65px; height: clamp(72px,10.5vh,118px); max-height: 24vh; background: #10151c }
 #note::placeholder { color: var(--muted); font-size: 13px }
-.note-meta { margin-top: 10px; color: var(--muted); font-size: 12px; min-height: 20px }
+.note-meta { margin-top: 10px; color: var(--muted); font-size: 12px; min-height: 20px; flex-wrap: wrap; gap: 5px 12px }
+#noteHint, #resolveConflict { margin-right: auto }
 #noteCount { margin-left: auto; font: 11px var(--mono) }
-#resolveConflict { color: var(--gold); text-decoration: underline; text-underline-offset: 3px }
-#deleteSuggestion { margin-left: auto; color: #d1a5a1; gap: 4px }
+#resolveConflict, #catalogDiff { color: var(--gold); text-decoration: underline; text-underline-offset: 3px }
+#toggleDone { color: #91dfba; font-weight: 550; padding: 3px 0 }
+#toggleDone:disabled { color: var(--muted) }
+#toggleDone:hover:not(:disabled) { color: #b3ffdc }
+#deleteSuggestion { color: #d1a5a1; gap: 4px }
 #deleteSuggestion:hover { color: #ffb4aa }
 #deleteSuggestion svg { width: 14px; height: 14px }
 

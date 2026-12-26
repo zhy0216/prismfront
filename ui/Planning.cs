@@ -95,7 +95,7 @@ public partial class Front
         if (targets.Any(e => e["slot"] == null)) return "选择单位或基地";
         if (allies && enemies) return "选择一名单位";
         if (source.Id == "PF1_HERO_SPRING") return "选择受伤友军";
-        if (source.Id == "PF1_HERO_RED") return "选择正面有敌军的英雄";
+        if (source.Id == "PF1_HERO_RED") return "选择正面有敌军的另一名友军";
         var definition = GameMatch.Definitions[source.Id];
         var play = source.Hero ? definition.Active!.Play : definition.Play;
         if (play.Target is Selector.Filter { Kind: { } kind })

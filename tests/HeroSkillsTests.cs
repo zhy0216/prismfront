@@ -118,7 +118,6 @@ public static partial class EffectsTests
         var ally = Place(game, "R02", 0, 3);
         Check(ally.ArmorLeft == 0 && game.Entities[63].ArmorLeft == 1 && game.Entities[64].ArmorLeft == 0,
             "the fighter grants armor only to an adjacent hero");
-        Place(game, "G03", 1, 3);
         game.EventLog.Clear();
         Reject(game, "no_target", Skill(63, ally.Id));
         game.Move(67, "board", 8);
@@ -128,17 +127,20 @@ public static partial class EffectsTests
         Reject(game, "no_target", Skill(63, 64));
         game.Move(66, "board", 4);
         game.EventLog.Clear();
+        Reject(game, "no_target", Skill(63, 63));
+        Place(game, "G03", 1, 3);
+        game.EventLog.Clear();
         Reject(game, "not_hero", Skill(ally.Id));
         Reject(game, "invalid_choice", Skill(63));
         Reject(game, "invalid_choice", Skill(63, "63"));
-        Reject(game, "invalid_choice", Skill(63, ally.Id));
+        Reject(game, "invalid_choice", Skill(63, 63));
         Reject(game, "invalid_choice", Skill(63, 66));
         Reject(game, "invalid_choice", Skill(63, 64));
         game.Players[0].Crystals = 0;
-        Reject(game, "not_enough_crystals", Skill(63, 63));
+        Reject(game, "not_enough_crystals", Skill(63, ally.Id));
         game.Players[0].Crystals = 5;
         Play(game, "R07");
-        Reject(game, "awaiting_input", Skill(63, 63));
+        Reject(game, "awaiting_input", Skill(63, ally.Id));
 
         game = SkillField("FROST", "BRIAR");
         Reject(game, "invalid_choice", Skill(63, "up"));
@@ -156,17 +158,33 @@ public static partial class EffectsTests
 
     private static void Khan()
     {
+        var squad = SkillField("RED", "DUEL");
+        var soldier = Place(squad, "G03", 0, 3);
+        var defender = Place(squad, "G04", 1, 3);
+        var choices = squad.Legal(0)["useSkill"]!.AsArray().Single(s => (int?)s!["hero"] == 63)!["options"]!;
+        Check(choices.AsArray().Select(id => (int)id!).SequenceEqual([soldier.Id, 64]),
+            "the khan can order other blocked allies of either kind but never himself");
+        var preview = GameMatch.Predict(squad.View(0), skill: 63, choice: soldier.Id)!;
+        Check(preview.BeforeCombat.Any(e => (string?)e["name"] == "struck" &&
+            (int?)e["source"] == soldier.Id && (int?)e["target"] == defender.Id), "preview the chosen minion's strike");
+        Use(squad, soldier.Id);
+        Check(defender.Damage == soldier.BaseStats.Attack && soldier.Damage == 0 &&
+            soldier.Attack == soldier.BaseStats.Attack + 1 && squad.Entities[63].Attack == 5,
+            "the minion attacks without a reply and earns the duelist's growth, not the khan's");
+
         var game = SkillField("RED");
         var khan = game.Entities[63];
         var scout = Place(game, "R01", 0, 3);
         Check(khan.Attack == 6 && scout.Attack == 1, "the scout empowers the hero");
         Cast(game, "R17", khan.Id);
-        Use(game, khan.Id);
-        Check(game.Entities[66].Slot == null && khan.Damage == 0 && game.Priority == 1 && khan.SkillCooldown == 3,
-            "the khan strikes without a return hit and passes priority");
+        Use(game, 64);
+        Check(game.Entities[67].Damage == game.Entities[64].Attack && game.Entities[64].Damage == 0 &&
+            game.Priority == 1 && game.Players[0].Crystals == 2 && khan.SkillCooldown == 3,
+            "another hero strikes without a return hit, spending three mana and passing priority");
+        game.Effects.ResolveStrikes([new(khan.Id, 66, khan.Attack)]);
         Check(khan.Attack == 9 && khan.MaxHealth == khan.BaseStats.Health + 2, "the surviving attacker grows");
         Pass(game);
-        Check(game.Submit(0, Skill(63, khan.Id)).Reason == "skill_used" && !game.Entities[64].SkillUsed,
+        Check(game.Submit(0, Skill(63, 64)).Reason == "skill_used" && !game.Entities[64].SkillUsed,
             "only the khan has spent his skill this round");
         Use(game, hero: 64);
         Check(game.Entities[64].SkillUsed, "another hero can act in the same round");
@@ -242,10 +260,11 @@ public static partial class EffectsTests
         var pupil = Place(game, "G03", 0, 2);
         var monster = Place(game, "G03", 1, 2);
         Use(game, pupil.Id);
-        Check(game.Priority == 0 && pupil.ArmorLeft == 2, "quick stance before duel");
+        Check(game.Priority == 0 && pupil.Attack == pupil.BaseStats.Attack + 2 && pupil.ArmorLeft == 0,
+            "quick stance grants only attack before a duel");
         Cast(game, "G11", pupil.Id, monster.Id);
         Check(monster.Slot == 2 && monster.CurrentHealth == 2 && monster.Damage == pupil.BaseStats.Attack + 2 &&
-            pupil.Damage == monster.BaseStats.Attack - 2 &&
+            pupil.Damage == monster.BaseStats.Attack &&
             pupil.Attack == pupil.BaseStats.Attack + 3 && pupil.MaxHealth == pupil.BaseStats.Health + 1 &&
             game.Entities[63].Attack == game.Entities[63].BaseStats.Attack,
             "the seven-health behemoth survives the duel and only the pupil earns growth");

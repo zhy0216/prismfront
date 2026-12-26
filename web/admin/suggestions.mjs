@@ -80,13 +80,14 @@ function proposal({ card, description, note }, original) {
 function unpack(row) {
   return {
     cardId: row.card_id, version: row.version, bundleId: row.bundle_id,
-    updatedAt: row.updated_at, note: row.note,
+    updatedAt: row.updated_at, note: row.note, status: row.status,
     original: JSON.parse(row.original), proposed: JSON.parse(row.proposed),
   };
 }
 
 export async function listSuggestions(db) {
-  const { results } = await db.prepare('SELECT * FROM suggestions ORDER BY updated_at DESC, card_id').all();
+  const { results } = await db.prepare(`SELECT * FROM suggestions
+    ORDER BY status = 'done', updated_at DESC, card_id`).all();
   return results.map(unpack);
 }
 
@@ -113,11 +114,23 @@ export async function saveSuggestion(db, catalog, id, input) {
     ? await db.prepare(`INSERT INTO suggestions (card_id, version, bundle_id, original, proposed, note, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(card_id) DO NOTHING`)
       .bind(id, version, bundleId, JSON.stringify(original), JSON.stringify(proposed), note, updatedAt).run()
-    : await db.prepare(`UPDATE suggestions SET version = ?, proposed = ?, note = ?, updated_at = ?
+    : await db.prepare(`UPDATE suggestions SET version = ?, proposed = ?, note = ?, updated_at = ?, status = 'pending'
         WHERE card_id = ? AND version = ?`)
       .bind(version, JSON.stringify(proposed), note, updatedAt, id, input.version).run();
   if (!result.meta.changes) throw conflict();
-  return { cardId: id, version, bundleId, original, proposed, note, updatedAt };
+  return { cardId: id, version, bundleId, original, proposed, note, updatedAt, status: 'pending' };
+}
+
+export async function setSuggestionStatus(db, id, input) {
+  only(input, ['version', 'status']);
+  if (typeof input.version !== 'string') throw conflict();
+  check(['pending', 'done'].includes(input.status), '建议状态无效。');
+  // Reviewing a saved suggestion must not rebase or rewrite the proposal.
+  const row = await db.prepare(`UPDATE suggestions SET status = ?, version = ?
+    WHERE card_id = ? AND version = ? RETURNING *`)
+    .bind(input.status, crypto.randomUUID(), id, input.version).first();
+  if (!row) throw conflict();
+  return unpack(row);
 }
 
 export async function deleteSuggestion(db, id, version) {

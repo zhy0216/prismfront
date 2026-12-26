@@ -7,18 +7,24 @@
     <button id="export" class="action" disabled><svg><use href="#i-download"/></svg><span>导出建议</span><b>0</b></button>
     <button id="logout" class="square" aria-label="退出登录" title="退出登录"><svg><use href="#i-logout"/></svg></button>
   </div>
-  <button id="suggestedOnly" aria-pressed="false" title="只看已有建议的卡牌">已有建议 <b>0</b></button>
+  <button id="suggestedOnly" aria-pressed="false" aria-controls="suggestionFilter" title="只看已有建议的卡牌">已有建议 <b>0</b></button>
+  <div id="suggestionFilter" role="group" aria-label="按建议状态筛选" hidden>
+    <button data-status="all" aria-pressed="true">全部</button>
+    <button data-status="pending" aria-pressed="false">待处理 <b>0</b></button>
+    <button data-status="done" aria-pressed="false">已完成 <b>0</b></button>
+  </div>
   <section id="suggestionEditor" aria-label="填写修改建议">
     <h3>
-      <label for="note"><svg><use href="#i-note"/></svg>建议说明</label>
+      <label for="note"><svg><use href="#i-note"/></svg>建议说明<span class="review-status" id="reviewStatus" hidden></span></label>
       <button id="diffButton" disabled>暂无改动</button>
     </h3>
-    <p id="outdated" hidden>项目中的原卡已更新。这条建议仍与保存时的原卡对比。</p>
+    <p id="outdated" hidden>建议仍以保存时的原卡为准。<button id="catalogDiff">查看卡表更新</button></p>
     <textarea id="note" rows="3" maxlength="2000" placeholder="写下修改思路或原因，也可以只写建议，不改卡牌。"></textarea>
     <div class="note-meta">
       <span id="noteHint">仅保存建议，不会修改游戏卡表</span>
       <button id="resolveConflict" hidden>核对最新建议</button>
       <span id="noteCount" hidden></span>
+      <button id="toggleDone" hidden>标为已完成</button>
       <button id="deleteSuggestion" hidden><svg><use href="#i-trash"/></svg>删除建议</button>
     </div>
   </section>

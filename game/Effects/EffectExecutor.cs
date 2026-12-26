@@ -67,6 +67,7 @@ public sealed partial class EffectExecutor(GameMatch game)
 
     private void Apply(EffectContext context, EffectAction action)
     {
+        List<Reaction>? reactions = null;
         switch (action)
         {
             case EffectAction.CopyHero:
@@ -110,12 +111,13 @@ public sealed partial class EffectExecutor(GameMatch game)
                 foreach (int id in Select(context, buff.Target))
                 {
                     grant.Recipients.Add(id);
-                    ApplyToUnit(context, game.Entities[id], buff);
+                    ApplyToUnit(context, game.Entities[id], buff, ref reactions);
                 }
                 break;
             case EffectAction.Targeted targeted:
                 foreach (int id in Select(context, targeted.Target))
-                    ApplyToUnit(context, game.Entities[id], targeted);
+                    ApplyToUnit(context, game.Entities[id], targeted, ref reactions);
+                if (reactions != null) ResolveHitReactions(reactions);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(action));
@@ -138,7 +140,7 @@ public sealed partial class EffectExecutor(GameMatch game)
         game.EventLog.Add(entry);
     }
 
-    private void ApplyToUnit(EffectContext context, Entity unit, EffectAction.Targeted action)
+    private void ApplyToUnit(EffectContext context, Entity unit, EffectAction.Targeted action, ref List<Reaction>? reactions)
     {
         // A bound target may already have died or returned to hand during this script.
         if (unit.Slot == null && !unit.IsBase) return;
@@ -154,10 +156,10 @@ public sealed partial class EffectExecutor(GameMatch game)
                 break;
             case EffectAction.Hit hit:
                 int damage = hit.Amount.Resolve(game, context);
-                if (damage > 0) ApplyHit(new Strike(source, unit.Id, damage), piercing: hit.Piercing);
+                if (damage > 0) ApplyDirectHit(new Strike(source, unit.Id, damage), hit.Piercing, ref reactions);
                 break;
             case EffectAction.ChainHit chain:
-                ChainHit(game.Entities[source], unit, context.Direction, chain.Amount);
+                ChainHit(game.Entities[source], unit, context.Direction, chain.Amount, ref reactions);
                 break;
             case EffectAction.Recruit recruit:
                 if (Select(context, recruit.From) is [var enemy])
@@ -175,6 +177,7 @@ public sealed partial class EffectExecutor(GameMatch game)
                 int amount = Math.Min(unit.Damage, Math.Min(context.Amount, transfer.Amount));
                 Heal(source, unit, amount);
                 game.DealDamage(source, source, amount);
+                CollectDamageReactions(new Strike(source, source, amount), ref reactions);
                 break;
             case EffectAction.Transform transform:
                 if (unit.Slot is not int at || unit.IsHero || unit.Owner != game.Entities[source].Owner) break;
@@ -243,7 +246,7 @@ public sealed partial class EffectExecutor(GameMatch game)
         });
     }
 
-    private void ChainHit(Entity hero, Entity target, int direction, int damage)
+    private void ChainHit(Entity hero, Entity target, int direction, int damage, ref List<Reaction>? reactions)
     {
         if (target.Slot is not int slot) return;
         int charges = hero.Charges;
@@ -251,7 +254,7 @@ public sealed partial class EffectExecutor(GameMatch game)
         var row = game.Slots[target.Owner];
         // One wave, even if the first hit is lethal. An empty space ends the chain.
         for (int i = 0; i <= charges && row.ElementAtOrDefault(slot) is int id; i++, slot += direction)
-            ApplyHit(new Strike(hero.Id, id, damage));
+            ApplyDirectHit(new Strike(hero.Id, id, damage), false, ref reactions);
     }
 
     private void RefreshSkill(int source, Entity hero, int? rounds)

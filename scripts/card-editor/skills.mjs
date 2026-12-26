@@ -2,7 +2,8 @@
 // together, while each in-play rule can be removed independently.
 export const timing = {
   round_began: '回合开始（部署前）', hero_deployed: '英雄部署后', pre_round: '回合前',
-  combat_began: '战前', struck: '攻击命中后', combat_ended: '战斗后', round_ended: '回合结束',
+  combat_began: '战前', struck: '攻击命中后', struck_or_damaged: '攻击命中或非战斗伤害扣血后',
+  combat_ended: '战斗后', round_ended: '回合结束',
   unit_moved: '单位移动后', stunned: '单位晕眩后', spell_resolved: '法术结算后',
   self_died: '自身阵亡时',
 };
@@ -122,6 +123,7 @@ export function removeSkill(script, { key, index }) {
 }
 
 export const buffOnly = on => on === 'unit_moved' || on === 'stunned';
+export const hitTiming = on => on === 'struck' || on === 'struck_or_damaged';
 
 export function sacrificeTarget(op) {
   if (op === 'act.devour') return { op: 'sel.minus', of: zone('friendly'), exclude: self() };
@@ -139,6 +141,7 @@ export function damageModes({ counter, target, sacrificed }) {
 export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first, copyHero, singleSpell }) {
   if (intercept) return ['act.set_flag'];
   if (on === 'self_died') return ['act.rapid_deploy'];
+  if (on === 'struck_or_damaged') return ['act.hit'];
   if (hero && on === 'unit_moved' && first) return ['act.buff', 'act.summon'];
   if (buffOnly(on)) return ['act.buff'];
   return Object.keys(actions).filter(op => {
@@ -189,8 +192,9 @@ export function newAction(op, { target, chosen, spell, color, on, sacrificed }, 
       return { op, attacker: friend, target: chosen ? { op: 'sel.chosen' } : opposite(structuredClone(friend)) };
     case 'act.support': return { op, color: Object.keys(sides).find(c => c !== color), do: [draw()] };
     case 'act.when': return { op, cond: { op: 'cond.exists', of: enemy }, then: [draw()] };
-    case 'act.hit': return sacrificed
-      ? { op, target: zone('enemy', 'base'), amount: { op: 'num.sacrificed_attack' } } : hit(enemy);
+    case 'act.hit':
+      if (on === 'struck_or_damaged') return hit(zone('enemy', 'base'));
+      return sacrificed ? { op, target: zone('enemy', 'base'), amount: { op: 'num.sacrificed_attack' } } : hit(enemy);
     default: return { op, target: enemy };
   }
 }
@@ -227,12 +231,13 @@ export function selectorChoices({ target, chosen, on, spell, player, hero, strik
   const choices = [];
   if (target) choices.push(selected(), adjacent(selected()), opposite(selected()));
   if (chosen) choices.push({ op: 'sel.chosen' });
-  if (on === 'struck') choices.push({ op: 'sel.event', field: 'source' },
+  if (hitTiming(on)) choices.push({ op: 'sel.event', field: 'source' },
     { op: 'sel.event', field: 'target' }, adjacent({ op: 'sel.event', field: 'target' }));
   if (buffOnly(on) || on === 'spell_resolved') choices.push({ op: 'sel.event', field: 'target' });
   if (!spell) choices.push(self(), adjacent(self()), opposite(self()));
   if (hero && on) choices.push({ op: 'sel.combat_target' });
   if (hero) {
+    choices.push({ op: 'sel.filter', of: { op: 'sel.minus', of: zone('friendly'), exclude: self() }, blocked: true });
     choices.push({ op: 'sel.filter', of: zone('enemy'), blocked: false },
       { op: 'sel.filter', of: zone('enemy'), kind: 'hero', blocked: false },
       { op: 'sel.filter', of: zone('friendly'), kind: 'minion', blocked: false },

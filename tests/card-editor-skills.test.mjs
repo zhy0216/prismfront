@@ -9,6 +9,17 @@ import {
 const { bundle } = loadCards();
 const copy = id => structuredClone(bundle.cards[id]);
 
+test('催锋排除自身，震城保留命中筛选并只对基地造成伤害', () => {
+  const { target } = copy('PF1_HERO_RED').script.active;
+  assert.equal(selectorName(target), '友方单位（除自身）（正面有敌军）');
+  assert.ok(selectorChoices({ hero: true }, {}).some(s => JSON.stringify(s) === JSON.stringify(target)));
+  const [rule] = copy('PF1_HERO_BULL').script.passive.triggers;
+  assert.equal(timing[rule.on], '攻击命中或非战斗伤害扣血后');
+  assert.deepEqual(allowedActions(rule), ['act.hit']);
+  assert.deepEqual(newAction('act.hit', rule, bundle).target, zone('enemy', 'base'));
+  assert.ok(selectorChoices(rule, {}).some(s => s.op === 'sel.event' && s.field === 'target'));
+});
+
 test('盾击伤害依赖第一目标的剩余护甲，不能改为整组或自动施放', () => {
   const { script } = copy('PF1_R50');
   assert.equal(script.play.at(-1).amount.op, 'num.target_armor');

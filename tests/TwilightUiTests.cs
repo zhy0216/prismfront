@@ -749,7 +749,7 @@ public partial class Front
         Click(933, 596);
         while (Busy && !_handover) yield return 0;
         Check(_handover && _spellWarning == null && _plannedSpell == null && (int)View["seq"]! == (int)before["seq"]! + 2 &&
-            (int)Entity(hero)["damage"]! == 1 && (int)View["players"]![0]!["crystals"]! == (int)before["players"]![0]!["crystals"]! - 2 &&
+            (int)Entity(hero)["damage"]! == 1 && (int)View["players"]![0]!["crystals"]! == (int)before["players"]![0]!["crystals"]! - 1 &&
             _history.Count(h => h.Card?.Id == "PF1_R40") == 1, "confirm submits exactly one play and one response");
         // Switch perspectives and correct an invalid buff without picking the card again.
         yield return 0;

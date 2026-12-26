@@ -22,7 +22,8 @@ public sealed partial class EffectExecutor
                 if (unit.IsSilenced || unit.Definition == null) continue;
                 foreach (var trigger in unit.Definition.Triggers)
                 {
-                    if (trigger.On != name || !Ready(unit, trigger)) continue;
+                    if (trigger.On != name && !(name == "struck" && trigger.On == "struck_or_damaged")) continue;
+                    if (!Ready(unit, trigger)) continue;
                     if (fromSlot is int old && trigger.Actions is [EffectAction.Summon { Placement: "vacated" }]
                         && game.Slots[unit.Owner][old] != null) continue;
                     var context = new EffectContext(id, Hit: hit, EventTarget: target, FromSlot: fromSlot,
@@ -32,7 +33,7 @@ public sealed partial class EffectExecutor
                 }
                 // Capture granted retaliation before deaths strip temporary enchantments.
                 // It is independent of the bearer’s own passive cooldown and skill log.
-                if (hit?.Target == id)
+                if (name == "struck" && hit?.Target == id)
                     foreach (var attached in unit.Enchantments)
                         if (attached.Definition.OnStruck is { Length: > 0 } actions)
                             yield return new Reaction(new(id, Hit: hit), actions);

@@ -13,11 +13,13 @@ crypto.subtle.timingSafeEqual ??= timingSafeEqual;
 const origin = 'https://playprismfront.com';
 const source = loadCards();
 const migration = readFileSync(new URL('../web/admin/migrations/0001_suggestions.sql', import.meta.url), 'utf8');
+const statusMigration = readFileSync(new URL('../web/admin/migrations/0002_suggestion_status.sql', import.meta.url), 'utf8');
 
 // Use real SQLite statements and constraints. Only adapt D1's result shape.
 function fixture(t) {
   const db = new DatabaseSync(':memory:');
   db.exec(migration);
+  db.exec(statusMigration);
   t.after(() => db.close());
   const env = {
     DB: {
@@ -72,7 +74,7 @@ test('后台只公开登录页，页面、资源和接口均在服务端检查�
   }
   for (const path of ['/api/cards', '/api/suggestions', '/editor.html', '/editor.js', '/catalog.json'])
     assert.equal((await send(path)).status, 401);
-  for (const method of ['PUT', 'DELETE'])
+  for (const method of ['PUT', 'PATCH', 'DELETE'])
     assert.equal((await send('/api/suggestions/PF1_G07', method, {})).status, 401);
   assert.equal((await send('/api/login', 'POST', { password: 'wrong' })).status, 401);
   assert.equal((await send('/api/login', 'POST', { password: env.ADMIN_PASSWORD }, '', { Origin: 'https://example.org' })).status, 403);
@@ -96,6 +98,47 @@ test('后台只公开登录页，页面、资源和接口均在服务端检查�
   assert.equal((await send('/api/login', 'POST', { password: env.ADMIN_PASSWORD })).status, 429);
   delete env.ADMIN_PASSWORD;
   assert.equal((await send('/api/login', 'POST', {})).status, 503);
+});
+
+test('升级后旧记录待处理，完结或重开只变更状态和版本，检查并发与再次编辑', async t => {
+  const old = new DatabaseSync(':memory:');
+  old.exec(migration);
+  old.exec("INSERT INTO suggestions VALUES ('PF1_G07', 'v1', 'old', '{}', '{}', '保留说明', 'date')");
+  old.exec(statusMigration);
+  assert.equal(old.prepare('SELECT status FROM suggestions').get().status, 'pending');
+  assert.throws(() => old.exec("UPDATE suggestions SET status='other'"), /CHECK/);
+  old.close();
+
+  const { send, login } = fixture(t);
+  const first = await login(), second = await login();
+  const path = '/api/suggestions/PF1_G07';
+  const note = { ...suggestion(), note: '调整费用' };
+  note.card.data.cost++;
+  const item = await (await send(path, 'PUT', note, first)).json();
+  assert.equal(item.status, 'pending');
+  const patch = { status: 'done', version: item.version };
+  assert.equal((await send(path, 'PATCH', patch, second, { Origin: '' })).status, 403);
+  assert.equal((await send(path, 'PATCH', { ...patch, status: 'other' }, second)).status, 422);
+  assert.equal((await send(path, 'PATCH', { ...patch, note: '覆盖' }, second)).status, 422);
+  assert.equal((await send(path, 'PATCH', { status: 'done' }, second)).status, 409);
+  const done = await (await send(path, 'PATCH', patch, second)).json();
+  assert.notEqual(done.version, item.version);
+  assert.deepEqual(done, { ...item, version: done.version, status: 'done' });
+  assert.equal((await send(path, 'PATCH', patch, first)).status, 409);
+  assert.equal((await send(path, 'DELETE', { version: item.version }, first)).status, 409);
+  assert.equal((await send(path, 'PUT', { ...note, version: item.version }, first)).status, 409);
+  const next = await (await send('/api/suggestions/PF1_R40', 'PUT',
+    { ...suggestion('PF1_R40'), note: '另一条' }, first)).json();
+  const list = async () => (await (await send('/api/suggestions', 'GET', undefined, first)).json()).suggestions;
+  assert.deepEqual(await list(), [next, done]);
+  const opened = await (await send(path, 'PATCH', { status: 'pending', version: done.version }, first)).json();
+  assert.deepEqual(opened, { ...item, version: opened.version });
+  const reviewed = await (await send(path, 'PATCH', { ...patch, version: opened.version }, second)).json();
+  const edited = await (await send(path, 'PUT', { ...note, note: '新反馈', version: reviewed.version }, first)).json();
+  assert.equal(edited.status, 'pending');
+  assert.equal(edited.note, '新反馈');
+  assert.equal((await send(path, 'PATCH', { ...patch, version: reviewed.version }, second)).status, 409);
+  assert.ok((await list()).some(entry => entry.version === next.version && entry.status === 'pending'));
 });
 
 test('按卡保存和更新建议，两次登录共享，拒绝过期覆盖、误删和删除后重建的旧版本', async t => {
@@ -191,9 +234,10 @@ test('导出保留技能差异、原卡、建议和多行说明，转义表格�
   body.note = '=1+1, "引号"\n<script> | 备注';
   const entry = await saveSuggestion(env.DB, source, body.card.id, body);
   const onlyText = await saveSuggestion(env.DB, source, 'PF1_G07', { ...suggestion(), note: '只改说明' });
-  const list = [entry, onlyText];
+  const list = [entry, { ...onlyText, status: 'done' }];
   const json = JSON.parse(exportFile(list, 'json').text);
   assert.equal(json.suggestions.length, 2);
+  assert.deepEqual(json.suggestions.map(item => item.status), ['pending', 'done']);
   assert.deepEqual(json.suggestions[0].original, entry.original);
   assert.deepEqual(json.suggestions[0].proposed, entry.proposed);
   assert.equal(json.suggestions[0].changes[0].path, 'card.script.active.cooldown');
@@ -201,9 +245,11 @@ test('导出保留技能差异、原卡、建议和多行说明，转义表格�
   assert.equal(json.suggestions[0].note, body.note);
   assert.deepEqual(json.suggestions[1].changes, []);
   const md = exportFile(list, 'md').text;
+  assert.ok(md.includes('待处理') && md.includes('已完成'));
   assert.ok(md.includes('主动技能 · 冷却') && md.includes('只改说明'));
   assert.ok(md.includes('&lt;script&gt; \\| 备注') && !md.includes('<script>'));
   const csv = exportFile(list, 'csv').text;
+  assert.ok(csv.includes('建议状态') && csv.includes('待处理') && csv.includes('已完成'));
   assert.ok(csv.startsWith('\uFEFF'));
   assert.ok(csv.includes(`"'=1+1, ""引号""\n<script> | 备注"`));
   assert.ok(csv.includes('仅说明') && csv.includes('只改说明'));

@@ -363,12 +363,12 @@ public partial class Front
         CheckSkillIcons();
         Click(khan.X, khan.Y);
         yield return 0;
-        _GuiInput(new InputEventMouseMotion { Position = khan });
+        _GuiInput(new InputEventMouseMotion { Position = frost });
         yield return 0;
-        Check(At(khan) is { Unit: 63, Skill: null } && !Target(2) && !Target(1) && !Target(66) && Target(63) &&
+        Check(At(frost) is { Unit: 64, Skill: null } && !Target(2) && !Target(1) && !Target(66) && !Target(63) && Target(64) &&
             _forecast!.BeforeCombat.Any(e =>
-            (string?)e["name"] == "struck" && (int?)e["source"] == 63 && (int?)e["target"] == 66),
-            "target a friendly hero to preview its strike on the opposing unit");
+            (string?)e["name"] == "struck" && (int?)e["source"] == 64 && (int?)e["target"] == 67),
+            "aim at another ally's skill icon to preview its strike, excluding the caster");
         _Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
         yield return 0;
         Check(!MyPrompt && CanPass && (int)View["seq"]! == before, "escape cancels unit targeting");

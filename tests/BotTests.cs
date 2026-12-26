@@ -38,9 +38,11 @@ internal static class BotTests
         for (int seat = 0; seat < 2; ++seat)
             Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy refresh lineup");
 
-        // Taunt diverts the khan in combat, but his active can still strike the feeble wolf head-on.
+        // Taunt diverts the stag in combat. The khan can order it to strike the feeble wolf head-on.
         game.Entities[63].SkillCooldown = 0;
         game.Entities[64].SkillCooldown = 1;
+        game.Move(64, "board", 3);
+        game.Move(game.Create(0, "PF1_G04", "hand").Id, "board", 1);
         game.Move(67, "board", 3);
         game.Move(game.Create(1, "PF1_WOLF", "hand").Id, "board", 1);
         game.Move(game.Create(1, "PF1_G01", "hand").Id, "board", 2);

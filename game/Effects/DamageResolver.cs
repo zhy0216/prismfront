@@ -60,6 +60,11 @@ public sealed partial class EffectExecutor
             reactions.AddRange(Triggers("struck", strike));
             ApplyHit(strike, isStrike: true);
         }
+        ResolveHitReactions(reactions);
+    }
+
+    private void ResolveHitReactions(List<Reaction> reactions)
+    {
         game.ResolveDeaths();
         // Reactions already earned still fire if their owner died in this wave.
         foreach (var reaction in reactions)
@@ -69,10 +74,26 @@ public sealed partial class EffectExecutor
         }
     }
 
-    private void ApplyHit(Strike hit, bool isStrike = false, bool piercing = false)
+    private void ApplyDirectHit(Strike hit, bool piercing, ref List<Reaction>? reactions)
+    {
+        int damage = ApplyHit(hit, piercing: piercing);
+        if (damage > 0)
+            CollectDamageReactions(damage == hit.Amount ? hit : hit with { Amount = damage }, ref reactions);
+    }
+
+    // Attacks earn their reactions before armor. Other hits must actually wound
+    // a unit, and the whole area or chain resolves before any reaction fires.
+    private void CollectDamageReactions(Strike hit, ref List<Reaction>? reactions)
+    {
+        if (hit.Amount <= 0 || game.Entities[hit.Target].IsBase) return;
+        foreach (var reaction in Triggers("struck_or_damaged", hit))
+            (reactions ??= []).Add(reaction);
+    }
+
+    private int ApplyHit(Strike hit, bool isStrike = false, bool piercing = false)
     {
         var target = game.Entities[hit.Target];
-        if (Intercept(target, hit)) return;
+        if (Intercept(target, hit)) return 0;
         int blocked = piercing ? 0 : AbsorbArmor(target, hit);
         int amount = hit.Amount - blocked;
 
@@ -82,6 +103,7 @@ public sealed partial class EffectExecutor
         game.DealDamage(hit.Attacker, hit.Target, amount - overflow, piercing);
         if (overflow > 0)
             game.DealDamage(hit.Attacker, game.Players[target.Owner].BaseId, overflow, overflowFrom: target.Id);
+        return amount - overflow;
     }
 
     private bool Intercept(Entity target, Strike hit)

@@ -9,11 +9,11 @@ internal static class LocalBot
     private static BotProfile Load()
     {
         var current = BotProfile.Current;
-        if (current.Bundle != "pf1@23c2fff941d0c9a8" || current.Planning?.Model != null) return current;
+        if (current.Bundle is not ("pf1@23c2fff941d0c9a8" or "pf1@4be9bd498badcb02") ||
+            current.Planning?.Model != null) return current;
 
-        // This balance update changed eight cards, but kept every card ID,
-        // hero and model input. Reuse only the tested model on this exact pair
-        // of bundles. Ranked play and training still require an exact match.
+        // Both balance updates kept all card IDs, heroes and model inputs.
+        // Ranked play and training still require an exact match.
         const string source = "pf1@3cc96c64270d4c39";
         using var stream = typeof(LocalBot).Assembly.GetManifestResourceStream($"profiles/{source}.json")
             ?? throw new InvalidDataException("Missing local AI profile.");

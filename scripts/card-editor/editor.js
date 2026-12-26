@@ -76,13 +76,13 @@ function filter() {
   if (!cards) return;
   const query = $('#query').value.trim().toLowerCase();
   const type = $('#type').value, hero = $('#hero').value;
-  const suggestedOnly = admin?.onlySuggested();
+  const status = admin?.filterStatus();
   const rows = [];
   visible = [];
   for (const card of sorted) {
     const { id, data } = card;
     const suggestion = admin?.saved(id);
-    if (suggestedOnly && !suggestion) continue;
+    if (status && (!suggestion || status !== 'all' && suggestion.status !== status)) continue;
     if (color && data.colors[0] !== color) continue;
     if (type && type !== kind(data)) continue;
     if (hero && data.hero !== hero && id !== hero) continue;
@@ -102,12 +102,7 @@ function filter() {
     const shown = suggestion?.proposed.card.data ?? data;
     label.append(el('b', '', shown.name.zh), el('small', '', kinds[kind(data)] + '  ·  ' + id));
     row.append(thumb, label);
-    if (suggestion) {
-      const mark = el('span', 'saved-mark');
-      mark.title = '已有建议';
-      mark.setAttribute('aria-label', mark.title);
-      row.append(mark);
-    }
+    if (suggestion) row.append(admin.savedMark(suggestion));
     if (data.collectible) row.append(el('span', 'price', shown.cost));
     rows.push(row);
   }
@@ -176,7 +171,7 @@ function refresh() {
   $('#reset').disabled = saving || !dirty;
   $('#status').textContent = saving ? '处理中…' : dirty ? '未保存' : admin && !admin.saved(draft.id) ? '原卡' : '已保存';
   $('#status').classList.toggle('dirty', dirty);
-  const comparable = admin ? admin.refresh(base(draft.id), { card: draft, description }, saving, invalidScript) : dirty;
+  const comparable = admin ? admin.refresh(base(draft.id), { card: draft, description }, saving, invalidScript, dirty) : dirty;
   $('#compare').hidden = !comparable;
   if (!comparable) compare(false);
   preview();
@@ -441,9 +436,10 @@ async function request(path, options) {
   return body;
 }
 
-async function save(remove = false) {
-  if (saving || (!remove && (!changed() || invalidScript))) return false;
-  const invalid = !remove && $('#properties :invalid, #skills:not([hidden]) :invalid');
+async function save(operation = 'save') {
+  const editing = operation === 'save';
+  if (saving || (editing && (!changed() || invalidScript)) || (operation === 'status' && changed())) return false;
+  const invalid = editing && $('#properties :invalid, #skills:not([hidden]) :invalid');
   if (invalid) {
     if (invalid.closest('#properties')) showPanel('properties');
     for (const section of document.querySelectorAll('details:has(:invalid)')) section.open = true;
@@ -457,14 +453,14 @@ async function save(remove = false) {
   try {
     const body = { revision: snapshot.revision, card: draft, description };
     if (admin) {
-      await admin.persist(body, remove);
+      await admin.persist(body, operation);
       filter();
     } else {
       catalog(await request('/api/cards/' + draft.id, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }));
     }
-    select(remove && visible.length && !visible.includes(draft.id) ? visible[0] : draft.id);
+    select(admin && visible.length && !visible.includes(draft.id) ? visible[0] : draft.id);
     return true;
   } catch (error) {
     message(error.message);

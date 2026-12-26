@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@23c2fff941d0c9a8",
+  "bundleId": "pf1@4be9bd498badcb02",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1683,17 +1683,22 @@
         },
         "active": {
           "name": "催锋",
-          "text": "令友方英雄对正面敌军发动攻击。",
+          "text": "令另一名友军对正面敌军发动攻击。",
           "cost": 3,
           "cooldown": 3,
           "target": {
             "op": "sel.filter",
             "of": {
-              "op": "sel.zone",
-              "side": "friendly",
-              "zone": "board"
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "exclude": {
+                "op": "sel.self"
+              }
             },
-            "kind": "hero",
             "blocked": true
           },
           "play": [
@@ -2249,7 +2254,7 @@
         },
         "active": {
           "name": "架势",
-          "text": "快速施法。友方小兵本轮攻击和护甲各+2。",
+          "text": "快速施法。一名友方小兵本轮+2攻。",
           "cost": 1,
           "cooldown": 2,
           "quick": true,
@@ -2260,13 +2265,6 @@
                 "op": "sel.target"
               },
               "ench": "PF1_R16_ENCH"
-            },
-            {
-              "op": "act.buff",
-              "target": {
-                "op": "sel.target"
-              },
-              "ench": "PF1_B15_ENCH"
             }
           ],
           "target": {
@@ -5373,7 +5371,7 @@
           "zh": "友方英雄+2/+1，再受1点透甲。"
         },
         "kind": "spell",
-        "cost": 2,
+        "cost": 1,
         "colors": [
           "red"
         ],
@@ -5927,7 +5925,7 @@
           "en": "Bronzehorn Khan"
         },
         "text": {
-          "zh": "用嘲讽吸引火力，震伤敌方基地。"
+          "zh": "受到攻击或非战斗伤害时震伤敌方基地。"
         },
         "kind": "hero",
         "colors": [
@@ -5937,7 +5935,7 @@
         "collectible": false,
         "tags": {
           "atk": 4,
-          "health": 7,
+          "health": 6,
           "armor": 0
         },
         "theme": "受击震城",
@@ -5946,10 +5944,10 @@
       "script": {
         "passive": {
           "name": "震城",
-          "text": "自身每受一次攻击，敌方基地受2伤。",
+          "text": "自身每受一次攻击或非战斗伤害，敌方基地受2伤。",
           "triggers": [
             {
-              "on": "struck",
+              "on": "struck_or_damaged",
               "zone": "board",
               "filter": {
                 "target": {

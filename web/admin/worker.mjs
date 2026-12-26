@@ -1,4 +1,4 @@
-import { deleteSuggestion, listSuggestions, RequestError, saveSuggestion } from './suggestions.mjs';
+import { deleteSuggestion, listSuggestions, RequestError, saveSuggestion, setSuggestionStatus } from './suggestions.mjs';
 
 const cookie = '__Secure-prismfront-admin';
 const lifetime = 12 * 60 * 60;
@@ -121,6 +121,8 @@ async function handle(request, env, url) {
   const match = path.match(/^\/admin\/api\/suggestions\/(PF1_\w+)$/);
   if (match && request.method === 'PUT')
     return json(await saveSuggestion(env.DB, await catalog(), match[1], await readJson(request)));
+  if (match && request.method === 'PATCH')
+    return json(await setSuggestionStatus(env.DB, match[1], await readJson(request)));
   if (match && request.method === 'DELETE') {
     await deleteSuggestion(env.DB, match[1], (await readJson(request)).version);
     return json({ ok: true });

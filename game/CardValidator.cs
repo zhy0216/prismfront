@@ -277,7 +277,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                 {
                     Only(rule, "on", "zone", "filter", "cond", "do", "cooldown", "limit", "counter", "counterStart");
                     var when = Text(rule, "on");
-                    Require(when is "combat_ended" or "struck" or "combat_began" or "hero_deployed" or
+                    Require(when is "combat_ended" or "struck" or "struck_or_damaged" or "combat_began" or "hero_deployed" or
                         "round_began" or "pre_round" or "round_ended" or "unit_moved" or "stunned" or
                         "spell_resolved" or "self_died",
                         rule, "未知触发时点");
@@ -300,7 +300,12 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                             (string?)actions[0]!["op"] == "act.rapid_deploy", rule, "自身阵亡只能触发快速部署");
                         reaction = Scope.Death;
                     }
-                    if (when == "struck") reaction = Scope.Hit;
+                    if (when is "struck" or "struck_or_damaged") reaction = Scope.Hit;
+                    if (when == "struck_or_damaged")
+                        Require(Items(rule, "do").All(a => a is JsonObject action && Text(action, "op") == "act.hit" &&
+                            action["target"] is JsonObject target && Text(target, "op") == "sel.zone" &&
+                            JsonNode.DeepEquals(target["zone"], "base")),
+                            rule, "攻击或受伤触发只能伤害基地，避免递归触发");
                     if (when == "spell_resolved") reaction = Scope.EventTarget | Scope.SpellResolved;
                     if (when is "unit_moved" or "stunned")
                     {

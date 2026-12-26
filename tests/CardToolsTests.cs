@@ -105,6 +105,10 @@ public static class CardToolsTests
         Reject("未知单位", (b, _, _) => Skills(b, "MOON")["passive"]!["auras"]![0]!["affects"]!["card"] = "UNKNOWN");
         Reject("递归触发", (b, _, _) =>
             Skills(b, "BLUE")["passive"]!["triggers"]![0]!["do"]![0]!["op"] = "act.shift");
+        Reject("递归触发", (b, _, _) =>
+            Skills(b, "BULL")["passive"]!["triggers"]![0]!["do"]![0]!["target"]!["zone"] = "board");
+        Reject("递归触发", (b, _, _) =>
+            Skills(b, "BULL")["passive"]!["triggers"]![0]!["do"]![0]!["target"]!["zone"] = new JsonArray("base", "board"));
         Reject("事件引用", (b, _, _) =>
             Skills(b, "FROST")["passive"]!["triggers"]![0]!["filter"]!["target"] =
                 new JsonObject { ["op"] = "sel.event", ["field"] = "source" });

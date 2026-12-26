@@ -1,5 +1,5 @@
 import { changes, display } from './changes.mjs';
-import { exportFile } from './export.mjs';
+import { exportFile, statusLabel } from './export.mjs';
 import { bindLogin, request as api } from './login.js';
 
 const $ = selector => document.querySelector(selector);
@@ -13,26 +13,45 @@ let ui, fields = [], exporting = [], renewing;
 
 export const saved = id => entries.get(id);
 export const noteChanged = id => note.value !== (saved(id)?.note ?? '');
-export const onlySuggested = () => $('#suggestedOnly').getAttribute('aria-pressed') === 'true';
+export const filterStatus = () => $('#suggestionFilter').hidden ? '' :
+  $('#suggestionFilter [aria-pressed=true]').dataset.status;
+
+function showSuggestions(show) {
+  $('#suggestedOnly').setAttribute('aria-pressed', String(show));
+  $('#suggestionFilter').hidden = !show;
+  for (const button of $('#suggestionFilter').children)
+    button.setAttribute('aria-pressed', String(button.dataset.status === 'all'));
+}
+
+export function savedMark(item) {
+  const mark = ui.el('span', 'saved-mark');
+  mark.dataset.status = item.status;
+  mark.title = '建议' + statusLabel(item.status);
+  mark.setAttribute('aria-label', mark.title);
+  return mark;
+}
 
 export function setup(editor) {
   ui = editor;
   $('header').append($('#adminTools'));
   $('#query').placeholder = '搜索卡名、效果、建议或 ID';
   $('.filters h2').insertBefore($('#suggestedOnly'), $('#close'));
+  $('.filters h2').after($('#suggestionFilter'));
   $('#editor').append($('#suggestionEditor'));
   note.oninput = ui.update;
   $('#suggestedOnly').onclick = () => {
-    $('#suggestedOnly').setAttribute('aria-pressed', String(!onlySuggested()));
+    showSuggestions(!filterStatus());
     ui.filter();
   };
-  $('#clear').addEventListener('click', () => $('#suggestedOnly').setAttribute('aria-pressed', 'false'), true);
-  $('#diffButton').onclick = () => {
-    $('#diffTitle').textContent = '改动详情 · ' + ui.current();
-    $('#diffContent').replaceChildren(diffRows(fields));
-    $('#diffDialog').showModal();
+  const filters = $('#suggestionFilter');
+  for (const button of filters.children) button.onclick = () => {
+    for (const item of filters.children) item.setAttribute('aria-pressed', String(item === button));
+    ui.filter();
   };
+  $('#clear').addEventListener('click', () => showSuggestions(false), true);
+  $('#diffButton').onclick = () => showDiff('改动详情', fields);
   $('#deleteSuggestion').onclick = confirmDelete;
+  $('#toggleDone').onclick = () => ui.save('status');
   $('#resolveConflict').onclick = checkLatest;
   $('#export').onclick = openExport;
   $('#saveFirst').onclick = async () => {
@@ -83,23 +102,39 @@ export function setSuggestions(list) {
 }
 
 function counts() {
-  $('#export b').textContent = $('#suggestedOnly b').textContent = entries.size;
-  if (!entries.size) $('#suggestedOnly').setAttribute('aria-pressed', 'false');
+  const done = [...entries.values()].filter(item => item.status === 'done').length;
+  $('#suggestedOnly b').textContent = entries.size;
+  $('#suggestionFilter [data-status=done] b').textContent = done;
+  $('#export b').textContent = $('#suggestionFilter [data-status=pending] b').textContent = entries.size - done;
+  $('#export').title = '待处理 ' + (entries.size - done) + ' 条，已完成 ' + done + ' 条';
+  if (!entries.size) showSuggestions(false);
 }
 
 export function select(id, card, description) {
   const entry = saved(id);
   note.value = entry?.note ?? '';
-  $('#deleteSuggestion').hidden = !entry;
-  $('#outdated').hidden = !entry || !changes(entry.original, { card, description }).length;
+  const status = $('#reviewStatus');
+  status.hidden = $('#toggleDone').hidden = $('#deleteSuggestion').hidden = !entry;
+  if (entry) {
+    status.dataset.status = entry.status;
+    status.textContent = statusLabel(entry.status);
+    $('#toggleDone').textContent = entry.status === 'done' ? '重新打开' : '标为已完成';
+  }
+  const updates = entry ? changes(entry.original, { card, description }) : [];
+  $('#outdated').hidden = !updates.length;
+  $('#catalogDiff').onclick = () => showDiff('提交时的原卡 → 当前卡表', updates);
   $('#resolveConflict').hidden = true;
   $('#noteHint').hidden = false;
-  $('#noteHint').textContent = entry ? '上次保存 · ' + time(entry) : '仅保存建议，不会修改游戏卡表';
   $('#noteHint').title = entry ? '基于 ' + entry.bundleId + ' · ' + entry.updatedAt : '';
 }
 
-export function refresh(original, proposed, busy, invalid) {
+export function refresh(original, proposed, busy, invalid, dirty) {
   fields = changes(original, proposed);
+  const entry = saved(original.card.id);
+  $('#toggleDone').disabled = busy || dirty;
+  $('#toggleDone').title = dirty ? '请先保存或重置草稿' : '';
+  $('#noteHint').textContent = !entry ? '仅保存建议，不会修改游戏卡表' :
+    dirty && entry.status === 'done' ? '重新保存后转为待处理' : '上次保存 · ' + time(entry);
   $('#export').disabled = $('#logout').disabled = busy;
   $('#diffButton').disabled = invalid || !fields.length;
   $('#diffButton').textContent = invalid ? '脚本格式有误' : fields.length ? '查看 ' + fields.length + ' 项改动' : '暂无改动';
@@ -108,14 +143,17 @@ export function refresh(original, proposed, busy, invalid) {
   return fields.length > 0;
 }
 
-export async function persist(body, remove) {
+export async function persist(body, operation) {
   const id = body.card.id;
   const version = saved(id)?.version ?? null;
   const path = 'suggestions/' + id;
   try {
-    if (remove) {
+    if (operation === 'delete') {
       await request(path, 'DELETE', { version });
       entries.delete(id);
+    } else if (operation === 'status') {
+      const status = saved(id).status === 'done' ? 'pending' : 'done';
+      entries.set(id, await request(path, 'PATCH', { status, version }));
     } else {
       const entry = await request(path, 'PUT', { ...body, note: note.value, version });
       entries.set(id, entry);
@@ -152,7 +190,7 @@ async function checkLatest() {
     if (!dialog.open) return;
     const latest = data.suggestions.find(item => item.cardId === id);
     versions.replaceChildren(
-      latest ? report('最新建议 · ' + time(latest), latest.note, changes(latest.original, latest.proposed)) :
+      latest ? report('最新建议 · ' + statusLabel(latest.status) + ' · ' + time(latest), latest.note, changes(latest.original, latest.proposed)) :
         report('最新版本', '当前没有这张卡的已保存建议。', []),
       report('当前草稿', note.value, fields));
     dialog.onclose = () => {
@@ -173,7 +211,7 @@ function confirmDelete() {
   $('#remove p').textContent = '这条建议将从共享清单中删除，原卡会保留。' +
     (ui.changed() ? '当前未保存的修改也会丢失。' : '');
   dialog.returnValue = 'cancel';
-  dialog.onclose = () => { if (dialog.returnValue === 'remove') ui.save(true); };
+  dialog.onclose = () => { if (dialog.returnValue === 'remove') ui.save('delete'); };
   dialog.showModal();
 }
 
@@ -194,6 +232,12 @@ async function logout() {
     $('main').inert = $('header').inert = false;
     ui.message('退出失败，请重试。' + error.message);
   }
+}
+
+function showDiff(title, changes) {
+  $('#diffTitle').textContent = title + ' · ' + ui.current();
+  $('#diffContent').replaceChildren(diffRows(changes));
+  $('#diffDialog').showModal();
 }
 
 function diffRows(changes) {
@@ -247,13 +291,15 @@ function reviewRow(item, index) {
   const checkbox = ui.el('input');
   checkbox.type = 'checkbox';
   checkbox.value = index;
-  checkbox.checked = true;
+  checkbox.checked = item.status !== 'done';
   const thumb = ui.el('span', 'thumb');
   if (ui.hasCard(cardId)) thumb.append(ui.painting(cardId, { lazy: true }));
   const title = ui.el('span', 'label');
   title.append(ui.el('b', '', name), ui.el('small', '', cardId));
   label.append(checkbox, thumb, title);
-  heading.append(label, ui.el('time', '', time(item)));
+  const status = ui.el('span', 'review-status', statusLabel(item.status));
+  status.dataset.status = item.status;
+  heading.append(label, status, ui.el('time', '', time(item)));
   if (ui.hasCard(cardId)) {
     const edit = ui.el('button', '', '编辑');
     edit.onclick = () => {

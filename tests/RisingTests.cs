@@ -15,6 +15,7 @@ public static partial class EffectsTests
         ChargeOrder();
         SacrificialSiege();
         HoldingTheLine();
+        SiegeDamage();
         MoltenShieldBash();
         OneAgainstAThousand();
         SpentArmorAuras();
@@ -258,6 +259,54 @@ public static partial class EffectsTests
         Check(!bull.SkillUsed && bull.SkillCooldown == 0, "the hourglass clears the last round without banking a charge");
     }
 
+    private static void SiegeDamage()
+    {
+        var game = SkillField("BULL");
+        var bull = game.Entities[63];
+        var nexus = game.Entities[game.Players[1].BaseId];
+        Check(bull.Attack == 4 && bull.CurrentHealth == 6 && bull.Armor == 0, "bronzehorn starts at 4/0/6");
+        Cast(game, "R52", bull.Id);
+        game.Players[0].Crystals = 1;
+        Play(game, "R40");
+        var preview = GameMatch.Predict(game.View(0), choice: bull.Id)!;
+        Check(preview.BeforeCombat.Count(e => (string?)e["name"] == "damaged" &&
+            (int?)e["target"] == nexus.Id && (int?)e["amount"] == 2) == 1 && nexus.Damage == 0,
+            "the pact previews one siege before combat without changing the real base");
+        Answer(game, bull.Id);
+        Check(game.Players[0].Crystals == 0 && bull.Attack == 6 && bull.MaxHealth == 7 &&
+            bull.Damage == 1 && bull.ArmorLeft == 6 && nexus.Damage == 2,
+            "one mana buys the pact's full buff and its piercing wound triggers siege through armor");
+        Cast(game, "B39", bull.Id);
+        Check(bull.ArmorLeft == 2 && nexus.Damage == 2, "fully absorbed spell hits cause no wounds");
+        Cast(game, "B39", bull.Id);
+        Check(bull.Damage == 3 && nexus.Damage == 6, "each unblocked spell hit triggers once");
+        game.Effects.ResolveStrikes([new(66, bull.Id, 1)]);
+        Check(nexus.Damage == 8 && game.Entities[66].Damage == 3,
+            "an unblocked attack triggers siege and granted retaliation exactly once each");
+        Cast(game, "B39", bull.Id);
+        Check(bull.Slot == null && nexus.Damage == 14, "the lethal third hit earns siege, the fourth misses");
+
+        game = new GameMatch();
+        bull = Place(game, "HERO_BULL", 1, 3);
+        nexus = game.Entities[game.Players[0].BaseId];
+        var thorns = Place(game, "G06", 0, 3);
+        game.Effects.ResolveStrikes([new(bull.Id, thorns.Id, bull.Attack)]);
+        Check(bull.Damage == 2 && nexus.Damage == 2, "retaliation wounds trigger siege on the other side");
+        Cast(game, "B03", bull.Id);
+        Cast(game, "B38", bull.Id);
+        Check(bull.Damage == 4 && nexus.Damage == 2, "silence prevents siege on direct damage");
+
+        game = new GameMatch();
+        bull = Place(game, "HERO_BULL", 1, 1);
+        var scout = Place(game, "R01", 1, 3);
+        nexus = game.Entities[game.Players[0].BaseId];
+        nexus.Damage = nexus.MaxHealth - 2;
+        bull.Damage = 3;
+        Cast(game, "B09");
+        Check(bull.Slot == null && scout.Slot == null && game.Winner is 1,
+            "the whole area spell resolves before lethal siege from the fallen khan ends the match");
+    }
+
     private static void MoltenShieldBash()
     {
         var empty = new GameMatch();
@@ -357,12 +406,12 @@ public static partial class EffectsTests
         var game = SkillField("BULL", "SHELL", 5);
         var bull = game.Entities[63];
         game.Move(66, "board", 1);
-        Place(game, "HERO_RED", 1, 4);
+        Place(game, "HERO_RIDER", 1, 4);
         Pass(game);
         var spark = game.Create(1, "PF1_R55", "hand");
         Step(game, 1, new() { ["t"] = "play_card", ["card"] = spark.Id });
         Step(game, 1, new() { ["t"] = "respond", ["chosen"] = bull.Id });
-        Check(bull.CurrentHealth == 5 && bull.ArmorLeft == 0, "spark spends the formation armor");
+        Check(bull.CurrentHealth == 4 && bull.ArmorLeft == 0, "spark spends the formation armor");
         game.Move(bull.Id, "board", 2);
         game.Effects.RefreshStats();
         game.EventLog.Clear();
@@ -373,7 +422,7 @@ public static partial class EffectsTests
         Check(bull.Armor == 1 && bull.ArmorLeft == 0, "the same formation cannot block twice");
         Pass(game);
         Pass(game);
-        Check(bull.Slot == null, "the five-point attack remains lethal after the round trip");
+        Check(bull.Slot == null, "the four-point attack remains lethal after the round trip");
 
         game = SkillField("MOON", "SHELL", 5);
         var wolf = Place(game, "WOLF", 0, 2);

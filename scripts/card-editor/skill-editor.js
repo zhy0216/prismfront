@@ -1,6 +1,6 @@
 import {
   actions, addSkill, allowedActions, availableSkills, buffOnly, changeTargetMode, changeTriggerMode, damageModes, flags, groupPlay,
-  newAction, removeSkill, sacrificeTarget, selectorChoices, selectorName, sides, skillList, stats, timing, usesSelector, zone,
+  hitTiming, newAction, removeSkill, sacrificeTarget, selectorChoices, selectorName, sides, skillList, stats, timing, usesSelector, zone,
 } from './skills.mjs';
 
 const json = JSON.stringify;
@@ -126,7 +126,9 @@ export function renderSkills(panel, card, bundle, ui) {
 
   function actionFields(box, action, context) {
     const amount = label => number(label, action, 'amount', 1);
-    const target = () => selector('作用目标', action, 'target', context);
+    const target = () => context.on === 'struck_or_damaged'
+      ? options('作用目标', action.target, 'side', { enemy: '敌方基地', friendly: '友方基地', both: '双方基地' })
+      : selector('作用目标', action, 'target', context);
     switch (action.op) {
       case 'act.draw':
         box.append(number('抽牌数量', action, 'count', 1, null, null, 1));
@@ -406,12 +408,16 @@ export function renderSkills(panel, card, bundle, ui) {
       if (buffOnly(value) && rule.do.some(a => a.op !== 'act.buff')) {
         return '移动和晕眩时只能附魔。请先把效果改为「附魔」。';
       }
-      if (value !== 'struck' && (usesSelector(rule, 'sel.event', 'source') || usesSelector(rule, 'num.field')) ||
-          !buffOnly(value) && !['struck', 'spell_resolved'].includes(value) && usesSelector(rule, 'sel.event')) {
+      if (value === 'struck_or_damaged' && rule.do.some(a =>
+        a.op !== 'act.hit' || a.target?.op !== 'sel.zone' || a.target.zone !== 'base'))
+        return '请先将效果改为对基地造成伤害，避免递归触发。';
+      if (!hitTiming(value) && (usesSelector(rule, 'sel.event', 'source') || usesSelector(rule, 'num.field') ||
+          !buffOnly(value) && value !== 'spell_resolved' && usesSelector(rule, 'sel.event'))) {
         return '现有效果引用了原事件，请先更改判断对象或作用目标。';
       }
       rule.on = value;
-      if (rule.filter && value !== 'struck') delete rule.filter.source;
+      if (hitTiming(value) && hitTiming(on)) return;
+      if (rule.filter && !hitTiming(value)) delete rule.filter.source;
       if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
       else if (!buffOnly(value) || on === 'spell_resolved') delete rule.filter;
     }));
@@ -431,14 +437,14 @@ export function renderSkills(panel, card, bundle, ui) {
       if (rule.counter === 'match') box.append(number('整场计数初始值', rule, 'counterStart', 0));
     }
     if (vacated) box.append(el('p', 'hint', '只在自身移至空格时触发，换位不消耗次数。'));
-    else if (on === 'struck' || buffOnly(on) || on === 'spell_resolved') {
+    else if (hitTiming(on) || buffOnly(on) || on === 'spell_resolved') {
       const filter = rule.filter ?? {};
       function filterField(label, key) {
         return selector(label, filter, key, { ...scope, player: on === 'spell_resolved' }, { empty: '不限', change: () => {
           if (Object.keys(filter).length) rule.filter = filter; else delete rule.filter;
         } });
       }
-      if (on === 'struck') box.append(row(filterField('来源', 'source'), filterField('命中目标', 'target')));
+      if (hitTiming(on)) box.append(row(filterField('来源', 'source'), filterField('命中目标', 'target')));
       else box.append(filterField(on === 'spell_resolved' ? '施法方' : '事件目标', 'target'));
     }
     if (on !== 'self_died') condition(box, rule, context, true);
