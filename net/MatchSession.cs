@@ -4,8 +4,6 @@ using Godot;
 
 namespace Prismfront;
 
-public enum BotDifficulty { Easy, Medium, Insane }
-
 /// <summary>Godot adapter. Remote clients never instantiate the authoritative game.</summary>
 public partial class MatchSession : Node
 {
@@ -36,6 +34,7 @@ public partial class MatchSession : Node
 
     private string _mode = "";
     private MatchAuthority? _authority;
+    private IDisposable? _botWorker;
     private RoomTransport? _link;
     private int _seat, _seq;
     private JsonObject _record = new();
@@ -51,15 +50,28 @@ public partial class MatchSession : Node
         {
             var game = new GameMatch(preset, seed, deck: deck, opponentDeck: opponentDeck,
                 towerSkill: towerSkill, opponentTowerSkill: opponentTowerSkill, draft: draft);
+            int botSeed = seed ^ 0x5a5a5a5a;
             _authority = new(game, mode,
-                mode == "pve" ? Bot.LocalBot.Create(seed ^ 0x5a5a5a5a, difficulty) : null) { BotDelayMs = BotDelayMs };
+                mode == "pve" ? Bot.LocalBot.Create(botSeed, difficulty) : null) { BotDelayMs = BotDelayMs };
+#if GODOT_WEB
+            if (OperatingSystem.IsBrowser() && mode == "pve" && BotDelayMs > 0 &&
+                Bot.BrowserBot.TryOpen(botSeed, difficulty) is { } worker)
+            {
+                _botWorker = worker;
+                _authority.BotWorker = worker.Choose;
+            }
+#endif
             _authority.Output += (seat, packet) =>
             {
                 if (mode == "server" || mode == "host" && seat == 1) _link!.Send(seat, packet);
                 else Receive(packet);
             };
             _authority.Accepted += Record;
-            _authority.Finished += () => Finished?.Invoke(_record);
+            _authority.Finished += () =>
+            {
+                StopWorker();
+                Finished?.Invoke(_record);
+            };
             _record = new()
             {
                 ["bundleId"] = GameMatch.BundleId,
@@ -127,6 +139,12 @@ public partial class MatchSession : Node
         Status?.Invoke(_mode == "join" ? "正在连接房主…" : $"房间已开启，等待对手加入 · UDP {port}");
     }
 
+    private void StopWorker()
+    {
+        _botWorker?.Dispose();
+        _botWorker = null;
+    }
+
     public void Close()
     {
         Ranked?.Dispose();
@@ -134,6 +152,7 @@ public partial class MatchSession : Node
         _link?.Dispose();
         _link = null;
         _authority?.CancelBot();
+        StopWorker();
         _authority = null;
         CanSubmit = false;
     }

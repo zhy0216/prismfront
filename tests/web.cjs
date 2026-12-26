@@ -183,10 +183,68 @@ async function testSite(browser) {
   await expect.poll(() => redBeamHeight(page), { timeout: 20000 }).toBeGreaterThan(210);
   assert.ok(requests.some(url => /\/play\/diagnostics\.js\?build=[a-f0-9]{12}$/.test(url)));
   assert.ok(!requests.includes(new URL('play/diagnostics', root).href), '正常游玩不应上传心跳');
+  assert.ok(!requests.some(url => url.includes('/play/ai/')), '主菜单不应下载人机对战模块');
   await page.goBack();
   await expect(find('.intro .start')).toBeVisible();
   assert.deepEqual(errors, []);
-  console.log('WEB_TESTS_OK');
+  await page.close();
+}
+
+async function testBattle(browser) {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const url = new URL('play/', root).href;
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  // Start a fixed hand through the existing Godot command line, without a production test hook.
+  await page.route(url, async route => {
+    const response = await route.fetch();
+    const args = ['--', 'pve', '--preset=blue', '--seed=34', '--difficulty=insane'];
+    const body = (await response.text()).replace('engine.startGame({})',
+      'engine.startGame({args:' + JSON.stringify(args) + '})');
+    await route.fulfill({ response, body });
+  });
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    window.moves = {};
+    Worker.prototype.postMessage = function (message, ...options) {
+      if (message.view && message.legal) {
+        const { seq } = JSON.parse(message.view);
+        this.addEventListener('message', event => { moves[seq] = JSON.parse(event.data); }, { once: true });
+        // Hold a real search past the reveal delay even on a very fast machine.
+        if (seq === 3) {
+          window.searchStart = window.prismFrame;
+          window.release = () => post.call(this, message, ...options);
+          return;
+        }
+      }
+      return post.call(this, message, ...options);
+    };
+  });
+  const [worker] = await Promise.all([
+    page.waitForEvent('worker', { predicate: w => w.url() === new URL('ai/worker.js', url).href, timeout: 90000 }),
+    page.goto(url),
+  ]);
+  await page.waitForFunction(() => !document.querySelector('#boot') && Number.isFinite(window.prismFrame),
+    null, { timeout: 90000 });
+  const click = (x, y) => page.mouse.click(x * .6, y * .6, { delay: 80 });
+  await click(1362, 694); // Auto-deploy.
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => moves[1]?.t === 'deploy');
+  const pulse = await page.evaluate(() => window.prismFrame);
+  await page.waitForFunction(t => window.prismFrame >= t + 2500, pulse);
+  await page.mouse.move(570, 423);
+  await page.waitForTimeout(350);
+  await click(950, 705); // 霜镜风暴
+  await page.waitForFunction(() => window.prismFrame >= window.searchStart + 1500);
+  await page.evaluate(() => window.release());
+  await page.waitForFunction(() => moves[4]?.t === 'respond');
+  assert.equal(await page.evaluate(() => moves[3].t), 'play_card');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  await Promise.all([worker.waitForEvent('close'), click(950, 548)]);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('WEB_BATTLE_OK');
 }
 
 (async () => {
@@ -194,6 +252,8 @@ async function testSite(browser) {
   try {
     await testPrism(browser);
     await testSite(browser);
+    await testBattle(browser);
+    console.log('WEB_TESTS_OK');
   }
   finally { await browser.close(); }
 })().catch(error => {

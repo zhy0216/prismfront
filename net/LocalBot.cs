@@ -15,7 +15,7 @@ internal static class LocalBot
         // Both balance updates kept all card IDs, heroes and model inputs.
         // Ranked play and training still require an exact match.
         const string source = "pf1@3cc96c64270d4c39";
-        using var stream = typeof(LocalBot).Assembly.GetManifestResourceStream($"profiles/{source}.json")
+        using var stream = typeof(BotProfile).Assembly.GetManifestResourceStream($"profiles/{source}.json")
             ?? throw new InvalidDataException("Missing local AI profile.");
         var trained = JsonSerializer.Deserialize<BotProfile>(stream, BotProfile.Json);
         if (trained?.Bundle != source || trained.Fingerprint() != "e4d98d5b8033")

@@ -150,6 +150,42 @@ internal static partial class SessionTests
         Check((int)peer.View["seq"]! == 0 && peer.MyTurn, "leaving PvE discards pending bot decisions");
     }
 
+    private static void WorkerDecisions()
+    {
+        var game = new GameMatch("blue", 34);
+        var pending = new TaskCompletionSource<JsonObject?>();
+        int requests = 0;
+        var authority = new MatchAuthority(game, "pve", Bot.LocalBot.Create(123, BotDifficulty.Medium), () => 1000)
+        {
+            BotDelayMs = 850,
+            BotWorker = (view, legal) =>
+            {
+                Check(JsonNode.DeepEquals(view, game.View(1)) && JsonNode.DeepEquals(legal, game.Legal(1)),
+                    "worker only sees the opponent projection and its legal actions");
+                requests++;
+                return pending.Task;
+            }
+        };
+        authority.Begin();
+        authority.Receive(0, new() { ["seq"] = 0, ["intent"] = MatchBot.Fallback(game.View(0), game.Legal(0)) });
+        Check(requests == 1, "start the search during the presentation delay");
+        pending.SetResult(MatchBot.Fallback(game.View(1), game.Legal(1)));
+        authority.Tick(1849);
+        Check(game.Seq == 1, "an early reply must wait for the delay");
+        authority.Tick(1850);
+        Check(game.Seq == 2 && game.Priority == 0, "apply a ready reply once");
+
+        pending = new();
+        authority.Receive(0, new() { ["seq"] = 2, ["intent"] = new JsonObject { ["t"] = "pass" } });
+        authority.Tick(2000);
+        authority.Tick(2100);
+        Check(requests == 2 && game.Seq == 3, "keep ticking without blocking or duplicating a pending search");
+        pending.SetResult(null);
+        authority.Tick(2200);
+        Check(game.Seq == 4, "a failed worker falls back to the local bot");
+        authority.CancelBot();
+    }
+
     private static void PassUntilRoundThree(Peer a, Peer b)
     {
         // Wait for both views after each public action, including the simultaneous reveal.
@@ -507,6 +543,7 @@ internal static partial class SessionTests
             easy.Selection == null && medium.Selection?.Lookahead == 0,
             "the easier levels share the model with progressively stronger evaluation and draft planning");
         DelayedLocalBot();
+        WorkerDecisions();
         foreach (var difficulty in Enum.GetValues<BotDifficulty>())
         {
             Local("pve", difficulty: difficulty);

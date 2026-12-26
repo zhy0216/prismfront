@@ -19,6 +19,7 @@
   <ItemGroup>
     <PackageReference Include="2dog.engine" Version="[$(TwoDogVersion)]" />
     <PackageReference Include="2dog.browser-wasm" Version="[$(TwoDogVersion)]" />
+    <Compile Remove="ai/**/*.cs" />
     <ProjectReference Include="../Prismfront.csproj" />
     <!-- Godot scripts and the game's JSON models are loaded by reflection. -->
     <TrimmerRootAssembly Include="Prismfront" />

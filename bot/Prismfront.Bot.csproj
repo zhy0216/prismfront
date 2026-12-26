@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../game/standalone/Prismfront.Game.csproj" />
     <EmbeddedResource Include="profiles/*.json" LogicalName="profiles/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Prismfront.Web.Bot" />
     <InternalsVisibleTo Include="Prismfront.Training" />
     <InternalsVisibleTo Include="BotTests" />
     <InternalsVisibleTo Include="AccountTests" />

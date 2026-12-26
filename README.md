@@ -154,7 +154,7 @@ godot
 
 官网和游戏共用一份静态发布包。根目录是[官网](web/site)，支持切换三幅主视觉、观看实机演示、放大玩法截图和查看 22 位英雄的属性与技能。首页按需播放音乐和视频，点击「开始游戏」后才从 `/play/` 加载游戏。可直接收藏 `/play/` 跳过首页。
 
-网页版使用 [2dog 4.8.0.252](https://2dog.dev/hosts/web) 运行同一套 Godot 场景和 C# 代码。准备 Bash、.NET 10 SDK、Python 3、Node.js 22 或更高版本。Web 导出使用 Godot 4.8.0 SDK 和 2dog 内置的编辑器，也可用 `GODOT_BIN` 指定本机 Godot 4.8 编辑器预导入资源。桌面版仍使用 Godot 4.7.2 .NET。脚本会在临时副本中压缩贴图并生成单线程 WebAssembly 包，不会改动桌面版资源。首次使用先安装 `wasm-tools`。
+网页版使用 [2dog 4.8.0.252](https://2dog.dev/hosts/web) 运行同一套 Godot 场景和 C# 代码。准备 Bash、gzip、.NET 10 SDK、Python 3、Node.js 22 或更高版本。Web 导出使用 Godot 4.8.0 SDK 和 2dog 内置的编辑器，也可用 `GODOT_BIN` 指定本机 Godot 4.8 编辑器预导入资源。桌面版仍使用 Godot 4.7.2 .NET。脚本会在临时副本中压缩贴图并生成单线程 WebAssembly 包，不会改动桌面版资源。首次使用先安装 `wasm-tools`。
 
 ```sh
 dotnet workload install wasm-tools
@@ -163,9 +163,11 @@ dotnet workload install wasm-tools
 
 打开[本地官网](http://127.0.0.1:8080/)或[直接进入游戏](http://127.0.0.1:8080/play/)。请使用支持 WebGL 2、WebAssembly 和 gzip 解压的新版浏览器，通过 localhost、127.0.0.1 或 HTTPS 访问。游戏会自行解压 `.gz` 文件，静态服务器应原样返回这些文件。构建日志在 `build/web-publish.log`。
 
+开始人机对局时，浏览器才从 `/play/ai/` 加载独立的 Web Worker（约 2 MiB），在本机运行同一套 C# 规则和 AI。计算期间游戏可以继续播放动画。浏览器禁用 Worker、模块加载失败或计算超时时，对局会回到主线程计算，出牌时可能短暂停顿。
+
 已有构建时可用 `./scripts/dev-web.sh --no-build` 快速预览。设置 `WEB_PORT` 可更换端口。只改官网时，在首次完整构建后运行 `node scripts/build-site.mjs build/web` 即可更新页面，保留已有的 `play/`。英雄数据从卡表和牌文生成，改动游戏或卡表后请重新完整构建。插画、截图、音乐和字体来源见[官网美术](docs/官网美术.md)。
 
-可在静态服务器运行时另开终端，用 [Playwright 测试](tests/web.cjs)检查媒体播放、英雄图鉴、手机布局及从首页启动游戏的流程。测试还会检查官网的动态效果切换，并在网页版主菜单里移动鼠标，从画面中测量红色光束的位置。
+可在静态服务器运行时另开终端，用 [Playwright 测试](tests/web.cjs)检查媒体播放、英雄图鉴、手机布局及从首页启动游戏的流程。测试还会检查官网的动态效果切换、主菜单光束跟随鼠标的效果，以及人机对局施法后等待 AI 回复时游戏能否继续出帧。
 
 ```sh
 npm install --prefix build/browser-tests --no-save @playwright/test

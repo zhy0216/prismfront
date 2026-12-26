@@ -39,6 +39,7 @@ if [[ "${1:-}" != --deploy-only ]]; then
         export PATH="$DOTNET_ROOT:$PATH"
     fi
     command -v dotnet >/dev/null || fail "请安装 .NET 10 SDK 和 wasm-tools。"
+    command -v gzip >/dev/null || fail "请安装 gzip。"
     mkdir -p build
     touch build/.gdignore
     work="$(mktemp -d "$PWD/build/.web.XXXXXXXX")"
@@ -49,14 +50,15 @@ if [[ "${1:-}" != --deploy-only ]]; then
     cp -R assets data game net replays tests ui project.godot default_bus_layout.tres \
         export_presets.cfg Prismfront.sln web/global.json "$work/"
     mkdir -p "$work/bot/profiles"
-    cp bot/.gdignore bot/*.cs "$work/bot/"
+    cp bot/.gdignore bot/*.cs bot/Prismfront.Bot.csproj "$work/bot/"
     cp bot/profiles/*.json "$work/bot/profiles/"
     # 2dog 的前三段版本号对应 Godot SDK。只在导出副本里升级，桌面编辑器会重写不匹配的项目文件。
     web_sdk="$(sed -nE 's|.*<TwoDogVersion>([0-9]+[.][0-9]+[.][0-9]+)[.][0-9]+</TwoDogVersion>.*|\1|p' web/2dog.props)"
     [[ -n "$web_sdk" ]] || fail '无法从 web/2dog.props 确定 Godot SDK 版本。'
     sed -E "s|Godot[.]NET[.]Sdk/[0-9.]+|Godot.NET.Sdk/$web_sdk|" Prismfront.csproj >"$work/Prismfront.csproj"
-    mkdir "$work/web"
+    mkdir -p "$work/web/ai"
     cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
+    cp web/ai/{Prismfront.Web.Bot.csproj,Program.cs,worker.js} "$work/web/ai/"
     for texture in assets/*.png.import assets/*.webp.import assets/cards/*.png.import assets/heroes/*.webp.import; do
         # 英雄头像每格最多 256 像素。混有小兵和法术的图集保留原尺寸，供卡牌详情放大。
         quality=0.88
@@ -92,8 +94,11 @@ if [[ "${1:-}" != --deploy-only ]]; then
         }
     fi
     # Avoid an ILLink 10.0.12 crash formatting diagnostics for empty sequence points.
+    ai="$work/web/ai/AppBundle"
     if ! (cd "$work" && dotnet publish web/Prismfront.Web.csproj -c Release \
-            -p:GodotTargetPlatform=web -p:DebugType=None --nologo) >build/web-publish.log 2>&1; then
+            -p:GodotTargetPlatform=web -p:DebugType=None --nologo &&
+            dotnet publish web/ai/Prismfront.Web.Bot.csproj -c Release \
+            -p:WasmAppDir="$ai" -p:DebugType=None --nologo) >build/web-publish.log 2>&1; then
         tail -n 40 build/web-publish.log >&2
         fail '网页版构建失败，详见 build/web-publish.log。首次构建请确认已安装 wasm-tools。'
     fi
@@ -101,9 +106,15 @@ if [[ "${1:-}" != --deploy-only ]]; then
     app="$work/web/AppBundle"
     bundle="$work/public"
     node scripts/build-site.mjs "$bundle"
-    mkdir -p "$bundle/play/_framework"
-    cp "$app"/{index.html,diagnostics.js,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
+    mkdir -p "$bundle/play/_framework" "$bundle/play/ai/_framework"
+    cp "$app"/{index.html,diagnostics.js,bot.js,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
     cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/play/_framework/"
+    # The standalone worker has no 2dog precompression step.
+    cp "$ai/worker.js" "$bundle/play/ai/"
+    cp "$ai"/_framework/*.js "$bundle/play/ai/_framework/"
+    for module in "$ai"/_framework/*.wasm; do
+        gzip -9 -n -c "$module" > "$bundle/play/ai/_framework/$(basename "$module").gz"
+    done
     check_bundle "$bundle" --stamp
     if [[ -e "$output" ]]; then mv "$output" "$work/previous"; fi
     mv "$bundle" "$output"

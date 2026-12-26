@@ -10,7 +10,10 @@ function verify(directory, stamp) {
     'index.html', 'diagnostics.js', 'godot.js', 'godot.audio.worklet.js',
     'godot.audio.position.worklet.js', 'twodog.sizes.json', 'godot.pck.gz', 'godot.wasm.gz',
     '_framework/dotnet.js', '_framework/dotnet.boot.js', '_framework/Prismfront.wasm.gz',
-    '_framework/Prismfront.Web.wasm.gz',
+    '_framework/Prismfront.Web.wasm.gz', 'bot.js', 'ai/worker.js',
+    'ai/_framework/dotnet.js', 'ai/_framework/dotnet.boot.js',
+    'ai/_framework/Prismfront.Web.Bot.wasm.gz', 'ai/_framework/Prismfront.Bot.wasm.gz',
+    'ai/_framework/Prismfront.Game.wasm.gz',
   ];
   const files = new Set([...siteFiles, ...gameFiles.map(file => 'play/' + file)]);
   const home = readFileSync('index.html', 'utf8');
@@ -26,26 +29,31 @@ function verify(directory, stamp) {
   if (!html.includes('const TWODOG_PCK_GZ = true;'))
     throw Error('2dog 未启用 gzip 资源加载');
   const sizes = JSON.parse(readFileSync('play/twodog.sizes.json', 'utf8'));
-  const boot = readFileSync('play/_framework/dotnet.boot.js', 'utf8');
-  const json = boot.split('/*json-start*/')[1]?.split('/*json-end*/')[0];
-  if (!json) throw Error('无法读取 .NET 启动清单');
-  const { resources } = JSON.parse(json);
   const hashes = new Map();
-  for (const group of Object.values(resources).filter(Array.isArray)) {
-    for (const { name, hash } of group) {
-      const path = name === 'dotnet.native.wasm' ? 'godot.wasm' : '_framework/' + name;
-      const file = 'play/' + (path.endsWith('.js') ? path : path + '.gz');
-      files.add(file);
-      if (hash) hashes.set(file, hash);
+  function manifest(dir) {
+    const boot = readFileSync(dir + '/_framework/dotnet.boot.js', 'utf8');
+    const json = boot.split('/*json-start*/')[1]?.split('/*json-end*/')[0];
+    if (!json) throw Error('无法读取 .NET 启动清单 ' + dir);
+    const { resources } = JSON.parse(json);
+    for (const group of Object.values(resources).filter(Array.isArray)) {
+      for (const { name, hash } of group) {
+        const path = dir === 'play' && name === 'dotnet.native.wasm' ? 'godot.wasm' : '_framework/' + name;
+        const file = dir + '/' + (path.endsWith('.js') ? path : path + '.gz');
+        files.add(file);
+        if (hash) hashes.set(file, hash);
+      }
     }
+    return boot;
   }
+  const boot = manifest('play');
+  const botBoot = manifest('play/ai');
 
   // --deploy-only 也只允许上传完整的公开资源，避免混入本地配置或旧版产物。
   let bytes = 0;
   for (const entry of readdirSync('.', { recursive: true })) {
     const file = entry.replaceAll('\\', '/');
     const stat = lstatSync(file);
-    if (['images', 'play', 'play/_framework'].includes(file) && stat.isDirectory()) continue;
+    if (['images', 'play', 'play/_framework', 'play/ai', 'play/ai/_framework'].includes(file) && stat.isDirectory()) continue;
     if (!files.delete(file) || !stat.isFile() || !stat.size) throw Error('异常文件 ' + file);
     if (stat.size > 25 * 1024 * 1024) throw Error('文件超过 Pages 的 25 MiB 上限 ' + file);
     bytes += stat.size;
@@ -63,6 +71,7 @@ function verify(directory, stamp) {
   // Stamp the actual game bundle, so even a tab opened before a deploy reports its own build.
   const template = html.replace(/diagnostics\.js\?build=[a-f0-9]{12}/, 'diagnostics.js?build=__BUILD__');
   const build = createHash('sha256').update(template).update(boot).update(readFileSync('play/godot.js'))
+    .update(botBoot).update(readFileSync('play/bot.js')).update(readFileSync('play/ai/worker.js'))
     .update(readFileSync('play/diagnostics.js')).update(readFileSync('play/godot.pck.gz'))
     .digest('hex').slice(0, 12);
   const stamped = template.replace('__BUILD__', build);

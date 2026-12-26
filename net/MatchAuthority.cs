@@ -17,13 +17,15 @@ internal sealed class MatchAuthority(GameMatch game, string mode, Bot.RankedBot?
     public event Action? Finished;
     public GameMatch Game => game;
     public int BotDelayMs { get; set; } = 850;
+    // A null reply leaves Tick to run the local strategy after the usual delay.
+    internal Func<JsonObject, JsonObject, Task<JsonObject?>>? BotWorker { get; set; }
     private bool Timed => mode is "server" or "host";
     private readonly int[] _lastSeq = [-1, -1];
     private readonly Dictionary<int, long> _missing = [];
     private BattleClock _clock = BattleClock.Start(game);
     private long _clockAt, _botDue;
     private CancellationTokenSource? _thinking;
-    private Task<JsonObject>? _decision;
+    private Task<JsonObject?>? _decision;
     private string? _endReason;
     private int _localSeat;
     private bool _active;
@@ -212,15 +214,17 @@ internal sealed class MatchAuthority(GameMatch game, string mode, Bot.RankedBot?
         if (bot != null && actor == 1)
         {
             _botDue = Now + BotDelayMs;
-            // Think during the delay on desktop. Only detached seat snapshots
-            // cross threads. Web builds and zero-delay simulations run inline.
-            if (BotDelayMs > 0 && !OperatingSystem.IsBrowser())
+            // Only detached seat snapshots cross threads. Start thinking during
+            // the presentation delay, but keep zero-delay simulations inline.
+            if (BotDelayMs > 0 && BotWorker != null)
+                _decision = BotWorker(game.View(1), game.Legal(1));
+            else if (BotDelayMs > 0 && !OperatingSystem.IsBrowser())
             {
                 var view = game.View(1);
                 var legal = game.Legal(1);
                 _thinking = new();
                 var token = _thinking.Token;
-                _decision = Task.Run(() => bot.Choose(view, legal, token), token);
+                _decision = Task.Run<JsonObject?>(() => bot.Choose(view, legal, token), token);
             }
         }
         if (mode == "hotseat" && actor >= 0) _localSeat = actor;
@@ -266,7 +270,11 @@ internal sealed class MatchAuthority(GameMatch game, string mode, Bot.RankedBot?
         if (!_active) return;
         if (Timed) Expire(now);
         else if (bot != null && _botDue != 0 && now >= _botDue && _decision is not { IsCompleted: false })
-            Apply(1, _decision?.GetAwaiter().GetResult() ?? bot.Choose(game.View(1), game.Legal(1)), now);
+        {
+            var move = _decision?.GetAwaiter().GetResult();
+            if (_decision != null && move == null) BotWorker = null;
+            Apply(1, move ?? bot.Choose(game.View(1), game.Legal(1)), now);
+        }
     }
 
     private bool Expire(long now)
