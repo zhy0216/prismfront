@@ -22,7 +22,7 @@ public partial class Front
     private void SetupBattleArt()
     {
         _icons = GD.Load<Texture2D>("res://assets/tactics.svg");
-        _skillIcons = GD.Load<Texture2D>("res://assets/skills.svg");
+        _skillIcons = GD.Load<Texture2D>("res://assets/skills.webp");
         _ribbon = RibbonTexture();
         _figures = new FontVariation { BaseFont = _sans, VariationEmbolden = .85f };
         SetupBattlefield();

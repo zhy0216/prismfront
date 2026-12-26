@@ -28,6 +28,9 @@ public partial class Front
                     $"square {icon.Skill!.Name} above {card.Name} with the right availability");
                 if (icon.Skill.IsActive || Entity(id)["passiveCooldown"] != null)
                     Check(At(icon.Box.End + new Vector2(1, -6)) == icon, "the corner counter belongs to the same button");
+                if (icon.Skill.IsActive && (int?)Entity(id)["skillCooldown"] is not > 0)
+                    Check(At(icon.Box.End + new Vector2(-6, 4.5f) * (icon.Box.Size.X / SkillSide)) == icon,
+                        "the bottom tip of the mana diamond belongs to the skill");
             }
             if (icons.Length == 1) Check(Mathf.IsEqualApprox(icons[0].Box.GetCenter().X, lane.GetCenter().X),
                 $"single skill centered over {card.Name}");

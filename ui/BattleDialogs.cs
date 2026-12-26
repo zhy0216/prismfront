@@ -80,11 +80,8 @@ public partial class Front
         {
             foreach (var skill in profile.Skills)
             {
-                var heading = SkillHeading(skill, unit);
-                float width = Math.Min(432, _sans.GetStringSize(heading, fontSize: 18).X);
-                DrawTextureRectRegion(_skillIcons, Center(new(796 - width / 2, y + 49), new(24, 24)), skill.Icon);
-                RulesText(heading, 816, y + 49, 18, skill.IsActive ? Cyan : Gold, 432);
-                RulesText(skill.Text, 800, y + 80, 18, Bright, 465);
+                var icon = Center(new(588, y + 64), new(60, 60));
+                SkillEntry(skill, SkillHeading(skill, unit), icon, 412, 18, WrapSkillText(skill, 412));
                 y += 79;
             }
             if ((int?)unit?["skillCooldown"] is > 0 and int remaining)

@@ -1306,3 +1306,92 @@ Close, dynamic view. A single luminous swallow banks upwards to the right just a
 
 Classical fantasy oil on linen, tactile brush marks, luminous glazes, dramatic chiaroscuro, spare impasto on the feathers and seal. Restrained and magical, legible even as a tiny thumbnail. No human figures, no other creatures, no clothing, no floating symbols, no glitter, no digital effects or neon, no text, no frame, no watermark, no UI, no collage.
 ```
+
+## 英雄技能图标
+
+[技能图集](../assets/skills.webp)由内置 imagegen 分三次生成。先参考[英雄原画](../assets/heroes)生成绿色组，再把绿色组放在红、蓝两组参考图的首位，统一用光、笔触和主体比例。图中只画技能本身，边框、魔力和冷却轮数由[战斗界面](../ui/HeroSkills.cs)绘制。
+
+沿分界线切开原图，每格去掉四周 3 像素，居中裁成正方形，缩至 160 × 160。按红、绿、蓝的顺序纵向拼成 4 列 11 行的 WebP。每行两位英雄，每位英雄先被动、后主动。五位只有一种技能的英雄各预留一格，方便在卡牌编辑器中添加另一种技能。游戏按 [HeroSkill.AtlasHeroes](../ui/CardLibrary.cs) 定位，取样再内缩 4 像素，避免缩小时混入邻格颜色。
+
+### 共同提示词
+
+将下文各组的参考图说明、网格、色调和逐行内容分别填入 `references`、`layout`、`palette` 和 `subjects`。参考图文件名省略 `PF1_HERO_` 和 `.webp`。
+
+```text
+Use case: stylized-concept, painted game UI texture.
+{references}
+LAYOUT IS CRITICAL. {layout} Every cell a perfect square and EXACTLY the same size, axis aligned and touching edge to edge. Fill the entire image. No outside margin, no gutters between cells, no strokes around cells, no frames, no bevel, no rounded corners, no text, digits, symbols of typography, labels, captions, or watermarks. Each little painting has its OWN full-bleed dark, richly colored atmospheric background up to the boundary. Nothing crosses into an adjacent painting.
+Match the reference game’s illustrative fantasy oil painting. Rich, confident visible brush shapes, luminous magical light sculpting tactile material. Each ability like an expensive hand-painted miniature spell icon. ONE tightly art-directed collection. Deep jewel shadows against a clear luminous silhouette, brightest glint near the upper left or center. A powerful dynamic gesture and a single iconic subject LARGE enough to immediately identify at only 28 pixels. Bold, simple and graphic in value grouping but fully painted, with dimensional forms. No flat clip art or vector silhouettes, no graphic outlines, no abstract logos, no photographic elements, no 3D renders. Avoid clutter, busy filigree, small particles, excessive sparkles or uniform circles. No full bodies or scenes. FILL about 80 percent of each square with the subject. Keep the most important details off the edges and the bottom right corner, a game counter will sit there later. Do not draw any counters.
+{palette}
+Use this exact sequence, LEFT TO RIGHT within each horizontal row:
+{subjects}
+Strictly preserve this grid and icon count. Give each distinct subject equal space and importance. Nothing else.
+```
+
+绿色组的 `references`
+
+```text
+Create a SINGLE production-ready fantasy ABILITY ICON ATLAS by reinterpreting the supplied original hero paintings as miniature skill art. The input art is the reference for brushwork, lighting, colors, lore and objects only. All cells have completely new compositions. Paint the asset, edge to edge. No mockup or interface around it.
+```
+
+红、蓝两组的 `references`
+
+```text
+Create a SINGLE production-ready fantasy ABILITY ICON ATLAS by reinterpreting the supplied original hero paintings as miniature skill art. Image 1 is the FINISHED sister sheet of forest skills in this game. Closely match that first image's art direction, painterly brushwork, deep contrast, subject scale, crisp readability and edge-to-edge square grid construction. Replace ALL of its subjects and colors with the new theme below, with NO remaining forest or green motifs. Subsequent reference images are the original portraits of this faction: use them for the specific objects, materials, identity and color palette. All cells have completely new compositions. Paint the asset, edge to edge. No mockup or interface around it.
+```
+
+绿色与蓝色组的 `layout`
+
+```text
+1:1 SQUARE IMAGE. Exactly FOUR COLUMNS and FOUR ROWS of 16 DIFFERENT square icons. Exact cuts at 25%, 50%, 75% of canvas width AND height.
+```
+
+红色组的 `layout`
+
+```text
+LANDSCAPE 4:3 RECTANGLE, exactly FOUR COLUMNS and THREE ROWS of 12 DIFFERENT square spell icons. Exact vertical cuts at 25%, 50%, 75% of canvas width, and horizontal cuts at one third and two thirds of canvas height. Do NOT add a fourth row.
+```
+
+### 绿色技能
+
+参考图依次为 `GREEN`、`BRIAR`、`MOON`、`SHELL`、`STAG`。
+
+同根、归林、授艺、架势 / 棘刺、荆棘甲、月铠、狼嚎 / 繁花、甘露、结痂、敷药 / 甲阵、覆甲、生生不息、扎根
+
+```text
+The forest heroes. Cohesive emerald and deep jade shadows, warm bronze or pale gold highlights. Contrast each motif's accent color against that green palette. Preserve individual color differences across the sheet, one shared painter.
+
+ROW 1: (1) Two golden living tree roots twisting together in a bright branching knot beneath two green leaves. (2) A luminous amber spirit fox head in profile, one sweeping emerald vine curling toward it, inspired by the fox in image 1. (3) A green leather fist gripping the gold hilt of a single bright jade sword angled upward. (4) Two great bright curved jade blades crossing in a defensive X, bright gold clash spark at their crossing.
+ROW 2: (1) A dramatically magnified sweep of hooked ivory thorns on a crimson briar vine with one ruby red dew drop, sharply pointed silhouette against the jade. (2) A solid dark green pointed breastplate edged in ivory thorns, a brilliant ruby set at its center, inspired by the thorn queen. (3) A shining silver crescent moon cradled by two silver armor plates shaped like a wolf's ears on deep pine teal. (4) A white wolf's head in profile howling upwards, moonlight shining from above against a cool dark teal forest.
+ROW 3: (1) A big open coral-pink peony glowing from its golden center, emerald foliage behind. (2) A huge luminous aqua dewdrop hovering above a cupped fresh green leaf with a splash of life-giving gold light. (3) A forearm wrapped in broad warm ivory bandages, a medicinal leaf tucked under the wrap, glowing green healing light. (4) A single round stoppered glass potion bottle, bright emerald elixir, amber gold trim and a mint leaf on its side.
+ROW 4: (1) Three interlocked golden hexagonal shield scales in a tight triangular cluster, viewed front on, vivid green light in the seams. (2) A single domed moss-green tortoise shell with big green plated scutes and warm bronze rim, seen in three-quarter view, energy flowing over it. (3) A single bright golden seed opening with two strong luminous spring-green sprouting leaves, inspired by the stag's sprig. (4) A massive living oak tree guardian face, glowing amber eyes and gnarled trunk with two heavy roots plunging into the earth, bright leaf crown.
+```
+
+### 红色技能
+
+参考图依次为绿色技能原图集、`RED`、`BREACH`、`RIDER`、`LIONESS`。
+
+战意、催锋、冲阵、合围 / 怒痕、预留、复燃、预留 / 震城、固守、猎首、踏影
+
+```text
+The blazing army. Cohesive deep wine, crimson and burnt umber shadows, brass and pale amber highlights. Majestic, fiery kinetic energy and expression. Contrast steel, ivory and glowing honey against deep blood red, with dark violet shadows for the huntress. Do not put flames on everything. Unique silhouettes, textures and accents, all one shared painter.
+
+ROW 1: (1) The lion king's roaring golden lion head in three-quarter profile, bright ivory fangs, three simple crown spikes, huge windblown scarlet mane. (2) His single striking wooden mallet slamming down on a red war drum with a gleaming gold rim, a bright shockwave sweeping out. (3) Charging rhinoceros head seen nearly side-on with a massive upswept bright ivory horn and gold ear ring, crimson cape rushing back. (4) Three unmistakable large silver spearheads converging INWARDS from different directions on one bright clash of light, ribbons of crimson whipping behind.
+ROW 2: (1) Three diagonal blazing claw gashes raked across very dark tiger fur, orange and crimson scars glowing like heated metal, strong simple stripes. (2) A giant outstretched pouncing orange tiger paw, black stripes and huge ivory claws, close up foreshortened. (3) A single glorious golden fire phoenix bursting upward from glowing embers, wings raised wide, searing light on its face, inspired by the ram portrait. (4) A proud obsidian ram head in profile with a giant curl of gold-bronze horn, red cape, burning sparks behind.
+ROW 3: (1) A heavy square medieval stone watchtower with castellated battlements, splitting in two from a powerful explosion of brilliant gold fire in its center, tumbling masonry. (2) A single front-facing iron tower shield with two sweeping bull horns made of burnished bronze and a diamond-shaped gold boss, backlit in scarlet. (3) A close-up of the huntress's lacquered scarlet cat mask with pointed ears, golden edging and piercing bright amber eyes on deep midnight purple shadows, no other face. (4) A single flashing curved silver dagger with a golden hilt lunging diagonally across the painting, long streak of a scarlet cloak swooshing after it, cool-purple shadows, from the huntress portrait.
+```
+
+### 蓝色技能
+
+参考图依次为绿色技能原图集、`STAR`、`FROST`、`CLOCK`、`MIRROR`。
+
+残影、折跃、星录、星辉 / 预留、裁决、预留、镜像 / 冰泉、霜封、月蚀、点星 / 报时、拨针、蓄雷、预留
+
+```text
+The arcane scholars. Cohesive deep indigo and sapphire shadows, silver, turquoise, violet and pale gold highlights. Contrast the accent color of each motif against that blue palette. Distinct silhouettes and colors, one shared painter.
+
+ROW 1: (1) Two overlapping ghostly male profiles with streaming white hair and a small diamond of mirror glass over one eye, facing the same direction, the rear head dissolving into echoing trails of brilliant cyan. (2) A swirling upright elliptical portal of electric cyan light with one brilliant lance of light shooting through diagonally from its dark center. (3) An ancient open spellbook with gold binding and navy pages, a small bright constellation rising from its pages, no writing. (4) A radiant eight-pointed golden compass star, luminous gold core and long sharp rays on deep royal blue space, inspired by the scholar portrait.
+ROW 2: (1) One sharp teardrop-shaped full silver judge's mask with glowing narrow eyes in a dark indigo hood, golden trim. (2) A massive vertical silver blade of judgment plunging point first through a bright horizontal glowing ring, cleaving the violet void with an explosion of violet light. (3) A single teardrop-shaped faceted aquamarine glass crystal catching a shard of rainbow light against deep blue water. (4) Two matching large diamond shaped shards of mirror glass side by side, angled symmetrically toward each other, each reflecting the same vivid turquoise cresting ocean wave, bright silver edges.
+ROW 3: (1) A gracefully curving luminous ice-blue fish made of pure spring water leaping upwards from a rippling pool, long trailing fins, from the frost spirit portrait. (2) A huge jagged six-pointed snowflake made of chunky translucent white ice crystals, brilliant center, frosty turquoise mist. (3) A dark eclipsed moon edged with a burning scarlet-pink crescent of light across the lower rim, dramatic on very dark indigo blue. (4) A brilliant gold falling star with a sharp white blazing core and a streaking tail of violet and gold fire sweeping diagonally down from the upper right.
+ROW 4: (1) An ornate glass hourglass in a gold bronze frame with streams of glittering bright gold sand, tilted dynamically on royal blue, inspired by the timekeeper. (2) A large gilded clock dial with two strong diagonal golden hands and a sapphire center, a single sweeping arc of light showing the hands turning fast. No numerals, no writing. (3) One bold thick jagged white lightning bolt charging between two blue spheres inside a violet storm. (4) A raven's dark powerful talons gripping a bright orb of trapped purple lightning, accented with a single white feather.
+```

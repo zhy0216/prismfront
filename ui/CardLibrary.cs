@@ -84,9 +84,9 @@ internal record Card(string Id, string Name, string English, string Kind, string
 
 internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldown, bool IsActive, Rect2 Icon)
 {
-    // One column per hero in skills.svg. Renaming a skill or reordering the
-    // card bundle must not change its illustration.
-    private static readonly string[] Columns =
+    // Two heroes per row in skills.webp, passive then active. Keep both
+    // cells even for a hero with a single skill so card edits don't shift art.
+    private static readonly string[] AtlasHeroes =
     [
         "PF1_HERO_RED", "PF1_HERO_BREACH", "PF1_HERO_TIGER", "PF1_HERO_RIDER", "PF1_HERO_BULL", "PF1_HERO_LIONESS",
         "PF1_HERO_GREEN", "PF1_HERO_DUEL", "PF1_HERO_BRIAR", "PF1_HERO_MOON", "PF1_HERO_SPRING",
@@ -102,9 +102,11 @@ internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldow
     {
         if (!card.GetProperty("script").TryGetProperty(active ? "active" : "passive", out var skill)) return null;
         string hero = card.GetProperty("id").GetString()!;
-        int column = Array.IndexOf(Columns, hero);
-        if (column < 0) throw new InvalidDataException(hero);
-        var region = new Rect2(column * 96, active ? 0 : 96, 96, 96);
+        int index = Array.IndexOf(AtlasHeroes, hero);
+        if (index < 0) throw new InvalidDataException(hero);
+        const int side = 160;
+        int cell = 2 * index + (active ? 1 : 0);
+        var region = new Rect2(cell % 4 * side, cell / 4 * side, side, side).Grow(-4);
         var timing = skill.TryGetProperty("triggers", out var triggers) ? triggers[0] : skill;
         return new(skill.GetProperty("name").GetString()!, skill.GetProperty("text").GetString()!,
             active ? skill.GetProperty("cost").GetInt32() : 0,

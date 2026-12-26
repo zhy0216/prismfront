@@ -213,7 +213,7 @@ npx wrangler@4 login --device
 
 **看卡面识别战斗状态。** 金色盾光表示圣盾，旋转的星环表示晕眩，紫色锁链表示沉默。嘲讽会在卡牌两侧亮起蓝色护板，虚弱会浮现红色裂纹，快攻会掠过金色光迹。斜箭头指向出击方向。多个状态会同时显示在卡牌边缘，鼠标悬停在图标上时，对应的规则会在浮窗中高亮。
 
-**英雄名字上方的方形图标代表技能。** 同时拥有两种技能时，左边是被动，右边是主动。只有一个技能时，图标居中。悬停图标可查看对应的技能名和效果。主动技能的菱形数字表示魔力费用。技能冷却时图标变暗，金色圆环内显示剩余轮数，此时无法点击施放。
+**英雄名字上方的方形图标代表技能。** 同时拥有两种技能时，左边是被动，右边是主动。只有一个技能时，图标居中。悬停图标可查看放大的技能插画和效果，右键可打开英雄详情。主动技能的菱形数字表示魔力费用。技能冷却时图标变暗，金色圆环内显示剩余轮数，此时无法点击施放。
 
 天穹蓄雷者的闪电图标旁显示当前蓄雷值。己方施法后，若蓄雷可用，先对战斗目标造成等同于当前蓄雷值的伤害，再将蓄雷值加 1。初始蓄雷值为 1，前三次触发依次造成 1、2、3 点伤害。蓄雷冷却 1 轮，刷新后可在同一轮再次触发。悬停可查看冷却或下次伤害。
 
@@ -336,7 +336,7 @@ godot --headless --export-release Windows
 | [ui](ui) | [主场景](ui/main.tscn)、菜单、图鉴、战场、输入与[按事件播放的动画](ui/Choreography.cs) |
 | [web](web) | 2dog WebAssembly 启动程序、网页加载界面与 [Cloudflare Workers 发布脚本](scripts/deploy-web.sh) |
 | [assets/audio](assets/audio) | 主菜单和战场各有一首循环配乐，另有 22 个操作与战斗音效及胜、负、平三段结算曲。素材通过 GenMedia 调用 `elevenlabs/music/v2.5` 生成，经过剪辑、分层混音和响度调整。实战与回放共用[动画时间轴](ui/Choreography.cs) |
-| [assets](assets) | 古典油画风格的 [183 张卡图](assets/cards)、[22 幅英雄场景插画](assets/heroes)、[浮空城](assets/citadel.png)、[暮色战场](assets/arena.png)和[观星台](assets/observatory.webp)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
+| [assets](assets) | 古典油画风格的 [183 张卡图](assets/cards)、[22 幅英雄场景插画](assets/heroes)、[39 个技能图标](assets/skills.webp)、[浮空城](assets/citadel.png)、[暮色战场](assets/arena.png)和[观星台](assets/observatory.webp)。插画由内置 imagegen 生成，[提示词](docs/art-prompts.md)与[每张卡的取样区域](ui/CardLibrary.cs)随项目保存 |
 | [tests](tests) | 命令行回归和窗口交互测试 |
 | [replays/golden](replays/golden) | 原版八个对局场景的双视角快照和事件 |
 

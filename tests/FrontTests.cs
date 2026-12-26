@@ -41,13 +41,20 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
-        var skills = GD.Load<Texture2D>("res://assets/skills.svg");
+        var skills = GD.Load<Texture2D>("res://assets/skills.webp");
+        const int side = 160;
+        Check(skills.GetSize() == new Vector2(4 * side, (cards.Heroes.Count + 1) / 2 * side),
+            "two heroes per row of painted skills");
         var regions = new HashSet<Rect2>();
         foreach (var hero in cards.Heroes.Values)
             foreach (var skill in new[] { hero.Active, hero.Passive }.OfType<HeroSkill>())
-                Check(skill.Icon.Size == new Vector2(96, 96) && regions.Add(skill.Icon) &&
-                    new Rect2(Vector2.Zero, skills.GetSize()).Encloses(skill.Icon) &&
+            {
+                var cell = skill.Icon.Grow(4);
+                Check(cell.Size == Vector2.One * side && regions.Add(cell) &&
+                    cell.Position.X % (2 * side) == (skill.IsActive ? side : 0) && cell.Position.Y % side == 0 &&
+                    new Rect2(Vector2.Zero, skills.GetSize()).Encloses(cell) &&
                     skill.IsActive == (skill == hero.Active), $"distinct square icon for {hero.Hero.Id} {skill.Name}");
+            }
         var envoy = cards.Heroes["PF1_HERO_MIRROR"];
         Check(envoy.Passive == null && envoy.Tokens.Length == 2 &&
             envoy.Tokens.All(c => c.IsCopy && c.Hero && c.Illustration != envoy.Hero.Illustration) &&

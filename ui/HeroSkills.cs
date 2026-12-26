@@ -89,7 +89,32 @@ public partial class Front
     private static Rect2 SkillBadge(Rect2 box)
     {
         float k = box.Size.X / SkillSide;
-        return Center(box.End - Vector2.One * (7 * k), Vector2.One * (22 * k));
+        // Include the vertical tips of the slightly taller mana diamond.
+        return Center(box.End - Vector2.One * (6 * k), new Vector2(20, 22) * k);
+    }
+
+    private void SkillPainting(HeroSkill skill, Rect2 box, Color edge, float weight = 1, Color? tint = null)
+    {
+        DrawTextureRectRegion(_skillIcons, box, skill.Icon, tint);
+        Plate(box, default, edge, weight);
+    }
+
+    private bool WrapSkillText(HeroSkill skill, float width) =>
+        skill.Caption.Length == 2 && _sans.GetStringSize(skill.Text, fontSize: 16).X > width;
+
+    // Give the painting the height of the whole entry, with no counters covering it.
+    private void SkillEntry(HeroSkill skill, string heading, Rect2 icon, float width, int size, bool wrap)
+    {
+        var color = skill.IsActive ? Cyan : Gold;
+        SkillPainting(skill, icon, color);
+        float x = icon.End.X + 12, y = icon.GetCenter().Y;
+        RulesText(heading, x, y - (wrap ? 23 : 14), size, color, width, false);
+        if (wrap)
+        {
+            RulesText(skill.Caption[0], x, y, 18, Bright, width, false);
+            RulesText(skill.Caption[1], x, y + 23, 18, Bright, width, false);
+        }
+        else RulesText(skill.Text, x, y + 14, 18, Bright, width, false);
     }
 
     private void UnitSkills(HeroProfile profile, Rect2 card, JsonNode unit, Hit? board)
@@ -129,17 +154,12 @@ public partial class Front
         float k = box.Size.X / SkillSide;
         var center = box.GetCenter();
         bool lit = selected || ready && hover;
-        bool dim = remaining > 0 || silenced || skill.IsActive && !ready && !selected;
+        bool unavailable = skill.IsActive && !ready && !selected;
         Color edge = selected ? Ivory : ready ? Cyan : skill.IsActive ? Slate : Gold;
         if (ready || selected) Glow(center, 78 * k, 76 * k, Alpha(Ally, lit ? .82f : .46f));
         DrawRect(box.Grow(1.5f * k), Alpha(Shadow, .95f));
-        GradientBar(box, lit ? new("107870") : ready ? new("12505c") : skill.IsActive ? new("21344a") : new("433022"),
-            Ink, true);
-        var icon = box.Grow(-2 * k);
-        if (skill.IsActive || remaining > 0) icon = Offset(box.Grow(-4 * k), -2 * k, -2 * k);
-        DrawTextureRectRegion(_skillIcons, icon, skill.Icon, dim ? new("a9bfcc") : Colors.White);
-        if (remaining > 0) DrawRect(box, Alpha(Ink, .3f));
-        Plate(box, default, hover ? Bright : edge, (ready || selected ? 2 : 1.3f) * k);
+        Color tint = remaining > 0 || silenced ? new("687784") : unavailable ? new("bac7d4") : Colors.White;
+        SkillPainting(skill, box, hover ? Bright : edge, (ready || selected ? 2 : 1.3f) * k, tint);
         if (lit)
         {
             float phase = _clock * .85f % 1;
@@ -151,9 +171,9 @@ public partial class Front
         {
             var dial = SkillBadge(box).GetCenter();
             float start = -Mathf.Pi / 2;
-            DrawCircle(dial, 11 * k, Shadow, antialiased: true);
-            DrawCircle(dial, 9.5f * k, SlateEdge, false, 2 * k, true);
-            DrawArc(dial, 9.5f * k, start, start + Mathf.Tau * Clamp((float)remaining / Math.Max(1, skill.Cooldown)),
+            DrawCircle(dial, 10 * k, Shadow, antialiased: true);
+            DrawCircle(dial, 8.5f * k, SlateEdge, false, 2 * k, true);
+            DrawArc(dial, 8.5f * k, start, start + Mathf.Tau * Clamp((float)remaining / Math.Max(1, skill.Cooldown)),
                 32, Gold, 2 * k, true);
             Hud(remaining.ToString(), dial.X, dial.Y, Math.Max(1, Mathf.RoundToInt(16 * k)), Ivory, 15 * k, true);
         }

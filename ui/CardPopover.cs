@@ -115,9 +115,11 @@ public partial class Front
         DrawKeyword(_keyword);
     }
 
+    private const float PopoverWidth = 414;
+
     private Rect2 PopoverBox(Hit hit, float height)
     {
-        const float width = 414, gap = 10;
+        const float width = PopoverWidth, gap = 10;
         var anchor = hit.Extension ?? hit.Box;
         // Keep the panel stable across the portrait and both skills.
         if (hit.Skill != null) anchor = Lane(hit.Slot >= 0, (int)Entity(hit.Unit)["slot"]!);
@@ -187,10 +189,12 @@ public partial class Front
     {
         var card = hit.Card!;
         var unit = hit.Unit == 0 ? null : Entity(hit.Unit);
-        var lines = new List<(string Text, Color Tint, int Size, StatusMark? Mark, HeroSkill? Skill)>();
+        const float iconSide = 46, skillWidth = PopoverWidth - 40 - iconSide - 12;
+        var lines = new List<(string Text, Color Tint, int Size, StatusMark? Mark, HeroSkill? Skill, int Rows)>();
         void Line(string text, Color tint, int size = 18, StatusMark? mark = null, HeroSkill? skill = null)
         {
-            if (text.Length > 0) lines.Add((text, tint, size, mark, skill));
+            int rows = skill == null ? 1 : WrapSkillText(skill, skillWidth) ? 3 : 2;
+            if (text.Length > 0) lines.Add((text, tint, size, mark, skill, rows));
         }
 
         if (!card.Spell)
@@ -205,10 +209,7 @@ public partial class Front
         {
             var profile = _library.Heroes[card.Id];
             foreach (var skill in profile.Skills)
-            {
                 Line(SkillHeading(skill, unit), skill.IsActive ? Cyan : Gold, 16, skill: skill);
-                Line(skill.Text, Bright);
-            }
             if (profile.SkillCount == 0) Line(card.Text, Bright);
             if ((int?)unit?["skillCooldown"] is > 0 and int remaining)
                 Line(CooldownStatus(remaining), Gold, 16);
@@ -236,7 +237,7 @@ public partial class Front
                     Line("无法施放主动技能或解锁同色手牌。", mark.Tint, 16);
             }
 
-        var box = PopoverBox(hit, 68 + 29 * lines.Count);
+        var box = PopoverBox(hit, 68 + 29 * lines.Sum(line => line.Rows));
         if (_page == Page.Match && ShowBattleClock && box.Intersects(BattleClockBox))
         {
             var above = new Rect2(box.Position.X, BattleClockBox.Position.Y - box.Size.Y - 10, box.Size.X, box.Size.Y);
@@ -257,15 +258,23 @@ public partial class Front
         foreach (var line in lines)
         {
             y += 29;
-            float inset = line.Mark != null || line.Skill != null ? 27 : 0;
             if (line.Mark is { } status && status.Symbol == _hoveredStatus ||
                 line.Skill != null && line.Skill == hit.Skill)
             {
-                DrawRect(new(x + 8, y - 14, width - 16, 28), Alpha(line.Tint, .15f));
-                DrawRect(new(x + 8, y - 14, 3, 28), line.Tint);
+                float height = 29 * line.Rows - 1;
+                DrawRect(new(x + 8, y - 14, width - 16, height), Alpha(line.Tint, .15f));
+                DrawRect(new(x + 8, y - 14, 3, height), line.Tint);
+            }
+            if (line.Skill is { } skill)
+            {
+                float extra = 29 * (line.Rows - 1);
+                var icon = Center(new(x + 20 + iconSide / 2, y + extra / 2), Vector2.One * iconSide);
+                SkillEntry(skill, line.Text, icon, skillWidth, line.Size, line.Rows == 3);
+                y += extra;
+                continue;
             }
             if (line.Mark is { } mark) StatusIcon(mark, new(x + 30, y), 21);
-            if (line.Skill is { } skill) DrawTextureRectRegion(_skillIcons, Center(new(x + 30, y), new(22, 22)), skill.Icon);
+            float inset = line.Mark != null ? 27 : 0;
             RulesText(line.Text, x + 20 + inset, y, line.Size, line.Tint, width - 40 - inset, false);
         }
         return new(_pointer, box);
