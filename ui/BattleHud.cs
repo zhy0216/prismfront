@@ -237,7 +237,7 @@ public partial class Front
         int side = mine ? Seat : 1 - Seat;
         var player = DisplayedRound["players"]![side]!;
         float y = mine ? 832 : Nexus(false).GetCenter().Y;
-        if (OnlinePlayerLabel(mine) is { } label)
+        if (PlayerLabel(mine) is { } label)
         {
             float nameY = mine ? 700 : 105;
             Panel(Center(new(180, nameY), new(276, 27)), Alpha(Ink, .84f), default, 6);

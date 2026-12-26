@@ -12,10 +12,20 @@ public partial class Front
     }
 
     private MatchSelection? _lineup;
+    private BotDifficulty _botDifficulty = BotDifficulty.Medium;
+
+    private static string DifficultyName(BotDifficulty difficulty) => difficulty switch
+    {
+        BotDifficulty.Easy => "简单难度",
+        BotDifficulty.Medium => "中等难度",
+        BotDifficulty.Insane => "疯狂的电脑",
+        _ => throw new ArgumentOutOfRangeException(nameof(difficulty))
+    };
 
     private void PrepareMatch()
     {
         Go(Page.Lineup);
+        if (_draftMode) return;
         _deckError = "";
         ReadDecks();
         if (_deckError != "") Notify(_deckError);
@@ -41,7 +51,27 @@ public partial class Front
 
     private void DrawLineup()
     {
-        Header("人机对战");
+        Button(new(57, 48, 140, 51), "‹  返回", Back);
+        Text("人机对战", 800, 41, 35, Ivory);
+        void Difficulty(int x, BotDifficulty level) =>
+            Button(Center(new(x, 105), new(184, 54)), DifficultyName(level), () => _botDifficulty = level,
+                primary: _botDifficulty == level);
+        Difficulty(600, BotDifficulty.Easy);
+        Difficulty(800, BotDifficulty.Medium);
+        Difficulty(1000, BotDifficulty.Insane);
+
+        if (_draftMode)
+        {
+            var box = new Rect2(424, 160, 752, 534);
+            Panel(box, Alpha(Ink, .93f), Gold, 28, 1.5f);
+            Panel(box.Grow(-6), default, Alpha(Gold, .38f), 24);
+            Text("英雄轮抽", 800, 211, 30, Gold);
+            Rule(800, 245, 320);
+            DraftIntro(800, 381, 1.08f);
+            Text("你先选英雄，战斗时你先手", 800, 634, 21, Aqua, false);
+            BattleButton(new(576, 747, 448, 82), "开 始 轮 抽", () => Start("pve"));
+            return;
+        }
         LineupSide(410, false);
         LineupSide(1190, true);
 

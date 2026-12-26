@@ -85,7 +85,7 @@ public sealed partial class RankedBot
 {
     private sealed partial class Search
     {
-        private const int Depth = 5, Width = 4, Replies = 2;
+        private const int Width = 4, Replies = 2;
         private const double Certain = 52;
 
         private static double Utility(double score) =>
@@ -222,7 +222,7 @@ public sealed partial class RankedBot
             }
             double expected = sum / probability;
             if (expected <= -Certain + .01) return -Certain;
-            double response = weights.Response * (depth == Depth ? 1 : plan.Horizon);
+            double response = weights.Response * (depth == depthLimit ? 1 : plan.Horizon);
             return immediate + response * (expected - immediate);
         }
 
@@ -245,7 +245,7 @@ public sealed partial class RankedBot
             {
                 int cap = _trials + (Budget - _trials) / (choices.Length - i);
                 if (_trials + 5 >= cap && i > 0) break;
-                double score = Forecast(choices[i], belief, Depth, cap, plan);
+                double score = Forecast(choices[i], belief, depthLimit, cap, plan);
                 if (Math.Abs(score) < Certain)
                 {
                     // Preserve a concrete block or a favourable trade when the

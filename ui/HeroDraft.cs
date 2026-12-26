@@ -47,7 +47,7 @@ public partial class Front
         {
             var team = picks[side]!.AsArray();
             int x = side == left ? 174 : 1426;
-            if (OnlinePlayerLabel(side == Seat) is { } label)
+            if (PlayerLabel(side == Seat) is { } label)
                 Hud(label, x, 158, 18, Muted, 248);
             DraftTeam(x, NameOf(side), side == first, SideColor(side), team, actor == side && View["winner"] == null);
         }

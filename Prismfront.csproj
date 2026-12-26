@@ -8,6 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="server/**/*.cs;web/**/*.cs;build/**/*.cs;bot/**/*.cs;game/standalone/**/*.cs" />
+    <!-- Share the ranked strategy with the client-side rules and card loader. -->
+    <Compile Include="bot/*.cs;game/standalone/PreviewBranch.cs" />
+    <EmbeddedResource Include="bot/profiles/*.json" LogicalName="profiles/%(Filename)%(Extension)" />
   </ItemGroup>
   <Import Project="web/2dog.props" Condition="'$(GodotTargetPlatform)' == 'web'" />
 </Project>

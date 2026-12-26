@@ -29,8 +29,8 @@ public partial class Front
         if (_page == Page.Modes)
         {
             FormatButtons(MenuX, 362);
-            ModeButton(455, "人机对战", _draftMode ? "直接选英雄 · 自动组牌" : "自选牌组 · 离线练习",
-                MenuIcon.Bot, _draftMode ? () => Start("pve") : PrepareMatch);
+            ModeButton(455, "人机对战", _draftMode ? "选择难度 · 轮抽选将" : "选择难度 · 自选牌组",
+                MenuIcon.Bot, PrepareMatch);
             ModeButton(557, "网络对战", "排位匹配 · 积分榜", MenuIcon.Globe, () => EnterLobby(Page.Ranked));
             ModeButton(659, "自定义对战", "创建或加入房间 · 不计分", MenuIcon.Settings, () => EnterLobby(Page.Custom));
             if (_draftMode)

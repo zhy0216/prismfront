@@ -8,13 +8,15 @@ public sealed partial class RankedBot
     public static string ProfileId { get; } = BotProfile.Current.Fingerprint();
     private readonly Random _random;
     private readonly BotProfile _profile;
+    private readonly int _depth;
 
     public RankedBot(int seed) : this(seed, BotProfile.Current) { }
 
-    internal RankedBot(int seed, BotProfile profile)
+    internal RankedBot(int seed, BotProfile profile, int depth = 5)
     {
         _random = new(seed);
         _profile = profile;
+        _depth = depth;
     }
 
     public JsonObject Choose(JsonObject view, JsonObject legal, CancellationToken cancellation = default)
@@ -23,13 +25,13 @@ public sealed partial class RankedBot
         if (view["draft"] != null)
             return _profile.Selection?.Choose(view, legal, _profile.Draft, cancellation)
                 ?? Lineups.Draft(view, legal, _random, _profile.Draft);
-        var search = new Search(view, (int)legal["player"]!, _random, _profile.Weights, _profile.Planning, cancellation);
+        var search = new Search(view, (int)legal["player"]!, _random, _profile.Weights, _profile.Planning, _depth, cancellation);
         return (string?)view["phase"] == "deploy"
             ? search.Deploy(legal["deploy"]!.AsObject()) : search.Act(legal);
     }
 
     private sealed partial class Search(JsonObject view, int seat, Random random, Weights weights,
-        Planning? planning, CancellationToken cancellation)
+        Planning? planning, int depthLimit, CancellationToken cancellation)
     {
         private const double Win = 10_000;
         private readonly int Budget = planning == null ? 600 : 1280;
@@ -155,6 +157,14 @@ public sealed partial class RankedBot
                 return new() { ["t"] = "pass" };
             var options = Expand(Position, seat, legal).OrderByDescending(line => line.Score).ToList();
             if (options.Count == 1 || options[0].Score >= Win) return options[0].Intent.DeepClone().AsObject();
+
+            if (depthLimit == 0)
+            {
+                // Keep a little variety among promising immediate moves. Multiple
+                // targets of one spell can share the same initial play.
+                var top = options.DistinctBy(line => line.Intent).Take(3).ToArray();
+                return top[random.Next(top.Length)].Intent.DeepClone().AsObject();
+            }
 
             if (planning?.Continuation is { FinishWidth: > 0 } plan &&
                 (view["pendingInput"] != null || (int)view["players"]![seat]!["crystals"]! > 0) &&

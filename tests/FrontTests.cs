@@ -123,8 +123,9 @@ public partial class Front
         _session.SaveResults = false;
         // Fixed-fps runs advance the UI clock much faster than the real-time bot timer.
         _session.BotDelayMs = 0;
-        // The online suite also plays through deployment on all seven custom board sizes.
-        _testTimeout = Arg("ranked-port") == "" ? 120 : 180;
+        // Allow for difficulty selection, a full PvE match and the replay suite.
+        // Online tests also play through deployment on all seven custom board sizes.
+        _testTimeout = Arg("ranked-port") == "" ? 135 : 180;
         _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
@@ -1362,10 +1363,14 @@ public partial class Front
     {
         foreach (int step in OpenAiLineup()) yield return step;
         while (Age < .5f) yield return 0;
+        Check(_botDifficulty == BotDifficulty.Medium, "local matches default to medium difficulty");
         Capture("match-setup");
+        Click(600, 105);
+        yield return 0;
+        Check(_botDifficulty == BotDifficulty.Easy && !_session.CanSubmit, "choose easy before starting");
         Click(800, 788);
         yield return 0;
-        Check(_page == Page.Match && Presets.Any(id => JsonNode.DeepEquals(View,
+        Check(_page == Page.Match && PlayerLabel(false) == "AI   ·   简单难度" && Presets.Any(id => JsonNode.DeepEquals(View,
             new GameMatch(Presets[0], _seed, id).View(0))), "without saves a random preset is playable");
         Go(Page.Home);
         yield return 0;
@@ -1376,6 +1381,10 @@ public partial class Front
         Click(1437, 563);
         yield return 0;
         Check(_lineup!.Player == Presets.Length - 1 && _lineup.Opponent == 0, "cycle each side independently");
+        Click(800, 105);
+        yield return 0;
+        Check(_botDifficulty == BotDifficulty.Medium && _lineup.Player == Presets.Length - 1 && _lineup.Opponent == 0,
+            "changing difficulty preserves both decks");
         Click(1320, 647);
         yield return 0;
         Check(_lineup.Opponent == null, "return to random");
@@ -1517,7 +1526,16 @@ public partial class Front
         yield return 0;
         Click(352, 465);
         yield return 0;
-        Check(_mode == "pve" && View["draft"] != null, "AI draft bypasses deck selection");
+        Check(_page == Page.Lineup && _lineup == null && !_session.CanSubmit && _hits.Count == 5,
+            "AI draft offers three difficulties, back and start without a deck picker");
+        Click(1000, 105);
+        while (Age < .5f) yield return 0;
+        Check(_botDifficulty == BotDifficulty.Insane && !_session.CanSubmit, "select insane for the draft");
+        Capture("draft-difficulty");
+        Click(800, 788);
+        yield return 0;
+        Check(_mode == "pve" && View["draft"] != null && PlayerLabel(false) == "AI   ·   疯狂的电脑",
+            "AI draft shows the selected difficulty");
         Click(510, 705);
         while ((int)View["seq"]! < 3) yield return 0;
         Check(Seat == 0 && Legal["draft"]!.AsArray().Count == 3 && (int)View["draft"]!["round"]! == 2,
@@ -1544,6 +1562,8 @@ public partial class Front
         yield return 0;
         Click(649, 568);
         yield return 0;
+        Check(_botDifficulty == BotDifficulty.Insane && (int)View["seq"]! == 0,
+            "draft rematch keeps the bot difficulty");
         Back();
         yield return 0;
         Click(950, 548);
@@ -1556,6 +1576,13 @@ public partial class Front
         Click(238, 362);
         yield return 0;
         Check(_page == Page.Modes && !_draftMode && _deckIndex == selected, "draft preserves the constructed selection");
+        Click(352, 455);
+        yield return 0;
+        Check(_botDifficulty == BotDifficulty.Insane && _lineup != null, "both formats share the last difficulty");
+        Click(800, 105);
+        yield return 0;
+        Back();
+        yield return 0;
         Back();
         yield return 0;
     }

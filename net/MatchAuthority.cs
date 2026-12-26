@@ -5,7 +5,7 @@ namespace Prismfront;
 
 /// <summary>One rules instance with authoritative clocks and per-seat sequence numbers.
 /// The caller binds seats to connections and routes only the supplied projections.</summary>
-internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot = null, Func<long>? milliseconds = null)
+internal sealed class MatchAuthority(GameMatch game, string mode, Bot.RankedBot? bot = null, Func<long>? milliseconds = null)
 {
     // Earlier clients cannot show the time bank or warn about a time forfeit.
     // Recorded actions still use the same GameMatch.RulesVersion.
@@ -22,6 +22,8 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
     private readonly Dictionary<int, long> _missing = [];
     private BattleClock _clock = BattleClock.Start(game);
     private long _clockAt, _botDue;
+    private CancellationTokenSource? _thinking;
+    private Task<JsonObject>? _decision;
     private string? _endReason;
     private int _localSeat;
     private bool _active;
@@ -206,9 +208,32 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
             return;
         }
         int actor = MatchBot.Actor(game);
-        _botDue = bot != null && actor == 1 ? Now + BotDelayMs : 0;
+        CancelBot();
+        if (bot != null && actor == 1)
+        {
+            _botDue = Now + BotDelayMs;
+            // Think during the delay on desktop. Only detached seat snapshots
+            // cross threads. Web builds and zero-delay simulations run inline.
+            if (BotDelayMs > 0 && !OperatingSystem.IsBrowser())
+            {
+                var view = game.View(1);
+                var legal = game.Legal(1);
+                _thinking = new();
+                var token = _thinking.Token;
+                _decision = Task.Run(() => bot.Choose(view, legal, token), token);
+            }
+        }
         if (mode == "hotseat" && actor >= 0) _localSeat = actor;
         SendSnapshot(_localSeat, events);
+    }
+
+    internal void CancelBot()
+    {
+        _botDue = 0;
+        _thinking?.Cancel();
+        _thinking?.Dispose();
+        _thinking = null;
+        _decision = null;
     }
 
     private void SendSnapshot(int seat, JsonArray events, BattleClock? snapshot = null)
@@ -240,8 +265,8 @@ internal sealed class MatchAuthority(GameMatch game, string mode, MatchBot? bot 
             }
         if (!_active) return;
         if (Timed) Expire(now);
-        else if (bot != null && _botDue != 0 && now >= _botDue)
-            Apply(1, bot.Choose(game.View(1), game.Legal(1)), now);
+        else if (bot != null && _botDue != 0 && now >= _botDue && _decision is not { IsCompleted: false })
+            Apply(1, _decision?.GetAwaiter().GetResult() ?? bot.Choose(game.View(1), game.Legal(1)), now);
     }
 
     private bool Expire(long now)

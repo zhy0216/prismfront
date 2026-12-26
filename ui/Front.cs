@@ -91,6 +91,14 @@ public partial class Front : Control
             GetWindow().CloseRequested += QuitGame;
             int.TryParse(Arg("seed"), out _seed);
             _draftMode = _args.Contains("--draft");
+            if (command == "pve")
+                _botDifficulty = Arg("difficulty") switch
+                {
+                    "easy" => BotDifficulty.Easy,
+                    "" or "medium" => BotDifficulty.Medium,
+                    "insane" => BotDifficulty.Insane,
+                    _ => throw new ArgumentException("--difficulty 可选 easy、medium 或 insane")
+                };
             switch (command)
             {
                 case "pve":
@@ -187,15 +195,15 @@ public partial class Front : Control
         _practice = practice;
         int seed = practice?.Seed ?? (_seed == 0 ? Random.Shared.Next(1, int.MaxValue) : _seed);
         if (practice is { } opening)
-            _session.Start(mode, opening.Preset, seed);
+            _session.Start(mode, opening.Preset, seed, difficulty: _botDifficulty);
         else if (_draftMode || mode == "join")
-            _session.Start(mode, "", seed, _address.Text, draft: _draftMode);
+            _session.Start(mode, "", seed, _address.Text, draft: _draftMode, difficulty: _botDifficulty);
         else
         {
             var opponent = OpponentDeck();
             _session.Start(mode, IsPreset ? Presets[_deckIndex] : "", seed,
                 _address.Text, deck: IsPreset ? null : CurrentDeck.Cards, opponentDeck: opponent?.Cards,
-                towerSkill: CurrentDeck.TowerSkill, opponentTowerSkill: opponent?.TowerSkill);
+                towerSkill: CurrentDeck.TowerSkill, opponentTowerSkill: opponent?.TowerSkill, difficulty: _botDifficulty);
         }
     }
 

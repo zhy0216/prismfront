@@ -60,12 +60,26 @@ internal static partial class SessionTests
         }
     }
 
+    private static void ReplayBot(JsonObject record, BotDifficulty difficulty)
+    {
+        var bot = Bot.LocalBot.Create((int)record["seed"]! ^ 0x5a5a5a5a, difficulty);
+        var moves = record["intents"]!.AsArray();
+        Recording.Replay(record, (game, _, _) =>
+        {
+            // Each frame precedes the next recorded move, including the opening pick or deployment.
+            if (game.Seq == moves.Count || (int)moves[game.Seq]!["player"]! != 1) return;
+            var expected = bot.Choose(game.View(1), game.Legal(1));
+            expected["player"] = 1;
+            Check(JsonNode.DeepEquals(expected, moves[game.Seq]), $"PvE did not use {difficulty} at seq {game.Seq}");
+        });
+    }
+
     private static void Local(string mode, string preset = "mixed", string[]? deck = null, string[]? opponent = null,
-        bool draft = false)
+        bool draft = false, BotDifficulty difficulty = BotDifficulty.Medium)
     {
         using var peer = new Peer();
         var bot = new MatchBot();
-        peer.Session.Start(mode, preset, 7001, deck: deck, opponentDeck: opponent, draft: draft);
+        peer.Session.Start(mode, preset, 7001, deck: deck, opponentDeck: opponent, draft: draft, difficulty: difficulty);
         var opening = new GameMatch(preset, 7001, deck: deck, opponentDeck: opponent, draft: draft);
         Check(JsonNode.DeepEquals(peer.View, opening.View(0)), "local match uses both selected decks");
         if (opponent != null) Array.Clear(opponent);
@@ -82,7 +96,8 @@ internal static partial class SessionTests
             else peer.Session._Process(0);
         }
         Check(peer.Record != null, $"{mode} stalled · {peer.Status}");
-        Simulation.Replay(peer.Record!, false);
+        if (mode == "pve") ReplayBot(peer.Record!, difficulty);
+        else Simulation.Replay(peer.Record!, false);
         if (draft)
         {
             var record = JsonNode.Parse(peer.Record!.ToJsonString())!.AsObject();
@@ -117,6 +132,22 @@ internal static partial class SessionTests
             foreach (var peer in peers) peer.Session._Process(0);
             Thread.Sleep(2);
         }
+    }
+
+    private static void DelayedLocalBot()
+    {
+        using var peer = new Peer();
+        peer.Session.BotDelayMs = 5;
+        peer.Session.Start("pve", "mixed", 7001, difficulty: BotDifficulty.Insane);
+        peer.Session.Submit(MatchBot.Fallback(peer.View, peer.Legal));
+        peer.Session.Tick(0);
+        Check((int)peer.View["seq"]! == 1, "the bot waits before revealing its deployment");
+        PumpUntil(() => (string?)peer.View["phase"] == "actions", peer);
+        peer.Session.Submit(new() { ["t"] = "pass" });
+        Check(!peer.MyTurn, "the bot is considering a reply");
+        peer.Session.Start("hotseat", "red", 9001);
+        peer.Session.Tick(long.MaxValue);
+        Check((int)peer.View["seq"]! == 0 && peer.MyTurn, "leaving PvE discards pending bot decisions");
     }
 
     private static void PassUntilRoundThree(Peer a, Peer b)
@@ -465,9 +496,23 @@ internal static partial class SessionTests
         RoundRobinScores();
         BattleClocks();
         CustomBoards();
-        Local("pve");
+        var trained = Bot.LocalBot.Profile(BotDifficulty.Insane);
+        Check(trained is
+            { Planning.Model: not null, Planning.Continuation: not null, Selection.Lookahead: > 0 },
+            "the strongest local bot needs the trained position model, follow-ups and draft search");
+        var easy = Bot.LocalBot.Profile(BotDifficulty.Easy);
+        var medium = Bot.LocalBot.Profile(BotDifficulty.Medium);
+        Check(easy.Planning?.Model == trained.Planning?.Model && medium.Planning?.Model == trained.Planning?.Model &&
+            easy.Planning?.Blend < medium.Planning?.Blend && medium.Planning?.Blend < trained.Planning?.Blend &&
+            easy.Selection == null && medium.Selection?.Lookahead == 0,
+            "the easier levels share the model with progressively stronger evaluation and draft planning");
+        DelayedLocalBot();
+        foreach (var difficulty in Enum.GetValues<BotDifficulty>())
+        {
+            Local("pve", difficulty: difficulty);
+            Local("pve", draft: true, difficulty: difficulty);
+        }
         Local("hotseat");
-        Local("pve", draft: true);
         Local("hotseat", draft: true);
         Local("pve", "breakthrough");
         Local("hotseat", "breakthrough");

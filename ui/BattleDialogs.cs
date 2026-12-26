@@ -164,7 +164,9 @@ public partial class Front
             CommandButton(new(822, 548, 258, 60), "返回主菜单", () => Go(Page.Home));
             return;
         }
-        Hud($"{stage}   ·   {reason}", 800, 476, 22, Muted);
+        string summary = $"{stage}   ·   {reason}";
+        if (_mode == "pve") summary += $"   ·   {DifficultyName(_botDifficulty)}";
+        Hud(summary, 800, 476, 22, Muted);
         if (_mode is "hotseat" or "pve")
         {
             CommandButton(new(520, 536, 258, 64), _practice == null ? "再来一局" : "再练一次", () => Start(_mode, _practice), true);

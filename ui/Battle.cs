@@ -17,8 +17,9 @@ public partial class Front
     private RankedMatchInfo? _rankedInfo;
     private CustomMatchInfo? _customInfo;
 
-    private string? OnlinePlayerLabel(bool mine)
+    private string? PlayerLabel(bool mine)
     {
+        if (_mode == "pve" && !mine) return $"AI   ·   {DifficultyName(_botDifficulty)}";
         if (_customInfo != null) return mine ? _customInfo.Me : _customInfo.Opponent;
         if (_rankedInfo == null) return null;
         var player = mine ? _rankedInfo.Me : _rankedInfo.Opponent;

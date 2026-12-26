@@ -4,6 +4,8 @@ using Godot;
 
 namespace Prismfront;
 
+public enum BotDifficulty { Easy, Medium, Insane }
+
 /// <summary>Godot adapter. Remote clients never instantiate the authoritative game.</summary>
 public partial class MatchSession : Node
 {
@@ -40,7 +42,8 @@ public partial class MatchSession : Node
 
     public void Start(string mode, string preset, int seed, string address = "127.0.0.1",
         string[]? deck = null, string[]? opponentDeck = null,
-        string towerSkill = GameMatch.DefaultTowerSkill, string? opponentTowerSkill = null, bool draft = false)
+        string towerSkill = GameMatch.DefaultTowerSkill, string? opponentTowerSkill = null, bool draft = false,
+        BotDifficulty difficulty = BotDifficulty.Medium)
     {
         Close();
         _mode = mode;
@@ -49,7 +52,7 @@ public partial class MatchSession : Node
             var game = new GameMatch(preset, seed, deck: deck, opponentDeck: opponentDeck,
                 towerSkill: towerSkill, opponentTowerSkill: opponentTowerSkill, draft: draft);
             _authority = new(game, mode,
-                mode == "pve" ? new MatchBot(seed: seed ^ 0x5a5a5a5a) : null) { BotDelayMs = BotDelayMs };
+                mode == "pve" ? Bot.LocalBot.Create(seed ^ 0x5a5a5a5a, difficulty) : null) { BotDelayMs = BotDelayMs };
             _authority.Output += (seat, packet) =>
             {
                 if (mode == "server" || mode == "host" && seat == 1) _link!.Send(seat, packet);
@@ -130,6 +133,7 @@ public partial class MatchSession : Node
         Ranked = null;
         _link?.Dispose();
         _link = null;
+        _authority?.CancelBot();
         _authority = null;
         CanSubmit = false;
     }

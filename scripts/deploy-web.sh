@@ -48,6 +48,9 @@ if [[ "${1:-}" != --deploy-only ]]; then
     # 只在独立的导出副本中更改纹理导入参数，保留桌面版的无损贴图和 .godot 缓存。
     cp -R assets data game net replays tests ui project.godot default_bus_layout.tres \
         export_presets.cfg Prismfront.sln web/global.json "$work/"
+    mkdir -p "$work/bot/profiles"
+    cp bot/.gdignore bot/*.cs "$work/bot/"
+    cp bot/profiles/*.json "$work/bot/profiles/"
     # 2dog 的前三段版本号对应 Godot SDK。只在导出副本里升级，桌面编辑器会重写不匹配的项目文件。
     web_sdk="$(sed -nE 's|.*<TwoDogVersion>([0-9]+[.][0-9]+[.][0-9]+)[.][0-9]+</TwoDogVersion>.*|\1|p' web/2dog.props)"
     [[ -n "$web_sdk" ]] || fail '无法从 web/2dog.props 确定 Godot SDK 版本。'
