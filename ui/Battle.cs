@@ -260,7 +260,6 @@ public partial class Front
         return new(left, (mine ? 377 : 131) + (LaneHeight - height) / 2, Mathf.Round(width), height);
     }
     private static Rect2 Nexus(bool mine) => Center(new(ScreenRect.GetCenter().X, mine ? 862 : 59), new(252, 56));
-    private static Rect2 SkillBox(Rect2 card) => new(card.Position.X, card.End.Y + 5, card.Size.X, 35);
 
     private void Battle()
     {
@@ -320,7 +319,7 @@ public partial class Front
             {
                 var lifted = Center(center, Lane(true, 0).Size);
                 DrawStyleBox(_cardGlow, lifted);
-                UnitCard(DeploymentFace(_selected), lifted, lit: true);
+                UnitCard(DeploymentFace(_selected), lifted, Entity(_selected), lit: true);
             }
             else
             {
@@ -430,13 +429,9 @@ public partial class Front
         bool destination = mine && Accepts(lane);
         bool movable = mine && Active && !MyPrompt && CanShift(id);
         bool picked = id == _selected || id == (int?)Prompt?["firstTarget"];
-        if (!Animating(id))
-        {
-            box = Motion(id, box);
-            UnitCard(card, box, DisplayUnit(id), hover);
-            if (target || picked || destination || movable && PickingMover) Highlight(box, !picked && hover);
-        }
-        _hits.Add(new(box, () =>
+        bool animating = Animating(id);
+        if (!animating) box = Motion(id, box);
+        var hit = new Hit(box, () =>
         {
             if (tower != null) Send(tower.DeepClone().AsObject());
             else if (target || AimingSpell) Respond(id);
@@ -444,8 +439,10 @@ public partial class Front
             else if (movable && PickingMover) _selected = id;
             else if (Choosing) Back();
             else _detail = card;
-        }, card, movable ? id : 0, Slot: mine ? lane : -1, Unit: id));
-        if (mine && card.Hero && !Moving && !Recalling && !Animating(id) && !ResolvingCombat &&
-            (string?)View["phase"] == "actions") SkillButton(id, box);
+        }, card, movable ? id : 0, Slot: mine ? lane : -1, Unit: id);
+        _hits.Add(hit);
+        if (animating) return;
+        UnitCard(card, box, DisplayUnit(id), hover, board: hit);
+        if (target || picked || destination || movable && PickingMover) Highlight(box, !picked && hover);
     }
 }

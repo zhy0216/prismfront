@@ -24,7 +24,7 @@ public partial class Front
     private int? HoveredSpellTarget()
     {
         if (!AimingSpell) return null;
-        if (At(_pointer) is { Unit: > 0, Skill: false } hit && Entity(hit.Unit)["slot"] != null) return hit.Unit;
+        if (At(_pointer) is { Unit: > 0 } hit && Entity(hit.Unit)["slot"] != null) return hit.Unit;
         if (Nexus(true).HasPoint(_pointer)) return (int)View["players"]![Seat]!["baseId"]!;
         if (Nexus(false).HasPoint(_pointer)) return (int)View["players"]![1 - Seat]!["baseId"]!;
         return null;

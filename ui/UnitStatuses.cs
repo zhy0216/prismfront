@@ -79,19 +79,12 @@ public partial class Front
         yield return new(Glyph.Arrow, forced ? Steel : Cyan, forced ? $"受嘲讽影响，本次{side}。" : $"{side}，目标离场时改攻正面。", aim);
     }
 
-    private static StatusMark? PassiveMark(JsonNode? unit) => (string?)unit?["cardId"] switch
-    {
-        "PF1_HERO_TEMPEST" => new(Glyph.Lightning, (int?)unit["passiveCooldown"] > 0 ? Muted : new("a5dfff"), ""),
-        "PF1_HERO_FROST" when (int?)unit["passiveCooldown"] > 0 => new(Glyph.Wellspring, Aqua, ""),
-        _ => null
-    };
-
     // Stay against the edges of the artwork. Even a stack on a hero leaves
-    // room for the crown, passive meter, name and combat numbers.
+    // room for the crown, skill squares, name and combat numbers.
     private static readonly Vector2[] MarkCenters =
     [
         new(117, 22), new(117, 53), new(117, 84), new(16, 44), new(16, 75),
-        new(47, 62), new(78, 62), new(86, 16), new(55, 16)
+        new(47, 56), new(78, 56), new(86, 16), new(55, 16)
     ];
 
     private void StatusIcon(StatusMark mark, Vector2 p, float size)
@@ -128,32 +121,19 @@ public partial class Front
         StatusIcon(mark, p, 21);
     }
 
-    private void PassiveMeter(StatusMark mark, JsonNode unit, Vector2? pointer)
-    {
-        bool lightning = mark.Symbol == Glyph.Lightning;
-        var band = Center(new(67, 98), new(lightning ? 56 : 24, 21));
-        Panel(band, Alpha(Ink, .91f), Alpha(mark.Tint, .6f), 6);
-        HighlightStatus(mark, band, pointer, 6);
-        StatusIcon(mark, new(band.Position.X + 12, 98), 18);
-        if (lightning)
-            Hud(((int?)unit["passiveUses"] ?? 0).ToString(), 77, 98, 18, Ivory, 30, bold: true);
-    }
-
     private readonly List<StatusMark> _marks = new(MarkCenters.Length);
 
     private void DrawUnitStatuses(Card card, Rect2 box, JsonNode? unit)
     {
         _marks.Clear();
         _marks.AddRange(UnitMarks(card, unit));
-        var meter = PassiveMark(unit);
-        if (_marks.Count == 0 && meter == null) return;
+        if (_marks.Count == 0) return;
         float scale = box.Size.X / LaneWidth;
         Vector2? pointer = box.HasPoint(_pointer) && !BattleModal && CanReadCard ? (_pointer - box.Position) / scale : null;
         DrawSetTransform(box.Position, 0, Vector2.One * scale);
         float time = _clock + ((int?)unit?["id"] ?? 0) * .37f;
         foreach (var mark in _marks)
             StatusEffect(mark, time);
-        if (meter is { } passive) PassiveMeter(passive, unit!, pointer);
         for (int i = 0; i < _marks.Count; i++)
             StatusBadge(_marks[i], MarkCenters[i], pointer);
         DrawSetTransformMatrix(Transform2D.Identity);

@@ -29,7 +29,7 @@ public partial class Front : Control
     private Card? _detail;
     private bool _confirm, _handover;
     private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
-        bool DeckDrag = false, bool ColorLocked = false, bool Skill = false, bool Hand = false, float Rotation = 0,
+        bool DeckDrag = false, bool ColorLocked = false, HeroSkill? Skill = null, bool Hand = false, float Rotation = 0,
         Rect2? Extension = null)
     {
         public bool Contains(Vector2 point) => RotatedHit(Box, Rotation, point) || Extension?.HasPoint(point) == true;
@@ -237,10 +237,10 @@ public partial class Front : Control
     private Hit? At(Vector2 p)
     {
         var hit = _hits.FindLast(h => h.Contains(p));
-        // A lifted card can overlap a skill between mouse motion and redraw.
+        // A lifted card can overlap a unit between mouse motion and redraw.
         // Give the board the same priority as Rack() during that transition.
-        if (hit?.Extension != null && p.Y <= SkillBox(Lane(true, 0)).End.Y)
-            return _hits.FindLast(h => h.Unit > 0 && h.Box.HasPoint(p)) ?? hit;
+        if (hit is { Hand: true, Extension: not null } && p.Y <= Lane(true, 0).End.Y)
+            return _hits.FindLast(h => h.Unit > 0 && h.Contains(p)) ?? hit;
         return hit;
     }
 
@@ -309,7 +309,7 @@ public partial class Front : Control
             if (_detail != null) _hits.Clear();
             if (pressed.Card != null)
             {
-                if (!pressed.Skill && (_page != Page.Match || pressed.Source > 0 || _detail != null)) _audio.Play(Sound.Pick);
+                if (pressed.Skill == null && (_page != Page.Match || pressed.Source > 0 || _detail != null)) _audio.Play(Sound.Pick);
             }
             else if (pressed.Click != Back && pressed.Slot < 0) _audio.Play(Sound.Click);
         }

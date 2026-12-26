@@ -15,13 +15,14 @@ public partial class Front
         TowerShift = 18, Purify, Bounce, Recall, Initiative, Tower, TowerDraw,
         DivineShield, Stun, Silence, Taunt, Feeble, Quickstrike, Hunt, Fleeting, Flame, Lightning, Wellspring
     }
-    private Texture2D _icons = null!;
+    private Texture2D _icons = null!, _skillIcons = null!;
     private Font _figures = null!;
     private StyleBoxFlat _targetFrame = null!, _aimFrame = null!, _warningFrame = null!, _cardGlow = null!, _cardShadow = null!;
 
     private void SetupBattleArt()
     {
         _icons = GD.Load<Texture2D>("res://assets/tactics.svg");
+        _skillIcons = GD.Load<Texture2D>("res://assets/skills.svg");
         _ribbon = RibbonTexture();
         _figures = new FontVariation { BaseFont = _sans, VariationEmbolden = .85f };
         SetupBattlefield();
@@ -153,8 +154,12 @@ public partial class Front
     }
 
     private void UnitCard(Card card, Rect2 box, JsonNode? unit = null, bool lit = false, bool faded = false,
-        Reinforcement? summon = null)
+        Reinforcement? summon = null, Hit? board = null)
     {
+        // Staged heroes keep their cooldowns, but DeploymentFace supplies their
+        // restored health, armor and any bonus for returning from the fountain.
+        var skillState = unit;
+        if (unit != null && unit["slot"] == null && DeploymentStage) unit = null;
         float k = box.Size.X / LaneWidth;
         var p = box.Position;
         var hue = Tone(card);
@@ -172,6 +177,8 @@ public partial class Front
         DrawRect(new(p.X, box.End.Y - 3 * k, box.Size.X, 3 * k), hue);
         if (card.Hero) Crown(p, k, hue);
         if (unit != null || summon != null) DrawUnitStatuses(card, box, unit);
+        if (card.Hero && !card.IsCopy && skillState != null && Legal["useSkill"] != null)
+            UnitSkills(_library.Heroes[card.Id], box, skillState, board);
         Hud(card.Name, box.GetCenter().X, p.Y + box.Size.Y * .696f, Math.Max(1, Mathf.RoundToInt(19 * k)),
             Colors.White, box.Size.X - 6 * k);
         Stats(card, box, unit, summon);

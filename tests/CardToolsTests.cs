@@ -84,9 +84,8 @@ public static class CardToolsTests
         withoutSkills["bundleId"] = CardTools.BundleId(withoutSkills);
         CardValidator.Validate(withoutSkills, presets, descriptions);
         var emptyHero = JsonSerializer.SerializeToElement(withoutSkills["cards"]!["PF1_HERO_FROST"]);
-        var emptyScript = emptyHero.GetProperty("script");
         Check(CardCompiler.ReadCard(emptyHero) is { Active: null, Triggers.Length: 0, Auras.Length: 0 } &&
-            HeroSkill.Read(emptyScript, "active") == null && HeroSkill.Read(emptyScript, "passive") == null,
+            HeroSkill.Read(emptyHero, active: true) == null && HeroSkill.Read(emptyHero, active: false) == null,
             "a hero with both skills removed has no actions, triggers, auras or skill labels");
         Reject("active", (b, _, _) => Skills(b, "ECLIPSE")["active"] = new JsonArray());
         Reject("passive", (b, _, _) => Skills(b, "ECLIPSE")["passive"] = new JsonArray());

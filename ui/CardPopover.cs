@@ -42,7 +42,7 @@ public partial class Front
         // Track movement between badges on this unit. Pin the origin only
         // once the cursor leaves the card on its way to the popover.
         if (mouse is InputEventMouseMotion && _popover?.OnPath(_cursor) == true &&
-            !(previous is { Unit: > 0, Skill: false } && previous.Contains(_cursor)))
+            !(previous is { Unit: > 0 } && At(_cursor)?.Unit == previous.Unit))
         {
             _approachUntil = _clock + .18f;
             return true;
@@ -102,7 +102,7 @@ public partial class Front
 
     private void DrawCardHelp()
     {
-        if (CanReadCard && At(_pointer) is { Card: not null } hit && (hit.Skill || _hoverTime > .22f))
+        if (CanReadCard && At(_pointer) is { Card: not null } hit && (hit.Skill != null || _hoverTime > .22f))
         {
             _keywords.Clear();
             _popover = DrawCardPopover(hit);
@@ -119,6 +119,8 @@ public partial class Front
     {
         const float width = 414, gap = 10;
         var anchor = hit.Extension ?? hit.Box;
+        // Keep the panel stable across the portrait and both skills.
+        if (hit.Skill != null) anchor = Lane(hit.Slot >= 0, (int)Entity(hit.Unit)["slot"]!);
         if (hit.Card == _detail)
         {
             // Leave the detail text visible. The gallery has room for both panels
@@ -137,19 +139,22 @@ public partial class Front
         }
         float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
         float y = anchor.Position.Y >= height + gap + 14 ? anchor.Position.Y - height - gap : anchor.End.Y + gap;
-        // A long list of conditions can be taller than the space above or
-        // below a unit. Large draft offers also need side panels. During setup
-        // the smaller cards have room above, leaving the swap buttons clear.
-        if (hit.Unit != 0 && y + height > ScreenRect.End.Y - 14 ||
+        // Opponent help must not cover the player's skill buttons. Large draft
+        // offers and tall status lists also need a panel beside the card.
+        if (hit.Unit != 0 && (y + height > ScreenRect.End.Y - 14 || anchor.End.Y < AxisY && !DeploymentStage) ||
             _page == Page.Match && View["draft"]?["offers"] != null && hit.Card!.Hero)
         {
             x = anchor.GetCenter().X < 800 ? anchor.End.X + gap : anchor.Position.X - width - gap;
             y = anchor.GetCenter().Y - height / 2;
         }
-        // Keep the highlighted recipients of a friendly group spell in view.
-        if (hit.Hand && ShowPrediction && _forecast!.GroupTargets.Any(id =>
-            ForecastSlot(id) is Rect2 slot && slot.Intersects(new(x, y, width, height))))
-            y = Lane(false, 0).End.Y - height;
+        // Leave the player's skills and the recipients of a group spell in view.
+        if (hit.Hand)
+        {
+            var bounds = new Rect2(x, y, width, height).Grow(gap);
+            if (_hits.Any(h => h.Slot >= 0 && h.Skill != null && h.Box.Intersects(bounds)) ||
+                ShowPrediction && _forecast!.GroupTargets.Any(id => ForecastSlot(id) is Rect2 slot && slot.Intersects(bounds)))
+                y = Lane(false, 0).End.Y - height;
+        }
         if (_page == Page.Match && DeploymentStage)
         {
             // Leave a clear path from the hand to the floating heroes.
@@ -182,10 +187,10 @@ public partial class Front
     {
         var card = hit.Card!;
         var unit = hit.Unit == 0 ? null : Entity(hit.Unit);
-        var lines = new List<(string Text, Color Tint, int Size, StatusMark? Mark)>();
-        void Line(string text, Color tint, int size = 18, StatusMark? mark = null)
+        var lines = new List<(string Text, Color Tint, int Size, StatusMark? Mark, HeroSkill? Skill)>();
+        void Line(string text, Color tint, int size = 18, StatusMark? mark = null, HeroSkill? skill = null)
         {
-            if (text.Length > 0) lines.Add((text, tint, size, mark));
+            if (text.Length > 0) lines.Add((text, tint, size, mark, skill));
         }
 
         if (!card.Spell)
@@ -199,20 +204,15 @@ public partial class Front
         if (card.Hero && !card.IsCopy && (_page != Page.Match || Legal["useSkill"] != null))
         {
             var profile = _library.Heroes[card.Id];
-            if (profile.Passive is { } passive)
+            foreach (var skill in profile.Skills)
             {
-                Line(PassiveStatus(passive.Name, unit), Cyan, 16, PassiveMark(unit));
-                Line(passive.Text, Bright);
-            }
-            if (profile.Active is { } active)
-            {
-                Line($"主动 · {active.Name}    {active.Cost} 魔力    {active.Timing}", Cyan, 16);
-                Line(active.Text, Bright);
+                Line(SkillHeading(skill, unit), skill.IsActive ? Cyan : Gold, 16, skill: skill);
+                Line(skill.Text, Bright);
             }
             if (profile.SkillCount == 0) Line(card.Text, Bright);
             if ((int?)unit?["skillCooldown"] is > 0 and int remaining)
                 Line(CooldownStatus(remaining), Gold, 16);
-            else if (hit.Skill) Line(SkillReason(SkillOption(hit.Unit)), Coral, 16);
+            else if (!Watching && hit.Skill is { IsActive: true }) Line(SkillReason(SkillOption(hit.Unit)), Coral, 16);
         }
         else
         {
@@ -257,16 +257,15 @@ public partial class Front
         foreach (var line in lines)
         {
             y += 29;
-            float inset = line.Mark != null ? 27 : 0;
-            if (line.Mark is { } mark)
+            float inset = line.Mark != null || line.Skill != null ? 27 : 0;
+            if (line.Mark is { } status && status.Symbol == _hoveredStatus ||
+                line.Skill != null && line.Skill == hit.Skill)
             {
-                if (mark.Symbol == _hoveredStatus)
-                {
-                    DrawRect(new(x + 8, y - 14, width - 16, 28), Alpha(mark.Tint, .15f));
-                    DrawRect(new(x + 8, y - 14, 3, 28), mark.Tint);
-                }
-                StatusIcon(mark, new(x + 30, y), 21);
+                DrawRect(new(x + 8, y - 14, width - 16, 28), Alpha(line.Tint, .15f));
+                DrawRect(new(x + 8, y - 14, 3, 28), line.Tint);
             }
+            if (line.Mark is { } mark) StatusIcon(mark, new(x + 30, y), 21);
+            if (line.Skill is { } skill) DrawTextureRectRegion(_skillIcons, Center(new(x + 30, y), new(22, 22)), skill.Icon);
             RulesText(line.Text, x + 20 + inset, y, line.Size, line.Tint, width - 40 - inset, false);
         }
         return new(_pointer, box);

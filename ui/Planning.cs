@@ -149,7 +149,7 @@ public partial class Front
         JsonObject? tower = null;
         if (_towerSkill is "purify" or "bounce")
         {
-            if (At(_pointer) is { Unit: > 0, Skill: false } hit) tower = TowerTarget(hit.Unit);
+            if (At(_pointer) is { Unit: > 0 } hit) tower = TowerTarget(hit.Unit);
             _hoverPreview = tower != null;
         }
         else if (MyPrompt)
@@ -175,7 +175,7 @@ public partial class Front
         {
             var hit = At(_pointer);
             if (hit is { Source: > 0, Card.Spell: true }) mover = hit.Source;
-            if (hit is { Skill: true } && SkillOption(hit.Unit) is { } option &&
+            if (hit is { Skill.IsActive: true, Click: not null } && SkillOption(hit.Unit) is { } option &&
                 (bool?)option["legal"] == true && option["options"] == null) skill = hit.Unit;
             if (TowerButton.HasPoint(_pointer)) tower = TowerIntent((string)TowerOption["skill"]!);
             _hoverPreview = PassButton.HasPoint(_pointer) || skill != 0 || tower != null;
@@ -291,18 +291,32 @@ public partial class Front
             var target = Lane((int)Entity(id)["owner"]! == Seat, (int)effect["toSlot"]!).GetCenter();
             Trail(p, target, Math.Sign(p.X - target.X) * 48, Aqua, _clock % 1);
         }
-        // Multiple hits can affect a single unit before combat. Fit the stack
-        // above its name and leave the center clear for a casualty marker.
+        // Keep the forecast above the skill buttons. With several effects on
+        // a fallen hero, put the cross beside the stack to keep the text legible.
+        (Rect2 Labels, Vector2 Cross) ForecastMarks(int id, Rect2 card)
+        {
+            var unit = PreviewUnit(id);
+            bool fallen = _forecast.Fallen.Contains(id);
+            bool skills = (string?)unit?["cardId"] is string key && unit["heroCopy"] == null &&
+                _library.Heroes.TryGetValue(key, out var hero) && hero.SkillCount > 0;
+            bool beside = skills && fallen && _previewLabels.TryGetValue(id, out var stack) && stack.Count > 1;
+            float k = card.Size.X / LaneWidth;
+            float bottom = skills ? SkillTop - (fallen && !beside ? 45 : 6) : fallen ? 58 : 96;
+            var cross = new Vector2(beside ? 23 : LaneWidth / 2, skills ? SkillTop - 23 : LaneHeight / 2 - 9);
+            var region = new Rect2(card.Position + new Vector2(beside ? 48 : 23, 2) * k,
+                new Vector2(beside ? 82 : 88, bottom - 2) * k);
+            return (region, card.Position + cross * k);
+        }
         foreach (var (id, labels) in _previewLabels)
         {
             if (ForecastSlot(id) is not Rect2 slot) continue;
-            float bottom = _forecast.Fallen.Contains(id) ? 58 : 96;
-            float spacing = Math.Min(31, (bottom - 2) / labels.Count);
-            var p = slot.Position + new Vector2(slot.Size.X / 2, bottom - spacing / 2);
+            var region = ForecastMarks(id, slot).Labels;
+            float spacing = Math.Min(31, region.Size.Y / labels.Count);
+            var p = new Vector2(region.GetCenter().X, region.End.Y - spacing / 2);
             foreach (var (value, hue, mark) in labels)
             {
-                Plate(Center(p, new(88, spacing - 2)), Alpha(Ink, .93f), mark?.Tint ?? hue);
-                EffectCaption(value, p, Math.Clamp((int)spacing - 5, 11, 17), 82, hue, mark);
+                Plate(Center(p, new(region.Size.X, spacing - 2)), Alpha(Ink, .93f), mark?.Tint ?? hue);
+                EffectCaption(value, p, Math.Clamp((int)spacing - 5, 11, 17), region.Size.X - 6, hue, mark);
                 p.Y -= spacing;
             }
         }
@@ -321,13 +335,14 @@ public partial class Front
         {
             if (_forecast.BeforeCombat.Any(e => (int?)e["sacrifice"] == id)) continue;
             if (ForecastSlot(id) is not Rect2 card) continue;
-            var p = card.GetCenter() + Vector2.Up * 9;
-            Glow(p, 65, 65, new("330505b5"));
+            var p = ForecastMarks(id, card).Cross;
+            float scale = card.Size.X / LaneWidth;
+            Glow(p, 65 * scale, 65 * scale, new("330505b5"));
             foreach (int size in new[] { 12, 9 })
                 foreach (int sign in new[] { -1, 1 })
                 {
-                    Vector2 d = new Vector2(sign, 1) * (size == 12 ? 15 : 14);
-                    DrawLine(p - d, p + d, size == 12 ? new("ffcdc1") : new("ff5248"), size, true);
+                    Vector2 d = new Vector2(sign, 1) * (size == 12 ? 15 : 14) * scale;
+                    DrawLine(p - d, p + d, size == 12 ? new("ffcdc1") : new("ff5248"), size * scale, true);
                 }
         }
     }

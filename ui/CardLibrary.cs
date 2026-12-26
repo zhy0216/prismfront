@@ -82,20 +82,41 @@ internal record Card(string Id, string Name, string English, string Kind, string
     public static Color FactionTint(string faction) => new(faction switch { "red" => "ff805d", "green" => "67ebb1", _ => "7cbdff" });
 }
 
-internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldown)
+internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldown, bool IsActive, Rect2 Icon)
 {
+    // One column per hero in skills.svg. Renaming a skill or reordering the
+    // card bundle must not change its illustration.
+    private static readonly string[] Columns =
+    [
+        "PF1_HERO_RED", "PF1_HERO_BREACH", "PF1_HERO_TIGER", "PF1_HERO_RIDER", "PF1_HERO_BULL", "PF1_HERO_LIONESS",
+        "PF1_HERO_GREEN", "PF1_HERO_DUEL", "PF1_HERO_BRIAR", "PF1_HERO_MOON", "PF1_HERO_SPRING",
+        "PF1_HERO_HERBALIST", "PF1_HERO_SHELL", "PF1_HERO_STAG",
+        "PF1_HERO_BLUE", "PF1_HERO_STAR", "PF1_HERO_VOID", "PF1_HERO_MIRROR", "PF1_HERO_FROST",
+        "PF1_HERO_ECLIPSE", "PF1_HERO_CLOCK", "PF1_HERO_TEMPEST"
+    ];
+
     public string[] Caption { get; } = Card.BalanceRows(Text);
     public string Timing => $"冷却 {Cooldown} 轮";
-    public static HeroSkill? Read(JsonElement script, string key) =>
-        script.TryGetProperty(key, out var skill) ? new(skill.GetProperty("name").GetString()!,
-            skill.GetProperty("text").GetString()!, skill.TryGetProperty("cost", out var cost) ? cost.GetInt32() : 0,
-            skill.TryGetProperty("cooldown", out var cooldown) ? cooldown.GetInt32() : 0) : null;
+
+    public static HeroSkill? Read(JsonElement card, bool active)
+    {
+        if (!card.GetProperty("script").TryGetProperty(active ? "active" : "passive", out var skill)) return null;
+        string hero = card.GetProperty("id").GetString()!;
+        int column = Array.IndexOf(Columns, hero);
+        if (column < 0) throw new InvalidDataException(hero);
+        var region = new Rect2(column * 96, active ? 0 : 96, 96, 96);
+        var timing = skill.TryGetProperty("triggers", out var triggers) ? triggers[0] : skill;
+        return new(skill.GetProperty("name").GetString()!, skill.GetProperty("text").GetString()!,
+            active ? skill.GetProperty("cost").GetInt32() : 0,
+            timing.TryGetProperty("cooldown", out var cooldown) ? cooldown.GetInt32() : 0, active, region);
+    }
 }
 
 internal sealed record HeroProfile(Card Hero, string Theme, Card[] Cards, Card[] Tokens,
     HeroSkill? Passive, HeroSkill? Active)
 {
-    public int SkillCount => (Passive == null ? 0 : 1) + (Active == null ? 0 : 1);
+    public HeroSkill[] Skills { get; } = new[] { Passive, Active }.OfType<HeroSkill>().ToArray();
+    public int SkillCount => Skills.Length;
 }
 
 internal sealed class CardLibrary
@@ -231,7 +252,6 @@ internal sealed class CardLibrary
         {
             var card = GameMatch.Cards.GetProperty(hero.Id);
             var data = card.GetProperty("data");
-            var script = card.GetProperty("script");
             var pool = GameMatch.ExclusiveCards(hero.Id).Select(Get).ToArray();
             var tokens = pool.Append(hero).SelectMany(c => CardTools.Objects(GameMatch.Cards.GetProperty(c.Id)
                     .GetProperty("script").Deserialize<JsonObject>()))
@@ -241,7 +261,7 @@ internal sealed class CardLibrary
                 tokens = [CopyFace(hero, 1, hero.Attack, hero.Health, hero.Armor),
                     CopyFace(hero, 2, hero.Attack, hero.Health, hero.Armor)];
             Heroes.Add(hero.Id, new(hero, data.GetProperty("theme").GetString()!, pool, tokens,
-                HeroSkill.Read(script, "passive"), HeroSkill.Read(script, "active")));
+                HeroSkill.Read(card, active: false), HeroSkill.Read(card, active: true)));
         }
     }
 

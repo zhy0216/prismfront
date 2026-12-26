@@ -531,6 +531,7 @@ public partial class Front
             yield return 0;
             Check((int)View["slots"]![Seat]![count - 1]! == heroes[0].Source &&
                 (int)View["slots"]![Seat]![0]! == heroes[1].Source, "both edge placements reached the server");
+            CheckSkillIcons();
             Capture($"room-board-{count}");
             other.Submit(new() { ["t"] = "concede" });
             while (View["winner"] == null || Busy || client.Rooms == null || rival.Rooms == null) yield return 0;

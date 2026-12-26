@@ -5,6 +5,36 @@ namespace Prismfront;
 
 public partial class Front
 {
+    private void CheckSkillIcons()
+    {
+        foreach (int id in Zone(Seat, "board").Concat(Zone(1 - Seat, "board")))
+        {
+            var card = Face(id);
+            var icons = _hits.Where(h => h.Unit == id && h.Skill != null).ToArray();
+            if (!card.Hero || card.IsCopy)
+            {
+                Check(icons.Length == 0, $"no hero skills on {card.Name}");
+                continue;
+            }
+            var profile = _library.Heroes[card.Id];
+            var lane = Lane((int)Entity(id)["owner"]! == Seat, (int)Entity(id)["slot"]!);
+            Check(icons.Select(h => h.Skill).SequenceEqual(new[] { profile.Passive, profile.Active }.OfType<HeroSkill>()),
+                $"only the printed skills of {card.Name}, passive first");
+            foreach (var icon in icons)
+            {
+                bool ready = !Watching && icon.Skill!.IsActive && (bool?)SkillOption(id)?["legal"] == true;
+                Check((icon.Click != null) == ready && At(icon.Box.GetCenter()) == icon && lane.Encloses(icon.Box) &&
+                    icon.Box.Size.X == icon.Box.Size.Y && icon.Box.End.Y < lane.Position.Y + lane.Size.Y * .63f,
+                    $"square {icon.Skill!.Name} above {card.Name} with the right availability");
+                if (icon.Skill.IsActive || Entity(id)["passiveCooldown"] != null)
+                    Check(At(icon.Box.End + new Vector2(1, -6)) == icon, "the corner counter belongs to the same button");
+            }
+            if (icons.Length == 1) Check(Mathf.IsEqualApprox(icons[0].Box.GetCenter().X, lane.GetCenter().X),
+                $"single skill centered over {card.Name}");
+            if (icons.Length == 2) Check(icons[0].Box.End.X < icons[1].Box.Position.X, "separate skill hit areas");
+        }
+    }
+
     private IEnumerable<int> ExerciseSkillPreview()
     {
         var hero = _profile;
@@ -181,9 +211,11 @@ public partial class Front
             });
             Hover(Vector2.Zero);
             while (Age < .5f) yield return 0;
+            CheckSkillIcons();
             if (code == "TEMPEST")
             {
-                Check(SkillOption(caster) == null && !_hits.Any(h => h.Skill && h.Unit == caster) &&
+                Check(SkillOption(caster) == null && _hits.Single(h => h.Skill != null && h.Unit == caster) is
+                    { Skill.Name: "蓄雷", Click: null } &&
                     PassiveStatus("蓄雷", Entity(caster)).Contains("下次 1 伤"),
                     "the keeper starts at one damage without a cast button");
                 Go(Page.Home);
@@ -191,7 +223,7 @@ public partial class Front
                 continue;
             }
             var before = View.DeepClone();
-            ClickBox(_hits.Single(h => h.Skill && h.Unit == caster).Box);
+            ClickBox(_hits.Single(h => h.Skill?.IsActive == true && h.Unit == caster).Box);
             yield return 0;
             Check(MyPrompt && !CanPass && !Target(1) && !Target(2), "aim skills locally without targeting bases");
             if (code == "GREEN")
@@ -238,6 +270,12 @@ public partial class Front
             Advance(.32f);
             yield return 0;
             Capture("skill-" + code.ToLowerInvariant() + "-cast");
+            if (code == "MIRROR")
+            {
+                Advance(3);
+                yield return 0;
+                CheckSkillIcons();
+            }
             Go(Page.Home);
             yield return 0;
         }
@@ -245,7 +283,8 @@ public partial class Front
 
     private IEnumerable<int> ExerciseHeroSkills()
     {
-        Vector2 ButtonFor(string name) => _hits.Single(h => h.Skill && h.Card!.Name == name).Box.GetCenter();
+        Vector2 ButtonFor(string name) => _hits.Single(h =>
+            h.Slot >= 0 && h.Skill?.IsActive == true && h.Card!.Name == name).Box.GetCenter();
         _mode = "hotseat";
         _session.Start(_mode, "", _seed, deck: GameMatch.BuildDeck("PF1_HERO_RED", "PF1_HERO_FROST", "PF1_HERO_SPRING"));
         _session.ArrangeUiTest(game =>
@@ -254,9 +293,12 @@ public partial class Front
             for (int seat = 0; seat < 2; seat++)
                 Check(game.Submit(seat, MatchBot.Fallback(game.View(seat), game.Legal(seat))).Ok, "deploy skill lineup");
         });
-        while (Age < .8f) yield return 0;
-        var frost = ButtonFor("霜泉灵女");
         var enemy = Lane(false, 0).GetCenter();
+        _GuiInput(new InputEventMouseMotion { Position = enemy });
+        while (Age < .8f) yield return 0;
+        CheckSkillIcons();
+        var frost = ButtonFor("霜泉灵女");
+        Check(_popover != null && !_popover.Contains(frost), "inspecting an enemy leaves the allied skill free");
         int before = (int)View["seq"]!;
         _GuiInput(new InputEventMouseButton { Position = frost, ButtonIndex = MouseButton.Right, Pressed = true });
         yield return 0;
@@ -273,18 +315,55 @@ public partial class Front
             "hero inspection shows only the hero and spends no action");
         Back();
         yield return 0;
+        var passive = _hits.Single(h => h.Unit == 64 && h.Skill?.IsActive == false);
+        var rival = _hits.Single(h => h.Unit == 66 && h.Skill?.IsActive == true);
+        ClickBox(passive.Box);
+        yield return 0;
+        Check(!MyPrompt && !BattleModal && (int)View["seq"]! == before, "passives never spend an action");
+        _GuiInput(new InputEventMouseMotion { Position = Vector2.Zero });
+        yield return 0;
+        Capture("skill-icons");
+        ClickBox(rival.Box);
+        yield return 0;
+        Check(!MyPrompt && !BattleModal && (int)View["seq"]! == before, "opponent skills are read-only");
         var khan = ButtonFor("燎火汗王");
+        _GuiInput(new InputEventMouseMotion { Position = khan });
+        yield return 0;
+        Check(At(khan) is { Click: null } && _popover != null && SkillReason(SkillOption(63)).Contains("第 3 轮恢复"),
+            "a cooling skill has hover help but no click action");
+        Capture("skill-cooldown");
         Click(khan.X, khan.Y);
         yield return 0;
-        Check(!MyPrompt && (int)View["seq"]! == before && _notice.Contains("第 3 轮恢复"),
-            "clicking a cooling skill shows its opening availability without spending an action");
-        _session.ArrangeUiTest(game => game.Entities[63].SkillCooldown = 0);
+        Check(!MyPrompt && (int)View["seq"]! == before && !BattleModal && _notice == "",
+            "a cooling skill never casts or opens the underlying hero");
+        _session.ArrangeUiTest(game => game.Players[0].Crystals = 1);
         yield return 0;
+        Click(frost.X, frost.Y);
+        yield return 0;
+        Check(!MyPrompt && !BattleModal && (int)View["seq"]! == before && At(frost) is { Click: null } &&
+            SkillReason(SkillOption(64)) == "魔力不足", "an unaffordable skill stays disabled off cooldown");
+        _session.ArrangeUiTest(game =>
+        {
+            game.Players[0].Crystals = 5;
+            game.Entities[64].BaseFlags.Add(UnitFlag.Silenced);
+            game.Effects.RefreshStats();
+        });
+        yield return 0;
+        Check(At(frost) is { Click: null } && SkillReason(SkillOption(64)) == "已沉默", "silence blocks a ready skill");
+        _session.ArrangeUiTest(game =>
+        {
+            game.Entities[63].SkillCooldown = 0;
+            game.Entities[64].BaseFlags.Remove(UnitFlag.Silenced);
+            game.Effects.RefreshStats();
+        });
+        yield return 0;
+        CheckSkillIcons();
         Click(khan.X, khan.Y);
         yield return 0;
-        _GuiInput(new InputEventMouseMotion { Position = Lane(true, 0).GetCenter() });
+        _GuiInput(new InputEventMouseMotion { Position = khan });
         yield return 0;
-        Check(!Target(2) && !Target(1) && !Target(66) && Target(63) && _forecast!.BeforeCombat.Any(e =>
+        Check(At(khan) is { Unit: 63, Skill: null } && !Target(2) && !Target(1) && !Target(66) && Target(63) &&
+            _forecast!.BeforeCombat.Any(e =>
             (string?)e["name"] == "struck" && (int?)e["source"] == 63 && (int?)e["target"] == 66),
             "target a friendly hero to preview its strike on the opposing unit");
         _Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
@@ -298,15 +377,18 @@ public partial class Front
         yield return 0;
         _GuiInput(new InputEventMouseMotion { Position = frost });
         yield return 0;
+        Check(_popover != null && !_popover.Box.Intersects(Lane(true, 1)), "skill tooltip leaves its hero visible");
         Capture("skill-tooltip");
         Click(frost.X, frost.Y);
         yield return 0;
         Check(MyPrompt && !CanPass && Target(66) && !Target(63) && !CanShift(64) && View["pendingInput"] == null,
             "skill aiming is local, highlights enemies and blocks shift and pass");
-        _GuiInput(new InputEventMouseMotion { Position = enemy });
+        var enemySkill = rival.Box.GetCenter();
+        _GuiInput(new InputEventMouseMotion { Position = enemySkill });
         yield return 0;
-        Check(_forecast!.Attacks.Count == 3 && _forecast.BeforeCombat.Any(e => (string?)e["name"] == "stunned"),
-            "hover stun removes the target's strike");
+        Check(At(enemySkill) is { Unit: 66, Skill: null } && _forecast!.Attacks.Count == 3 &&
+            _forecast.BeforeCombat.Any(e => (string?)e["name"] == "stunned"),
+            "aiming at an enemy skill targets the unit and previews the stun");
         Capture("skill-aim");
         PrimaryAction();
         _GuiInput(new InputEventMouseButton { Position = enemy, ButtonIndex = MouseButton.Right, Pressed = true });
@@ -315,7 +397,7 @@ public partial class Front
             "cancel a skill without spending or passing");
         Click(frost.X, frost.Y);
         yield return 0;
-        Click(enemy.X, enemy.Y);
+        Click(enemySkill.X, enemySkill.Y);
         yield return 0;
         Check(_handover && Seat == 1 && (int)View["seq"]! == before + 1 && (bool)Entity(64)["skillUsed"]! &&
             Entity(64)["passiveCooldown"] == null && (int)View["players"]![0]!["crystals"]! == 3,
@@ -334,7 +416,8 @@ public partial class Front
         var stunned = ButtonFor("燎火汗王");
         Click(stunned.X, stunned.Y);
         yield return 0;
-        Check(!MyPrompt && (int)View["seq"]! == before + 1 && _notice.Contains("晕眩"), "stunned skill disabled");
+        Check(!MyPrompt && (int)View["seq"]! == before + 1 && At(stunned) is { Click: null } &&
+            SkillReason(SkillOption(66)).Contains("晕眩"), "stunned skill disabled");
         _session.ArrangeUiTest(game =>
         {
             game.DeployHero(game.Entities[68], 6);
@@ -359,21 +442,27 @@ public partial class Front
         var thorns = ButtonFor("棘冠亡后");
         _GuiInput(new InputEventMouseMotion { Position = thorns });
         yield return 0;
-        Check((string?)SkillOption(64)!["reason"] == "no_target", "thorn armor needs a friendly minion");
-        Check(SkillOption(63) == null && !_hits.Any(h => h.Skill && h.Unit == 63),
-            "the rider's passive does not create a skill button");
+        Check(At(thorns) is { Click: null } && (string?)SkillOption(64)!["reason"] == "no_target",
+            "thorn armor is disabled without a friendly minion");
+        Check(SkillOption(63) == null && _hits.Single(h => h.Skill != null && h.Unit == 63) is
+            { Skill.Name: "复燃", Click: null }, "the rider's only icon is a read-only passive");
         Go(Page.Home);
 
         _deckIndex = Array.IndexOf(Presets, "mixed");
         yield return 0;
         foreach (int step in DeployHotseatCorners()) yield return step;
-        _session.ArrangeUiTest(game => game.Entities[63].SkillCooldown = 0);
+        _session.ArrangeUiTest(game =>
+        {
+            game.Entities[63].SkillCooldown = 0;
+            game.Entities[63].Damage = game.Entities[63].MaxHealth - 1;
+        });
         yield return 0;
         var bull = ButtonFor("铜角可汗");
         _GuiInput(new InputEventMouseMotion { Position = bull });
         yield return 0;
-        Check(_forecast!.BeforeCombat.Count(e => (string?)e["name"] == "buffed" && (int?)e["target"] == 63) == 2,
-            "preview armor and taunt before committing the skill");
+        Check(_forecast!.Fallen.Contains(63) && At(bull) is { Click: not null, Skill.IsActive: true } &&
+            _forecast.BeforeCombat.Count(e => (string?)e["name"] == "buffed" && (int?)e["target"] == 63) == 2,
+            "armor, taunt and a casualty preview still leave the immediate skill clickable");
         Capture("skill-immediate");
         Click(bull.X, bull.Y);
         yield return 0;

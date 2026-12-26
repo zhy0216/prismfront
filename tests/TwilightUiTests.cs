@@ -171,18 +171,20 @@ public partial class Front
             Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt), "separate marks for stacked conditions");
         Check(Marks(frost).Single().Aim == new Vector2(1, seat == 0 ? -1 : 1), "diagonal points toward the opposing row");
         while (Age < (fullSpeed ? 2.8f : .2f)) yield return 0;
+        CheckSkillIcons();
         Capture("statuses");
         NextStep();
-        Check(!Has(target, Glyph.Stun) && PassiveMark(DisplayUnit(frost)) == null && (int)DisplayUnit(storm)!["passiveUses"]! == 2,
+        Check(!Has(target, Glyph.Stun) && DisplayUnit(frost)["passiveCooldown"] == null && (int)DisplayUnit(storm)["passiveUses"]! == 2,
             "status and refund wait for spell contact");
         if (!fullSpeed) Advance(3);
         while (Busy) yield return 0;
-        Check(Has(target, Glyph.Stun) && PassiveMark(Entity(frost))?.Symbol == Glyph.Wellspring &&
-            PassiveMark(DisplayUnit(storm))?.Symbol == Glyph.Lightning &&
+        yield return 0; // Rebuild the hit areas after skipping the cast.
+        Check(Has(target, Glyph.Stun) && (int?)DisplayUnit(frost)["passiveCooldown"] == 1 &&
+            _hits.Any(h => h.Unit == storm && h.Skill?.Name == "蓄雷" && h.Click == null) &&
+            _hits.Any(h => h.Unit == frost && h.Skill?.Name == "冰泉" && h.Click == null) &&
             PassiveStatus("蓄雷", DisplayUnit(storm)).Contains("冷却 1 轮"),
             "stun, refund and lightning cooldown are visible");
         if (fullSpeed) while (_elapsed < 2.6f) yield return 0;
-        yield return 0;
         Capture("statuses-stun");
         var lane = Lane(seat == 1, 5);
         Hover(lane.Position + MarkCenters[0]);
@@ -209,7 +211,7 @@ public partial class Front
         Check(!Has(shield, Glyph.DivineShield), "ward disappears on the blocked hit");
         if (!fullSpeed) Advance(5);
         while (Busy || fullSpeed && _elapsed < _duration + 1.5f) yield return 0;
-        Check(!Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt) && PassiveMark(Entity(frost)) == null &&
+        Check(!Has(hunter.Id, Glyph.Quickstrike) && Has(hunter.Id, Glyph.Hunt) && DisplayUnit(frost)["passiveCooldown"] == null &&
             PassiveStatus("蓄雷", DisplayUnit(storm)).Contains("下次 2 伤") && JsonNode.DeepEquals(View, game.View(seat)),
             "a new round readies lightning with the accumulated damage");
         Go(Page.Home);
@@ -282,6 +284,7 @@ public partial class Front
             Check(box.GetCenter().X == ScreenRect.GetCenter().X && ScreenRect.Encloses(box.Grow(6)) &&
                 Site(id) == box.GetCenter(), "base health, target frame and impact share the center line");
         }
+        CheckSkillIcons();
         Capture("twilight");
         var before = View.DeepClone();
         Press(Key.P);
@@ -299,16 +302,17 @@ public partial class Front
         for (int i = 0; i < 9; i++) yield return 0;
         Check(expensive.Source == 0 && _popover != null && !ShowPrediction && CardBlockReason(_hoveredCard).Contains("还差 1 点"),
             "an unaffordable card explains how much more mana is needed");
+        var skill = _hits.Single(h => h.Slot == 3 && h.Skill?.IsActive == true).Box.GetCenter();
+        Check(!_popover!.Contains(skill), "hand help leaves the skill above it accessible");
         Capture("hand-low-mana");
-        var skill = SkillBox(Lane(true, 3)).GetCenter();
         var claw = _hits.Single(h => h.Hand && h.Card?.Id == "PF1_R39");
         Check(claw.Source == 0, "no wounded enemy for claw");
         Hover(claw.Box.GetCenter());
         for (int i = 0; i < 7; i++) yield return 0;
-        Check(_hoveredCard != 0 && At(skill) is { Skill: true }, "raised art never steals a hero skill click");
+        Check(_hoveredCard != 0 && At(skill) is { Skill.IsActive: true }, "raised art never steals a hero skill click");
         Hover(skill);
         yield return 0;
-        Check(_hoveredCard == 0 && At(skill) is { Skill: true }, "hand folds away over the skill bar");
+        Check(_hoveredCard == 0 && At(skill) is { Skill.IsActive: true }, "hand folds away over the skill icon");
         Check(_popover != null && _keywords.Any(k => k.Word == "冷却"), "skill hover exposes cooldown rules");
         Hover(Vector2.Zero);
         yield return 0;
@@ -316,7 +320,8 @@ public partial class Front
         Hover(enemy);
         for (int i = 0; i < 9; i++) yield return 0;
         var heroPanel = _popover!.Box;
-        Hover(new(enemy.X, heroPanel.Position.Y - 5));
+        Check(!heroPanel.Grow(10).HasPoint(skill), "opponent help leaves the next skill accessible");
+        Hover(new(heroPanel.Position.X - 5, enemy.Y));
         for (int i = 0; i < 9; i++) yield return 0;
         Check(_popover?.Box == heroPanel, "cross the gap to a unit popover slowly");
         Hover(_keywords.First(k => k.Word == "反伤").Box.GetCenter());

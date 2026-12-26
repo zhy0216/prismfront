@@ -107,6 +107,7 @@ public partial class Front
             game.Move(copy, "board", 2);
         });
         yield return 0;
+        CheckSkillIcons();
         var spell = Held("PF1_B15");
         Click(spell.X, spell.Y);
         yield return 0;

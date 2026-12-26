@@ -41,6 +41,13 @@ public partial class Front
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
         var cards = new CardLibrary();
+        var skills = GD.Load<Texture2D>("res://assets/skills.svg");
+        var regions = new HashSet<Rect2>();
+        foreach (var hero in cards.Heroes.Values)
+            foreach (var skill in new[] { hero.Active, hero.Passive }.OfType<HeroSkill>())
+                Check(skill.Icon.Size == new Vector2(96, 96) && regions.Add(skill.Icon) &&
+                    new Rect2(Vector2.Zero, skills.GetSize()).Encloses(skill.Icon) &&
+                    skill.IsActive == (skill == hero.Active), $"distinct square icon for {hero.Hero.Id} {skill.Name}");
         var envoy = cards.Heroes["PF1_HERO_MIRROR"];
         Check(envoy.Passive == null && envoy.Tokens.Length == 2 &&
             envoy.Tokens.All(c => c.IsCopy && c.Hero && c.Illustration != envoy.Hero.Illustration) &&
@@ -1113,6 +1120,9 @@ public partial class Front
         Click(target.X, target.Y);
         while (Busy) yield return 0;
         yield return 0;
+        CheckSkillIcons();
+        Check(_hits.Count(h => h.Unit == 63 && h.Skill != null && h.Click == null) == 2,
+            "both of the frost mage's skills show their cooldowns");
         var guide = Held("PF1_B18");
         Click(guide.X, guide.Y);
         yield return 0;
@@ -1134,6 +1144,9 @@ public partial class Front
         Capture("refresh-cast");
         while (Busy) yield return 0;
         yield return 0;
+        CheckSkillIcons();
+        Check(_hits.Any(h => h.Unit == 63 && h.Skill?.IsActive == true && h.Click != null),
+            "refreshing a live skill enables its icon on the same turn");
         var tide = Held("PF1_B10");
         _GuiInput(new InputEventMouseMotion { Position = tide });
         yield return 0;
@@ -1149,7 +1162,7 @@ public partial class Front
             "the archivist's three-round cooldown includes round one");
         _session.ArrangeUiTest(game => game.Entities[64].SkillCooldown = 0);
         yield return 0;
-        var starlight = _hits.Single(hit => hit.Skill && hit.Card?.Id == "PF1_HERO_STAR").Box.GetCenter();
+        var starlight = _hits.Single(hit => hit.Skill?.IsActive == true && hit.Unit == 64).Box.GetCenter();
         _GuiInput(new InputEventMouseMotion { Position = starlight });
         yield return 0;
         Check(ShowPrediction && _forecast!.Resources[Seat] == new ResourcePreview(1, 1, 5),

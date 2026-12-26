@@ -214,7 +214,7 @@ public partial class Front
                 box = ScaleAt(box, 1 + .05f * Mathf.Sin(Mathf.Pi * t));
                 Plate(box.Grow(3 + 14 * Ease(t)), default, Alpha(Cyan, 1 - t), 2);
             }
-            UnitCard(DeploymentFace(shown), box, lit: preview || hover, faded: _drag && shown == _selected && !preview);
+            UnitCard(DeploymentFace(shown), box, Entity(shown), lit: preview || hover, faded: _drag && shown == _selected && !preview);
             if (preview) Highlight(box, true);
             if (preview || hover && _selected == 0 && _hoverTime > .22f)
             {

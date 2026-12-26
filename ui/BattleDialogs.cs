@@ -78,17 +78,13 @@ public partial class Front
         if (!card.Spell) Stats(card, Center(new(895, y), new(166, 38 * 166 / LaneWidth)), unit);
         if (profile != null)
         {
-            if (profile.Passive is { } passive)
+            foreach (var skill in profile.Skills)
             {
-                Hud(PassiveStatus(passive.Name, unit), 800, y + 49, 18, Cyan);
-                RulesText(passive.Text, 800, y + 80, 18, Bright, 465);
-                y += 79;
-            }
-            if (profile.Active is { } active)
-            {
-                RulesText($"主动 · {active.Name}    {active.Cost} 魔力    {active.Timing}",
-                    800, y + 49, 18, Cyan, 465);
-                RulesText(active.Text, 800, y + 80, 18, Bright, 465);
+                var heading = SkillHeading(skill, unit);
+                float width = Math.Min(432, _sans.GetStringSize(heading, fontSize: 18).X);
+                DrawTextureRectRegion(_skillIcons, Center(new(796 - width / 2, y + 49), new(24, 24)), skill.Icon);
+                RulesText(heading, 816, y + 49, 18, skill.IsActive ? Cyan : Gold, 432);
+                RulesText(skill.Text, 800, y + 80, 18, Bright, 465);
                 y += 79;
             }
             if ((int?)unit?["skillCooldown"] is > 0 and int remaining)

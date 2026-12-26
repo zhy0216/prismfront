@@ -47,6 +47,9 @@ public partial class Front
     private static string CooldownLabel(JsonObject effect) => (string?)effect["name"] == "skill_refreshed"
         ? $"刷新{SkillKind(effect)}" : $"{SkillKind(effect)}−{effect["amount"]}轮";
 
+    private static string SkillHeading(HeroSkill skill, JsonNode? unit) => skill.IsActive
+        ? $"主动 · {skill.Name}    {skill.Cost} 魔力    {skill.Timing}" : PassiveStatus(skill.Name, unit);
+
     private static string PassiveStatus(string name, JsonNode? unit)
     {
         string? status = (string?)unit?["cardId"] switch
@@ -73,75 +76,113 @@ public partial class Front
         _ => ""
     };
 
-    private void SkillButton(int id, Rect2 card)
+    private const float SkillSide = 34, SkillTop = 74;
+
+    private static Rect2 SkillBox(Rect2 card, bool active, bool paired)
     {
-        if (SkillOption(id) is not { } option) return;
-        var hero = Face(id);
-        if (_library.Heroes[hero.Id].Active is not { } skill) return;
-        bool ready = (Watching || Active) && (bool)option["legal"]!;
-        int remaining = (int?)option["cooldown"] ?? 0;
-        bool selected = (int?)_skillPrompt?["source"] == id;
-        var box = SkillBox(card);
+        float k = card.Size.X / LaneWidth;
+        float x = (LaneWidth - SkillSide) / 2;
+        if (paired) x += (active ? 1 : -1) * (SkillSide / 2 + 2);
+        return new(card.Position + new Vector2(x, SkillTop) * k, Vector2.One * (SkillSide * k));
+    }
+
+    private static Rect2 SkillBadge(Rect2 box)
+    {
+        float k = box.Size.X / SkillSide;
+        return Center(box.End - Vector2.One * (7 * k), Vector2.One * (22 * k));
+    }
+
+    private void UnitSkills(HeroProfile profile, Rect2 card, JsonNode unit, Hit? board)
+    {
+        // Forecasts and moving portraits only paint the icons. During aiming
+        // the entire card, including both squares, belongs to the target.
+        bool inspect = !Choosing && View["pendingInput"] == null && !BattleModal && (string?)View["phase"] == "actions";
+        bool silenced = (bool?)unit["flags"]?["silenced"] == true;
+        foreach (var skill in profile.Skills)
+        {
+            var box = SkillBox(card, skill.IsActive, profile.SkillCount == 2);
+            int remaining = (int?)unit[skill.IsActive ? "skillCooldown" : "passiveCooldown"] ?? 0;
+            bool ready = inspect && skill.IsActive && remaining == 0 && board is { Slot: >= 0 } && Active &&
+                (bool?)SkillOption(board.Unit)?["legal"] == true;
+            bool selected = skill.IsActive && (int?)_skillPrompt?["source"] == (int)unit["id"]!;
+            bool hover = false;
+            int? charge = !skill.IsActive && profile.Hero.Id == "PF1_HERO_TEMPEST" ? (int?)unit["passiveUses"] : null;
+            if (inspect && board != null)
+            {
+                // The lower-right counter protrudes slightly beyond the square.
+                var hit = board with
+                {
+                    Box = box, Skill = skill,
+                    Extension = skill.IsActive || remaining > 0 ? SkillBadge(box) : null,
+                    Click = ready ? () => PickSkill(board.Unit) : null
+                };
+                _hits.Add(hit);
+                hover = !Busy && !_drag && hit.Contains(_pointer);
+            }
+            SkillTile(skill, box, ready, selected, hover, silenced, remaining, charge);
+        }
+    }
+
+    private void SkillTile(HeroSkill skill, Rect2 box, bool ready, bool selected, bool hover, bool silenced,
+        int remaining, int? charge)
+    {
+        float k = box.Size.X / SkillSide;
         var center = box.GetCenter();
-        bool hover = box.HasPoint(_pointer) && !_drag && !BattleModal;
-        bool lit = selected || !Watching && hover && ready;
-        var hue = MagicColor(ThemeOf(hero));
-        if (lit) Glow(center, 202, 77, Alpha(hue, .57f));
-        Plate(box, !ready ? new("132128") : lit ? new("1c474b") : new("143639"),
-            !ready ? new("38505a") : lit ? new("9affe9") : new("318f84"));
+        bool lit = selected || ready && hover;
+        bool dim = remaining > 0 || silenced || skill.IsActive && !ready && !selected;
+        Color edge = selected ? Ivory : ready ? Cyan : skill.IsActive ? Slate : Gold;
+        if (ready || selected) Glow(center, 78 * k, 76 * k, Alpha(Ally, lit ? .82f : .46f));
+        DrawRect(box.Grow(1.5f * k), Alpha(Shadow, .95f));
+        GradientBar(box, lit ? new("107870") : ready ? new("12505c") : skill.IsActive ? new("21344a") : new("433022"),
+            Ink, true);
+        var icon = box.Grow(-2 * k);
+        if (skill.IsActive || remaining > 0) icon = Offset(box.Grow(-4 * k), -2 * k, -2 * k);
+        DrawTextureRectRegion(_skillIcons, icon, skill.Icon, dim ? new("a9bfcc") : Colors.White);
+        if (remaining > 0) DrawRect(box, Alpha(Ink, .3f));
+        Plate(box, default, hover ? Bright : edge, (ready || selected ? 2 : 1.3f) * k);
         if (lit)
         {
-            // Keep the cost and skill name clear as the highlight travels.
             float phase = _clock * .85f % 1;
-            var edge = new Vector2(box.End.X, box.Position.Y);
-            Ribbon(box.Position, edge, Vector2.Zero, Math.Max(phase - .57f, 0), phase, hue, 7, Envelope(phase));
-            Flare(box.Position.Lerp(edge, phase), hue, 19, Envelope(phase));
+            Flare(box.Position + Vector2.Right * (phase * box.Size.X), Cyan, 15 * k, Envelope(phase));
         }
-        Color text = ready ? lit ? Bright : new("92fff1") : new("7897a6");
+        // Both counters leave the silhouette readable. A round gold timer
+        // replaces the blue mana diamond until the skill comes off cooldown.
         if (remaining > 0)
         {
-            float scale = Math.Min(1, box.Size.X / 128);
-            Hud(skill.Name, center.X - 31 * scale, center.Y, 17, text, 56 * scale);
-            Hud("冷却", center.X + 14 * scale, center.Y, 14, Gold, 28 * scale);
-            var dial = center + Vector2.Right * (46 * scale);
-            DrawCircle(dial, 12, SlateEdge, false, 2.5f, true);
+            var dial = SkillBadge(box).GetCenter();
             float start = -Mathf.Pi / 2;
-            DrawArc(dial, 12, start, start + Mathf.Tau * Clamp((float)remaining / skill.Cooldown), 32, Gold, 2.5f, true);
-            Figure(remaining, dial.X, dial.Y, 16, Ivory);
+            DrawCircle(dial, 11 * k, Shadow, antialiased: true);
+            DrawCircle(dial, 9.5f * k, SlateEdge, false, 2 * k, true);
+            DrawArc(dial, 9.5f * k, start, start + Mathf.Tau * Clamp((float)remaining / Math.Max(1, skill.Cooldown)),
+                32, Gold, 2 * k, true);
+            Hud(remaining.ToString(), dial.X, dial.Y, Math.Max(1, Mathf.RoundToInt(16 * k)), Ivory, 15 * k, true);
         }
-        else
+        else if (skill.IsActive)
         {
-            Hud(skill.Name, center.X - 20, center.Y, 17, text, Math.Min(71, box.Size.X - 48));
-            Icon(Glyph.Crystal, center + new Vector2(18, 0), 19, ready ? Colors.White : Slate);
-            Figure(skill.Cost, center.X + 33, center.Y, 16, ready ? new("b6f9ff") : text);
+            var cost = SkillBadge(box).GetCenter();
+            Diamond(cost, 10 * k, ready || selected ? new("096b9f") : new("223a52"), ready ? Cyan : Slate, 1.08f, .22f);
+            Hud(skill.Cost.ToString(), cost.X, cost.Y, Math.Max(1, Mathf.RoundToInt(15 * k)), Bright, 13 * k, true);
         }
-        if (Watching)
+        if (charge is int amount)
         {
-            _hits.Add(new(box, () => _detail = hero, hero, Unit: id, Skill: true));
+            var counter = center + Vector2.Right * (31 * k);
+            Plate(Center(counter, new Vector2(22, 24) * k), Ink, Steel);
+            Hud(amount.ToString(), counter.X, counter.Y, Math.Max(1, Mathf.RoundToInt(17 * k)), Steel, 20 * k, true);
+        }
+    }
+
+    private void PickSkill(int id)
+    {
+        if (!Active || Choosing || View["pendingInput"] != null || SkillOption(id) is not { } option ||
+            (bool?)option["legal"] != true) return;
+        if (option["options"] is not JsonArray choices)
+        {
+            CastSkill(id);
             return;
         }
-        _hits.Add(new(box, () =>
-        {
-            if (selected) { Back(); return; }
-            if (!Active || View["pendingInput"] != null) return;
-            if (!ready)
-            {
-                _audio.Play(Sound.Invalid);
-                Notify($"{hero.Name}  ·  {skill.Name}  ·  {SkillReason(option)}");
-                return;
-            }
-            _selected = 0;
-            _cardPrompt = null;
-            _towerSkill = null;
-            if (option["options"] is not JsonArray choices)
-            {
-                CastSkill(id);
-                return;
-            }
-            _skillPrompt = SkillPrompt(id, choices);
-            _hits.Clear();
-            _audio.Play(Sound.Pick);
-        }, hero, Source: Active && !MyPrompt && CanShift(id) ? id : 0, Unit: id, Skill: true));
+        _skillPrompt = SkillPrompt(id, choices);
+        _hits.Clear();
+        _audio.Play(Sound.Pick);
     }
 
     // Keep aiming local. Only an entire option from the public list can leave
