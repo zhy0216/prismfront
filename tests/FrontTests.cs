@@ -18,6 +18,13 @@ public partial class Front
 
     private static void VerifyAssets()
     {
+        // Check the font files directly so the nickname fallback cannot mask missing glyphs.
+        foreach (string name in new[] { "Serif-Bold", "Sans-Regular" })
+        {
+            var font = GD.Load<FontFile>($"res://assets/fonts/{name}.otf");
+            foreach (char c in Enum.GetValues<BotDifficulty>().SelectMany(DifficultyName).Distinct())
+                Check(font.GetGlyphIndex(22, c, 0) != 0, $"{name} is missing the difficulty character {c}");
+        }
         var icons = GD.Load<Texture2D>("res://assets/tactics.svg");
         Check(icons.GetWidth() == ((int)Enum.GetValues<Glyph>().Max() + 1) * 96 && icons.GetHeight() == 96,
             "battle glyphs fit their atlas, including the double-width crown");
