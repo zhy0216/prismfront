@@ -12,6 +12,18 @@ public sealed partial class GameMatch
         Effects.ResolveStrikes(strikes);
         if (Winner != null) return;
 
+        EndCombat();
+        if (Winner != null) return;
+
+        Phase = "round_end";
+        Effects.Expire("end_of_round");
+        EventLog.Add(new JsonObject { ["name"] = "round_ended", ["round"] = Round });
+        Effects.TriggerEvent("round_ended");
+    }
+
+    // Also used by public forecasts. Stop before round-end cleanup and the next draw.
+    private void EndCombat()
+    {
         // Lifespan is intrinsic. A silenced echo still vanishes before the
         // post-combat abilities choose where to grow new units.
         foreach (var row in Slots)
@@ -21,12 +33,6 @@ public sealed partial class GameMatch
         Effects.Expire("end_of_combat");
         EventLog.Add(new JsonObject { ["name"] = "combat_ended", ["round"] = Round });
         Effects.TriggerEvent("combat_ended");
-        if (Winner != null) return;
-
-        Phase = "round_end";
-        Effects.Expire("end_of_round");
-        EventLog.Add(new JsonObject { ["name"] = "round_ended", ["round"] = Round });
-        Effects.TriggerEvent("round_ended");
     }
 
     // Both the authoritative match and the preview resolve combat triggers before targeting.

@@ -82,6 +82,15 @@
     const retry = boot.querySelector('button');
     const canvas = document.querySelector('#canvas');
 
+    // Godot selects the text just after focusing its shared touch input.
+    // type=email rejects setSelectionRange, which stops the first login screen.
+    document.addEventListener('focusin', ({ target }) => {
+      if (!(target instanceof HTMLInputElement) || target.type !== 'email') return;
+      target.type = 'text';
+      target.inputMode = 'email';
+      target.addEventListener('blur', () => target.removeAttribute('inputmode'), { once: true });
+    });
+
     // A separate thread can still report a blocked JS/Wasm main thread.
     let monitor, timer;
     try { monitor = new Worker('diagnostics.js?build=__BUILD__'); }

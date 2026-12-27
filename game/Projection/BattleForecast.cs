@@ -12,7 +12,8 @@ internal record Reinforcement(int Seat, int Slot, string Card, int Attack, int A
 internal readonly record struct ResourcePreview(int Drawn, int Restored, int Crystals);
 internal record Forecast(List<AttackLine> Attacks, int[] BaseDamage, HashSet<int> Fallen, int? Landing,
     JsonObject[] BeforeCombat, Dictionary<int, Reinforcement> Summons, ResourcePreview[] Resources,
-    Dictionary<int, JsonObject> PreviewUnits, int[] GroupTargets);
+    Dictionary<int, JsonObject> PreviewUnits, int[] GroupTargets,
+    Dictionary<int, int> SurvivorHealth, JsonObject[] CombatEffects);
 
 public sealed partial class GameMatch
 {
@@ -172,7 +173,7 @@ public sealed partial class GameMatch
     }
 
     // Assume both sides pass. Resolve combat-start effects before locking arrows,
-    // and stop after the strike wave and its reactions, before next-round fatigue.
+    // then include combat-end effects, before round-end cleanup or next-round fatigue.
     internal static Forecast? Predict(JsonObject view, int mover = 0, int slot = -1, JsonNode? choice = null, int skill = 0,
         JsonNode? firstTarget = null, JsonObject? tower = null)
     {
@@ -223,8 +224,12 @@ public sealed partial class GameMatch
             planned[hit.Attacker] = new(source.Owner, origin, dest - origin ?? 0, hit.Amount, dest == null);
         }
         if (copy.Winner == null) strikes = copy.Effects.ResolveStrikes(strikes);
+        if (copy.Winner == null) copy.EndCombat();
+        var combatEffects = copy.EventLog.Skip(beforeCombat.Length).OfType<JsonObject>().ToArray();
+        var survivors = copy.Slots.SelectMany(row => row).OfType<int>()
+            .ToDictionary(id => id, id => copy.Entities[id].CurrentHealth);
         var lines = strikes.Select(s => planned[s.Attacker]).ToList();
-        foreach (var hit in copy.EventLog.Skip(beforeCombat.Length).OfType<JsonObject>())
+        foreach (var hit in combatEffects)
             if (hit["overflowFrom"] != null)
             {
                 int i = strikes.FindIndex(s => s.Attacker == (int)hit["source"]!);
@@ -235,6 +240,6 @@ public sealed partial class GameMatch
         var dead = copy.EventLog.OfType<JsonObject>().Where(e => (string?)e["name"] is "unit_died" or "hero_died")
             .Select(e => (int)e["target"]!).ToHashSet();
         return new(lines, loss, dead, landing, beforeCombat, summons, resources, previewUnits,
-            copy.ProjectedGroup?.Units.ToArray() ?? []);
+            copy.ProjectedGroup?.Units.ToArray() ?? [], survivors, combatEffects);
     }
 }

@@ -226,6 +226,8 @@ public partial class Front
             }
             else Line(note, Muted, 16);
             if (card.Support is { } support) Line(support.Rule, support.Tint, 16);
+            if (hit is { Hand: true, ColorLocked: true } && DebutHint(card) is { } debut)
+                Line(debut, Gold, 16);
             if (hit is { Hand: true, Source: 0, ColorLocked: false } && _hoveredCard != 0 && Active && CanPass)
                 Line(CardBlockReason(_hoveredCard), Coral, 16);
         }

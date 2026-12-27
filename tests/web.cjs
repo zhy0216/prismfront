@@ -190,6 +190,24 @@ async function testSite(browser) {
   await page.close();
 }
 
+async function testTouchStart(browser) {
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(new URL('play/', root).href);
+  await page.waitForFunction(() => !document.querySelector('#boot') && Number.isFinite(window.prismFrame),
+    null, { timeout: 90000 });
+  // The virtual keyboard must allow selection even before the player chooses guest mode.
+  const field = page.locator('input[inputmode=email]');
+  await expect(field).toBeVisible();
+  assert.equal(await field.evaluate(input => input.selectionStart), 0);
+  await page.touchscreen.tap(367, 256); // 游客继续
+  await expect(field).toHaveCount(0);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('WEB_TOUCH_OK');
+}
+
 async function testBattle(browser) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const url = new URL('play/', root).href;
@@ -198,7 +216,8 @@ async function testBattle(browser) {
   // Start a fixed hand through the existing Godot command line, without a production test hook.
   await page.route(url, async route => {
     const response = await route.fetch();
-    const args = ['--', 'pve', '--preset=blue', '--seed=34', '--difficulty=insane'];
+    // This opening still requires a target choice after the bot answers 霜镜风暴.
+    const args = ['--', 'pve', '--preset=blue', '--seed=84', '--difficulty=insane'];
     const body = (await response.text()).replace('engine.startGame({})',
       'engine.startGame({args:' + JSON.stringify(args) + '})');
     await route.fulfill({ response, body });
@@ -252,6 +271,7 @@ async function testBattle(browser) {
   try {
     await testPrism(browser);
     await testSite(browser);
+    await testTouchStart(browser);
     await testBattle(browser);
     console.log('WEB_TESTS_OK');
   }

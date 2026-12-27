@@ -134,6 +134,42 @@ internal static partial class SessionTests
         }
     }
 
+    private static void OpeningFormations()
+    {
+        foreach (var difficulty in Enum.GetValues<BotDifficulty>())
+        {
+            var game = new GameMatch();
+            foreach (int id in game.Zones["p1:hand"].ToArray()) game.Move(id, "graveyard");
+            var bird = game.Create(1, "PF1_G26", "hand");
+            var legal = game.Legal(1);
+            (int Left, int Right) Choose(int seed)
+            {
+                var move = Bot.LocalBot.Create(seed, difficulty).Choose(game.View(1), legal);
+                var lanes = move["picks"]!.AsArray().Select(p => (int)p!["slot"]!).Order().ToArray();
+                return (lanes[0], lanes[1]);
+            }
+            var before = game.View(1);
+            var pair = Choose(57);
+            Check(pair.Right - pair.Left == 2 && Choose(57) == pair && JsonNode.DeepEquals(before, game.View(1)),
+                "the bird can armor both heroes without changing the live state");
+            Check(game.Submit(0, MatchBot.Fallback(game.View(0), game.Legal(0))).Ok && Choose(57) == pair,
+                "an unrevealed opposing formation cannot influence the opening");
+            game.Players[1].Crystals = 2;
+            var spread = Enumerable.Range(1, 16).Select(Choose).Distinct().ToArray();
+            Check(spread.Length >= 3 && spread.All(p => p.Right - p.Left >= 3),
+                "without mana for the bird the bot spreads out across different lanes");
+            game.Players[1].Crystals = 5;
+            game.Move(bird.Id, "graveyard");
+            game.Create(1, "PF1_G21", "hand"); // Only affects minions.
+            game.Create(1, "PF1_G52", "hand"); // Needs blue support.
+            game.Create(1, "PF1_B28", "hand"); // Locked before blue debuts.
+            Check(Choose(1) == spread[0], "only a playable bonus to both heroes earns the gap");
+            game.Create(1, "PF1_R01", "hand");
+            var scout = Choose(1);
+            Check(scout.Right - scout.Left == 2, "a scout can also boost both heroes");
+        }
+    }
+
     private static void DelayedLocalBot()
     {
         using var peer = new Peer();
@@ -542,6 +578,7 @@ internal static partial class SessionTests
             easy.Planning?.Blend < medium.Planning?.Blend && medium.Planning?.Blend < trained.Planning?.Blend &&
             easy.Selection == null && medium.Selection?.Lookahead == 0,
             "the easier levels share the model with progressively stronger evaluation and draft planning");
+        OpeningFormations();
         DelayedLocalBot();
         WorkerDecisions();
         foreach (var difficulty in Enum.GetValues<BotDifficulty>())

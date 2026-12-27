@@ -48,6 +48,37 @@ public sealed partial class RankedBot
             return formations;
         }
 
+        // On the empty opening board one representative gap suffices. Try the
+        // actual hand so locked colors, support requirements and target filters
+        // work exactly as they do in play. A team-wide buff needs no gap.
+        private bool BenefitsFromGap(GameMatch board, Formation pair)
+        {
+            int middle = (pair.Slots[0] + pair.Slots[1]) / 2;
+            int outside = Enumerable.Range(0, board.Slots[seat].Length)
+                .FirstOrDefault(i => i != middle && !pair.Slots.Contains(i), -1);
+            foreach (var node in view["zones"]![$"p{seat}:hand"]!.AsArray())
+            {
+                cancellation.ThrowIfCancellationRequested();
+                int id = (int)node!;
+                string card = (string)view["entities"]![id.ToString()]!["cardId"]!;
+                if (GameMatch.Definitions[card].Kind != "minion") continue;
+                bool HelpsBoth(int slot)
+                {
+                    var trial = board.ForkPreview();
+                    pair.Place(trial);
+                    trial.FinishDeployment(true);
+                    if (trial.Priority != seat) trial.Submit(Opponent, new() { ["t"] = "pass" });
+                    trial.CopyVisible(view, id);
+                    var result = trial.Submit(seat, new() { ["t"] = "play_card", ["card"] = id, ["slot"] = slot });
+                    return result.Ok && pair.Heroes.All(hero => result.Events.Any(e =>
+                        (string?)e!["name"] is "buffed" or "skill_cooled" or "skill_refreshed" &&
+                        (int?)e["source"] == id && (int?)e["target"] == hero));
+                }
+                if (HelpsBoth(middle) && (outside < 0 || !HelpsBoth(outside))) return true;
+            }
+            return false;
+        }
+
         public JsonObject Deploy(JsonObject legal)
         {
             var board = new GameMatch(view);
@@ -69,10 +100,11 @@ public sealed partial class RankedBot
 
             if (!predict)
             {
-                int edge = board.Slots[seat].Length - 1;
-                // Spread the opening against spells that also hit adjacent units.
+                bool gap = planning != null && heroes.Length == 2 &&
+                    own.FirstOrDefault(f => f.Spacing == 2) is { Slots.Length: 2 } pair && BenefitsFromGap(board, pair);
+                // Otherwise spread against splash damage, with no preference for the edges.
                 return own.MaxBy(f => Score(f, null) + random.NextDouble() * .15 +
-                    (planning == null ? 0 : f.Spacing + f.Slots.Count(slot => slot == 0 || slot == edge))).Intent();
+                    (planning == null ? 0 : gap && f.Spacing == 2 ? 3.25 : f.Spacing)).Intent();
             }
             if (own.Count == 1) return own[0].Intent();
 

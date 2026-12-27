@@ -13,6 +13,32 @@ public partial class Front
 
     private MatchSelection? _lineup;
     private BotDifficulty _botDifficulty = BotDifficulty.Medium;
+    private bool _autoPass;
+    private string BattleSettings => _testFolder == null ? "user://battle.cfg" : Path.Combine(_testFolder.FullName, "battle.cfg");
+
+    private bool ReadAutoPass()
+    {
+        using var config = new ConfigFile();
+        return Godot.FileAccess.FileExists(BattleSettings) && config.Load(BattleSettings) == Error.Ok &&
+            (bool)config.GetValue("pve", "auto_pass", false);
+    }
+
+    private void AutoPassSwitch(Vector2 center)
+    {
+        var box = Center(center, new(266, 48));
+        bool hover = box.HasPoint(_pointer);
+        Color text = _autoPass || hover ? Cyan : Bright;
+        Panel(box, Alpha(Ink, .9f), hover ? Cyan : SlateEdge, 10);
+        Hud("无行动时自动让过", center.X - 29, center.Y, 20, text);
+        SwitchTrack(center + new Vector2(94, 0), _autoPass, text);
+        _hits.Add(new(box, () =>
+        {
+            _autoPass = !_autoPass;
+            using var config = new ConfigFile();
+            config.SetValue("pve", "auto_pass", _autoPass);
+            if (config.Save(BattleSettings) != Error.Ok) GD.PushWarning("Unable to save battle settings.");
+        }));
+    }
 
     private static string DifficultyName(BotDifficulty difficulty) => difficulty switch
     {
@@ -59,6 +85,8 @@ public partial class Front
         Difficulty(600, BotDifficulty.Easy);
         Difficulty(800, BotDifficulty.Medium);
         Difficulty(1000, BotDifficulty.Insane);
+        AutoPassSwitch(new(1355, 82));
+        Hud("「让过并战斗」仍需确认", 1355, 126, 16, Muted);
 
         if (_draftMode)
         {
@@ -86,6 +114,8 @@ public partial class Front
             Start("pve");
         });
         string? preset = Presets.ElementAtOrDefault(_lineup!.Player);
+        if (preset == "concentrated")
+            Button(new(254, 758, 277, 60), "疾袭站位练习", () => StartPositionLesson(), size: 21);
         if (preset is "mixed" or "breakthrough")
             Button(new(254, 758, 277, 60), $"观看{DeckNames[_lineup.Player]}战例", () =>
             {
@@ -93,6 +123,44 @@ public partial class Front
                 catch (InvalidDataException) { Notify("当前卡表无法播放这段战例"); }
             }, size: 21);
         if (_clock < _noticeUntil) Text(_notice, 800, 860, 19, Coral, false);
+    }
+
+    private int _lessonSlot = -1;
+    private bool PositionLesson => _recording?.PositionCard != null;
+    private bool PickingPosition => PositionLesson && _index == 0;
+
+    private void StartPositionLesson()
+    {
+        try
+        {
+            var lesson = Recording.Positioning();
+            Watch(lesson, 0);
+            _selected = lesson.PositionCard!.Value;
+            _lessonSlot = -1;
+        }
+        catch (InvalidDataException) { Notify("当前卡表无法开始站位练习"); }
+    }
+
+    private void CheckPosition()
+    {
+        if (PickingPosition)
+        {
+            if (_lessonSlot < 0) return;
+            _recording = Recording.Positioning(_lessonSlot);
+            _paused = false;
+            NextStep();
+        }
+        else if (LastReplayFrame) StartPositionLesson();
+        else NextStep();
+    }
+
+    private void PositionLessonControls()
+    {
+        CommandButton(TowerButton, "返回备战", Back);
+        string label = !PickingPosition ? LastReplayFrame ? "再试一次" : "进入战斗" :
+            _lessonSlot < 0 ? "请选择空格" : $"验证第 {_lessonSlot + 1} 格";
+        CommandButton(PassButton, label, PrimaryAction, true, !Busy && (!PickingPosition || _lessonSlot >= 0), 23);
+        if (PickingPosition) Hud("击杀幼狼，烈驹满血存活", 1426, 832, 17, Muted);
     }
 
     private void LineupSide(int x, bool opponent)

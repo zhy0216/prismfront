@@ -11,11 +11,61 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
     private const string Archive = "res://replays/golden";
     internal (string Preset, int Seed)? Opening { get; init; }
     internal bool IsSkillPreview { get; init; }
+    internal int? PositionCard { get; init; }
 
     // Lessons use a real preset. The perspective, combat
     // events and forecasts stay in sync with the rules without stored snapshots.
     public static Recording Breakthrough(int seat) => Lesson("breakthrough", seat);
     public static Recording Alliance(int seat) => Lesson("alliance", seat);
+
+    // The deployment and the opponent's first response are part of the question.
+    // Keep them independent of the live bot. The chosen lane is resolved by the match.
+    internal static Recording Positioning(int? lane = null)
+    {
+        var game = new GameMatch("concentrated", 1643154, "gale");
+        JsonArray Submit(int side, JsonObject move)
+        {
+            var result = game.Submit(side, move);
+            if (!result.Ok) throw new InvalidDataException($"疾袭站位练习 · {result.Reason}");
+            return game.ProjectEvents(0, result.Events);
+        }
+        int Card(int side, string card)
+        {
+            int id = game.Zones[$"p{side}:hand"].FirstOrDefault(i => game.Entities[i].CardId == card);
+            return id > 0 ? id : throw new InvalidDataException($"疾袭站位练习 · 缺少 {card}");
+        }
+        for (int side = 0; side < 2; side++)
+        {
+            var order = game.Legal(side)["deploy"]!["heroes"]!;
+            Submit(side, new()
+            {
+                ["t"] = "deploy", ["picks"] = new JsonArray(
+                    new JsonObject { ["hero"] = (int)order[0]!, ["slot"] = side == 0 ? 3 : 6 },
+                    new JsonObject { ["hero"] = (int)order[1]!, ["slot"] = 0 })
+            });
+        }
+        Submit(0, new() { ["t"] = "pass" });
+        Submit(1, new() { ["t"] = "play_card", ["card"] = Card(1, "PF1_G17"), ["slot"] = 0 });
+        int rider = Card(0, "PF1_R26");
+        var lesson = new Recording("positioning", "疾袭站位练习", []) { PositionCard = rider };
+        lesson.Frames.Add(new(game.View(0), game.Legal(0), [], "点击己方空格试放赤鬃烈驹。击杀一只幼狼，让烈驹满血存活。"));
+        if (lane == null) return lesson;
+
+        var play = Submit(0, new() { ["t"] = "play_card", ["card"] = rider, ["slot"] = lane.Value });
+        lesson.Frames.Add(new(game.View(0), game.Legal(0), play, "绿援让烈驹获得 +1/+1。接下来双方让过，进入战斗。"));
+        Submit(0, new() { ["t"] = "pass" });
+        var combat = Submit(1, new() { ["t"] = "pass" });
+        var horse = game.Entities[rider];
+        int wolves = game.Zones["p1:board"].Count(id => game.Entities[id].CardId == "PF1_WOLF");
+        int restored = combat.Where(e => (string?)e!["name"] == "healed" && (int?)e["target"] == rider)
+            .Sum(e => (int)e!["amount"]!);
+        string result = horse.Slot == null ? "烈驹挡住了英雄，却没能存活。试试正对幼狼的空格。" :
+            wolves == 2 ? "烈驹直攻了基地，两只幼狼都还在。试试挡住其中一只。" :
+            horse.Damage > 0 ? $"击杀了幼狼，烈驹还剩 {horse.CurrentHealth} 血。试试靠近翠冠驭灵者。" :
+            $"目标达成。烈驹击杀幼狼后，身旁的翠冠驭灵者用「同根」为它恢复了 {restored} 血。";
+        lesson.Frames.Add(new(game.View(0), game.Legal(0), combat, result));
+        return lesson;
+    }
 
     // The gallery needs a wounded ally, an opposing line, a bud and open
     // lanes so every hero has a legal cast. This board never enters a session.

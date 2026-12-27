@@ -4,10 +4,41 @@ namespace Prismfront;
 
 internal static class ForecastTests
 {
+    private static void PositionLesson()
+    {
+        var start = Recording.Positioning();
+        int horse = start.PositionCard!.Value;
+        var view = start.Frames[0].View;
+        foreach (var (lane, hp, loss, dealt) in new[] { (1, 3, 6, 5), (2, 1, 6, 5), (4, 3, 8, 8), (5, 3, 8, 8), (6, 0, 4, 5) })
+        {
+            var preview = GameMatch.Predict(view, horse, lane)!;
+            var frames = Recording.Positioning(lane).Frames;
+            var end = frames[^1].View;
+            if (!JsonNode.DeepEquals(view, frames[0].View) || !preview.BaseDamage.SequenceEqual([loss, dealt]) ||
+                preview.SurvivorHealth.GetValueOrDefault(horse) != hp || preview.Fallen.Contains(horse) != (hp == 0))
+                throw new InvalidDataException($"Unexpected placement outcome in lane {lane}");
+            int restored = preview.CombatEffects.Where(e => (string?)e["name"] == "healed" && (int?)e["target"] == horse)
+                .Sum(e => (int)e["amount"]!);
+            if (restored != (lane == 1 ? 2 : 0) || frames[^1].Caption!.Contains("目标达成") != (lane == 1))
+                throw new InvalidDataException($"Unexpected post-combat healing in lane {lane}");
+            var survivors = end["slots"]!.AsArray().SelectMany(row => row!.AsArray())
+                .Where(id => id != null).Select(id => (int)id!).ToArray();
+            if (survivors.Length != preview.SurvivorHealth.Count)
+                throw new InvalidDataException("Forecast included a missing unit");
+            foreach (var id in survivors)
+            {
+                var unit = end["entities"]![id.ToString()]!;
+                if (preview.SurvivorHealth[id] != (int)unit["tags"]!["health"]! - (int)unit["damage"]!)
+                    throw new InvalidDataException($"Forecast differs from practice result for unit {id}");
+            }
+        }
+    }
+
     // Compare both seats' actual hovered plays to the public position after
     // submitting, then compare every final forecast directly to combat events.
     public static void Run()
     {
+        PositionLesson();
         var covered = new HashSet<string>();
         var skills = GameMatch.TowerCosts.Keys.ToArray();
         foreach (var deck in GameMatch.Presets.EnumerateObject())
@@ -99,6 +130,16 @@ internal static class ForecastTests
                     .ToDictionary(e => (int)e["target"]!, e => (int)e["slot"]!);
                 if (combat)
                 {
+                    // The authority logs the pass before combat and may already
+                    // draw the next hand. Compare only the damage and recovery
+                    // between target lock and round cleanup, including passives.
+                    static IEnumerable<string> HealthEvents(IEnumerable<JsonObject> events) => events
+                        .Where(e => (string?)e["name"] is "damaged" or "healed" or "armor_absorbed" or "shield_broken")
+                        .Select(e => $"{e["name"]}/{e["source"]}/{e["target"]}/{e["amount"]}");
+                    var resolved = result.Events.OfType<JsonObject>().Skip(1 + preview.BeforeCombat.Length)
+                        .TakeWhile(e => (string?)e["name"] != "round_ended");
+                    if (!HealthEvents(resolved).SequenceEqual(HealthEvents(preview.CombatEffects)))
+                        throw new InvalidDataException($"Combat health effects mismatch {step}");
                     int overflow = actual.Where(e => e["overflowFrom"] != null).Sum(e => (int)e["amount"]!);
                     if (overflow != preview.Attacks.Sum(a => a.Overflow)) throw new InvalidDataException($"Overflow mismatch {step}");
                     if (overflow > 0) covered.Add("overflow");
@@ -115,6 +156,8 @@ internal static class ForecastTests
                     fallen.UnionWith(after.Fallen);
                     for (int side = 0; side < 2; side++) loss[side] += after.BaseDamage[side];
                     if (!after.Attacks.SequenceEqual(preview.Attacks)) throw new InvalidDataException($"Attack mismatch {step}");
+                    if (!after.SurvivorHealth.OrderBy(p => p.Key).SequenceEqual(preview.SurvivorHealth.OrderBy(p => p.Key)))
+                        throw new InvalidDataException($"Survivor health mismatch {step}");
                 }
                 if (summons.Count > 0) covered.Add("summon");
                 if (summons.Count != preview.Summons.Count ||

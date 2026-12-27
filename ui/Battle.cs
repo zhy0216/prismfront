@@ -10,6 +10,9 @@ public partial class Front
     {
         public BattleClock? Clock { get; } = View["battleClock"]?.Deserialize<BattleClock>(JsonSerializerOptions.Web);
         public int LaneCount { get; } = View["slots"]![0]!.AsArray().Count;
+        public bool OnlyPass { get; } = (bool?)Legal["pass"]?["legal"] == true &&
+            Legal["actions"] is JsonArray { Count: > 0 } actions &&
+            !actions.Any(a => (bool?)a!["legal"] == true && (string?)a["t"] != "pass");
     }
     private long? _clockPausedAt;
     private readonly Queue<PositionFrame> _pending = [];
@@ -41,7 +44,7 @@ public partial class Front
     // A skill prompt stays local until the player confirms a legal target or direction.
     private JsonObject? _skillPrompt, _cardPrompt;
     private JsonNode? Prompt => _skillPrompt ?? _cardPrompt ?? View["pendingInput"];
-    private bool Choosing => _selected != 0 || _towerSkill != null || _skillPrompt != null;
+    private bool Choosing => _selected != 0 && !PickingPosition || _towerSkill != null || _skillPrompt != null;
     private bool InstantSpellSelected => _selected > 0 && _cardPrompt == null && Face(_selected).Spell;
     private bool OverBattlefield => ScreenRect.HasPoint(_pointer) &&
         (_pointer.Y is >= 120 and < 600 || Nexus(false).HasPoint(_pointer));
@@ -50,6 +53,9 @@ public partial class Front
     private bool CanPass => _towerSkill == null && _skillPrompt == null && _cardPrompt == null && (bool?)Legal["pass"]?["legal"] == true;
     private bool Active => !Busy && _pending.Count == 0 && !Watching && _session.CanSubmit && View["winner"] == null &&
         !BattleModal && _plannedSpell == null;
+    private bool AutoPassing => _autoPass && _mode == "pve" && _current is { OnlyPass: true } && Active &&
+        !Choosing && Prompt == null && (string?)View["phase"] == "actions" && (int?)View["priority"] == Seat &&
+        (int?)View["consecutivePasses"] == 0;
     private int _selected;
     private string _action = "";
     private bool Target(int id) => Active && MyPrompt && (string?)Prompt!["kind"] == "select_target" &&
@@ -162,7 +168,7 @@ public partial class Front
 
     private string CardBlockReason(int id, string? lockReason = null) => (string?)Option(id)?["reason"] switch
     {
-        "color_locked" => $"{lockReason}，暂时无法打出此牌",
+        "color_locked" => $"{lockReason}，{DebutHint(Face(id)) ?? "暂时无法打出此牌"}",
         "not_enough_crystals" => $"魔力不足，还差 {Face(id).Cost - (int)View["players"]![Seat]!["crystals"]!} 点",
         "no_target" when GameMatch.Definitions[Face(id).Id].Play.Target == null => "战线已满，无法召唤",
         "no_target" => "当前没有符合条件的目标",
@@ -195,7 +201,7 @@ public partial class Front
 
     private bool Accepts(int slot)
     {
-        if (!Active || _selected <= 0 || Face(_selected).Spell) return false;
+        if (!(Active || PickingPosition && !BattleModal) || _selected <= 0 || Face(_selected).Spell) return false;
         if (Moving) return CanShift(_selected, slot);
         if (Recalling) return TowerIntent("recall", _selected, slot) != null;
         var option = Option(_selected);
@@ -216,7 +222,8 @@ public partial class Front
     private void Place(int slot)
     {
         if (!Accepts(slot)) return;
-        if (Recalling) Send(TowerIntent("recall", _selected, slot)!.DeepClone().AsObject());
+        if (PickingPosition) _lessonSlot = slot;
+        else if (Recalling) Send(TowerIntent("recall", _selected, slot)!.DeepClone().AsObject());
         else if (Moving)
             Send(new() { ["t"] = "shift", ["unit"] = _selected, ["slot"] = slot });
         else Play(_selected, slot);
@@ -225,6 +232,7 @@ public partial class Front
     private void PrimaryAction()
     {
         if (Busy) return;
+        if (PositionLesson) { CheckPosition(); return; }
         if (Watching)
         {
             // Reset a finished replay. A skill preview has exactly one
@@ -349,6 +357,7 @@ public partial class Front
         if (Busy && _combat) return ResolvingCombat ? "战斗结算" : "回合开始";
         if (Busy && _cues.Any(c => c.Kind == "skill_used")) return "技能结算";
         if (Busy && _cues.Any(c => c.Kind == "card_played")) return "法术结算";
+        if (PositionLesson) return PickingPosition ? "站位练习" : LastReplayFrame ? "练习结果" : "准备战斗";
         if (Watching) return LessonEnded ? "战例结束" : "战例回放";
         if (View["winner"] != null) return "战局结束";
         if (DeploymentStage) return Deploying ? "秘密部署" : "等待对手部署";

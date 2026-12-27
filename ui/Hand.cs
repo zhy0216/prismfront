@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
@@ -39,6 +40,18 @@ public partial class Front
         if (_prediction?.Mover == id && _completePrediction && _forecast != null)
             return _forecast.BeforeCombat.Any(e => (string?)e["name"] == "support_activated" && (int?)e["source"] == id);
         return colors.Contains(faction);
+    }
+
+    // Only the roster is public before the reserve debuts. It can differ from
+    // the hero printed on the card, especially after a draft or a deck edit.
+    private string? DebutHint(Card card)
+    {
+        if ((int?)View["round"] != 1 || View["deckLists"] is not JsonArray { Count: 2 } decks ||
+            decks[Seat]?["heroes"] is not JsonArray { Count: 3 } heroes ||
+            (string?)heroes[2] is not string id || GameMatch.HeroColors.GetValueOrDefault(id) != card.Faction ||
+            Zone(Seat, "board").Any(unit => Face(unit) is { Hero: true } hero && hero.Faction == card.Faction))
+            return null;
+        return $"第 2 轮部署「{_library.Get(id).Name}」后解锁";
     }
 
     private void Rack()
@@ -159,7 +172,7 @@ public partial class Front
         {
             Color tint = supported == false ? Muted : support.Tint;
             Plate(new(40, 4, 76, 25), Ink, tint);
-            string status = supported switch { true => "生效", false => "未启", _ => "" };
+            string status = supported switch { true when lockReason != null => "就绪", true => "生效", false => "未启", _ => "" };
             Hud(support.Label + status, 78, 16, 15, tint);
         }
         DrawPolyline([.. corners, corners[0]], new("789cab73"), 1, true);
@@ -181,6 +194,11 @@ public partial class Front
     private void Controls()
     {
         const int x = 1426;
+        if (PositionLesson)
+        {
+            PositionLessonControls();
+            return;
+        }
         if (PreviewingSkill)
         {
             SkillPreviewControls();
@@ -248,6 +266,7 @@ public partial class Front
         TowerCommand();
         string action = RevealingDeployment || ResolvingPreRound || ResolvingAfterCombat ? "结算中" :
             Busy && _combat ? "战斗中" :
+            AutoPassing ? "自动让过" :
             CanPass ? (int?)View["consecutivePasses"] > 0 ? "让过并战斗" : "让 过" : "等待对手";
         CommandButton(PassButton, action, PrimaryAction, true, CanPass && Active, 25);
         string hint = Hint();

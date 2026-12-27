@@ -8,11 +8,12 @@ public partial class Front
     private bool Moving => _selected > 0 && Entity(_selected)?["slot"] != null;
     private Forecast? _forecast;
     private readonly Dictionary<int, List<(string Text, Color Hue, StatusMark? Mark)>> _previewLabels = [];
+    private readonly Dictionary<int, List<string>> _healthReasons = [];
     private readonly Dictionary<int, int> _summonReplacements = [];
     private int _previewSlot = -1;
     private (int Mover, int Slot, string? Choice, int Skill, int? First, JsonObject? Tower)? _prediction;
     private bool _previewOn, _hoverPreview, _completePrediction;
-    private bool CanPreview => (string?)View["phase"] == "actions" && (!Watching || Legal["useSkill"] != null && !LastReplayFrame);
+    private bool CanPreview => (string?)View["phase"] == "actions" && (!Watching || PickingPosition || Legal["useSkill"] != null && !LastReplayFrame);
     private bool ShowPrediction => _forecast != null && (_previewOn || _hoverPreview);
 
     private void TogglePreview()
@@ -161,7 +162,12 @@ public partial class Front
         }
         else if (_selected != 0)
         {
-            for (int i = 0; i < LaneCount; i++)
+            if (PickingPosition && _lessonSlot >= 0)
+            {
+                _previewSlot = _lessonSlot;
+                mover = _selected;
+            }
+            for (int i = 0; _previewSlot < 0 && i < LaneCount; i++)
                 if (Lane(true, i).HasPoint(_pointer) && Accepts(i))
                 {
                     _previewSlot = i;
@@ -169,7 +175,8 @@ public partial class Front
                     else mover = _selected;
                 }
             if (InstantSpellSelected && OverBattlefield) mover = _selected;
-            _hoverPreview = mover != 0 || tower != null;
+            _hoverPreview = PickingPosition ? _previewSlot >= 0 && Lane(true, _previewSlot).HasPoint(_pointer)
+                : mover != 0 || tower != null;
         }
         else if (CanPass && !Watching)
         {
@@ -192,6 +199,7 @@ public partial class Front
                 (_previewSlot < 0 || View["slots"]![Seat]![_previewSlot] == null))
                 _forecast = GameMatch.Predict(View);
             _previewLabels.Clear();
+            _healthReasons.Clear();
             _summonReplacements.Clear();
             if (_forecast != null)
             {
@@ -208,10 +216,49 @@ public partial class Front
                         vacated != null && vacated.Remove(to, out int old))
                         _summonReplacements[id] = old;
                 }
+                CollectHealthReasons(_forecast);
             }
         }
         // The rules trial knows whether the card still needs a target or branch.
         if (mover > 0 && !MyPrompt && Face(mover).Spell) _hoverPreview = _completePrediction;
+    }
+
+    private void CollectHealthReasons(Forecast forecast)
+    {
+        foreach (var effect in forecast.CombatEffects)
+        {
+            if ((int?)effect["target"] is not int id || !forecast.SurvivorHealth.ContainsKey(id)) continue;
+            string reason;
+            switch ((string?)effect["name"])
+            {
+                case "damaged": reason = $"受伤 −{effect["amount"]}"; break;
+                case "armor_absorbed": reason = $"护甲抵挡 {effect["amount"]}"; break;
+                case "shield_broken": reason = "圣盾抵挡"; break;
+                case "healed":
+                case "buffed":
+                    int gain = (int?)effect["amount"] ?? Enchantment.FromSnapshot(effect["ench"]!).Bonus.Stats.Health;
+                    if (gain <= 0) continue;
+                    int source = (int)effect["source"]!;
+                    string? card = forecast.Summons.GetValueOrDefault(source)?.Card ?? (string?)Entity(source)?["cardId"];
+                    string name = card == null ? "恢复" : _library.Heroes.GetValueOrDefault(card)?.Passive?.Name
+                        ?? _library.Get(card).Name;
+                    reason = $"{name} +{gain}";
+                    break;
+                default: continue;
+            }
+            if (!_healthReasons.TryGetValue(id, out var reasons)) _healthReasons[id] = reasons = [];
+            reasons.Add(reason);
+        }
+    }
+
+    private string? SurvivorHint()
+    {
+        if (!ShowPrediction || !_completePrediction || _forecast == null) return null;
+        int id = _previewSlot >= 0 ? _selected : At(_pointer)?.Unit ?? 0;
+        if (!_forecast.SurvivorHealth.TryGetValue(id, out int hp)) return null;
+        string summary = $"{Face(id).Name}   战后 {hp} 血";
+        return _healthReasons.TryGetValue(id, out var reasons)
+            ? summary + "   ·   " + string.Join("   ·   ", reasons) : summary;
     }
 
     private static string LandingLabel(string card, int delta)
@@ -261,7 +308,8 @@ public partial class Front
             {
                 string name = Face((int)occupant).Name;
                 string label = Recalling ? $"顶替{name}" : Moving ? $"与{name}换位" : $"{ReplacementVerb}{name}";
-                Hud(label, slot.GetCenter().X, slot.End.Y + 22, 17, Recalling || Moving ? Gold : Coral, slot.Size.X);
+                float offset = ShowPrediction && _forecast!.SurvivorHealth.ContainsKey(_selected) ? 33 : 22;
+                Hud(label, slot.GetCenter().X, slot.End.Y + offset, 17, Recalling || Moving ? Gold : Coral, slot.Size.X);
             }
         }
         if (!ShowPrediction || _forecast == null) return;
@@ -330,6 +378,18 @@ public partial class Front
                 DrawCircle(p, 13, Alpha(Shadow, .88f), antialiased: true);
             else Glow(p, 46, 44, Shadow);
             Figure(line.Open ? line.Amount : line.Overflow, p.X, p.Y - 1, 20, line.Open ? Colors.White : Gold);
+        }
+        // Anchor the outcome to the stat strip, away from portraits, skill
+        // buttons and status marks. Include hits healed back to full health.
+        foreach (var (id, hp) in _forecast.SurvivorHealth)
+        {
+            if (!_healthReasons.ContainsKey(id) && !_forecast.PreviewUnits.ContainsKey(id) &&
+                !_previewLabels.ContainsKey(id)) continue;
+            if (ForecastSlot(id) is not Rect2 box) continue;
+            var p = new Vector2(box.GetCenter().X, box.End.Y + 6);
+            var hue = hp == 1 ? Coral : Cyan;
+            Panel(Center(p, new(92, 22)), new("081b27f7"), Alpha(hue, .85f), 5);
+            Hud($"战后 {hp} 血", p.X, p.Y, 16, hue, 84);
         }
         foreach (int id in _forecast.Fallen)
         {

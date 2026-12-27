@@ -63,6 +63,9 @@ public static partial class EffectsTests
         game.Move(66, "board", 2);
         game.Entities[echo].BaseFlags.Add(UnitFlag.Silenced);
         game.Effects.RefreshStats();
+        var expiry = GameMatch.Predict(game.View(0))!;
+        Check(!expiry.SurvivorHealth.ContainsKey(echo) && !expiry.Fallen.Contains(echo),
+            "a fleeting echo disappears without counting as a death in the forecast");
         game.ResolveRound();
         Check(game.Entities[echo].Zone == "p0:graveyard" && game.Slots[0][4] == null,
             "a surviving silenced echo still disappears");

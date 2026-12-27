@@ -57,7 +57,7 @@ public partial class Front
         if (Watching || DeploymentStage)
         {
             if (Busy) Glow(new(800, 111), 1130, 44, Alpha(Ink, .8f));
-            Hud(Hint(), 800, 111, 18, Bright, 890);
+            Hud(PickingPosition ? SurvivorHint() ?? Hint() : Hint(), 800, 111, 18, Bright, 890);
         }
         else if (!BattleModal) SpellHint();
         ActionClock(1145, 99);
@@ -75,6 +75,11 @@ public partial class Front
             var box = entity["slot"] is { } slot ? Lane(mine, (int)slot) : Nexus(mine);
             DrawStyleBox(_warningFrame, box.Grow(6));
             Hud(warning.Message, 800, 109, 18, Coral, 620);
+            return;
+        }
+        if (SurvivorHint() is { } result)
+        {
+            Hud(result, 800, 109, 18, Cyan, 620);
             return;
         }
         if (!_hoverPreview || !_completePrediction || MyPrompt || _prediction is not { Mover: > 0 } move) return;
@@ -175,6 +180,15 @@ public partial class Front
         }
     }
 
+    private void SwitchTrack(Vector2 track, bool on, Color text)
+    {
+        Color rail = on ? new("60eade") : new("354d64");
+        DrawLine(track - Vector2.Right * 8, track + Vector2.Right * 8, rail, 21);
+        for (int sign = -1; sign <= 1; sign += 2)
+            DrawCircle(track + Vector2.Right * 8 * sign, 10.5f, rail, antialiased: true);
+        DrawCircle(track + Vector2.Right * (on ? 8 : -8), 7.5f, on ? new("13303d") : text, antialiased: true);
+    }
+
     private void Utility(Rect2 box, Glyph glyph, Action click, bool on = false, bool enabled = true)
     {
         bool hover = enabled && box.HasPoint(_pointer) && !BattleModal;
@@ -186,12 +200,7 @@ public partial class Front
         {
             Icon(glyph, p - new Vector2(63, 0), 21, text);
             Hud("战斗预判", p.X - 12, p.Y, 17, text);
-            var track = p + new Vector2(55, 0);
-            Color rail = on ? new("60eade") : new("354d64");
-            DrawLine(track - Vector2.Right * 8, track + Vector2.Right * 8, rail, 21);
-            for (int sign = -1; sign <= 1; sign += 2)
-                DrawCircle(track + Vector2.Right * 8 * sign, 10.5f, rail, antialiased: true);
-            DrawCircle(track + Vector2.Right * (on ? 8 : -8), 7.5f, on ? new("13303d") : text, antialiased: true);
+            SwitchTrack(p + new Vector2(55, 0), on, text);
         }
         else Icon(glyph, p, 21, text);
         if (enabled) _hits.Add(new(box, click));

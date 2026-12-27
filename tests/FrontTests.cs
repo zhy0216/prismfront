@@ -144,9 +144,10 @@ public partial class Front
         _session.SaveResults = false;
         // Fixed-fps runs advance the UI clock much faster than the real-time bot timer.
         _session.BotDelayMs = 0;
-        // Allow for difficulty selection, a full PvE match and the replay suite.
+        // Include the positioning lesson, its retry and a second PvE opening
+        // with real-time animation and forced passes, in addition to a full match.
         // Online tests also play through deployment on all seven custom board sizes.
-        _testTimeout = Arg("ranked-port") == "" ? 135 : 180;
+        _testTimeout = Arg("ranked-port") == "" ? 155 : 200;
         _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
@@ -1430,6 +1431,116 @@ public partial class Front
         Check(_page == Page.Home, "return from mode selection");
     }
 
+    private IEnumerable<int> ExerciseOpening()
+    {
+        foreach (int step in OpenAiLineup()) yield return step;
+        Check(!_autoPass && !ReadAutoPass(), "auto-pass is opt-in");
+        Click(1355, 82);
+        yield return 0;
+        Check(_autoPass && ReadAutoPass(), "save the local PvE preference");
+        Click(375, 787);
+        while (Age < .5f) yield return 0;
+        Check(PickingPosition && Watching && !_session.CanSubmit && Face(_selected).Id == "PF1_R26" &&
+            !AutoPassing && _lessonSlot < 0, "the rider starts selected in an isolated exercise");
+        int horse = _selected;
+        ClickBox(Lane(true, 2));
+        yield return 0;
+        Check(_lessonSlot == 2 && _forecast!.SurvivorHealth[horse] == 1 && SurvivorHint()!.Contains("受伤"),
+            "third lane blocks a wolf but misses the heal");
+        ClickBox(Lane(true, 1));
+        _GuiInput(new InputEventMouseMotion { Position = PassButton.GetCenter() });
+        yield return 0;
+        Check(_lessonSlot == 1 && _forecast!.SurvivorHealth[horse] == 3 && SurvivorHint()!.Contains("同根 +2"),
+            "the chosen lane and passive explanation stay visible on the way to confirm");
+        Capture("position-lesson");
+        ClickBox(PreviewButton);
+        yield return 0;
+        Check(!ShowPrediction && _lessonSlot == 1, "hide the forecast while keeping the chosen position");
+        ClickBox(PreviewButton);
+        yield return 0;
+        Check(ShowPrediction, "restore the pinned forecast");
+        ClickBox(PassButton);
+        while (Busy || !LastReplayFrame) yield return 0;
+        yield return 0;
+        Check(LessonCaption!.Contains("目标达成") && UnitHealth(Face(horse), Entity(horse)) == 3,
+            "the practice round resolves the chosen placement");
+        Capture("position-result");
+        ClickBox(PassButton);
+        yield return 0;
+        Check(PickingPosition && _lessonSlot < 0 && (int)View["round"]! == 1, "retry the original position");
+        ClickBox(TowerButton);
+        yield return 0;
+        Check(_page == Page.Lineup && _lineup!.Opponent == null && !PositionLesson, "practice preserves match choices");
+
+        // A quick rider followed by the bird spends all five crystals. Wait
+        // for a genuine bot reply before allowing the UI to submit a pass.
+        _lineup!.Opponent = Array.IndexOf(Presets, "gale");
+        _seed = 1643154;
+        Click(800, 788);
+        _seed = 7001;
+        yield return 0;
+        Check(!AutoPassing && DebutHint(_library.Get("PF1_B27")) == "第 2 轮部署「镜界行者」后解锁",
+            "a first-round lock names the actual reserve");
+        ClickBox(DeploymentFill);
+        yield return 0;
+        ClickBox(PassButton);
+        while (!CanPass || !Active) yield return 0;
+        Check(!AutoPassing, "an available action prevents auto-pass");
+        ClickBox(MenuButton);
+        yield return 0;
+        Click(800, 375);
+        yield return 0;
+        Check(!_autoPass && !ReadAutoPass(), "toggle auto-pass from the match menu");
+        Back();
+        yield return 0;
+        Play(Zone(0, "hand").Single(id => Face(id).Id == "PF1_R26"), 1);
+        while (!CanPass || !Active) yield return 0;
+        Play(Zone(0, "hand").Single(id => Face(id).Id == "PF1_G26"), 2);
+        while (!CanPass || !Active) yield return 0;
+        int seq = (int)View["seq"]!;
+        Check(_current!.OnlyPass && !AutoPassing, "no automation while switched off");
+        ClickBox(MenuButton);
+        yield return 0;
+        Click(800, 375);
+        for (int i = 0; i < 14; i++) yield return 0;
+        Check(_autoPass && !AutoPassing && _confirm && (int)View["seq"]! == seq, "never pass through a menu");
+        Capture("auto-pass");
+        Back();
+        Check(AutoPassing, "only a non-closing forced pass qualifies");
+        while ((int)View["round"]! == 1 || Busy) yield return 0;
+        Check((int)View["seq"]! >= seq + 4 && Deploying && !AutoPassing,
+            "successive forced passes return control at the next deployment");
+
+        // Probe the other edges of the gate with real public snapshots.
+        var game = new GameMatch(firstPlayer: 1);
+        for (int side = 0; side < 2; side++) game.Submit(side, MatchBot.Fallback(game.View(side), game.Legal(side)));
+        game.Players[0].Crystals = 0;
+        game.Submit(1, new() { ["t"] = "pass" });
+        Receive(game.View(0), game.Legal(0), 0, []);
+        Check(Active && _current!.OnlyPass && !AutoPassing, "the pass that starts combat stays manual");
+        game = new GameMatch();
+        for (int side = 0; side < 2; side++) game.Submit(side, MatchBot.Fallback(game.View(side), game.Legal(side)));
+        foreach (int id in game.Zones["p0:hand"].ToArray()) game.Move(id, "graveyard");
+        game.Players[0].Crystals = 1;
+        Receive(game.View(0), game.Legal(0), 0, []);
+        Check(!AutoPassing && CanShift(63), "a tower action alone is a real choice");
+        game.Players[0].Crystals = 0;
+        Receive(game.View(0), game.Legal(0), 0, []);
+        Check(AutoPassing, "the same board without mana can pass");
+        foreach (var mode in new[] { "hotseat", "join", "host", "ranked", "watch" })
+        {
+            _mode = mode;
+            Check(!AutoPassing, "no auto-pass in " + mode);
+        }
+        _mode = "pve";
+        Go(Page.Home);
+        yield return 0;
+        foreach (int step in OpenAiLineup()) yield return step;
+        Click(1355, 82);
+        Go(Page.Home);
+        yield return 0;
+    }
+
     private IEnumerable<int> ExerciseHeroDraft()
     {
         int selected = _deckIndex;
@@ -1553,8 +1664,8 @@ public partial class Front
         yield return 0;
         Click(352, 465);
         yield return 0;
-        Check(_page == Page.Lineup && _lineup == null && !_session.CanSubmit && _hits.Count == 5,
-            "AI draft offers three difficulties, back and start without a deck picker");
+        Check(_page == Page.Lineup && _lineup == null && !_session.CanSubmit && _hits.Count == 6 &&
+            At(new(1355, 82))?.Click != null, "AI draft offers auto-pass and difficulty without a deck picker");
         Click(1000, 105);
         while (Age < .5f) yield return 0;
         Check(_botDifficulty == BotDifficulty.Insane && !_session.CanSubmit, "select insane for the draft");
@@ -1635,6 +1746,7 @@ public partial class Front
         _Input(new InputEventMouseMotion { Position = ScreenRect.GetCenter() });
         foreach (int step in ExerciseAudio()) yield return step;
         foreach (int step in ExerciseMatchSetup()) yield return step;
+        foreach (int step in ExerciseOpening()) yield return step;
         foreach (int step in ExerciseHeroDraft()) yield return step;
         foreach (int step in ExerciseRanked()) yield return step;
         foreach (int step in ExerciseRoomResume()) yield return step;

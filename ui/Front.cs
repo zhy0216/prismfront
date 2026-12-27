@@ -87,6 +87,7 @@ public partial class Front : Control
             SetupDecks(command == "ui-test" ? TestDeckDirectory() : ProjectSettings.GlobalizePath("user://decks"));
             SetupRanked(_testFolder == null ? ProjectSettings.GlobalizePath("user://ranked") : Path.Combine(_testFolder.FullName, "ranked"));
             _audio = new(this, _testFolder == null ? "user://audio.cfg" : Path.Combine(_testFolder.FullName, "audio.cfg"));
+            _autoPass = ReadAutoPass();
             GetTree().AutoAcceptQuit = false;
             GetWindow().CloseRequested += QuitGame;
             int.TryParse(Arg("seed"), out _seed);
@@ -221,7 +222,12 @@ public partial class Front : Control
         _hoverTime += dt;
         UpdateReconnect();
         PollDeckSync();
-        if (_page == Page.Match) Advance(dt);
+        if (_page == Page.Match)
+        {
+            Advance(dt);
+            // Submit only from the frame loop, never recursively from a session snapshot.
+            if (AutoPassing && _elapsed >= _duration + .3f && _pressed == null && !_drag) PrimaryAction();
+        }
         if (_page is Page.DeckEditor or Page.Gallery) SettleHeroes(dt);
         _audio.Update(dt, _page == Page.Match, _page == Page.Match && !Busy && View["winner"] != null);
         if (_testing) RunUiTest();
@@ -382,6 +388,7 @@ public partial class Front : Control
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(FinishDeckEdit);
+        else if (PositionLesson) { ClearBoard(); Go(Page.Lineup); }
         else if (PreviewingSkill) Go(Page.Gallery);
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = true;
         else if (_page == Page.Match && _mode == "ranked") ReturnToLobby();

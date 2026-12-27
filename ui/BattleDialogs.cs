@@ -106,8 +106,13 @@ public partial class Front
         AudioControls(800, 700);
         if (_confirm)
         {
-            Hud("暂离战线", 800, 333, 38, Bright);
-            DrawLine(new(618, 399), new(982, 399), SlateEdge);
+            Hud("暂离战线", 800, _mode == "pve" ? 307 : 333, 38, Bright);
+            if (_mode == "pve")
+            {
+                AutoPassSwitch(new(800, 375));
+                Hud("「让过并战斗」仍需确认", 800, 421, 17, Muted);
+            }
+            else DrawLine(new(618, 399), new(982, 399), SlateEdge);
             bool showReturn = _session.CanSubmit && _mode is "ranked" or "join";
             string warning = _mode switch
             {
@@ -115,7 +120,7 @@ public partial class Front
                 "host" => "联机对战中的倒计时仍会继续",
                 _ => "认输将结束当前对局"
             };
-            Hud(warning, 800, 446, 20, Muted);
+            Hud(warning, 800, _mode == "pve" ? 467 : 446, 20, Muted);
             CommandButton(showReturn ? new(473, 516, 202, 64) : new(520, 516, 258, 64), "继续对局", Back, true);
             if (showReturn) CommandButton(new(699, 516, 202, 64), "返回主菜单", () => Go(Page.Home));
             if (_session.CanSubmit)
