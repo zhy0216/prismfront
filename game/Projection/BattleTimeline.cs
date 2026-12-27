@@ -57,6 +57,13 @@ internal sealed class BattleTimeline
                 case "combat_began":
                     timeline.Combat = beforeStrikes = true;
                     break;
+                case "star_fell":
+                    // Falling stars originate in the sky even if the caster
+                    // has left play. The streak is the projectile for this hit.
+                    reveal = impact = Add(timeline.Duration, .38f, via: (int)e["owner"]!).End;
+                    attacker = source;
+                    defender = id;
+                    break;
                 case "combat_ended":
                 case "duel_ended":
                     // A post-combat summon can occupy a slot just vacated by a casualty.
@@ -169,9 +176,11 @@ internal sealed class BattleTimeline
                 case "hero_deployed":
                 case "unit_summoned":
                     reveal = Math.Max(reveal, afterCombat);
-                    // Give the outgoing hero time to clear this slot before revealing the replacement.
-                    bool replacing = kind == "hero_deployed" && beats.Any(c => c.Kind == "unit_bounced" && c.Source == id);
-                    Add(reveal + (replacing ? .28f : 0), .43f);
+                    // A recalled hero, a ferried minion or a sprout can arrive in a vacated slot.
+                    if (beats.FindLast(c => c.Kind == "unit_bounced" && (int?)c.Event["player"] == (int?)e["player"] &&
+                        (int?)c.Event["slot"] == (int?)e["slot"]) is { } departure)
+                        reveal = Math.Max(reveal, departure.Begin + .28f);
+                    Add(reveal, .43f);
                     reveal += kind == "hero_deployed" ? .07f : .29f;
                     if ((int?)replacement?["source"] == id) impact = reveal;
                     break;

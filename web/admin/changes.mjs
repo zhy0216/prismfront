@@ -14,7 +14,7 @@ const terms = {
   op: '操作', on: '触发时机', mods: '属性', atk: '攻击', health: '生命', armor: '护甲',
 };
 const values = {
-  'card.set': { pf1: '基础', breakthrough: '破阵', alliance: '三色联动', rising: '新秀' },
+  'card.set': { pf1: '基础', breakthrough: '破阵', alliance: '三色联动', rising: '新秀', greyroad: '灰路烽火' },
   'card.data.rarity': { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' },
   'card.data.tags.direction': { '-1': '左斜攻', 0: '正面', 1: '右斜攻' },
 };

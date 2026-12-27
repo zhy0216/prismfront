@@ -32,6 +32,7 @@ public static partial class EffectsTests
         Roots();
         CompoundSkillChoices();
         TempestLightning();
+        GreyRoad();
     }
 
     private static void Check(bool ok, string reason)

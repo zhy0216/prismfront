@@ -94,7 +94,9 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
             game.Effects.Play(unit.Id);
             return unit;
         }
-        Place("PF1_G02", 0, 3).Damage = 1;
+        // Leave a clear three-slot run past the opposing line for Long Drive.
+        Place("PF1_G02", 0, hero == "PF1_HERO_CHARIOT" ? 5 : 3).Damage = 1;
+        if (hero == "PF1_HERO_CHARIOT") Place("PF1_G02", 1, 1);
         Place("PF1_G51", 1, 2);
         Place("PF1_G02", 1, 3);
         // Provide a wolf to rally or a bud to transform.
@@ -127,12 +129,26 @@ public sealed record Recording(string Name, string Scenario, List<ReplayFrame> F
                 => choices.First(a => (int?)a["chosen"] == game.Slots[0][3]),
             "PF1_HERO_SPRING" => choices.First(a => (int?)a["chosen"] == partner.Id),
             "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" => choices.First(a => (int?)a["chosen"]?["slot"] == 5),
+            "PF1_HERO_CHARIOT" => choices.First(a => (int?)a["chosen"]?["slot"] == 1),
+            "PF1_HERO_ORACLE" => choices.First(a => (int?)a["chosen"] == game.Slots[1][4]),
             _ => choices.First()
         };
         var cast = game.Submit(0, action);
         if (!cast.Ok) throw new InvalidDataException($"{hero} · {cast.Reason}");
         var after = new ReplayFrame(game.View(seat), game.Legal(seat), game.ProjectEvents(seat, cast.Events));
-        return new(hero, title, [before, after]) { IsSkillPreview = true };
+        var preview = new Recording(hero, title, [before, after]) { IsSkillPreview = true };
+        if (hero == "PF1_HERO_ORACLE")
+        {
+            // Trade the marked hero for a minion, then show who takes the hit.
+            var swap = game.Submit(1, new() { ["t"] = "shift", ["unit"] = game.Slots[1][4], ["slot"] = 3 });
+            if (!swap.Ok) throw new InvalidDataException(swap.Reason);
+            preview.Frames.Add(new(game.View(seat), game.Legal(seat), game.ProjectEvents(seat, swap.Events)));
+            var pass = game.Submit(0, new() { ["t"] = "pass" });
+            var combat = game.Submit(1, new() { ["t"] = "pass" });
+            if (!pass.Ok || !combat.Ok) throw new InvalidDataException($"{hero} · {pass.Reason} {combat.Reason}");
+            preview.Frames.Add(new(game.View(seat), game.Legal(seat), game.ProjectEvents(seat, combat.Events)));
+        }
+        return preview;
     }
 
     private static Recording Lesson(string name, int seat)

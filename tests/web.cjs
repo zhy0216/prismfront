@@ -122,7 +122,7 @@ async function testSite(browser) {
       if (script.active) await expect(price).toHaveText(script.active.cost + ' 魔力 · 冷却 ' + script.active.cooldown + ' 轮');
       else await expect(price).toHaveCount(0);
       const guide = new URL(await find('.card-guide').getAttribute('href'), root);
-      const pdfPage = ({ red: 1, green: 2, blue: 3 })[data.colors[0]] + (set === 'rising' ? 3 : 0);
+      const pdfPage = set === 'greyroad' ? 7 : ({ red: 1, green: 2, blue: 3 })[data.colors[0]] + (set === 'rising' ? 3 : 0);
       assert.equal(guide.href, new URL('hero-cards.pdf#page=' + pdfPage, root).href);
     }
   }

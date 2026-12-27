@@ -271,6 +271,8 @@ public partial class Front
         }, true);
     }
 
+    private static Rect2 MixedPresetBox(int index) => new(380 + index % 6 * 141, 218 + index / 6 * 58, 135, 50);
+
     private void DeckList()
     {
         bool manage = _deckDialog == DeckDialog.List;
@@ -294,8 +296,8 @@ public partial class Front
         for (int i = 0; i < GameMatch.MixedPresets.Length; i++)
         {
             int index = i;
-            Button(new(380 + i % 5 * 170, 218 + i / 5 * 58, 160, 50), $"{DeckNames[i]} · {DeckNotes[i]}", () => ChooseDeck(index),
-                i == selected, size: 18);
+            Button(MixedPresetBox(i), $"{DeckNames[i]} · {DeckNotes[i]}", () => ChooseDeck(index),
+                i == selected, size: 16);
         }
         int count = _decks.Count - Presets.Length;
         Text($"我的牌组   ·   {count}", 800, 354, 23, Gold);

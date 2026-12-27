@@ -17,7 +17,10 @@ internal sealed record DraftPlan(string TowerSkill, HeroRating[] Ratings, double
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Lookahead = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Advantage = 0)
 {
-    internal static readonly string[] Heroes = GameMatch.HeroColors.Keys.Order(StringComparer.Ordinal).ToArray();
+    // Append expansion heroes together so earlier matchup rows keep their indices.
+    internal static readonly string[] Heroes = GameMatch.HeroColors.Keys
+        .OrderBy(id => GameMatch.Cards.GetProperty(id).GetProperty("set").GetString() == "greyroad")
+        .ThenBy(id => id, StringComparer.Ordinal).ToArray();
     private static readonly int[] Colors = Heroes.Select(hero =>
         Array.IndexOf(GameMatch.ColorPresets, GameMatch.HeroColors[hero])).ToArray();
     private static readonly int[][] Pools = GameMatch.ColorPresets.Index()

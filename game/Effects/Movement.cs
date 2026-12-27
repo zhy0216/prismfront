@@ -31,6 +31,7 @@ public sealed partial class EffectExecutor
             int slot = summon.Placement switch
             {
                 "vacated" => context.FromSlot ?? -1,
+                "target_slot" => context.TargetSlot ?? -1,
                 "chosen" => context.Slot ?? -1,
                 "nearest" when game.Entities[context.Source].Slot is int at =>
                     Enumerable.Range(0, row.Length).Where(p => row[p] == null)
@@ -40,6 +41,23 @@ public sealed partial class EffectExecutor
             if (slot < 0 || row[slot] != null) return;
             Spawn(seat, context.Source, summon.Card, slot);
         }
+    }
+
+    // One movement, one wave of hits, including the destination but never the starting slot.
+    private void Drive(Entity hero, int destination, int amount)
+    {
+        int start = hero.Slot!.Value;
+        int step = Math.Sign(destination - start);
+        if (step == 0 || !game.Move(hero.Id, "board", destination)) return;
+        RefreshStats();
+        List<Reaction>? reactions = null;
+        for (int i = start; i != destination;)
+        {
+            i += step;
+            if (game.Slots[1 - hero.Owner][i] is int enemy)
+                ApplyDirectHit(new(hero.Id, enemy, amount), false, ref reactions);
+        }
+        if (reactions != null) ResolveHitReactions(reactions);
     }
 
     private void SetDirection(Entity unit, int direction)

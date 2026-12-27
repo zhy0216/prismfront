@@ -5,7 +5,7 @@ const $ = selector => document.querySelector(selector);
 const colors = { red: '燎火汗庭', green: '翠冠议会', blue: '折光学府' };
 const kinds = { hero: '英雄', minion: '小兵', spell: '法术', token: '衍生小兵' };
 const rarities = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
-const sets = { pf1: '基础', breakthrough: '破阵', alliance: '三色联动', rising: '新秀' };
+const sets = { pf1: '基础', breakthrough: '破阵', alliance: '三色联动', rising: '新秀', greyroad: '灰路烽火' };
 const kind = data => data.kind === 'minion' && !data.collectible ? 'token' : data.kind;
 const pretty = value => JSON.stringify(value, null, 2);
 const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';

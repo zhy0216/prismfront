@@ -210,11 +210,17 @@ public partial class Front
 
     private string ReplacementVerb => GameMatch.Definitions[Face(_selected).Id].Play.Devours ? "吞噬" : "破坏";
 
+    private bool CanFerry => ReplacementVerb != "吞噬" && Zone(Seat, "board").Any(id =>
+        (string?)Entity(id)["cardId"] == "PF1_HERO_FERRY" && Entity(id)["heroCopy"] == null &&
+        (bool?)Entity(id)["flags"]?["silenced"] != true && (int?)Entity(id)["passiveUses"] is not > 0);
+
     private string PlacementHint()
     {
         var row = View["slots"]![Seat]!;
         var slots = Option(_selected)!["slots"]!.AsArray();
         if (slots.All(i => row[(int)i!] == null)) return "选择己方空格";
+        if (CanFerry && slots.Any(i => row[(int)i!] is { } old && GameMatch.Definitions[Face((int)old).Id].Cost != null))
+            return "换防就绪 · 顶替普通小兵使其回手";
         return slots.Any(i => row[(int)i!] == null)
             ? $"选空格或{ReplacementVerb}己方小兵" : $"选择要{ReplacementVerb}的己方小兵";
     }
@@ -235,10 +241,9 @@ public partial class Front
         if (PositionLesson) { CheckPosition(); return; }
         if (Watching)
         {
-            // Reset a finished replay. A skill preview has exactly one
-            // transition, so replay it immediately on the same button press.
+            // Restart with the cast and keep playing any delayed effects.
             if (LastReplayFrame) NextStep();
-            if (PreviewingSkill) { NextStep(); return; }
+            if (PreviewingSkill) { _paused = false; NextStep(); return; }
             _paused = !_paused;
             return;
         }
@@ -303,6 +308,7 @@ public partial class Front
         Rack();
         if (_cardPrompt == null) UpdateForecast();
         ForecastLayer();
+        StarMarkers();
         StatusRow(false);
         StatusRow(true);
         if (deployment)

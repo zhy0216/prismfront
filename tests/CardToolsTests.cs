@@ -11,7 +11,7 @@ public static class CardToolsTests
         var descriptions = Read("descriptions");
         var presets = Read("presets");
         CardValidator.Validate(bundle, presets, descriptions);
-        Check(bundle["cards"]!.AsObject().Count == 183 && bundle["enchantments"]!.AsObject().Count == 23,
+        Check(bundle["cards"]!.AsObject().Count == 215 && bundle["enchantments"]!.AsObject().Count == 24,
             "complete collection");
         foreach (var (id, card) in bundle["cards"]!.AsObject())
         {
@@ -79,6 +79,16 @@ public static class CardToolsTests
             Reject($"不支持字段 {field}", (b, _, _) => b["cards"]!["PF1_HERO_RED"]!["data"]![field] = "unused");
         Reject("只有英雄可声明主题", (b, _, _) => b["cards"]!["PF1_R17"]!["data"]!["theme"] = "英雄突击");
         static JsonObject Skills(JsonObject b, string hero) => b["cards"]!["PF1_HERO_" + hero]!["script"]!.AsObject();
+        static JsonObject Drive(JsonObject b) => Skills(b, "CHARIOT")["active"]!["play"]![0]!.AsObject();
+        Reject("长驱", (b, _, _) => Drive(b)["max"] = 0);
+        Reject("长驱", (b, _, _) => Drive(b)["to"]!["op"] = "sel.self");
+        Reject("悬星", (b, _, _) => Skills(b, "ORACLE")["active"]!["target"]!["side"] = "friendly");
+        Reject("悬星", (b, _, _) => Skills(b, "ORACLE")["active"]!["play"]![0]!["amount"] = 0);
+        static JsonObject Ferry(JsonObject b) => Skills(b, "FERRY")["passive"]!["triggers"]![0]!.AsObject();
+        Reject("换防", (b, _, _) => Ferry(b)["filter"]!["target"]!["side"] = "enemy");
+        Reject("换防", (b, _, _) => Ferry(b)["do"]![0]!["target"]!["op"] = "sel.self");
+        Reject("每轮上限", (b, _, _) => Ferry(b)["limit"] = 0);
+        Reject("召唤位置", (b, _, _) => b["cards"]!["PF1_G78"]!["script"]!["play"]![1]!["count"] = 2);
         var withoutSkills = bundle.DeepClone().AsObject();
         Skills(withoutSkills, "FROST").Clear();
         withoutSkills["bundleId"] = CardTools.BundleId(withoutSkills);
@@ -157,10 +167,15 @@ public static class CardToolsTests
         });
         Reject("轮抽需要至少 6 位 red 英雄", (b, _, _) =>
         {
-            const string hero = "PF1_HERO_LIONESS";
-            foreach (var id in GameMatch.ExclusiveCards(hero).Append(hero))
-                b["cards"]![id]!["data"]!["colors"]![0] = "green";
-            b["cards"]!["PF1_R66"]!["script"]!["play"]![1]!["color"] = "red";
+            foreach (string hero in GameMatch.HeroColors.Where(pair => pair.Value == "red").Skip(5).Select(pair => pair.Key))
+                foreach (var id in GameMatch.ExclusiveCards(hero).Append(hero))
+                {
+                    var card = b["cards"]![id]!;
+                    card["data"]!["colors"]![0] = "green";
+                    foreach (var action in card["script"]?["play"]?.AsArray() ?? [])
+                        if ((string?)action?["op"] == "act.support" && (string?)action["color"] == "green")
+                            action["color"] = "red";
+                }
         });
         Reject("PF1_R07", (b, _, _) => b["cards"]!["PF1_R07"]!["script"]!.AsObject().Remove("target"));
         Reject("PF1_G07", (b, _, _) => b["enchantments"]!.AsObject().Remove("PF1_G07_ENCH"));

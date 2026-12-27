@@ -92,7 +92,8 @@ internal sealed record HeroSkill(string Name, string Text, int Cost, int Cooldow
         "PF1_HERO_GREEN", "PF1_HERO_DUEL", "PF1_HERO_BRIAR", "PF1_HERO_MOON", "PF1_HERO_SPRING",
         "PF1_HERO_HERBALIST", "PF1_HERO_SHELL", "PF1_HERO_STAG",
         "PF1_HERO_BLUE", "PF1_HERO_STAR", "PF1_HERO_VOID", "PF1_HERO_MIRROR", "PF1_HERO_FROST",
-        "PF1_HERO_ECLIPSE", "PF1_HERO_CLOCK", "PF1_HERO_TEMPEST"
+        "PF1_HERO_ECLIPSE", "PF1_HERO_CLOCK", "PF1_HERO_TEMPEST",
+        "PF1_HERO_CHARIOT", "PF1_HERO_DRUMMER", "PF1_HERO_FERRY", "PF1_HERO_ORACLE"
     ];
 
     public string[] Caption { get; } = Card.BalanceRows(Text);
@@ -189,7 +190,15 @@ internal sealed class CardLibrary
         ["omens"] = [
             "R42", "R49", "R56", null, "R70", "G42", null, "G56", "G63",
             null, "B42", null, "B56", "B63", null
-        ]
+        ],
+        ["wayfarers"] = ["HERO_CHARIOT", "HERO_DRUMMER", "HERO_FERRY", "HERO_ORACLE"],
+        ["outriders"] = ["R71", "R72", "R73", "R74"],
+        ["roadfire"] = ["R75", "R76", "R77", "R78"],
+        ["warband"] = ["R79", "R80", "R81", "R82"],
+        ["sundown"] = ["R83", "R84", "G74", "G75"],
+        ["ferrymen"] = ["G76", "G77", "G78", "G79"],
+        ["archway"] = ["G80", "B71", "B72", "B73"],
+        ["starfall"] = ["B74", "B75", "B76", "B77"]
     };
 
     public Dictionary<string, Card> All { get; } = new();

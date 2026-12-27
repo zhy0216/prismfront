@@ -78,7 +78,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         {
             var card = Object(cards, id);
             Only(card, "id", "set", "data", "script");
-            Require(Text(card, "id") == id && Text(card, "set") is "pf1" or "breakthrough" or "alliance" or "rising",
+            Require(Text(card, "id") == id && Text(card, "set") is "pf1" or "breakthrough" or "alliance" or "rising" or "greyroad",
                 card, "卡牌 ID 或卡集错误");
             var data = Object(card, "data");
             Only(data, "name", "text", "kind", "colors", "rarity", "art", "collectible", "tags", "cost", "hero",
@@ -279,14 +279,14 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     var when = Text(rule, "on");
                     Require(when is "combat_ended" or "struck" or "struck_or_damaged" or "combat_began" or "hero_deployed" or
                         "round_began" or "pre_round" or "round_ended" or "unit_moved" or "stunned" or
-                        "spell_resolved" or "self_died",
+                        "spell_resolved" or "self_died" or "minion_replacing",
                         rule, "未知触发时点");
                     if (rule.ContainsKey("cooldown"))
                         Require(hero && when is "spell_resolved" or "unit_moved" or "self_died" &&
                             Int(rule, "cooldown") > 0, rule, "被动冷却须用于英雄施法、移动或阵亡触发且为正数");
                     if (rule.ContainsKey("limit"))
-                        Require(hero && when == "spell_resolved" && Int(rule, "limit") > 0 &&
-                            !rule.ContainsKey("cooldown"), rule, "每轮上限须用于英雄施法触发，且不能与冷却并用");
+                        Require(hero && when is "spell_resolved" or "minion_replacing" && Int(rule, "limit") > 0 &&
+                            !rule.ContainsKey("cooldown"), rule, "每轮上限须用于英雄施法或顶替触发，且不能与冷却并用");
                     if (rule.ContainsKey("counter"))
                         Require(hero && when == "spell_resolved" && Text(rule, "counter") == "match" &&
                             !rule.ContainsKey("limit"), rule, "整场计数须用于英雄施法触发，且不能与每轮上限并用");
@@ -307,6 +307,19 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                             JsonNode.DeepEquals(target["zone"], "base")),
                             rule, "攻击或受伤触发只能伤害基地，避免递归触发");
                     if (when == "spell_resolved") reaction = Scope.EventTarget | Scope.SpellResolved;
+                    if (when == "combat_began") reaction = Scope.EventTarget;
+                    if (when == "minion_replacing")
+                    {
+                        var actions = Items(rule, "do");
+                        Require(hero && actions.Count == 1 && (string?)actions[0]!["op"] == "act.bounce" &&
+                            (string?)actions[0]!["target"]?["op"] == "sel.event" &&
+                            (string?)actions[0]!["target"]?["field"] == "target" &&
+                            (string?)rule["filter"]?["target"]?["op"] == "sel.zone" &&
+                            (string?)rule["filter"]?["target"]?["side"] == "friendly" &&
+                            (string?)rule["filter"]?["target"]?["zone"] == "board",
+                            rule, "换防只能弹开即将被顶替的己方小兵");
+                        reaction = Scope.EventTarget;
+                    }
                     if (when is "unit_moved" or "stunned")
                     {
                         reaction = Scope.EventTarget;
@@ -441,9 +454,30 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                             "nearest" => scope.HasFlag(Scope.Passive),
                             "vacated" => scope.HasFlag(Scope.Vacated) && Int(node, "count") == 1,
                             "chosen" => CardPlay("spell") && scope == Scope.Play && node == actions[0] && Int(node, "count") == 1,
+                            "target_slot" => CardPlay("spell") && scope == (Scope.Play | Scope.Target) &&
+                                actions.Count == 2 && node == actions[1] && Int(node, "count") == 1 &&
+                                (string?)actions[0]!["op"] == "act.bounce" && (string?)actions[0]!["target"]?["op"] == "sel.target" &&
+                                actions.Parent?["target"] is JsonObject original && FriendlyBoard(original) &&
+                                (string?)original["op"] == "sel.filter" && (string?)original["kind"] == "minion",
                             _ => false
                         }, node, "不支持的召唤位置");
                     continue;
+                case "act.drive":
+                    Only(node, "op", "to", "max", "amount");
+                    var end = Object(node, "to");
+                    Only(end, "op");
+                    Require(scope == Scope.Skill && actions.Count == 1 && actions.Parent?["name"] != null &&
+                        Op(end) == "slot.chosen" && Int(node, "max") > 0 && Int(node, "amount") > 0,
+                        node, "长驱须单独选择连续空格，距离和伤害须为正");
+                    continue;
+                case "act.mark_slot":
+                    Only(node, "op", "target", "amount");
+                    Require(scope == (Scope.Skill | Scope.Target) && actions.Count == 1 && Int(node, "amount") > 0 &&
+                        Text(Object(node, "target"), "op") == "sel.target" &&
+                        actions.Parent?["target"] is JsonObject row && (string?)row["op"] == "sel.zone" &&
+                        (string?)row["side"] == "enemy" && (string?)row["zone"] == "board",
+                        node, "悬星须指定一名在场敌军，伤害须为正");
+                    break;
                 case "act.copy_hero":
                     Only(node, "op", "to");
                     var destination = Object(node, "to");

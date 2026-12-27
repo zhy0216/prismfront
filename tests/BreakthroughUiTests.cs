@@ -9,7 +9,7 @@ public partial class Front
     {
         while (Age < .5f) yield return 0;
         foreach (int step in OpenEditorDecks()) yield return step;
-        Click(970, 250);
+        ClickBox(MixedPresetBox(Array.IndexOf(Presets, "breakthrough")));
         yield return 0;
         Check(CurrentDeck.Name == "破阵" && IsPreset, "load expansion preset");
         Back();

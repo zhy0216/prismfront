@@ -70,6 +70,9 @@ public sealed partial class EffectExecutor(GameMatch game)
         List<Reaction>? reactions = null;
         switch (action)
         {
+            case EffectAction.Drive drive:
+                Drive(game.Entities[context.Source], context.Slot!.Value, drive.Amount);
+                break;
             case EffectAction.CopyHero:
                 CopyHero(game.Entities[context.Source], context.Slot!.Value);
                 break;
@@ -157,6 +160,9 @@ public sealed partial class EffectExecutor(GameMatch game)
             case EffectAction.Hit hit:
                 int damage = hit.Amount.Resolve(game, context);
                 if (damage > 0) ApplyDirectHit(new Strike(source, unit.Id, damage), hit.Piercing, ref reactions);
+                break;
+            case EffectAction.MarkSlot mark:
+                game.MarkSlot(source, unit, mark.Amount);
                 break;
             case EffectAction.ChainHit chain:
                 ChainHit(game.Entities[source], unit, context.Direction, chain.Amount, ref reactions);

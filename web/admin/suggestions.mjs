@@ -46,7 +46,7 @@ function proposal({ card, description, note }, original) {
   only(data, [...Object.keys(base.data), 'flags', 'quick']);
   check(object(data.name) && text(data.name.zh) && text(data.name.en), '中英文卡名不能为空或换行。');
   only(data.name, ['zh', 'en']);
-  check(['pf1', 'breakthrough', 'alliance', 'rising'].includes(card.set) &&
+  check(['pf1', 'breakthrough', 'alliance', 'rising', 'greyroad'].includes(card.set) &&
     ['common', 'rare', 'epic', 'legendary'].includes(data.rarity), '请检查卡集和稀有度。');
   for (const key of ['kind', 'colors', 'collectible', 'art', 'hero'])
     check(same(base.data[key], data[key]), '无法更改卡牌类型、阵营、所属英雄或原画。');

@@ -23,16 +23,16 @@ internal static class TrainerChecks
             ValueTraining.Capture(game.View(seat), new() { ["t"] = "pass" }, seat, n).Input;
         var mine = Capture(0);
         var theirs = Capture(1);
-        Check(mine[196] == 1 && mine[197] == 2 && mine[203] == 6 && mine[208] == 0 &&
-            mine[(n + 196)..].All(value => value == 0) && theirs[196..n].All(value => value == 0) &&
-            theirs[n + 196] == 1, "Only one observer's hand contributes, and the locked blue card cannot be used");
+        Check(mine[HandFeatures.Hand] == 1 && mine[HandFeatures.Hand + 1] == 2 && mine[HandFeatures.Hand + 7] == 6 && mine[HandFeatures.Hand + 12] == 0 &&
+            mine[(n + HandFeatures.Hand)..].All(value => value == 0) && theirs[HandFeatures.Hand..n].All(value => value == 0) &&
+            theirs[n + HandFeatures.Hand] == 1, "Only one observer's hand contributes, and the locked blue card cannot be used");
         int draw = game.Zones["p1:deck"][0];
         game.Move(game.Zones["p1:hand"][0], "deck");
         game.Move(draw, "hand");
         Check(mine.SequenceEqual(Capture(0)), "Changing the hidden hand leaves the observation unchanged");
         PositionFeatures.Close(mine);
-        Check(mine[160..176].All(value => value == 0) && mine[196..210].All(value => value == 0) &&
-            mine[210] == 1 && mine[(n + 196)..].All(value => value == 0),
+        Check(mine[HandFeatures.Before..HandFeatures.After].All(value => value == 0) && mine[HandFeatures.Hand..HandFeatures.NextHand].All(value => value == 0) &&
+            mine[HandFeatures.NextHand] == 1 && mine[(n + HandFeatures.Hand)..].All(value => value == 0),
             "End features retain only our next-round hand information");
 
         const int size = PositionFeatures.Size;
@@ -41,13 +41,13 @@ internal static class TrainerChecks
         var source = new ValueNetwork([weights], [1], [1]);
         var larger = ValueTraining.Extend(source);
         var board = new float[2 * n];
-        board[0] = 1; board[n] = 5; board[196] = 17; board[n + 210] = 8;
+        board[0] = 1; board[n] = 5; board[HandFeatures.Hand] = 17; board[n + HandFeatures.NextHand] = 8;
         Check(larger.Size == n && source.Size == size && ReferenceEquals(larger, ValueTraining.Extend(larger)) &&
             source.Score([.. board[..size], .. board[n..(n + size)]]) == larger.Score(board) &&
             larger.Score(board) == -larger.Score([.. board[n..], .. board[..n]]),
             "Extending a checkpoint preserves both perspectives and starts new weights at zero");
         var withHand = new ValueNetwork([new float[2 * n]], [2], [.5f]);
-        withHand.Weights[0][196] = 1;
+        withHand.Weights[0][HandFeatures.Hand] = 1;
         var mixed = ValueTraining.Combine(new(source, source), new(withHand, larger), .25);
         Check(mixed.Active.Score(board) == .75 * larger.Score(board) + .25 * withHand.Score(board) &&
             mixed.End.Score(board) == larger.Score(board) && mixed.Active.Size == n &&
@@ -69,22 +69,22 @@ internal static class TrainerChecks
         ValueNetwork Predictor(float sign)
         {
             float[] weights = new float[2 * size];
-            weights[95] = sign * MathF.Log(3);
-            weights[196] = 8;
-            weights[210] = 8;
+            weights[PositionFeatures.Deck] = sign * MathF.Log(3);
+            weights[HandFeatures.Hand] = 8;
+            weights[HandFeatures.NextHand] = 8;
             return new([weights], [2], [1]);
         }
         var teacher = new PositionModel(Predictor(1), Predictor(-1));
         var frames = Enumerable.Range(0, 3).Select(i => new ValueTraining.Frame(new float[2 * size], i == 2))
             .ToArray();
-        frames[1].Input[95] = frames[2].Input[95] = 1;
-        frames[1].Input[size + 196] = 1;
-        frames[2].Input[210] = 1;
+        frames[1].Input[PositionFeatures.Deck] = frames[2].Input[PositionFeatures.Deck] = 1;
+        frames[1].Input[size + HandFeatures.Hand] = 1;
+        frames[2].Input[HandFeatures.NextHand] = 1;
         frames[2].Input[0] = 12;
         var labels = ValueTraining.Targets(frames, 1, teacher, .5, false);
         Check(Math.Abs(labels[0] - .6875) < .00001 && Math.Abs(labels[1] - .625) < .00001 && labels[2] == 1,
             "A return blends downstream active and closing predictions with the final result");
-        Check(frames[1].Input[size + 196] == 1 && frames[2].Input[210] == 1 && frames[2].Input[0] == 12,
+        Check(frames[1].Input[size + HandFeatures.Hand] == 1 && frames[2].Input[HandFeatures.NextHand] == 1 && frames[2].Input[0] == 12,
             "Masking future private cards and closing combat never mutate the training inputs");
         Check(ValueTraining.Targets(frames, 0, teacher, 0, true).All(x => x == 0) &&
             ValueTraining.Targets(frames, .5f, null, 1, false).All(x => x == .5f),
@@ -212,7 +212,7 @@ internal static class TrainerChecks
         Reject(original with { Planning = new(Model: new(invalid, invalid)) });
         const int size = PositionFeatures.Size;
         var sample = new float[2 * size];
-        sample[0] = 1; sample[82] = 1;
+        sample[0] = 1; sample[PositionFeatures.Priority] = 1;
         var network = new ValueNetwork([sample], [0], [1]);
         var extended = ValueTraining.Extend(network);
         Reject(original with { Planning = new(Model: new(network, extended)) });
@@ -231,7 +231,7 @@ internal static class TrainerChecks
         frame[0] = 5;
         frame[size] = 1;
         resume.Add([.. frame], 0, false);
-        frame[82] = 1;
+        frame[PositionFeatures.Priority] = 1;
         resume.Add([.. frame], 1, true);
         var before = loadedNetwork.Score(frame);
         ValueTraining.FitReport? fit = null;
@@ -246,9 +246,9 @@ internal static class TrainerChecks
         var updated = improve.Fit("resume", loadedNetwork, 1, default, row => fit = row);
         Check(fit is { BestEpoch: 1 } && updated.Weights.Length == 1 && updated.Score(frame) > before &&
             loadedNetwork.Score(frame) == before, "An improved checkpoint keeps the learned network width");
-        sample[95] = 12; sample[size + 30] = 6; sample[size + PositionFeatures.After + 30] = 6;
+        sample[PositionFeatures.Deck] = 12; sample[size + 30] = 6; sample[size + PositionFeatures.After + 30] = 6;
         PositionFeatures.Close(sample);
-        Check(sample[82] == 0 && sample[size + 82] == 1 && sample[95] == 12 &&
+        Check(sample[PositionFeatures.Priority] == 0 && sample[size + PositionFeatures.Priority] == 1 && sample[PositionFeatures.Deck] == 12 &&
             sample[size + 30] == 0 && sample[size + PositionFeatures.After + 30] == 0,
             "After passing twice only the next priority and remaining resources carry over");
         Check(Planning.Missing(10, 0, 3) == 1 && Planning.Missing(10, 8, 3) == 0 &&

@@ -56,6 +56,8 @@ public static class Lineups
         "PF1_HERO_BREACH" or "PF1_HERO_TIGER" or "PF1_HERO_MOON" or "PF1_HERO_DUEL" => 4.6,
         "PF1_HERO_RED" or "PF1_HERO_BULL" or "PF1_HERO_RIDER" or "PF1_HERO_LIONESS" => 4.3,
         "PF1_HERO_GREEN" or "PF1_HERO_BRIAR" or "PF1_HERO_STAG" or "PF1_HERO_ECLIPSE" => 3.9,
+        "PF1_HERO_CHARIOT" or "PF1_HERO_ORACLE" => 4.3,
+        "PF1_HERO_DRUMMER" or "PF1_HERO_FERRY" => 3.9,
         _ => 3.3
     };
 
@@ -63,8 +65,8 @@ public static class Lineups
     {
         static bool Has(string hero, string partner) => (hero, GameMatch.HeroColors[partner]) switch
         {
-            ("PF1_HERO_BREACH" or "PF1_HERO_STAG", "blue") => true,
-            ("PF1_HERO_DUEL" or "PF1_HERO_MOON" or "PF1_HERO_TEMPEST", "red") => true,
+            ("PF1_HERO_BREACH" or "PF1_HERO_STAG" or "PF1_HERO_CHARIOT" or "PF1_HERO_DRUMMER", "blue") => true,
+            ("PF1_HERO_DUEL" or "PF1_HERO_MOON" or "PF1_HERO_TEMPEST" or "PF1_HERO_FERRY" or "PF1_HERO_ORACLE", "red") => true,
             ("PF1_HERO_RED" or "PF1_HERO_FROST", "green") => true,
             _ => false
         };

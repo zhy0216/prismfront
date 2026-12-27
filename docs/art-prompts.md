@@ -1395,3 +1395,157 @@ ROW 2: (1) One sharp teardrop-shaped full silver judge's mask with glowing narro
 ROW 3: (1) A gracefully curving luminous ice-blue fish made of pure spring water leaping upwards from a rippling pool, long trailing fins, from the frost spirit portrait. (2) A huge jagged six-pointed snowflake made of chunky translucent white ice crystals, brilliant center, frosty turquoise mist. (3) A dark eclipsed moon edged with a burning scarlet-pink crescent of light across the lower rim, dramatic on very dark indigo blue. (4) A brilliant gold falling star with a sharp white blazing core and a streaking tail of violet and gold fire sweeping diagonally down from the upper right.
 ROW 4: (1) An ornate glass hourglass in a gold bronze frame with streams of glittering bright gold sand, tilted dynamically on royal blue, inspired by the timekeeper. (2) A large gilded clock dial with two strong diagonal golden hands and a sapphire center, a single sweeping arc of light showing the hands turning fast. No numerals, no writing. (3) One bold thick jagged white lightning bolt charging between two blue spheres inside a violet storm. (4) A raven's dark powerful talons gripping a bright orb of trapped purple lightning, accented with a single white feather.
 ```
+
+## 灰路烽火
+
+四位英雄的头像、完整立绘、28 幅专属卡插画及两行技能图标用内置 imagegen 生成。画面沿用旧卡的古典油画笔触，石拱桥是贯穿四组画面的地标。桥上是红色汗庭的落日和军阵，桥下是绿色榕林笼罩的渡口，河水一路流到蓝色的沉城遗迹。
+
+以下保留实际提示词和参考图的顺序。方形四宫格均按左上、右上、左下、右下排列。图集尺寸为 1254 × 1254，每格 627 × 627。卡牌裁切与索引见 [CardLibrary](../ui/CardLibrary.cs)。
+
+### [四位英雄的头像](../assets/cards/wayfarers.png)
+
+参考图依次为[council.png](../assets/cards/council.png)、[rising.png](../assets/cards/rising.png)。
+
+```text
+Use case: style-transfer. Repaint the first supplied 2x2 square game portrait sheet with FOUR NEW original character busts for the same game, preserve the edge-to-edge 2 by 2 square painting layout exactly. Image 2 supplies additional references for the red, green, and blue background hues and old-master finish ONLY. New faces and accessories in ALL four paintings. A single square 1536x1536 atlas of four perfectly square closeup portraits. Paint the edges exactly touching, the divisions precisely at 50% vertical and horizontal. NO gutters, frame, border, UI, typography, signatures, letters, or separators.
+Preserve Prismfront's classical fantasy oil on linen, rich confident visible brushwork, warm sculptural planes against very deep shadow. A single raking light from above left catches a cheekbone, hair, burnished metal. Luxurious and dramatic yet restrained. Painterly soft edges in shadow, tiny impasto accents in light. Deep atmospheric near-black monochrome grounds matching each faction. No scenery here. Close crop from a slightly low angle, a heroic head filling most of its own square, eyes at upper third, easy to distinguish at tiny size. No digital glow, no anime, no photographic render.
+UPPER LEFT: The Cinderwheel Lord. A broad proud older fantasy dwarf charioteer turning toward the right, deeply tanned craggy cheeks, a broad forked SNOW WHITE moustache swept back in the wind, short square white beard. Distinctive dark iron open-faced helmet with a bright burnished bronze wagon-wheel medallion on the forehead and a swept crimson horsehair crest. NO horns. Red scarf. Smoky oxblood background.
+UPPER RIGHT: The War Drummer. Fierce regal adult East Asian steppe warrior woman, windblown jet black high ponytail, vermilion brushstroke on each cheek, small beaten-gold sun disc on a narrow scarlet headband, dangling crescent earrings and scarlet cloak over bronze scale armour. Turned three quarters toward the LEFT, one thick scarlet padded drum mallet over her shoulder. A deep burgundy sunset ground.
+LOWER LEFT: The Banyan Ferryman. An anthropomorphic river otter captain with a wise dark eyed OTTER face, dense umber fur, cream muzzle, glistening whiskers. A conical woven reed hat decorated with one tiny yellow leaf, dark emerald cloak fastened by a golden leaf clasp, a wooden ferry pole on the side. Warm sunlight grazing the hat. Deep mossy green ground.
+LOWER RIGHT: The Oracle of the Drowned City. Noble mature dark-skinned man, short salt-and-pepper curls, neat black goatee streaked silver. A horizontal lapis-blue silk blindfold covering both eyes embroidered with ONE golden eight pointed star at the center. Chin up, silver starlight on his cheek, sapphire robes, gold collar, deep nocturnal blue ground. The blindfold is his signature.
+Only this grid of four magnificent new paintings. Preserve the ratio and square centers.
+```
+
+### 四位英雄的立绘原图
+
+每格去掉四周 4 像素，导出为 619 × 619 的 WebP。按顺序分别为[烬轮战侯](../assets/heroes/PF1_HERO_CHARIOT.webp)、[赤原鼓姬](../assets/heroes/PF1_HERO_DRUMMER.webp)、[榕桥摆渡人](../assets/heroes/PF1_HERO_FERRY.webp)、[沉城占星师](../assets/heroes/PF1_HERO_ORACLE.webp)。下方提到的立绘原图就是这四幅画按原顺序拼成的四宫格。
+
+参考图依次为[wayfarers.png](../assets/cards/wayfarers.png)、[PF1_HERO_BULL.webp](../assets/heroes/PF1_HERO_BULL.webp)、[PF1_HERO_LIONESS.webp](../assets/heroes/PF1_HERO_LIONESS.webp)、[PF1_HERO_STAG.webp](../assets/heroes/PF1_HERO_STAG.webp)、[PF1_HERO_ECLIPSE.webp](../assets/heroes/PF1_HERO_ECLIPSE.webp)。
+
+```text
+Use case: identity-preserve. Transform these four headshots in image 1 into four cinematic action portraits. Keep the four heroes' identities, faces, hats, costume colors, emblems, ears, ages AND their exact positions in the 2x2 square atlas. Make completely new poses and scenes for each. Images 2 through 5 are from this game and demonstrate EXACTLY the desired lighting, brushwork, action crop and backgrounds for a large hero illustration, use ONLY as style reference. Output one high-resolution 1:1 SQUARE 2 by 2 atlas of FOUR separate square full-bleed classical fantasy oil paintings. Paintings meet exactly on horizontal and vertical halfway lines, no divider lines, gutters, borders, margins, frames, UI, text, signatures or labels. Each painting fills its whole square.
+Same rich oil on linen surface, old-master chiaroscuro, clear painterly shapes with a few crisp impasto highlights. Dark, saturated dramatic scenes. A heroic half-figure close enough to see the eyes, 3/4 action view. Center each face about 35% down its cell, make it BIG. Keep visual weight away from top left and bottom corners where game UI goes later. Compelling theatrical scenery painted in atmospheric layers behind each hero with a single unifying light. No CGI, no anime, no flat graphic symbols.
+Upper left: same WHITE moustached dwarf with crimson plume and bronze wheel helmet, leaning aggressively forward as he hurtles along the Grey Road, one heavy gauntlet gripping the reins of his speeding antique war chariot. An enormous hot bronze spoked chariot wheel sweeping across the lower foreground. His long red scarf and moustache stream back in the wind. Smoky volcanic valley and great stone bridge with a beacon silhouetted against a fiery vermilion sky.
+Upper right: same East Asian war drummer, scarlet cheek paint, gold sun headdress, black hair and red cape flying. She turns to strike an enormous red and gilt leather war drum filling the lower foreground with a short red padded mallet, other arm raised to sound the final beat. A procession of crimson banners across a high stone bridge behind her against a deep carmine and molten gold dusk sky.
+Lower left: same anthropomorphic river OTTER boatman, wide straw hat with yellow leaf and emerald cloak, pushing hard against his long pole from a wooden river punt. From underneath a mossy stone arch of a bridge with trailing banyan vines, a shaft of golden sunlight pours across the otter and a patch of jade river in a deep green woodland.
+Lower right: same mature dark-skinned male oracle, silver forelock, short beard and deep blue silk blindfold bearing its SINGLE gold eight-pointed star. Raising a hand to suspend a brilliant ice-white shooting star just above his palm. The long tracer lights his upturned face, windblown lapis robes with gold trim. Distant broken aqueduct arches and towers emerge from a drowned ancient city in an inky midnight blue sea beyond.
+Only four luxurious action paintings in the EXACT square two by two layout.
+```
+
+### 专属卡共同提示词
+
+每组将共同提示词与下方相应段落用换行符连接。
+
+```text
+Use case: style-transfer. Repaint the supplied square 2 by 2 oil painting atlas with four NEW subjects as the next four cards in the SAME fantasy strategy game. The 2x2 input card sheets give exact brushwork, shadows, background colors, palette and subject size. The last reference, the four new heroes of the Grey Road, supplies specific character and costume continuity only where indicated. REPLACE ALL old compositions. One very high resolution square game art texture consisting of EXACTLY FOUR different individual equally sized SQUARE paintings in a precise TWO BY TWO grid, FULL BLEED, meeting at exactly 50% horizontally and vertically. No margin, grids, borders, labels, text, watermarks, graphic design, icons, UI or typography of any kind. No elements cross over between images.
+Art direction: Masterful representational fantasy oil paintings, lush visible strokes on linen, sculptural anatomy and tactile materials, broad luminous dark masses, a shaft of pearly light from the upper left with impasto accents at the focal point. Quiet grandeur, iconic silhouettes, restrained magic, forms turning into the shadow. Avoid photographic realism, avoid digital illustration gloss, vectors or 3D. Keep the four background colors in the established faction palettes: dark oxblood and burnished red for the steppe army, mossy forest greens for riverfolk, deep midnight sapphire blues for the sunken city. Hints of the great stone bridge only where apt. Tightly cropped. A strong and legible central gesture unique to each, subject large enough for a small hand of cards. Keep the main interest away from the corners especially the upper left. Paint to all four edges of each square.
+In row order, four independent square oil paintings:
+```
+
+### [R71 开路隼 · R72 战车铁匠 · R73 撞门巨犀 · R74 清道令](../assets/cards/outriders.png)
+
+参考图依次为[stampede.png](../assets/cards/stampede.png)、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+ALL FOUR RED, same firelit oxblood sky and bronze of the upper left chariot lord's clan.
+TOP LEFT: Roadcleaver Falcon, a large black and rust hunting falcon banking with one wing arched high, sharp hooked beak, fierce bright golden eye, strips of red silk flutter from the bronze jesses on its talons, moving to the right through wind. Cream barred feathers. Dark carmine ground.
+TOP RIGHT: Wheelwright, close portrait of an adult sturdy female dwarven ironsmith, cropped dark auburn braided hair, forehead darkened by soot. Fine smile of satisfaction. She holds a raised hammer and the incandescent bronze rim of a chariot wheel on the forge before her, lit from the glowing metal. Burgundy shadows.
+BOTTOM LEFT: Gatebreaker, monstrous charging woolly rhinoceros in three quarter frontal view, a great steel battering ram sheath strapped about the horn with bronze rivets, torn crimson war cloth. Its armored head bursting through a shattered oaken gate, wood splinters in the blazing light, iron eyes.
+BOTTOM RIGHT: Clear The Road. Show the same white moustached wheel-helmeted dwarf as in image 2, this time on foot swinging a grand red signal flag to one side, issuing a command to split two receding ranks of dark soldiers. A roadway opens between them in perspective, a sweeping arc of light and scarlet cloth. The commanding arm and gesture fill the foreground.
+```
+
+### [R75 淬火车轴 · R76 驰越雄关 · R77 滚雷索 · R78 响铃貂](../assets/cards/roadfire.png)
+
+参考图依次为[stampede.png](../assets/cards/stampede.png)、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+ALL FOUR RED. Burnished copper, charcoal and deep crimson, dusk over the pass.
+UPPER LEFT: Quench the Axle, extreme close-up of a heavy steel cylindrical axle and ornate bronze spoked chariot wheel hub as the smith pours a stream of water across the heated orange iron, painterly steam and droplets. The big round glowing hub is sharp, dominant.
+UPPER RIGHT: Breach the Pass, dynamic three quarter view of two magnificent black horses with red braided tack galloping straight out of parted fortress gates towards us. They draw the red chariot of the plume-helmeted white moustached dwarf from upper left of the second reference, against a glorious wedge of sunset light. Focus on the rush of the pair of horses from the blinding gap.
+LOWER LEFT: Thunder Lariat. Dynamic closeup. A mailed arm being yanked hard to the left by a taut coil of blazing braided copper chain wrapped around its dark armored wrist, bright yellow sparks crackling along metal, rich maroon cloak and background. Elegant clear hooked pulling gesture. No figures beyond the forearm.
+LOWER RIGHT: Bell Marten. Slim chestnut-brown, cream-throated pine marten with two little golden bells on a loose red silk collar springs to the left toward the viewer, against a warm oxblood sky, a flowing crimson banner far behind. Whiskers catch highlights, round ears and sharp lively expression, paws outstretched with little claws. Classic animal portrait.
+```
+
+### [R79 执鼓近卫 · R80 赤幕战象 · R81 并肩 · R82 交旗](../assets/cards/warband.png)
+
+参考图依次为[stampede.png](../assets/cards/stampede.png)、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+All four are of the steppe war drummer's unit, sumptuous deep oxblood cloth and burnished bronze, sparse brushy red clouds, sunset side light.
+UPPER LEFT: Drum Guard. A powerful adult dark bearded steppe sentry with a single crimson plume on his pointed bronze helm, guarding a great leather army drum behind his left shoulder. Dominant large round wood and bronze shield edged with rivets in front of him. Looking warily to our right, a soldier's wary watchfulness.
+UPPER RIGHT: Red Mantle Elephant. Massive armored Asian war elephant with raised curling trunk and long ivory tusks wearing a magnificent crimson gold-edged silk caparison sweeping over its back. Dull golden forehead armor with a sun medallion. Bellowing above silhouetted spears, rich warmth, light glints.
+LOWER LEFT: Shoulder to Shoulder. THICK half-length back-to-back portrait, the same fierce Asian war drummer from the top right of the second image, black hair and sun headband, and the same white moustached dwarf from the top left, very close, shoulders pressed together, surveying their two opposing directions as one. Shared scarlet cloaks blown by a common wind. Focus on the two expressions in profile.
+LOWER RIGHT: Crossed Standards. Two massive great forked red and pale gold swallowtail battle standards borne on long bronze poles crossing in a bold X at the heart of the image, rippling in opposite directions above the stone arch bridge and dark marching cavalry. Big heroic silhouette of waving fabric, sharp spear tips, diagonal chimney of golden sunlight behind them. No lettering, no insignia.
+```
+
+### [R83 落日鼓阵 · R84 无声令 · G74 灯蕊蛙 · G75 苇舟斥候](../assets/cards/sundown.png)
+
+参考图依次为[stampede.png](../assets/cards/stampede.png)、[verdure.png](../assets/cards/verdure.png)、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+The TOP row is two RED faction spells, the BOTTOM row two GREEN riverfolk minions. Strong contrast between the rows. Image 1 for red and image 2 for green lighting, image 3 for character identity.
+UPPER LEFT: Sunset Cadence. Close foreground view along THREE great copper-bound leather war drums in perspective. Two crimson padded mallets strike the foremost drumhead raising a burst of dust in the golden light of the setting sun. A line of silhouetted cavalry on a bridge in the distance. Smoldering red and gold. Bold and simple.
+UPPER RIGHT: Silent Signal. Intimate dramatic oil portrait of the SAME black-haired East Asian woman drummer from the upper right of image 3, same gold sun on headband, red cheek paint, golden earrings and red cloak. Looking directly at the viewer, she presses her one raised index finger to pursed lips in a gesture for silence. Hair blows in a warm wind. Deep burgundy shadows, golden rim highlights.
+LOWER LEFT: Lamplight Frog. Enchanting close-up of a brilliant jade tree frog with luminous amber eyes, pausing on a large wet lotus leaf with one small cup-shaped lamp flower blooming warm gold in front of its nose. Raindrops reflecting sunlight, rich dark green ground, textured moss and blurred water behind. The frog fills the square.
+LOWER RIGHT: Reed Boat Scout. Small but formidable anthropomorphic water vole lookout with a white chin, round brown ears, pointed snout, wearing a green cowl of reeds and a red neckerchief, drawing a short wooden bow from the raised prow of a woven reed boat. Strong triangular silhouette, wet forest greens and honey shaft of sunshine on its eye and arrows, green river beneath the distant vine covered arch.
+```
+
+### [G76 榕须河卫 · G77 渡口驮龟 · G78 撑篙归岸 · G79 并舟](../assets/cards/ferrymen.png)
+
+参考图依次为[verdure.png](../assets/cards/verdure.png)、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+These FOUR are all green cards, in one setting of a shadowed deep green woodland tributary of the same grey stone arch bridge, warm golden morning light shafts, amber highlights on dark wet foliage, varied camera and subject scale.
+UPPER LEFT — Banyan river sentinel. Dramatic close three-quarter of an anthropomorphic giant, an ancient living banyan tree warrior with mossy ridged bark face, honey luminous eyes, huge hanging tangled root beard and a shield of twisted vines, standing stern guard over the river. Bold silhouette against sunlit spray.
+UPPER RIGHT — Pack turtle of the ferry. An enormous kindly mossback river turtle, head raised and looking toward the viewer, wading purposefully through emerald waters with ropes of traveling bags and wicker baskets full of fresh herbs strapped on shell. Misty background arch.
+LOWER LEFT — Push into the shallows. The SAME otter ferryman hero as lower left in final reference, recognizable straw conical hat, brown fur, green cloak, uses his long bamboo pole to push a narrow skiff away from a bank, looking back at the one small magical glowing green sapling left behind at water's edge in the foreground. Sunbeams and drifting green sparks.
+LOWER RIGHT — Trading places. Dynamic overhead, two curved leaf-shaped wooden river skiffs with engraved rims, dark wood and green crescent leaf sails, dart past one another in opposite directions on luminous green deep water in the shade of the bridge. Two curling white wakes draw an S. Strong diagonal composition.
+```
+
+### [G80 榕荫渡口 · B71 引潮星鳐 · B72 观星隼 · B73 倒转星盘](../assets/cards/archway.png)
+
+参考图依次为[verdure.png](../assets/cards/verdure.png)、[reflections.png](../assets/cards/reflections.png)、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+ONLY the first square is green, the other THREE are blue. The weathered stone arch bridge recurs at different distances to link the regions.
+UPPER LEFT — Banyan Landing, the green card. An enormous old banyan's luminous mossy branches encircle a secluded wooden ferry landing over a dark winding emerald river; one leaf-sailed skiff moored to it, rope, tiny warm bronze lanterns glowing on wood posts. Golden sunlight filtering through canopy, stone arch bridge in the distance. A gentle jade aura cradles the sheltered boats.
+UPPER RIGHT — Star ray, blue. Heroic foreshortened view of a huge dark blue magical manta ray leaping from the sapphire waters of a flooded city at midnight. Its wide glistening wings are speckled with shimmering constellations traced in gold and softly glowing blue, silvery wake. Worn stone arches silhouetted in far background.
+LOWER LEFT — Stargazing hawk, blue. Regal close-up THREE QUARTERS of a magnificent living hawk in profile looking up, sleek midnight blue and silver feathers, detail of gold engraved celestial filigree mounted to a tiny gold collar, bright gold eye, beak sharply modeled. Moonlit ruins and a few warm stars behind, rich blue haze.
+LOWER RIGHT — Reversed astrolabe, blue. A single large spinning ancient brass astrolabe, oblique view of interlocking rings, engraved gold crescent pointers and an incandescent white blue jewel in the center. Two opposing swirls of silvery tidal water stream out around it over drowned city arches in the dark blue night. Keep design sculptural and pictorial, no glyphs or legible symbols.
+```
+
+### [B74 断桥 · B75 碎星针 · B76 沉城回声 · B77 星幕低垂](../assets/cards/starfall.png)
+
+参考图依次为[reflections.png](../assets/cards/reflections.png)、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+All FOUR are blue spells. Set in the same drowned ancient city as the bottom right hero, blue mist, fractured stone arches, sapphire shadows, silvery magic with touches of old gold. Use very different subject scales in each square.
+UPPER LEFT — Broken Span. Massive partly collapsed stone arch bridge in the flooded city, seen from below and to one side. A great rolling wave smashing a breach in the central arch, tumbled chunks of broken masonry hanging mid-air, pale diagonal shafts of cold light over distant city, powerfully cinematic but legible.
+UPPER RIGHT — Starlit needle. Extreme close-up of one glowing impossibly fine silver throwing needle with two tiny golden vane fins and a piercing bright tip streaking diagonally from upper right to lower left. It has just pierced a suspended blue gem into fragments. A single silver wake like a comet, iridescent glints, stars fading across a dark blue night sky. Distinct sharp gesture.
+LOWER LEFT — Sunken Echo. One great spiraling upsurge of magic seawater launches a small armored fantasy infantryman in bronze helmet and dark red cloak bodily aloft away from the sea below, an expressive pose, arms spread in startled surprise. Powerful lifted silhouette against foam. Ancient ruins of stone arches flooded by ink blue midnight tides, rim lighting.
+LOWER RIGHT — Curtain of Stars. The SAME dark brown skinned male oracle as bottom right of the final reference (distinctive blue blindfold with a golden star over the eyes, neatly trimmed dark and silver beard, gold-edged blue robes), seen in profile on the right side, one upturned hand gesturing, casting an intense diagonal shower of falling silver stars over moonlit drowned city roofs and the arches of an aqueduct at left. An epic spell, few distinct glowing lights each with long tapering trails.
+```
+
+### [灰路烽火技能图标](../assets/skills.webp)
+
+沿分界线裁切，每格四边各去掉 3 像素，居中裁成正方形后缩至 160 × 160。新图标追加到原图的第 12 和 13 行，每位英雄的左格为被动，右格为主动。四个生效的图标依次是长驱、暮鼓、换防和悬星，其余四格预留。
+
+参考图依次为[扩展前的技能图集](../assets/skills.webp)（前 11 行）、[四位英雄的立绘原图](#四位英雄的立绘原图)。
+
+```text
+Use case: stylized-concept, painted game UI texture. Create a small additional sheet of EXACTLY EIGHT icons with new subjects. Match the bright luminous painterly fantasy skill icons in first reference. The second reference supplies four new heroes and their costume motifs. Do not copy the grid size of either reference.
+LAYOUT IS CRITICAL. One wide landscape canvas in aspect ratio 2:1, EXACTLY FOUR COLUMNS AND TWO ROWS. Each horizontal row has EXACTLY FOUR icons. First row all red. Second row green, green, blue, blue. Equal-sized square icons in a regular atlas. Every cell a perfect square and EXACTLY the same size, axis aligned and touching edge to edge. Fill the entire image. No outside margin, no gutters between cells, no strokes around cells, no frames, no bevel, no rounded corners, no text, digits, symbols of typography, labels, captions, or watermarks. Each little painting has its OWN full-bleed dark, richly colored atmospheric background up to the boundary. Nothing crosses into an adjacent painting.
+Match the reference game’s illustrative fantasy oil painting. Rich, confident visible brush shapes, luminous magical light sculpting tactile material. Each ability like an expensive hand-painted miniature spell icon. ONE tightly art-directed collection. Deep jewel shadows against a clear luminous silhouette, brightest glint near the upper left or center. A powerful dynamic gesture and a single iconic subject LARGE enough to immediately identify at only 28 pixels. Bold, simple and graphic in value grouping but fully painted, with dimensional forms. No flat clip art or vector silhouettes, no graphic outlines, no abstract logos, no photographic elements, no 3D renders. Avoid clutter, busy filigree, small particles, excessive sparkles or uniform circles. No full bodies or scenes. FILL about 80 percent of each square with the subject. Keep the most important details off the edges and the bottom right corner, a game counter will sit there later. Do not draw any counters.
+Use this exact sequence, LEFT TO RIGHT within each horizontal row:
+TOP ROW. 4 red icons. Carmine to deep burgundy shadows, bright fiery gold accents.
+1. One empty bronze charioteer's helmet in profile, distinctive great swept back bright red plume, cheek guards.
+2. One blazing golden spoked chariot wheel speeding towards the right leaving a powerful fire trail, bold, dynamic.
+3. Two thick red padded drum mallets striking a red hide war drum, golden sunset explosion on impact.
+4. A golden-tipped standard with a tattered scarlet banner streaming dramatically out into the wind.
+BOTTOM ROW. 2 green icons in emerald shadow with yellow-green light then 2 blue icons with deep midnight shadows and icy white accents.
+1. Bright green leaf-shaped ferry skiff with one gold paddle, white foaming curling wake below on shadowed emerald water. Bold leaf boat silhouette.
+2. One woven conical bamboo hat like the otter ferryman wears, with a bright green sprig, against dark green sunbeams.
+3. A floating royal blue cloth blindfold with a golden star-shaped clasp, trailing blue silk flapping in the breeze against dark navy.
+4. One large white-gold radiant four-pointed star falling diagonally toward a tiny broken stone arch below, three brilliant streaks across sapphire night.
+Strictly preserve this grid and icon count. Give each distinct subject equal space and importance. Nothing else.
+```

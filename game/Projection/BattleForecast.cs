@@ -41,6 +41,8 @@ public sealed partial class GameMatch
         Round = (int)view["round"]!;
         Initiative = (int)view["initiative"]!;
         Priority = (int)view["priority"]!;
+        ConsecutivePasses = (int?)view["consecutivePasses"] ?? 0;
+        _stars = view["stars"]?.Deserialize<List<StarMark>>(JsonSerializerOptions.Web);
         Phase = "actions";
         var counts = view["zoneCounts"]!.AsObject();
         _nextId = 1 + counts.Sum(pair => (int)pair.Value!);

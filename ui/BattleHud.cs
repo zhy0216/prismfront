@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
@@ -68,6 +69,14 @@ public partial class Front
 
     private void SpellHint()
     {
+        if (!Busy && View["stars"] is JsonArray stars)
+            foreach (var mark in stars)
+            {
+                var lane = Lane((int)mark!["owner"]! != Seat, (int)mark["slot"]!);
+                if (!Center(new(lane.GetCenter().X, lane.Position.Y + 4), new(88, 23)).HasPoint(_pointer)) continue;
+                Hud($"悬星 · 战前对第 {(int)mark["slot"]! + 1} 格的单位造成 {mark["amount"]} 伤，空格则施放方抽 1 张", 800, 109, 18, Cyan, 620);
+                return;
+            }
         if (HoveredSpellWarning() is { } warning)
         {
             var entity = Entity(warning.Target);

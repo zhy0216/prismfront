@@ -301,3 +301,22 @@ test('技能效果按触发时机和援色限制可用动作', () => {
     if (op === 'act.buff') assert.ok(bundle.enchantments[action.ench]);
   }
 });
+
+test('灰路烽火的技能保留选格、标记、让过和换防的约束', () => {
+  const drive = copy('PF1_HERO_CHARIOT').script.active;
+  const star = copy('PF1_HERO_ORACLE').script.active;
+  const [ferry] = copy('PF1_HERO_FERRY').script.passive.triggers;
+  const [drum] = copy('PF1_HERO_DRUMMER').script.passive.triggers;
+  const single = { hero: true, play: true, first: true, singleSkill: true };
+  for (const [skill, context] of [[drive, { ...single, copyHero: true }], [star, { ...single, target: true }]]) {
+    const [action] = skill.play;
+    assert.ok(allowedActions(context).includes(action.op));
+    assert.ok(!allowedActions({ ...context, first: false }).includes(action.op));
+    assert.deepEqual(newAction(action.op, context, bundle), action);
+    assert.ok(changeTargetMode(skill, 'double'));
+  }
+  assert.deepEqual(allowedActions(ferry), ['act.bounce']);
+  assert.deepEqual(newAction('act.bounce', ferry, bundle), ferry.do[0]);
+  assert.ok(selectorChoices({ ...drum, player: true }, {}).some(s => s.op === drum.filter.target.op));
+  assert.ok(changeTargetMode(copy('PF1_G78').script, 'auto'));
+});

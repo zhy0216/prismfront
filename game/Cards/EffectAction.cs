@@ -24,6 +24,7 @@ internal abstract record EffectAction
 
     internal sealed record Summon(Selector Player, string Card, int Count, string? Placement) : EffectAction;
     internal sealed record CopyHero : EffectAction;
+    internal sealed record Drive(int Max, int Amount) : EffectAction;
     internal sealed record RapidDeploy(string Enchantment) : EffectAction;
     internal sealed record Charge(int Max) : EffectAction;
     internal sealed record Draw(Selector Player, int Count) : EffectAction;
@@ -36,6 +37,7 @@ internal abstract record EffectAction
     internal abstract record Targeted(Selector Target) : EffectAction;
     internal sealed record RefreshSkill(Selector Target, int? Rounds) : Targeted(Target);
     internal sealed record Hit(Selector Target, EffectAmount Amount, bool Piercing) : Targeted(Target);
+    internal sealed record MarkSlot(Selector Target, int Amount) : Targeted(Target);
     internal sealed record ChainHit(Selector Target, int Amount) : Targeted(Target);
     internal sealed record Recruit(Selector Target, Selector From) : Targeted(Target);
     internal sealed record RemoveCopy(Selector Target) : Targeted(Target);

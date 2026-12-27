@@ -33,7 +33,7 @@ public partial class Front
         "unit_summoned" => Sound.Summon,
         "unit_moved" or "unit_bounced" or "direction_changed" => Sound.Move,
         "card_played" or "skill_used" => Sound.Cast,
-        "bolt" => Sound.Bolt,
+        "bolt" or "star_fell" => Sound.Bolt,
         "struck" => Sound.Strike,
         "damaged" => (string?)Entity(cue.Id)?["cardId"] == "__base" ? Sound.Base : Sound.Hit,
         "shield_broken" or "armor_absorbed" => Sound.Shield,
@@ -416,6 +416,9 @@ public partial class Front
                 case "skill_used":
                 case "skill_triggered":
                     SkillFlash(cue, t);
+                    break;
+                case "star_fell":
+                    FallingStar(cue, t);
                     break;
                 case "struck":
                     StrikeEffect(cue, t);

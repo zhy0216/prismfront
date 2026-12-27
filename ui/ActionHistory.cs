@@ -165,10 +165,27 @@ public partial class Front
                     if (row >= 0 && aided.Support is { } support)
                         _history[row] = _history[row] with { Title = $"{_history[row].Title} · {support.Label}" };
                     break;
+                case "skill_triggered" when (string?)e["cardId"] is "PF1_HERO_DRUMMER" or "PF1_HERO_FERRY":
+                    var triggered = _library.Heroes[(string)e["cardId"]!];
+                    owner = (int)(Before((int)e["source"]!) ?? Entity((int)e["source"]!))["owner"]!;
+                    string triggerDetail = triggered.Hero.Id == "PF1_HERO_FERRY" &&
+                        batch.OfType<JsonObject>().FirstOrDefault(v => (string?)v["name"] == "unit_bounced" &&
+                            (int?)v["source"] == (int?)e["source"]) is { } back
+                        ? $"{_library.Get((string)back["cardId"]!).Name}回手 · 第 {(int)back["slot"]! + 1} 格"
+                        : "自身和近邻友方英雄本次出击各 +1 攻";
+                    Add(triggered.Hero, $"{triggered.Hero.Name} · {triggered.Passive!.Name}", triggerDetail);
+                    break;
+                case "star_fell":
+                    owner = (int)e["owner"]!;
+                    Add(_library.Get("PF1_HERO_ORACLE"), $"悬星落下 · 第 {(int)e["slot"]! + 1} 格",
+                        e["target"] is { } unit ? HistoryTarget((int)unit) : "空格 · 抽1张");
+                    break;
                 case "skill_used":
                     var profile = _library.Heroes[(string)e["cardId"]!];
                     string effect = e["chosen"] is JsonValue chosen && chosen.TryGetValue<int>(out int target)
                         ? HistoryTarget(target) : profile.Active?.Text ?? "";
+                    if (batch.OfType<JsonObject>().FirstOrDefault(v => (string?)v["name"] == "star_marked") is { } mark)
+                        effect = $"标记第 {(int)mark["slot"]! + 1} 格 · 战前落星";
                     if (e["chosen"] is JsonObject pick)
                     {
                         if (pick["slot"] is { } lane) effect = profile.Hero.CopiesSelf

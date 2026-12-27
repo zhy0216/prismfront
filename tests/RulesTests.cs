@@ -171,7 +171,7 @@ public static partial class RulesTests
             p.Value.EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
         var mixed = GameMatch.MixedPresets.Select(name => GameMatch.Presets.GetProperty(name)
             .EnumerateArray().Select(v => v.GetString()!).ToArray()).ToArray();
-        Check(heroes.Length == 22 && mixed.SelectMany(GameMatch.DeckHeroes).ToHashSet().SetEquals(heroes),
+        Check(heroes.Length == 26 && mixed.SelectMany(GameMatch.DeckHeroes).ToHashSet().SetEquals(heroes),
             "the mixed starter decks feature every hero");
         Check(mixed.SelectMany(d => d).ToHashSet().SetEquals(heroes.SelectMany(GameMatch.ExclusiveCards)),
             "all exclusive cards are in the starter decks");
@@ -186,7 +186,7 @@ public static partial class RulesTests
                 .SelectMany(GameMatch.ExclusiveCards).Select(id => GameMatch.Definitions[id].Cost!.Value);
             int[] expectedCosts = color switch
             {
-                "red" => [1, 2, 3, 4, 5, 7],
+                "red" => [1, 2, 3, 4, 5, 6, 7],
                 "green" => [1, 2, 3, 4, 5, 6, 7, 8],
                 "blue" => [1, 2, 3, 4, 5, 6, 7],
                 _ => throw new InvalidOperationException(color)
@@ -221,7 +221,7 @@ public static partial class RulesTests
                     : counts.SequenceEqual([2, 2, 2, 1, 1, 1, 1]), "defaults double the cheapest cards up to ten");
             }
         }
-        Check(tested == 1540, "every possible roster");
+        Check(tested == 2600, "every possible roster");
         foreach (string[] invalid in new string[][] { [heroes[0], heroes[1]], [heroes[0], heroes[0], heroes[1]],
             [heroes[0], heroes[1], "UNKNOWN"], [heroes[0], heroes[1], "PF1_G01"] })
         {

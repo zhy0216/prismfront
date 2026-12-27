@@ -68,6 +68,7 @@ public sealed partial class GameMatch
             ["pendingInput"] = input,
             ["winner"] = Json(Winner)
         };
+        if (_stars != null) view["stars"] = Json(_stars);
         if (_draft != null)
             view["draft"] = _draft.Setups is { } setups
                 ? new JsonObject { ["picks"] = Json(_draft.Picks), ["setup"] = Json(setups[seat]) }

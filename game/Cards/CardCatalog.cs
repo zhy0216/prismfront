@@ -20,13 +20,13 @@ public sealed partial class GameMatch
     public static JsonElement Presets { get; } = LoadData("presets");
     internal static readonly string[] MixedPresets = [
         "concentrated", "spread", "mixed", "breakthrough", "frostfire",
-        "scars", "gale", "bastion", "thunder", "dawn"
+        "scars", "gale", "bastion", "thunder", "dawn", "convoy", "vesper"
     ];
     internal static readonly string[] ColorPresets = ["red", "green", "blue"];
     internal static readonly string[] PresetNames = [.. MixedPresets, .. ColorPresets];
     public static string BundleId { get; } = Bundle.GetProperty("bundleId").GetString()!;
     public const int RulesVersion = 27;
-    public const int HeroCount = 22, HeroesPerDeck = 3, MaxCopies = 3;
+    public const int HeroCount = 26, HeroesPerDeck = 3, MaxCopies = 3;
     public const int MinKindsPerHero = 7, MaxKindsPerHero = 8;
     public const int CardsPerHero = 10, DeckSize = HeroesPerDeck * CardsPerHero;
 

@@ -1,16 +1,56 @@
 using Godot;
+using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
 public partial class Front
 {
+    // The marker belongs to the lane. In a forecast use the actual sequence
+    // of falls so a swap, a newly summoned blocker or a second star is visible.
+    private void StarMarkers()
+    {
+        if (ResolvingCombat) return;
+        bool preview = ShowPrediction;
+        if (View["stars"] == null && (!preview || _skillPrompt == null)) return;
+        var marks = preview ? _forecast!.BeforeCombat.Where(e => (string?)e["name"] == "star_fell")
+            : View["stars"]!.AsArray().OfType<JsonObject>();
+        foreach (var lane in marks.GroupBy(e => (Owner: (int)e["owner"]!, Slot: (int)e["slot"]!)))
+        {
+            bool mine = lane.Key.Owner != Seat;
+            var box = Lane(mine, lane.Key.Slot);
+            var hue = mine ? Coral : Cyan;
+            int count = lane.Count();
+            bool empty = preview ? lane.First()["target"] == null :
+                View["slots"]![1 - lane.Key.Owner]![lane.Key.Slot] == null;
+            string label = empty ? $"{(mine ? "敌" : "我")}抽{count}" :
+                $"悬星 {lane.First()["amount"]}" + (count > 1 ? $"×{count}" : "");
+            var p = new Vector2(box.GetCenter().X, box.Position.Y + 4);
+            float width = Math.Min(box.Size.X, count > 1 ? 94 : 78);
+            Plate(box.Grow(2), default, Alpha(hue, .67f), 2);
+            Panel(Center(p, new(width, 23)), Ink, hue, 6);
+            Spark(p + new Vector2(14 - width / 2, 0), 6, Gold);
+            Hud(label, p.X + 9, p.Y, 15, Ivory, width - 28);
+        }
+    }
+
+    private void FallingStar(Cue cue, float t)
+    {
+        var to = Lane(cue.Via != Seat, cue.Lane).GetCenter();
+        var from = to - new Vector2(91, 208);
+        var p = from.Lerp(to, t * t);
+        Ribbon(from, to, Vector2.Zero, Math.Max(0, t * t - .49f), t * t, Cyan, 27, .9f);
+        Spark(p, 22, Bright);
+        Glow(p, 95, 95, Alpha(Gold, .48f));
+        if (cue.Id == 0) Hud("空格 · 抽牌", to.X, to.Y + 38, 17, Ivory);
+    }
+
     // Spells and summoned units inherit their hero's visual theme. This only
     // chooses the artwork. Sources, targets and timing come from public events.
     private enum Motif { Flame, Forge, Hunt, Bloom, Thorn, Moon, Frost, Storm, Prism, Void, Stars, Tide, Clock }
 
     private static Motif ThemeOf(Card card) => (card.HeroId ?? card.Id) switch
     {
-        "PF1_HERO_BULL" or "PF1_HERO_BREACH" => Motif.Forge,
+        "PF1_HERO_BULL" or "PF1_HERO_BREACH" or "PF1_HERO_CHARIOT" => Motif.Forge,
         "PF1_HERO_LIONESS" or "PF1_HERO_TIGER" => Motif.Hunt,
         "PF1_HERO_DUEL" or "PF1_HERO_BRIAR" or "PF1_HERO_SHELL" or "PF1_HERO_STAG" => Motif.Thorn,
         "PF1_HERO_MOON" or "PF1_WOLF" => Motif.Moon,
@@ -18,7 +58,7 @@ public partial class Front
         "PF1_HERO_TEMPEST" => Motif.Storm,
         "PF1_HERO_BLUE" or "PF1_HERO_MIRROR" or "PF1_ECHO" => Motif.Prism,
         "PF1_HERO_VOID" => Motif.Void,
-        "PF1_HERO_STAR" or "PF1_HERO_ECLIPSE" => Motif.Stars,
+        "PF1_HERO_STAR" or "PF1_HERO_ECLIPSE" or "PF1_HERO_ORACLE" => Motif.Stars,
         "PF1_HERO_CLOCK" => Motif.Clock,
         _ => card.Faction switch { "green" => Motif.Bloom, "blue" => Motif.Prism, _ => Motif.Flame }
     };

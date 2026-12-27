@@ -6,6 +6,14 @@ public sealed record Strike(int Attacker, int Target, int Amount);
 
 public sealed partial class EffectExecutor
 {
+    internal void StarHit(int source, int target, int amount)
+    {
+        List<Reaction>? reactions = null;
+        ApplyDirectHit(new(source, target, amount), false, ref reactions);
+        if (reactions == null) game.ResolveDeaths();
+        else ResolveHitReactions(reactions);
+    }
+
     private void Attack(Entity attacker, Entity defender, bool duel)
     {
         if (attacker.Slot == null || !attacker.CanStrike || defender.Slot == null && !defender.IsBase) return;

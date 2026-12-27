@@ -9,7 +9,7 @@ public partial class Front
     private Forecast? _forecast;
     private readonly Dictionary<int, List<(string Text, Color Hue, StatusMark? Mark)>> _previewLabels = [];
     private readonly Dictionary<int, List<string>> _healthReasons = [];
-    private readonly Dictionary<int, int> _summonReplacements = [];
+    private readonly Dictionary<int, (int Id, string? Destination)> _summonReplacements = [];
     private int _previewSlot = -1;
     private (int Mover, int Slot, string? Choice, int Skill, int? First, JsonObject? Tower)? _prediction;
     private bool _previewOn, _hoverPreview, _completePrediction;
@@ -71,6 +71,8 @@ public partial class Front
         var prompt = Prompt!;
         var source = Face((int)prompt["source"]!);
         bool second = prompt["firstTarget"] != null;
+        if (source.Id == "PF1_HERO_CHARIOT") return "沿连续空格长驱，选择终点";
+        if (source.Id == "PF1_HERO_ORACLE") return "选择敌军，标记它所在的格子";
         if (SelectingSlot) return source.Spell ? "选择召唤的己方空格" :
             source.CopiesSelf ? "为分身选择己方空格" : "选择折跃的己方空格";
         if (SelectingDirection) return "选择雷暴传导方向";
@@ -84,6 +86,9 @@ public partial class Front
         if (source.Id == "PF1_HERO_LIONESS") return "选择正面无守军的敌方英雄";
         if (source.Id == "PF1_R69") return "选择正面有敌方英雄的友方英雄";
         if (source.Id is "PF1_B01" or "PF1_B27" or "PF1_R49") return second ? "选择另一名友军换位" : "选择第一名友军";
+        if (source.Id == "PF1_R82") return second ? "选择另一位友方英雄换位" : "选择第一位友方英雄";
+        if (source.Id == "PF1_G79") return second ? "选择另一名友方小兵换位" : "选择第一名友方小兵";
+        if (source.Id == "PF1_B73") return second ? "选择另一名敌军换位" : "选择第一名敌军";
         if (source.Id == "PF1_G11") return second ? "选择与之战斗的敌军" : "选择发起战斗的小兵";
         if (source.Id == "PF1_R50") return second ? "选择承受盾击的敌军" : "选择获得护甲的友方英雄";
         if (source.Id == "PF1_R44") return "选择要吞噬的另一名友军";
@@ -203,17 +208,17 @@ public partial class Front
             _summonReplacements.Clear();
             if (_forecast != null)
             {
-                // Match deaths to subsequent arrivals only. A summoned unit may
-                // itself die before combat or during the actual strike wave.
-                Dictionary<Rect2, int>? vacated = null;
+                // Match a departure to the next arrival in that lane. A token
+                // replacing a bounced minion must not announce its death.
+                Dictionary<Rect2, (int Id, string? Destination)>? vacated = null;
                 foreach (var effect in _forecast.BeforeCombat)
                 {
                     CollectEffect(effect);
                     if ((int?)effect["target"] is not int id) continue;
-                    if ((string?)effect["name"] is "unit_died" or "hero_died" && ForecastSlot(id) is Rect2 from)
-                        (vacated ??= [])[from] = id;
+                    if ((string?)effect["name"] is "unit_died" or "hero_died" or "unit_bounced" && ForecastSlot(id) is Rect2 from)
+                        (vacated ??= [])[from] = (id, (string?)effect["destination"]);
                     if ((string?)effect["name"] == "unit_summoned" && ForecastSlot(id) is Rect2 to &&
-                        vacated != null && vacated.Remove(to, out int old))
+                        vacated != null && vacated.Remove(to, out var old))
                         _summonReplacements[id] = old;
                 }
                 CollectHealthReasons(_forecast);
@@ -307,9 +312,12 @@ public partial class Front
             if (occupant != null)
             {
                 string name = Face((int)occupant).Name;
-                string label = Recalling ? $"顶替{name}" : Moving ? $"与{name}换位" : $"{ReplacementVerb}{name}";
+                bool ferried = !Recalling && !Moving && _forecast?.BeforeCombat.Any(e =>
+                    (string?)e["name"] == "unit_bounced" && (int?)e["target"] == (int)occupant) == true;
+                string label = Recalling ? $"顶替{name}" : Moving ? $"与{name}换位" :
+                    ferried ? $"换防·{name}回手" : $"{ReplacementVerb}{name}";
                 float offset = ShowPrediction && _forecast!.SurvivorHealth.ContainsKey(_selected) ? 33 : 22;
-                Hud(label, slot.GetCenter().X, slot.End.Y + offset, 17, Recalling || Moving ? Gold : Coral, slot.Size.X);
+                Hud(label, slot.GetCenter().X, slot.End.Y + offset, 17, ferried ? Cyan : Recalling || Moving ? Gold : Coral, slot.Size.X);
             }
         }
         if (!ShowPrediction || _forecast == null) return;
@@ -321,11 +329,13 @@ public partial class Front
             UnitCard(_library.Get(spawn.Card), box, faded: true, summon: spawn);
             Plate(box, Alpha(Ally, .08f), Cyan, 2);
             var label = box.Position + new Vector2(67, 17);
-            if (_summonReplacements.TryGetValue(id, out int old))
+            if (_summonReplacements.TryGetValue(id, out var old))
             {
-                var previous = _forecast.Summons.TryGetValue(old, out var token) ? _library.Get(token.Card) : Face(old);
-                Plate(Center(label, new(128, 26)), Ink, Coral);
-                Hud($"{previous.Name}阵亡", label.X, label.Y, 16, Coral, 122);
+                var previous = _forecast.Summons.TryGetValue(old.Id, out var token) ? _library.Get(token.Card) : Face(old.Id);
+                string result = old.Destination == null ? "阵亡" : BounceLabel(old.Destination);
+                var hue = old.Destination == null ? Coral : Cyan;
+                Plate(Center(label, new(128, 26)), Ink, hue);
+                Hud(previous.Name + result, label.X, label.Y, 16, hue, 122);
                 label.Y += 28;
             }
             Plate(Center(label, new(74, 26)), Ink, Cyan);
@@ -351,8 +361,10 @@ public partial class Front
             float k = card.Size.X / LaneWidth;
             float bottom = skills ? SkillTop - (fallen && !beside ? 45 : 6) : fallen ? 58 : 96;
             var cross = new Vector2(beside ? 23 : LaneWidth / 2, skills ? SkillTop - 23 : LaneHeight / 2 - 9);
-            var region = new Rect2(card.Position + new Vector2(beside ? 48 : 23, 2) * k,
-                new Vector2(beside ? 82 : 88, bottom - 2) * k);
+            float top = _forecast.BeforeCombat.Any(e => (string?)e["name"] == "star_fell" && (int?)e["target"] == id)
+                ? 17 / k : 2;
+            var region = new Rect2(card.Position + new Vector2(beside ? 48 : 23, top) * k,
+                new Vector2(beside ? 82 : 88, Math.Max(14, bottom - top)) * k);
             return (region, card.Position + cross * k);
         }
         foreach (var (id, labels) in _previewLabels)
@@ -440,7 +452,7 @@ public partial class Front
 
     private Rect2? ForecastSlot(int id)
     {
-        if (_summonReplacements.ContainsValue(id)) return null;
+        if (_summonReplacements.Values.Any(old => old.Id == id)) return null;
         if (_forecast!.Summons.TryGetValue(id, out var spawn)) return Lane(spawn.Seat == Seat, spawn.Slot);
         if (_forecast.PreviewUnits.TryGetValue(id, out var preview))
         {
@@ -494,7 +506,7 @@ public partial class Front
             "silenced" => "沉默",
             "purified" => (int)Entity(id)["owner"]! == Seat ? "净化" : "驱散",
             "destroyed" => DestroyLabel(effect),
-            "unit_bounced" when Recalling => "",
+            "unit_bounced" when Recalling || _previewSlot >= 0 && View["slots"]![Seat]![_previewSlot]?.GetValue<int>() == id => "",
             "unit_bounced" => BounceLabel((string)effect["destination"]!),
             "shield_broken" => "破盾",
             _ => ""

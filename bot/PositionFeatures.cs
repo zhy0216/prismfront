@@ -1,11 +1,15 @@
 namespace Prismfront.Bot;
 
-// Stable input layout for the PF1 value networks. Each seat has 96 features
-// before combat and 64 after resolving combat. Only public information and
+// Stable input layout for the PF1 value networks. Each seat has 104 features
+// before combat and 72 after resolving combat. Only public information and
 // zone sizes enter the model. The caller clears the two rows before use.
 internal static class PositionFeatures
 {
-    internal const int HeroCount = 22, Size = 160, After = 96;
+    internal const int HeroCount = GameMatch.HeroCount;
+    internal const int Identity = 38, Ready = Identity + HeroCount, Priority = Ready + HeroCount;
+    internal const int After = Priority + 14, Deck = After - 1, Outcome = After + Ready;
+    // ValueNetwork.Project reads a full SIMD vector even on the last iteration.
+    internal const int Size = (Outcome + 4 + 15) / 16 * 16;
     private static readonly Dictionary<string, int> HeroIndex =
         DraftPlan.Heroes.Index().ToDictionary(x => x.Item, x => x.Index);
 
@@ -18,9 +22,9 @@ internal static class PositionFeatures
         {
             var side = board.Slice(i * n, n);
             if (n == HandFeatures.Size) HandFeatures.Close(side);
-            side[..82].Clear();
-            side[82] = 1 - side[82];
-            side[83..95].Clear();
+            side[..Priority].Clear();
+            side[Priority] = 1 - side[Priority];
+            side[(Priority + 1)..Deck].Clear();
             side[(After + 29)..(After + 37)].Clear();
         }
     }
@@ -47,12 +51,12 @@ internal static class PositionFeatures
                     colors |= GameMatch.HeroColors[unit.CardId] switch { "blue" => 1, "red" => 2, _ => 4 };
                 }
                 int hero = HeroIndex[unit.CardId];
-                fields[38 + hero] += unit.IsSilenced ? .4f : 1;
+                fields[Identity + hero] += unit.IsSilenced ? .4f : 1;
                 if (!unit.IsSilenced && !unit.IsStunned && unit.Definition?.Active is { } skill &&
                     (after ? unit.SkillCooldown <= 1 : unit.SkillCooldown == 0 && !unit.SkillUsed && skill.Cost <= mana))
                 {
                     ++ready;
-                    if (!after) ++fields[60 + hero];
+                    if (!after) ++fields[Ready + hero];
                 }
                 if (!unit.IsSilenced && unit.CardId == "PF1_HERO_TEMPEST") fields[37] += unit.PassiveUses;
             }
@@ -96,21 +100,21 @@ internal static class PositionFeatures
         fields[36] = actors == state.Slots[side].Length ? 1 : 0;
         if (after)
         {
-            row[156] = state.Winner is int winner && winner == side ? 1 : 0;
-            row[157] = state.Winner is string ? 1 : 0;
-            row[158] = hp < 1 ? 1 : 0;
-            row[159] = state.Round;
+            row[Outcome] = state.Winner is int winner && winner == side ? 1 : 0;
+            row[Outcome + 1] = state.Winner is string ? 1 : 0;
+            row[Outcome + 2] = hp < 1 ? 1 : 0;
+            row[Outcome + 3] = state.Round;
         }
         else
         {
-            row[82] = state.Priority == side ? 1 : 0;
-            row[83] = passed && state.Priority == side ? 1 : 0;
-            row[84] = state.Initiative == side ? 1 : 0;
-            row[85] = player.QuickReady ? 1 : 0;
-            row[86] = player.TowerUses;
-            row[87] = player.TowerUses == 0 && GameMatch.TowerCosts[player.TowerSkill] <= mana ? 1 : 0;
-            row[94] = mana == 0 ? 1 : 0;
-            row[95] = state.ProjectedDeckCounts![side];
+            row[Priority] = state.Priority == side ? 1 : 0;
+            row[Priority + 1] = passed && state.Priority == side ? 1 : 0;
+            row[Priority + 2] = state.Initiative == side ? 1 : 0;
+            row[Priority + 3] = player.QuickReady ? 1 : 0;
+            row[Priority + 4] = player.TowerUses;
+            row[Priority + 5] = player.TowerUses == 0 && GameMatch.TowerCosts[player.TowerSkill] <= mana ? 1 : 0;
+            row[Deck - 1] = mana == 0 ? 1 : 0;
+            row[Deck] = state.ProjectedDeckCounts![side];
         }
     }
 }

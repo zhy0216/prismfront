@@ -5,7 +5,7 @@ export const timing = {
   combat_began: '战前', struck: '攻击命中后', struck_or_damaged: '攻击命中或非战斗伤害扣血后',
   combat_ended: '战斗后', round_ended: '回合结束',
   unit_moved: '单位移动后', stunned: '单位晕眩后', spell_resolved: '法术结算后',
-  self_died: '自身阵亡时',
+  self_died: '自身阵亡时', minion_replacing: '己方普通小兵被顶替前',
 };
 export const ruleNames = { triggers: '触发技能', auras: '灵气', intercepts: '伤害拦截' };
 export const flags = {
@@ -19,6 +19,7 @@ export const actions = {
   'act.summon': '召唤小兵', 'act.restore_crystals': '回复魔力', 'act.refresh_skill': '加速或刷新',
   'act.set_flag': '改变状态', 'act.silence': '沉默', 'act.destroy': '杀戮', 'act.bounce': '弹开',
   'act.shift': '移动', 'act.move_to': '移至指定位置', 'act.set_tag': '调整攻击方向',
+  'act.drive': '长驱冲锋', 'act.mark_slot': '悬星标记',
   'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署', 'act.copy_hero': '复制英雄自身',
   'act.recruit': '收编敌方小兵', 'act.transform': '变为衍生小兵',
   'act.devour': '吞噬', 'act.sacrifice': '牺牲',
@@ -29,7 +30,7 @@ export const actions = {
 
 // Keep game terms together when the browser's Chinese word breaker would split them.
 const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-const cardTerms = /(快速施法|快速部署|快攻|收编|吞噬|牺牲|蓄雷|雷能|树卫|残影|战斗目标|生命上限|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|友方英雄|当前方向|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
+const cardTerms = /(让过并战斗|连续空格|普通小兵|快速施法|快速部署|快攻|收编|吞噬|牺牲|蓄雷|雷能|树卫|残影|战斗目标|生命上限|出牌效果|出牌时|召唤后|未受反抗|毗邻敌人|全体敌军|友方英雄|当前方向|发动攻击|战斗后|回合前|战前|本轮|近邻|[左右]?斜攻|直攻|右推|左拉|[左右]移|跃迁|[红绿蓝]援|透甲|晕眩|顺势|反伤|溢伤|护甲|圣盾|嘲讽|幼狼|灵芽|\+?\d+\/\+?\d+)/u;
 
 export function* cardWords(text) {
   for (const [i, part] of text.split(cardTerms).entries()) {
@@ -138,16 +139,18 @@ export function damageModes({ counter, target, sacrificed }) {
   return modes;
 }
 
-export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first, copyHero, singleSpell }) {
+export function allowedActions({ on, intercept, play, support, spell, target, chosen, hero, first, copyHero, singleSpell, singleSkill }) {
   if (intercept) return ['act.set_flag'];
   if (on === 'self_died') return ['act.rapid_deploy'];
+  if (on === 'minion_replacing') return ['act.bounce'];
   if (on === 'struck_or_damaged') return ['act.hit'];
   if (hero && on === 'unit_moved' && first) return ['act.buff', 'act.summon'];
   if (buffOnly(on)) return ['act.buff'];
   return Object.keys(actions).filter(op => {
     if (op === 'act.support') return support;
     if (op === 'act.rapid_deploy') return false;
-    if (op === 'act.copy_hero') return copyHero && first;
+    if (op === 'act.copy_hero' || op === 'act.drive') return copyHero && first;
+    if (op === 'act.mark_slot') return singleSkill && first && target && !chosen;
     if (op === 'act.strike_units') return singleSpell && first;
     if (op === 'act.charge') return hero && on === 'spell_resolved';
     if (op === 'act.chain_hit') return hero && play && target && first && !chosen;
@@ -166,6 +169,9 @@ export function newAction(op, { target, chosen, spell, color, on, sacrificed }, 
   const friend = target ? selected() : spell ? zone('friendly') : self();
   const enemy = target ? selected() : spell ? zone('enemy') : opposite(self());
   switch (op) {
+    case 'act.drive': return { op, to: { op: 'slot.chosen' }, max: 3, amount: 2 };
+    case 'act.mark_slot': return { op, target: selected(), amount: 4 };
+    case 'act.bounce': return { op, target: on === 'minion_replacing' ? { op: 'sel.event', field: 'target' } : enemy };
     case 'act.draw': return draw();
     case 'act.restore_crystals': return { op, player: controller(), amount: 1 };
     case 'act.transform': case 'act.summon': {
@@ -233,7 +239,8 @@ export function selectorChoices({ target, chosen, on, spell, player, hero, strik
   if (chosen) choices.push({ op: 'sel.chosen' });
   if (hitTiming(on)) choices.push({ op: 'sel.event', field: 'source' },
     { op: 'sel.event', field: 'target' }, adjacent({ op: 'sel.event', field: 'target' }));
-  if (buffOnly(on) || on === 'spell_resolved') choices.push({ op: 'sel.event', field: 'target' });
+  if (buffOnly(on) || ['spell_resolved', 'minion_replacing', 'combat_began'].includes(on))
+    choices.push({ op: 'sel.event', field: 'target' });
   if (!spell) choices.push(self(), adjacent(self()), opposite(self()));
   if (hero && on) choices.push({ op: 'sel.combat_target' });
   if (hero) {
@@ -300,6 +307,8 @@ export function changeTargetMode(rule, mode) {
   // PF1 infers a group from equality with the first action's selector.
   // Keep nested references bound when switching from a single target to a group.
   const first = rule.play[0];
+  if (mode !== 'single' && (first.op === 'act.mark_slot' || rule.play.some(a => a.placement === 'target_slot')))
+    return '请先更改依赖单个目标格的效果。';
   if ((mode === 'auto' || mode === 'group') && usesSelector(rule.play, 'num.target_armor'))
     return '按剩余护甲造成伤害需要选择第一目标。';
   if (mode !== 'group' && first.op === 'act.strike_units') return '按当前方向攻击敌军须作用于整组友军。';

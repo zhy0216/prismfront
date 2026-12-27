@@ -21,6 +21,7 @@ public sealed partial class GameMatch
         Seq = source.Seq;
         FirstPasser = source.FirstPasser;
         ConsecutivePasses = source.ConsecutivePasses;
+        if (source._stars != null) _stars = [.. source._stars];
         if (source.ProjectedGroup is { } group) ProjectedGroup = (group.Source, [.. group.Units]);
         _nextId = source._nextId;
         _nextOrder = source._nextOrder;

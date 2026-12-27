@@ -1,11 +1,11 @@
 namespace Prismfront.Bot;
 
-// Extra inputs for the optional larger value network. Offsets 160..195
-// describe public resources. Only our side can populate 196..223.
+// Extra inputs for the optional larger value network. Offsets 176..211
+// describe public resources. Only our side can populate 212..239.
 internal static class HandFeatures
 {
-    internal const int Size = 224;
-    private const int Before = 160, After = 176, Hand = 196, NextHand = 210;
+    internal const int Before = PositionFeatures.Size, After = Before + 16;
+    internal const int Hand = After + 20, NextHand = Hand + 14, Size = NextHand + 14;
 
     internal static void HideCards(Span<float> row) => row[Hand..].Clear();
 
@@ -21,8 +21,8 @@ internal static class HandFeatures
     private static float Power(string hero) => hero switch
     {
         "PF1_HERO_TEMPEST" or "PF1_HERO_GREEN" or "PF1_HERO_SPRING" => 1.3f,
-        "PF1_HERO_FROST" or "PF1_HERO_ECLIPSE" => 1.05f,
-        "PF1_HERO_TIGER" or "PF1_HERO_BULL" or "PF1_HERO_RED" or "PF1_HERO_DUEL" => .67f,
+        "PF1_HERO_FROST" or "PF1_HERO_ECLIPSE" or "PF1_HERO_FERRY" => 1.05f,
+        "PF1_HERO_TIGER" or "PF1_HERO_BULL" or "PF1_HERO_RED" or "PF1_HERO_DUEL" or "PF1_HERO_DRUMMER" => .67f,
         _ => .3f
     };
 

@@ -50,10 +50,11 @@ public partial class Front
         Advance(.32f);
         yield return 0;
         Capture("gallery-skill");
-        Advance(3);
+        Advance(_duration);
         yield return 0;
         ClickBox(PassButton);
-        Check(Busy && LastReplayFrame && _elapsed == 0, "replay without leaving the preview");
+        Check(Busy && _index == 1 && _elapsed == 0 && _cues.Any(c => c.Kind == "skill_used") &&
+            (LastReplayFrame || !_paused), "replay without leaving the preview");
         yield return 0;
         Click(1524, 841);
         Check(_profile != hero && !Busy && _sounds.Count == 0 && !LastReplayFrame,
@@ -76,7 +77,7 @@ public partial class Front
             string key = profile.Hero.Id;
             PreviewSkill(profile, seat);
             var expected = _recording!.Frames[^1].View.DeepClone();
-            if (fullSpeed) while (!LastReplayFrame) yield return 0;
+            if (fullSpeed) while (_index == 0) yield return 0;
             else NextStep();
             Check(_cues.Single(c => c.Kind == "skill_used").Source == 63, $"public caster of {key}");
             if (key == "PF1_HERO_STAR")
@@ -99,6 +100,28 @@ public partial class Front
             }
             if (fullSpeed) while (_elapsed < _duration + .34f) yield return 0;
             else Advance(3);
+            if (key == "PF1_HERO_ORACLE")
+            {
+                Check((int?)View["stars"]![0]!["slot"] == 4, "the oracle marks a slot on both screens");
+                int marked = (int)View["slots"]![1]![4]!;
+                if (fullSpeed) while (_index == 1) yield return 0;
+                else NextStep();
+                if (fullSpeed) while (Busy) yield return 0;
+                else Advance(1);
+                yield return 0;
+                Capture("oracle-swap");
+                int blocker = (int)View["slots"]![1]![4]!;
+                Check((int?)View["stars"]![0]!["slot"] == 4 && blocker != marked, "the new blocker stands under the mark");
+                if (fullSpeed) while (!LastReplayFrame) yield return 0;
+                else NextStep();
+                Check(_cues.Single(c => c.Kind == "star_fell").Id == blocker &&
+                    _history.Any(h => h.Title.StartsWith("悬星落下")), "the star lands before combat and enters history");
+                Advance(.24f);
+                yield return 0;
+                Capture("oracle-fall");
+                if (fullSpeed) while (Busy) yield return 0;
+                else Advance(_duration);
+            }
             Check(!Busy && _sounds.Count == 0 && JsonNode.DeepEquals(View, expected), $"animation completes without mutating {key}");
         }
         Go(Page.Home);
@@ -163,7 +186,7 @@ public partial class Front
         foreach (int step in OpenAiLineup()) yield return step;
         Click(410, 647);
         yield return 0;
-        Click(800, 243);
+        ClickBox(MixedPresetBox(Array.IndexOf(Presets, "mixed")));
         while (Age < .6f) yield return 0;
         yield return 0;
         Check(Presets[_lineup!.Player] == "mixed" &&
@@ -193,7 +216,7 @@ public partial class Front
         yield return 0;
 
         void Hover(Vector2 point) => _GuiInput(new InputEventMouseMotion { Position = point });
-        foreach (string code in new[] { "BLUE", "MIRROR", "TEMPEST", "GREEN", "LIONESS" })
+        foreach (string code in new[] { "BLUE", "MIRROR", "TEMPEST", "GREEN", "LIONESS", "CHARIOT", "ORACLE" })
         {
             Start("hotseat");
             int caster = 0, minion = 0, enemy = 0;
@@ -239,7 +262,7 @@ public partial class Front
             }
             var finish = code switch
             {
-                "BLUE" or "MIRROR" => Lane(true, 6),
+                "BLUE" or "MIRROR" or "CHARIOT" => Lane(true, 6),
                 _ => Lane(false, 6)
             };
             Hover(finish.GetCenter());
@@ -250,6 +273,12 @@ public partial class Front
                 var (id, copy) = _forecast!.PreviewUnits.Single();
                 Check(ForecastSlot(id) == Lane(true, 6) && ForecastSlot(caster) == Lane(true, 4) &&
                     _library.ForUnit(copy).IsCopy, "preview draws a distinct hero in the chosen slot");
+            }
+            else if (code == "ORACLE")
+            {
+                Check(ForecastSlot(caster) == Lane(true, 4) && _forecast!.BeforeCombat.Any(e =>
+                    (string?)e["name"] == "star_fell" && (int?)e["slot"] == 6 && (int?)e["target"] == enemy),
+                    "the selected enemy lane predicts a fall without moving the caster");
             }
             else
             {
@@ -267,6 +296,8 @@ public partial class Front
                     (int)Entity(enemy)["slot"]! == 2 && (int)Entity(caster)["skillCooldown"]! == 2,
                 "BLUE" => Face((int)View["slots"]![0]![4]!).Id == "PF1_ECHO" && (int)Entity(enemy)["damage"]! == 2,
                 "MIRROR" => Face((int)View["slots"]![0]![6]!).IsCopy && (int)Entity(caster)["slot"]! == 4,
+                "CHARIOT" => (int?)Entity(caster)["slot"] == 6 && (int?)Entity(enemy)["damage"] == 2,
+                "ORACLE" => (int?)View["stars"]?[0]?["slot"] == 6 && (int?)Entity(enemy)["damage"] == 0,
                 _ => (bool)Entity(caster)["flags"]!["quickstrike"]!
             }, $"{code} effect on both clients");
             Click(800, 575);

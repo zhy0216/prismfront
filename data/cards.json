@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@4be9bd498badcb02",
+  "bundleId": "pf1@8c18b0f967dc78c5",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -9,9 +9,11 @@
     "act.destroy",
     "act.devour",
     "act.draw",
+    "act.drive",
     "act.duel",
     "act.heal",
     "act.hit",
+    "act.mark_slot",
     "act.move_to",
     "act.rapid_deploy",
     "act.recruit",
@@ -9598,6 +9600,1711 @@
           }
         ]
       }
+    },
+    "PF1_HERO_CHARIOT": {
+      "id": "PF1_HERO_CHARIOT",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "烬轮战侯",
+          "en": "Cinderwheel Lord"
+        },
+        "text": {
+          "zh": "沿连续空格冲锋，伤害沿途正面敌军。"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5,
+          "armor": 1
+        },
+        "theme": "战车冲锋",
+        "art": "pf1/hero-chariot-cinderwheel-lord"
+      },
+      "script": {
+        "active": {
+          "name": "长驱",
+          "text": "沿己方连续空格移动至多3格，每进入一格对正面敌军造成2伤。",
+          "cost": 2,
+          "cooldown": 2,
+          "play": [
+            {
+              "op": "act.drive",
+              "to": {
+                "op": "slot.chosen"
+              },
+              "max": 3,
+              "amount": 2
+            }
+          ]
+        }
+      }
+    },
+    "PF1_R71": {
+      "id": "PF1_R71",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "开路隼",
+          "en": "Roadcleaver Falcon"
+        },
+        "text": {
+          "zh": "出牌时近邻英雄本轮+2甲。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CHARIOT",
+        "tags": {
+          "atk": 2,
+          "health": 1
+        },
+        "art": "pf1/r71-roadcleaver-falcon"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "hero"
+            },
+            "ench": "PF1_B15_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R72": {
+      "id": "PF1_R72",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "战车铁匠",
+          "en": "Chariot Smith"
+        },
+        "text": {
+          "zh": "出牌时近邻英雄+1攻。绿援自身+2血"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CHARIOT",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/r72-chariot-smith"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "hero"
+            },
+            "ench": "PF1_SUN_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G12_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R73": {
+      "id": "PF1_R73",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "撞门巨犀",
+          "en": "Gatebreaker"
+        },
+        "text": {
+          "zh": "出牌时正面受3伤，空则打基地。"
+        },
+        "kind": "minion",
+        "cost": 6,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "collectible": true,
+        "hero": "PF1_HERO_CHARIOT",
+        "tags": {
+          "atk": 5,
+          "health": 5,
+          "armor": 1
+        },
+        "art": "pf1/r73-gatebreaker"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              },
+              "fallbackBase": true
+            },
+            "amount": 3
+          }
+        ]
+      }
+    },
+    "PF1_R74": {
+      "id": "PF1_R74",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "清道令",
+          "en": "Clear the Road"
+        },
+        "text": {
+          "zh": "弹开友方小兵，原格正面敌军受3伤。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CHARIOT",
+        "art": "pf1/r74-clear-the-road"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "amount": 3
+          }
+        ]
+      }
+    },
+    "PF1_R75": {
+      "id": "PF1_R75",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "淬火车轴",
+          "en": "Quench the Axle"
+        },
+        "text": {
+          "zh": "友方英雄加速1轮，本轮+2甲。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CHARIOT",
+        "art": "pf1/r75-quench-the-axle"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.refresh_skill",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_B15_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R76": {
+      "id": "PF1_R76",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "驰越雄关",
+          "en": "Breach the Pass"
+        },
+        "text": {
+          "zh": "未受反抗的友方英雄本轮各+4攻。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "collectible": true,
+        "hero": "PF1_HERO_CHARIOT",
+        "art": "pf1/r76-breach-the-pass"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero",
+          "blocked": false
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "kind": "hero",
+              "blocked": false
+            },
+            "ench": "PF1_R45_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R77": {
+      "id": "PF1_R77",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "滚雷索",
+          "en": "Thunder Lariat"
+        },
+        "text": {
+          "zh": "左拉敌军两格，造成2伤。蓝援抽1张。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_CHARIOT",
+        "art": "pf1/r77-thunder-lariat"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": -2
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_DRUMMER": {
+      "id": "PF1_HERO_DRUMMER",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "赤原鼓姬",
+          "en": "Steppe War Drummer"
+        },
+        "text": {
+          "zh": "让过并战斗，自身与近邻英雄+1攻。"
+        },
+        "kind": "hero",
+        "colors": [
+          "red"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 4,
+          "health": 5
+        },
+        "theme": "暮鼓合击",
+        "art": "pf1/hero-drummer-steppe-war-drummer"
+      },
+      "script": {
+        "passive": {
+          "name": "暮鼓",
+          "text": "由你让过并战斗时，自身和近邻友方英雄本次出击各+1攻。",
+          "triggers": [
+            {
+              "on": "combat_began",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.controller"
+                }
+              },
+              "do": [
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.self"
+                  },
+                  "ench": "PF1_MARCH_ENCH"
+                },
+                {
+                  "op": "act.buff",
+                  "target": {
+                    "op": "sel.filter",
+                    "of": {
+                      "op": "sel.adjacent",
+                      "of": {
+                        "op": "sel.self"
+                      }
+                    },
+                    "kind": "hero"
+                  },
+                  "ench": "PF1_MARCH_ENCH"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "PF1_R78": {
+      "id": "PF1_R78",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "响铃貂",
+          "en": "Bell Marten"
+        },
+        "text": {
+          "zh": "快速施法。出牌时正面敌军受1伤。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_DRUMMER",
+        "tags": {
+          "atk": 1,
+          "health": 1
+        },
+        "quick": true,
+        "art": "pf1/r78-bell-marten"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "PF1_R79": {
+      "id": "PF1_R79",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "执鼓近卫",
+          "en": "Drum Guard"
+        },
+        "text": {
+          "zh": "灵气。近邻英雄+1甲。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_DRUMMER",
+        "tags": {
+          "atk": 3,
+          "health": 3,
+          "armor": 1
+        },
+        "art": "pf1/r79-drum-guard"
+      },
+      "script": {
+        "auras": [
+          {
+            "zone": "board",
+            "affects": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "hero"
+            },
+            "mods": {
+              "armor": 1
+            }
+          }
+        ]
+      }
+    },
+    "PF1_R80": {
+      "id": "PF1_R80",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "赤幕战象",
+          "en": "Red Mantle Elephant"
+        },
+        "text": {
+          "zh": "嘲讽。绿援近邻英雄本轮+2甲。"
+        },
+        "kind": "minion",
+        "cost": 5,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "collectible": true,
+        "hero": "PF1_HERO_DRUMMER",
+        "tags": {
+          "atk": 4,
+          "health": 5,
+          "armor": 1
+        },
+        "flags": [
+          "taunt"
+        ],
+        "art": "pf1/r80-red-mantle-elephant"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.filter",
+                  "of": {
+                    "op": "sel.adjacent",
+                    "of": {
+                      "op": "sel.self"
+                    }
+                  },
+                  "kind": "hero"
+                },
+                "ench": "PF1_B15_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_R81": {
+      "id": "PF1_R81",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "并肩",
+          "en": "Shoulder to Shoulder"
+        },
+        "text": {
+          "zh": "友方英雄与近邻英雄各+1攻。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_DRUMMER",
+        "art": "pf1/r81-shoulder-to-shoulder"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_SUN_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.target"
+                }
+              },
+              "kind": "hero"
+            },
+            "ench": "PF1_SUN_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R82": {
+      "id": "PF1_R82",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "交旗",
+          "en": "Crossed Standards"
+        },
+        "text": {
+          "zh": "两名友方英雄换位，本轮各+2攻。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_DRUMMER",
+        "art": "pf1/r82-crossed-standards"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "kind": "hero"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_R16_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.chosen"
+            },
+            "ench": "PF1_R16_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R83": {
+      "id": "PF1_R83",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "落日鼓阵",
+          "en": "Sunset Cadence"
+        },
+        "text": {
+          "zh": "友方英雄与近邻英雄本轮获得快攻。"
+        },
+        "kind": "spell",
+        "cost": 4,
+        "colors": [
+          "red"
+        ],
+        "rarity": "rare",
+        "collectible": true,
+        "hero": "PF1_HERO_DRUMMER",
+        "art": "pf1/r83-sunset-cadence"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_QUICKSTRIKE_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.target"
+                }
+              },
+              "kind": "hero"
+            },
+            "ench": "PF1_QUICKSTRIKE_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_R84": {
+      "id": "PF1_R84",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "无声令",
+          "en": "The Silent Signal"
+        },
+        "text": {
+          "zh": "快速施法。英雄本轮+1甲。蓝援抽1。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "red"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_DRUMMER",
+        "quick": true,
+        "art": "pf1/r84-the-silent-signal"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "hero"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_GUARD_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_FERRY": {
+      "id": "PF1_HERO_FERRY",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "榕桥摆渡人",
+          "en": "Banyan Ferryman"
+        },
+        "text": {
+          "zh": "每轮首次顶替普通小兵时将其弹开。"
+        },
+        "kind": "hero",
+        "colors": [
+          "green"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 3,
+          "health": 6
+        },
+        "theme": "小兵换防",
+        "art": "pf1/hero-ferry-banyan-ferryman"
+      },
+      "script": {
+        "passive": {
+          "name": "换防",
+          "text": "每轮首次用手牌小兵顶替友方普通小兵时，弹开原小兵。吞噬除外。",
+          "triggers": [
+            {
+              "on": "minion_replacing",
+              "zone": "board",
+              "filter": {
+                "target": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                }
+              },
+              "limit": 1,
+              "do": [
+                {
+                  "op": "act.bounce",
+                  "target": {
+                    "op": "sel.event",
+                    "field": "target"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "PF1_G74": {
+      "id": "PF1_G74",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "灯蕊蛙",
+          "en": "Lamplight Frog"
+        },
+        "text": {
+          "zh": "出牌时近邻小兵各+1血。"
+        },
+        "kind": "minion",
+        "cost": 1,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_FERRY",
+        "tags": {
+          "atk": 1,
+          "health": 2
+        },
+        "art": "pf1/g74-lamplight-frog"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "minion"
+            },
+            "ench": "PF1_G34_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G75": {
+      "id": "PF1_G75",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "苇舟斥候",
+          "en": "Reed Boat Scout"
+        },
+        "text": {
+          "zh": "出牌时正面受1伤。红援再受2伤。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_FERRY",
+        "tags": {
+          "atk": 2,
+          "health": 3
+        },
+        "art": "pf1/g75-reed-boat-scout"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 1
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.hit",
+                "target": {
+                  "op": "sel.opposite",
+                  "of": {
+                    "op": "sel.self"
+                  }
+                },
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_G76": {
+      "id": "PF1_G76",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "榕须河卫",
+          "en": "Banyan Warden"
+        },
+        "text": {
+          "zh": "出牌时近邻小兵各+1甲并嘲讽。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_FERRY",
+        "tags": {
+          "atk": 2,
+          "health": 4,
+          "armor": 1
+        },
+        "art": "pf1/g76-banyan-warden"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "minion"
+            },
+            "ench": "PF1_G15_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.self"
+                }
+              },
+              "kind": "minion"
+            },
+            "ench": "PF1_TAUNT_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G77": {
+      "id": "PF1_G77",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "渡口驮龟",
+          "en": "Ferry Tortoise"
+        },
+        "text": {
+          "zh": "出牌时抽1张，近邻各恢复2血。"
+        },
+        "kind": "minion",
+        "cost": 4,
+        "colors": [
+          "green"
+        ],
+        "rarity": "rare",
+        "collectible": true,
+        "hero": "PF1_HERO_FERRY",
+        "tags": {
+          "atk": 3,
+          "health": 5,
+          "armor": 1
+        },
+        "art": "pf1/g77-ferry-tortoise"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          },
+          {
+            "op": "act.heal",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "amount": 2
+          }
+        ]
+      }
+    },
+    "PF1_G78": {
+      "id": "PF1_G78",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "撑篙归岸",
+          "en": "Return to Shore"
+        },
+        "text": {
+          "zh": "弹开友方小兵，在原格召唤1/2灵芽。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_FERRY",
+        "art": "pf1/g78-return-to-shore"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.summon",
+            "player": {
+              "op": "sel.controller"
+            },
+            "card": "PF1_BUD",
+            "count": 1,
+            "placement": "target_slot"
+          }
+        ]
+      }
+    },
+    "PF1_G79": {
+      "id": "PF1_G79",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "并舟",
+          "en": "Side by Side"
+        },
+        "text": {
+          "zh": "两名友方小兵换位，各+2血。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_FERRY",
+        "art": "pf1/g79-side-by-side"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.zone",
+                  "side": "friendly",
+                  "zone": "board"
+                },
+                "kind": "minion"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G12_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.chosen"
+            },
+            "ench": "PF1_G12_ENCH"
+          }
+        ]
+      }
+    },
+    "PF1_G80": {
+      "id": "PF1_G80",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "榕荫渡口",
+          "en": "Banyan Landing"
+        },
+        "text": {
+          "zh": "小兵及近邻小兵+1/+1。蓝援抽1。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "green"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_FERRY",
+        "art": "pf1/g80-banyan-landing"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "friendly",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_G08_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.adjacent",
+                "of": {
+                  "op": "sel.target"
+                }
+              },
+              "kind": "minion"
+            },
+            "ench": "PF1_G08_ENCH"
+          },
+          {
+            "op": "act.support",
+            "color": "blue",
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_HERO_ORACLE": {
+      "id": "PF1_HERO_ORACLE",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "沉城占星师",
+          "en": "Oracle of the Drowned City"
+        },
+        "text": {
+          "zh": "标记敌军所在格，战前落星或抽牌。"
+        },
+        "kind": "hero",
+        "colors": [
+          "blue"
+        ],
+        "rarity": "legendary",
+        "collectible": false,
+        "tags": {
+          "atk": 2,
+          "health": 5
+        },
+        "theme": "悬星预告",
+        "art": "pf1/hero-oracle-oracle-of-the-drowned-city"
+      },
+      "script": {
+        "active": {
+          "name": "悬星",
+          "text": "标记敌军所在格。战前对该格敌军造成4伤，若为空格则抽1张。",
+          "cost": 2,
+          "cooldown": 2,
+          "target": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "play": [
+            {
+              "op": "act.mark_slot",
+              "target": {
+                "op": "sel.target"
+              },
+              "amount": 4
+            }
+          ]
+        }
+      }
+    },
+    "PF1_B71": {
+      "id": "PF1_B71",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "引潮星鳐",
+          "en": "Tidal Star Ray"
+        },
+        "text": {
+          "zh": "出牌时右推正面敌军。绿援自身+2血。"
+        },
+        "kind": "minion",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ORACLE",
+        "tags": {
+          "atk": 2,
+          "health": 2
+        },
+        "art": "pf1/b71-tidal-star-ray"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.opposite",
+              "of": {
+                "op": "sel.self"
+              }
+            },
+            "delta": 1
+          },
+          {
+            "op": "act.support",
+            "color": "green",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.self"
+                },
+                "ench": "PF1_G12_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B72": {
+      "id": "PF1_B72",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "观星隼",
+          "en": "Stargazing Hawk"
+        },
+        "text": {
+          "zh": "战前若正面无人，抽1张。"
+        },
+        "kind": "minion",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ORACLE",
+        "tags": {
+          "atk": 2,
+          "health": 4
+        },
+        "art": "pf1/b72-stargazing-hawk"
+      },
+      "script": {
+        "triggers": [
+          {
+            "on": "combat_began",
+            "zone": "board",
+            "cond": {
+              "op": "cond.exists",
+              "of": {
+                "op": "sel.filter",
+                "of": {
+                  "op": "sel.self"
+                },
+                "blocked": false
+              }
+            },
+            "do": [
+              {
+                "op": "act.draw",
+                "player": {
+                  "op": "sel.controller"
+                },
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B73": {
+      "id": "PF1_B73",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "倒转星盘",
+          "en": "Reversed Astrolabe"
+        },
+        "text": {
+          "zh": "交换两名敌军的位置。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ORACLE",
+        "art": "pf1/b73-reversed-astrolabe"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.select_target",
+            "from": {
+              "op": "sel.minus",
+              "of": {
+                "op": "sel.zone",
+                "side": "enemy",
+                "zone": "board"
+              },
+              "exclude": {
+                "op": "sel.target"
+              }
+            }
+          },
+          {
+            "op": "act.swap",
+            "a": {
+              "op": "sel.target"
+            },
+            "b": {
+              "op": "sel.chosen"
+            }
+          }
+        ]
+      }
+    },
+    "PF1_B74": {
+      "id": "PF1_B74",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "断桥",
+          "en": "Broken Span"
+        },
+        "text": {
+          "zh": "左拉敌军一格，其新近邻各受2伤。"
+        },
+        "kind": "spell",
+        "cost": 2,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ORACLE",
+        "art": "pf1/b74-broken-span"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.shift",
+            "target": {
+              "op": "sel.target"
+            },
+            "delta": -1
+          },
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.adjacent",
+              "of": {
+                "op": "sel.target"
+              }
+            },
+            "amount": 2
+          }
+        ]
+      }
+    },
+    "PF1_B75": {
+      "id": "PF1_B75",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "碎星针",
+          "en": "Starlit Needle"
+        },
+        "text": {
+          "zh": "敌军受1点透甲伤害。红援弱化目标。"
+        },
+        "kind": "spell",
+        "cost": 1,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ORACLE",
+        "art": "pf1/b75-starlit-needle"
+      },
+      "script": {
+        "target": {
+          "op": "sel.zone",
+          "side": "enemy",
+          "zone": "board"
+        },
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.target"
+            },
+            "amount": 1,
+            "piercing": true
+          },
+          {
+            "op": "act.support",
+            "color": "red",
+            "do": [
+              {
+                "op": "act.buff",
+                "target": {
+                  "op": "sel.target"
+                },
+                "ench": "PF1_FEEBLE_ENCH"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "PF1_B76": {
+      "id": "PF1_B76",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "沉城回声",
+          "en": "Sunken Echo"
+        },
+        "text": {
+          "zh": "弹开一名敌方小兵，抽1张。"
+        },
+        "kind": "spell",
+        "cost": 3,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "common",
+        "collectible": true,
+        "hero": "PF1_HERO_ORACLE",
+        "art": "pf1/b76-sunken-echo"
+      },
+      "script": {
+        "target": {
+          "op": "sel.filter",
+          "of": {
+            "op": "sel.zone",
+            "side": "enemy",
+            "zone": "board"
+          },
+          "kind": "minion"
+        },
+        "play": [
+          {
+            "op": "act.bounce",
+            "target": {
+              "op": "sel.target"
+            }
+          },
+          {
+            "op": "act.draw",
+            "player": {
+              "op": "sel.controller"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    "PF1_B77": {
+      "id": "PF1_B77",
+      "set": "greyroad",
+      "data": {
+        "name": {
+          "zh": "星幕低垂",
+          "en": "Curtain of Stars"
+        },
+        "text": {
+          "zh": "敌军各受2伤，友方英雄加速1轮。"
+        },
+        "kind": "spell",
+        "cost": 5,
+        "colors": [
+          "blue"
+        ],
+        "rarity": "rare",
+        "collectible": true,
+        "hero": "PF1_HERO_ORACLE",
+        "art": "pf1/b77-curtain-of-stars"
+      },
+      "script": {
+        "play": [
+          {
+            "op": "act.hit",
+            "target": {
+              "op": "sel.zone",
+              "side": "enemy",
+              "zone": "board"
+            },
+            "amount": 2
+          },
+          {
+            "op": "act.refresh_skill",
+            "target": {
+              "op": "sel.filter",
+              "of": {
+                "op": "sel.zone",
+                "side": "friendly",
+                "zone": "board"
+              },
+              "kind": "hero"
+            },
+            "amount": 1
+          }
+        ]
+      }
     }
   },
   "enchantments": {
@@ -9791,6 +11498,14 @@
         "health": 3
       },
       "duration": "permanent"
+    },
+    "PF1_MARCH_ENCH": {
+      "id": "PF1_MARCH_ENCH",
+      "attachesTo": "hero",
+      "mods": {
+        "atk": 1
+      },
+      "duration": "end_of_combat"
     }
   }
 }

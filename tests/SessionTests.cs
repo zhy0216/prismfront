@@ -593,6 +593,8 @@ internal static partial class SessionTests
         Local("hotseat", "dawn");
         Local("pve", "thunder");
         Local("pve", "dawn");
+        Local("pve", "convoy");
+        Local("pve", "vesper");
         Local("pve", "gale", opponent: GameMatch.BuildDeck("PF1_HERO_BULL", "PF1_HERO_SHELL", "PF1_HERO_CLOCK"));
         Local("pve", "red", opponent: GameMatch.BuildDeck("PF1_HERO_MOON", "PF1_HERO_STAR", "PF1_HERO_BLUE"));
         Local("hotseat", deck: GameMatch.BuildDeck("PF1_HERO_MIRROR", "PF1_HERO_FROST", "PF1_HERO_DUEL"),

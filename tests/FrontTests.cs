@@ -18,12 +18,18 @@ public partial class Front
 
     private static void VerifyAssets()
     {
+        var cards = new CardLibrary();
+        var labels = cards.All.Values.SelectMany(c => new[] { c.Name, c.Text })
+            .Concat(cards.Heroes.Values.SelectMany(h => new[] { h.Theme, h.Active?.Name, h.Active?.Text,
+                h.Passive?.Name, h.Passive?.Text }))
+            .Concat(DeckNames).Concat(DeckNotes).Concat(Enum.GetValues<BotDifficulty>().Select(DifficultyName));
+        var glyphs = string.Concat(labels).Where(c => c is >= '一' and <= '\u9fff').Distinct().ToArray();
         // Check the font files directly so the nickname fallback cannot mask missing glyphs.
         foreach (string name in new[] { "Serif-Bold", "Sans-Regular" })
         {
             var font = GD.Load<FontFile>($"res://assets/fonts/{name}.otf");
-            foreach (char c in Enum.GetValues<BotDifficulty>().SelectMany(DifficultyName).Distinct())
-                Check(font.GetGlyphIndex(22, c, 0) != 0, $"{name} is missing the difficulty character {c}");
+            foreach (char c in glyphs)
+                Check(font.GetGlyphIndex(22, c, 0) != 0, $"{name} is missing the character {c}");
         }
         var icons = GD.Load<Texture2D>("res://assets/tactics.svg");
         Check(icons.GetWidth() == ((int)Enum.GetValues<Glyph>().Max() + 1) * 96 && icons.GetHeight() == 96,
@@ -40,7 +46,6 @@ public partial class Front
             var clip = GD.Load<AudioStreamWav>($"res://assets/audio/sfx/{name.ToLowerInvariant()}.wav");
             Check(clip.GetLength() > 0 && clip.LoopMode == AudioStreamWav.LoopModeEnum.Disabled, $"sound {name}");
         }
-        var cards = new CardLibrary();
         var skills = GD.Load<Texture2D>("res://assets/skills.webp");
         const int side = 160;
         Check(skills.GetSize() == new Vector2(4 * side, (cards.Heroes.Count + 1) / 2 * side),
@@ -89,7 +94,7 @@ public partial class Front
             Check(rows.SelectMany(CardKeywords.Find).Select(k => k.Word).SequenceEqual(expected),
                 $"keywords stay intact in {id} captions: {string.Join(" / ", rows)}");
         }
-        Check(cards.All.Values.Count(c => c.Collectible) == 157 &&
+        Check(cards.All.Values.Count(c => c.Collectible) == 185 &&
             cards.Heroes.Values.All(h => h.Cards.Length is 7 or 8 &&
                 h.Cards.Count(c => c.Support != null && c.Spell) == 1 &&
                 h.Cards.Where(c => c.Support != null).Select(c => c.Support!.Faction).Order()
@@ -144,10 +149,10 @@ public partial class Front
         _session.SaveResults = false;
         // Fixed-fps runs advance the UI clock much faster than the real-time bot timer.
         _session.BotDelayMs = 0;
-        // Include the positioning lesson, its retry and a second PvE opening
-        // with real-time animation and forced passes, in addition to a full match.
+        // Include the positioning lesson, its retry, two PvE openings, a full
+        // match, and all hero previews including the oracle's follow-up turns.
         // Online tests also play through deployment on all seven custom board sizes.
-        _testTimeout = Arg("ranked-port") == "" ? 155 : 200;
+        _testTimeout = Arg("ranked-port") == "" ? 165 : 210;
         _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
@@ -676,10 +681,10 @@ public partial class Front
     {
         var first = StripHero(0).GetCenter();
         var last = StripHero(VisibleHeroes - 1).GetCenter();
-        BeginDrag(last, last - new Vector2(270, 0));
+        BeginDrag(last, last - new Vector2(HeroStep * .8f, 0));
         yield return 0;
         Capture("deck-hero-scroll");
-        _GuiInput(new InputEventMouseMotion { Position = last - new Vector2(320, 0) });
+        _GuiInput(new InputEventMouseMotion { Position = last - new Vector2(HeroStep, 0) });
         Release();
         for (int i = 0; i < 10; i++) yield return 0;
         Check(StripHero(0).GetCenter() == first && At(first)?.Card?.Id == "PF1_HERO_BREACH" &&
@@ -703,23 +708,23 @@ public partial class Front
         Check(At(first)?.Card?.Id == "PF1_HERO_BREACH", "details block scrolling the row underneath");
         ClickBox(HeroThumb, HeroTrack.End);
         yield return 0;
-        Check(At(first)?.Card?.Id == "PF1_HERO_BREACH" && At(last)?.Card?.Id == "PF1_HERO_LIONESS",
+        Check(At(first)?.Card?.Id == "PF1_HERO_RIDER" && At(last)?.Card?.Id == "PF1_HERO_DRUMMER",
             "dragging the scrollbar reaches the last hero");
         BeginDrag(first, first + new Vector2(180, 0));
         yield return 0;
         _GuiInput(new InputEventMouseMotion { Position = HeroGroupBox(0).GetCenter() });
         Release();
         yield return 0;
-        Check(_roster.SequenceEqual(["PF1_HERO_BREACH"]) && _composition.Total(_roster[0]) == 10,
+        Check(_roster.SequenceEqual(["PF1_HERO_RIDER"]) && _composition.Total(_roster[0]) == 10,
             "dragging across the row into the deck adds the original hero");
-        foreach (int i in new[] { 1, 4 })
+        foreach (int i in new[] { 3, 4 })
         {
             ClickBox(StripHero(i));
             yield return 0;
             ClickBox(EditorAction);
             yield return 0;
         }
-        Check(_roster.SequenceEqual(["PF1_HERO_BREACH", "PF1_HERO_TIGER", "PF1_HERO_LIONESS"]) &&
+        Check(_roster.SequenceEqual(["PF1_HERO_RIDER", "PF1_HERO_CHARIOT", "PF1_HERO_DRUMMER"]) &&
             _composition.Build().Length == 30, "three different same-color heroes after scrolling");
         Capture("deck-mono");
         Click(770, 160);
@@ -1045,7 +1050,7 @@ public partial class Front
     {
         yield return 0;
         foreach (int step in OpenEditorDecks()) yield return step;
-        Click(1140, 250);
+        ClickBox(MixedPresetBox(Array.IndexOf(Presets, "frostfire")));
         yield return 0;
         Check(CurrentDeck.Name == "霜火" && SelectedHeroes()[1].Id == "PF1_HERO_FROST", "select the fifth preset");
         _seed = 61;
@@ -1086,12 +1091,13 @@ public partial class Front
     private IEnumerable<int> ExerciseColorDecks()
     {
         while (Age < .5f) yield return 0;
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < GameMatch.MixedPresets.Length; i++)
         {
             foreach (int step in OpenEditorDecks()) yield return step;
-            Click(460 + i * 170, 301);
+            ClickBox(MixedPresetBox(i));
             yield return 0;
-            Check(IsPreset && _deckIndex == i + 5, "load each new mixed lineup from the second row");
+            Check(IsPreset && _deckIndex == i && Presets[i] == GameMatch.MixedPresets[i],
+                $"load mixed lineup {GameMatch.MixedPresets[i]} from the deck list");
         }
         for (int i = 0; i < Factions.Length; i++)
         {
@@ -1823,6 +1829,7 @@ public partial class Front
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;
         foreach (int step in ExerciseMinionReplacement()) yield return step;
+        foreach (int step in ExerciseFerry()) yield return step;
         foreach (int step in ExerciseTwilight()) yield return step;
         foreach (int step in ExerciseSpellWarnings()) yield return step;
         foreach (int step in ExerciseSynergyChoices()) yield return step;

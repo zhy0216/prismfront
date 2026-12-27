@@ -68,6 +68,16 @@ public sealed partial class EffectExecutor
         if (SummonBlocked(hero, play.Actions)) return [];
         // Compound options are complete legal intents. The client can show the
         // choices in stages without spending mana or exposing an unfinished aim.
+        if (play.Actions is [EffectAction.Drive drive])
+        {
+            var destinations = new JsonArray();
+            var row = game.Slots[hero.Owner];
+            int start = hero.Slot!.Value;
+            foreach (int step in new[] { -1, 1 })
+                for (int i = start + step; (uint)i < row.Length && row[i] == null && Math.Abs(i - start) <= drive.Max; i += step)
+                    destinations.Add(new JsonObject { ["slot"] = i });
+            return destinations;
+        }
         if (play.Actions.Any(a => a is EffectAction.MoveToSlot or EffectAction.CopyHero))
         {
             var slots = new JsonArray();
@@ -122,7 +132,13 @@ public sealed partial class EffectExecutor
         {
             var victim = game.Entities[id];
             if (!card.IsSilenced && definition.Play.Devours) growth = Devour(card.Id, victim);
-            else Destroy(card.Id, victim, "replace");
+            else
+            {
+                // Only regular, replayable minions can be ferried back. A token
+                // or a devour must not spend the passive's once-per-round use.
+                if (victim.Definition!.Cost != null) TriggerEvent("minion_replacing", victim.Id);
+                if (victim.Slot != null) Destroy(card.Id, victim, "replace");
+            }
             game.ResolveDeaths();
         }
 

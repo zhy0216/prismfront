@@ -134,11 +134,32 @@ export function renderSkills(panel, card, bundle, ui) {
         box.append(number('抽牌数量', action, 'count', 1, null, null, 1));
         break;
       case 'act.restore_crystals': box.append(amount('魔力数量')); break;
+      case 'act.drive':
+        box.append(row(number('最多移动格数', action, 'max', 1), amount('每格正面伤害')),
+          el('p', 'hint', '沿己方连续空格移动，起点不造成伤害。'));
+        break;
+      case 'act.mark_slot':
+        box.append(amount('战前落星伤害'), el('p', 'hint', '目标离开后标记留在原格。空格时施放方抽1张。'));
+        break;
+      case 'act.bounce':
+        if (context.on === 'minion_replacing') box.append(el('p', 'hint', '弹开被顶替的普通小兵。衍生小兵和吞噬不触发。'));
+        else if (context.returnToSlot) box.append(el('p', 'hint', '弹开所选友方小兵。'));
+        else box.append(target());
+        break;
       case 'act.summon':
-        if (action.placement === 'vacated') {
+        if (action.placement === 'vacated' || action.placement === 'target_slot') {
           box.append(options('原位召唤一名衍生小兵', action, 'card', tokens));
+          if (action.placement === 'target_slot') box.append(button('改为最左空格', null, 'action', () => {
+            delete action.placement;
+            redraw(action);
+          }));
           break;
         }
+        if (context.canReturnToSlot) box.append(button('在弹开小兵的原格召唤', null, 'action', () => {
+          action.placement = 'target_slot';
+          action.count = 1;
+          redraw(action);
+        }));
         box.append(row(options('衍生小兵', action, 'card', tokens),
           number('召唤数量', action, 'count', 1, null, action.placement === 'chosen' ? 1 : null)));
         if (context.pickSummonSlot) box.append(dropdown('召唤位置', action.placement ?? '',
@@ -267,8 +288,9 @@ export function renderSkills(panel, card, bundle, ui) {
       support: context.support && !list.some(a => a.op === 'act.support') });
     const following = list[0]?.op === 'act.sacrifice' ? { ...context, sacrificed: true } : context;
     const heading = el('h4', '', title);
-    const single = context.on === 'self_died' || list[0]?.placement === 'vacated' ||
-      ['act.copy_hero', 'act.transfer_damage', 'act.strike_units'].includes(list[0]?.op);
+    const returnToSlot = list[1]?.placement === 'target_slot';
+    const single = ['self_died', 'minion_replacing'].includes(context.on) || list[0]?.placement === 'vacated' ||
+      returnToSlot || ['act.copy_hero', 'act.drive', 'act.mark_slot', 'act.transfer_damage', 'act.strike_units'].includes(list[0]?.op);
     if (!single) heading.append(button('添加效果', 'add', 'add', () =>
       pick('添加效果', Object.fromEntries(allowed.map(op => [op, actions[op]])), op => {
         const action = newAction(op, following, bundle);
@@ -285,6 +307,7 @@ export function renderSkills(panel, card, bundle, ui) {
       const type = el('select');
       const choices = i === 0 ? allowedActions({ ...context, first: true,
         copyHero: key === 'play' && owner === script.active && !owner.target && list.length === 1,
+        singleSkill: key === 'play' && owner === script.active && list.length === 1,
         singleSpell: scope.spell && key === 'play' && owner === script && list.length === 1,
         support: context.support && !list.some(a => a.op === 'act.support') }) : allowed;
       type.setAttribute('aria-label', '效果类型 ' + (i + 1 - first));
@@ -293,13 +316,14 @@ export function renderSkills(panel, card, bundle, ui) {
             !(list.length > 1 && (context.on === 'unit_moved' && op === 'act.summon' || op === 'act.transfer_damage')))
           type.add(new Option(name, op));
       type.value = action.op;
-      type.disabled = needsSacrifice;
+      type.disabled = needsSacrifice || (returnToSlot && i === 0);
       const grouped = key === 'play' && i === 0 && groupPlay(owner);
       type.onchange = () => {
         const next = newAction(type.value, step, bundle);
         const replace = () => {
           const victim = sacrificeTarget(next.op);
           if (victim) owner.target = victim;
+          else if (next.op === 'act.mark_slot') owner.target = zone('enemy');
           else if (next.op === 'act.strike_units') owner.target = structuredClone(next.target);
           else if (action.target && next.target && !next.attacker &&
               !['act.chain_hit', 'act.transform', 'act.recruit', 'act.remove_copy', 'act.transfer_damage'].includes(next.op))
@@ -319,7 +343,7 @@ export function renderSkills(panel, card, bundle, ui) {
         } else replace();
       };
       bar.append(el('span', '', String(i + 1 - first).padStart(2, '0')), type);
-      if (!needsSacrifice && (list.length - first > 1 || key === 'else')) {
+      if (!needsSacrifice && !(returnToSlot && i === 0) && (list.length - first > 1 || key === 'else')) {
         bar.append(trash('效果', () => confirmRemove('效果', '移除「' + actions[action.op] + '」及其参数。', () => {
           list.splice(i, 1);
           if (!list.length) delete owner[key];
@@ -328,7 +352,10 @@ export function renderSkills(panel, card, bundle, ui) {
         })));
       }
       box.append(bar);
-      actionFields(box, action, { ...step, needsSacrifice,
+      actionFields(box, action, { ...step, needsSacrifice, returnToSlot,
+        canReturnToSlot: scope.spell && key === 'play' && owner === script && list.length === 2 && i === 1 &&
+          list[0].op === 'act.bounce' && list[0].target?.op === 'sel.target' && owner.target?.kind === 'minion' &&
+          json(owner.target.of) === json(zone('friendly')),
         roundBuff: scope.spell && key === 'play' && owner === script && !owner.target,
         pickSummonSlot: scope.spell && key === 'play' && owner === script && !owner.target && i === 0,
         pickSlot: scope.hero && key === 'play' && owner === script.active && !owner.target && i === 0 });
@@ -362,7 +389,7 @@ export function renderSkills(panel, card, bundle, ui) {
     if (first.op === 'act.select_target') delete modes.auto;
     const current = first.op === 'act.select_target' ? 'double' : group ? 'group' : skill.target ? 'single' : 'auto';
     const mode = dropdown('施放方式', current, modes, value => changeTargetMode(skill, value));
-    if (sacrificeTarget(first.op)) {
+    if (sacrificeTarget(first.op) || first.op === 'act.mark_slot' || skill.play[1]?.placement === 'target_slot') {
       box.append(el('p', 'hint', '选择单个目标 · ' + selectorName(skill.target, tokens)));
     } else if (skill.target) {
       const sameRange = first.from?.op === 'sel.minus' && first.from.exclude?.op === 'sel.target' &&
@@ -386,16 +413,21 @@ export function renderSkills(panel, card, bundle, ui) {
     const on = intercept ? 'struck' : rule.on;
     const context = { ...scope, on, intercept, counter: rule.limit ? 'round' : rule.counter };
     const times = { ...timing };
-    if (!scope.hero) delete times.self_died;
+    if (!scope.hero) { delete times.self_died; delete times.minion_replacing; }
     const vacated = rule.do?.[0]?.placement === 'vacated';
     if (intercept) box.append(el('p', 'hint', '取消符合条件的伤害，再执行以下状态变化。'));
     else box.append(dropdown('触发时机', on, times, value => {
-      if (on === 'self_died' || value === 'self_died') {
-        confirmRemove('原有效果', '切换阵亡触发会替换原先的效果和条件。', () => {
+      if ([on, value].some(key => key === 'self_died' || key === 'minion_replacing')) {
+        confirmRemove('原有效果', '切换此触发时机会替换原先的效果和条件。', () => {
           for (const key of ['filter', 'cond', 'limit', 'counter', 'counterStart', 'cooldown']) delete rule[key];
           rule.on = value;
           if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
-          const op = value === 'self_died' ? 'act.rapid_deploy' : buffOnly(value) ? 'act.buff' : 'act.hit';
+          if (value === 'minion_replacing') {
+            rule.limit = 1;
+            rule.filter = { target: zone('friendly') };
+          }
+          const op = value === 'minion_replacing' ? 'act.bounce' :
+            value === 'self_died' ? 'act.rapid_deploy' : buffOnly(value) ? 'act.buff' : 'act.hit';
           rule.do = [newAction(op, { ...scope, on: value }, bundle)];
           redraw(rule);
         });
@@ -421,8 +453,10 @@ export function renderSkills(panel, card, bundle, ui) {
       if (value === 'spell_resolved') rule.filter = { target: { op: 'sel.controller' } };
       else if (!buffOnly(value) || on === 'spell_resolved') delete rule.filter;
     }));
-    if (scope.hero && ['spell_resolved', 'unit_moved', 'self_died'].includes(on)) {
-      const limits = { '': '每次触发', cooldown: '触发后冷却' };
+    if (scope.hero && ['spell_resolved', 'unit_moved', 'self_died', 'minion_replacing'].includes(on)) {
+      const limits = { '': '每次触发' };
+      if (on === 'minion_replacing') limits.limit = '每轮限制次数';
+      else limits.cooldown = '触发后冷却';
       if (on === 'spell_resolved') {
         limits.limit = '每轮限制次数';
         limits.match = '整场累计，不限次数';
@@ -437,15 +471,15 @@ export function renderSkills(panel, card, bundle, ui) {
       if (rule.counter === 'match') box.append(number('整场计数初始值', rule, 'counterStart', 0));
     }
     if (vacated) box.append(el('p', 'hint', '只在自身移至空格时触发，换位不消耗次数。'));
-    else if (hitTiming(on) || buffOnly(on) || on === 'spell_resolved') {
+    else if (hitTiming(on) || buffOnly(on) || on === 'spell_resolved' || on === 'combat_began') {
       const filter = rule.filter ?? {};
       function filterField(label, key) {
-        return selector(label, filter, key, { ...scope, player: on === 'spell_resolved' }, { empty: '不限', change: () => {
+        return selector(label, filter, key, { ...scope, player: ['spell_resolved', 'combat_began'].includes(on) }, { empty: '不限', change: () => {
           if (Object.keys(filter).length) rule.filter = filter; else delete rule.filter;
         } });
       }
       if (hitTiming(on)) box.append(row(filterField('来源', 'source'), filterField('命中目标', 'target')));
-      else box.append(filterField(on === 'spell_resolved' ? '施法方' : '事件目标', 'target'));
+      else box.append(filterField(on === 'spell_resolved' ? '施法方' : on === 'combat_began' ? '让过并战斗的一方' : '事件目标', 'target'));
     }
     if (on !== 'self_died') condition(box, rule, context, true);
     effects(box, rule, intercept ? 'then' : 'do', context);

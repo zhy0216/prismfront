@@ -31,7 +31,7 @@ public partial class Front
     private void SkillPreviewControls()
     {
         CommandButton(TowerButton, "返回图鉴", Back);
-        CommandButton(PassButton, LastReplayFrame ? "重新播放" : "播放技能", PrimaryAction, true, !Busy, 24);
+        CommandButton(PassButton, LastReplayFrame ? "重新播放" : _index > 0 ? "继续预览" : "播放技能", PrimaryAction, true, !Busy, 24);
         DeckArrow(1328, 841, -1, () => CyclePreview(-1));
         DeckArrow(1524, 841, 1, () => CyclePreview(1));
         Hud(_profile.Hero.Name, 1426, 841, 19, _profile.Hero.Tint, 136);
@@ -55,6 +55,7 @@ public partial class Front
         string? status = (string?)unit?["cardId"] switch
         {
             "PF1_HERO_TEMPEST" => LightningStatus((int?)unit["passiveUses"] ?? 0, (int?)unit["passiveCooldown"] ?? 0),
+            "PF1_HERO_FERRY" => (int?)unit["passiveUses"] > 0 ? "本轮已换防" : "换防就绪",
             _ when unit?["deploymentBuff"] != null => "归队时 +2 攻",
             _ when (int?)unit?["passiveCooldown"] > 0 => $"冷却 {unit["passiveCooldown"]} 轮",
             _ => null

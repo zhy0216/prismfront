@@ -2,8 +2,44 @@ using System.Text.Json.Nodes;
 
 namespace Prismfront;
 
+// A cast binds to a public lane, independent of the caster and the original occupant.
+internal sealed record StarMark(int Source, int Owner, int Slot, int Amount);
+
 public sealed partial class GameMatch
 {
+    private List<StarMark>? _stars;
+
+    internal void MarkSlot(int source, Entity target, int amount)
+    {
+        var mark = new StarMark(source, Entities[source].Owner, target.Slot!.Value, amount);
+        (_stars ??= []).Add(mark);
+        EventLog.Add(new JsonObject
+        {
+            ["name"] = "star_marked", ["source"] = source, ["target"] = target.Id,
+            ["slot"] = mark.Slot, ["amount"] = amount
+        });
+    }
+
+    private void ResolveStars()
+    {
+        if (_stars == null) return;
+        var pending = _stars;
+        _stars = null;
+        // Cast order matters: the previous star may already have cleared this lane.
+        foreach (var star in pending)
+        {
+            int? target = Slots[1 - star.Owner][star.Slot];
+            EventLog.Add(new JsonObject
+            {
+                ["name"] = "star_fell", ["source"] = star.Source, ["target"] = target,
+                ["owner"] = star.Owner, ["slot"] = star.Slot, ["amount"] = star.Amount
+            });
+            if (target is int unit) Effects.StarHit(star.Source, unit, star.Amount);
+            else Draw(star.Owner);
+            if (Winner != null) return;
+        }
+    }
+
     internal void ResolveRound()
     {
         var strikes = BeginCombat();
@@ -40,7 +76,11 @@ public sealed partial class GameMatch
     {
         Phase = "combat";
         EventLog.Add(new JsonObject { ["name"] = "combat_began", ["round"] = Round });
-        Effects.TriggerEvent("combat_began");
+        ResolveStars();
+        // In play a second pass has already handed priority back. Planning
+        // resolves directly, with either zero or one pass already on record.
+        int closer = ConsecutivePasses == 1 ? Priority : 1 - Priority;
+        if (Winner == null) Effects.TriggerEvent("combat_began", Players[closer].BaseId);
         return Winner == null ? PlanStrikes() : [];
     }
 

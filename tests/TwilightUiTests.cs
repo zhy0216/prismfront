@@ -264,6 +264,51 @@ public partial class Front
         yield return 0;
     }
 
+    private IEnumerable<int> ExerciseFerry()
+    {
+        Start("hotseat");
+        _session.ArrangeUiTest(game =>
+        {
+            TwilightPosition(game);
+            foreach (string zone in new[] { "p0:hand", "p0:board" })
+                foreach (int id in game.Zones[zone].ToArray()) game.Move(id, "graveyard");
+            foreach (var (code, at) in new[] { ("HERO_CHARIOT", 0), ("HERO_FERRY", 3), ("G75", 4), ("BUD", 6) })
+                Check(game.Move(game.Create(0, "PF1_" + code, "hand").Id, "board", at), code);
+            game.Create(0, "PF1_G78", "hand");
+            game.Create(0, "PF1_R71", "hand");
+            game.Effects.RefreshStats();
+        });
+        while (Age < .7f) yield return 0;
+        var spell = Held("PF1_G78");
+        Click(spell.X, spell.Y);
+        yield return 0;
+        foreach (var (at, destination) in new[] { (6, "graveyard"), (4, "hand") })
+        {
+            int previous = (int)View["slots"]![0]![at]!;
+            _GuiInput(new InputEventMouseMotion { Position = Lane(true, at).GetCenter() });
+            yield return 0;
+            Check(ShowPrediction && _summonReplacements.Values.Single() == (previous, destination) &&
+                ForecastSlot(previous) == null && !_forecast!.Fallen.Contains(previous),
+                "return to shore distinguishes disappearing tokens and returning soldiers");
+        }
+        Capture("return-to-shore");
+        Back();
+        yield return 0;
+        int scout = (int)View["slots"]![0]![4]!;
+        BeginDrag(Held("PF1_R71"), Lane(true, 4).GetCenter());
+        yield return 0;
+        Check(ShowPrediction && Hint().Contains("换防就绪") && !_forecast!.Fallen.Contains(scout) &&
+            _forecast.BeforeCombat.Any(e => (string?)e["name"] == "unit_bounced" && (int?)e["target"] == scout),
+            "placing a minion forecasts the ferryman's first return");
+        Capture("ferry-replace");
+        Release();
+        Check(_handover && _history.Any(entry => entry.Title.Contains("换防") && entry.Detail.Contains("苇舟斥候回手")) &&
+            _cues.Single(c => c.Kind == "unit_bounced").Begin < _cues.Single(c => c.Kind == "unit_summoned").Begin,
+            "the return is logged and animated before the new minion enters");
+        Go(Page.Home);
+        yield return 0;
+    }
+
     private IEnumerable<int> ExerciseTwilight()
     {
         void Hover(Vector2 p) => _GuiInput(new InputEventMouseMotion { Position = p });

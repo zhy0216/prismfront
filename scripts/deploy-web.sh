@@ -60,13 +60,16 @@ if [[ "${1:-}" != --deploy-only ]]; then
     cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
     cp web/ai/{Prismfront.Web.Bot.csproj,Program.cs,worker.js} "$work/web/ai/"
     for texture in assets/*.png.import assets/*.webp.import assets/cards/*.png.import assets/heroes/*.webp.import; do
-        # 英雄头像每格最多 256 像素。混有小兵和法术的图集保留原尺寸，供卡牌详情放大。
+        # 网页版单张立绘和卡图最多 512 像素，头像最多 256 像素。
+        # 四列卡图每格本就小于 512 像素，保留原尺寸。
         quality=0.88
         limit=0
         if [[ "$texture" == assets/cards/* ]]; then quality=0.80; fi
         case "$texture" in
-            assets/cards/academy.png.import|assets/cards/council.png.import|assets/cards/khanate.png.import) limit=512 ;;
-            assets/cards/rising.png.import) limit=1024 ;;
+            assets/cards/academy.png.import|assets/cards/council.png.import|assets/cards/khanate.png.import|assets/cards/wayfarers.png.import) limit=512 ;;
+            assets/cards/outliers.png.import|assets/cards/pact.png.import|assets/cards/woodland.png.import|\
+            assets/cards/orchard.png.import|assets/cards/seers.png.import|assets/cards/tempest.png.import|assets/cards/omens.png.import) ;;
+            assets/cards/*) limit=1024 ;;
             assets/heroes/*) limit=512; quality=0.76 ;;
         esac
         sed -e 's|^compress/mode=0$|compress/mode=1|' \
