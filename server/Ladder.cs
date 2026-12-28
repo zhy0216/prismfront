@@ -47,11 +47,30 @@ internal sealed class Ladder : IDisposable
                 UNIQUE(name, revision_id)
             );
             CREATE INDEX IF NOT EXISTS deck_history ON deck_revisions(name, seq);
+            CREATE TABLE IF NOT EXISTS story_progress (
+                name TEXT PRIMARY KEY COLLATE NOCASE REFERENCES email_bindings(name),
+                cleared INTEGER NOT NULL CHECK (cleared >= 0)
+            );
             """;
         create.ExecuteNonQuery();
     }
 
     public void Dispose() => _db.Dispose();
+
+    // Each device can have an older offline save. Merge and read in one statement
+    // so a retry or an out-of-order request can never take a chapter away.
+    public int SyncStory(string name, int cleared)
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO story_progress(name, cleared) VALUES ($name, $cleared)
+            ON CONFLICT(name) DO UPDATE SET cleared = MAX(cleared, excluded.cleared)
+            RETURNING cleared;
+            """;
+        cmd.Parameters.AddWithValue("$name", name);
+        cmd.Parameters.AddWithValue("$cleared", cleared);
+        return (int)(long)cmd.ExecuteScalar()!;
+    }
 
     // Only matchmaking can create these identities. Neither a guest nor an email
     // registration can use the reserved separator or authenticate with an empty hash.

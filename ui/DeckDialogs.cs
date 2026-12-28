@@ -200,7 +200,7 @@ public partial class Front
                 _decks.Insert(_deckIndex, deck);
                 ShowDeckDialog(DeckDialog.None);
                 FinishDeckEdit();
-                Notify($"已保存并选用「{name}」" + (_deckProfile != null ? "，正在同步" : ""));
+                Notify($"已保存并选用「{name}」" + (_cloudProfile != null ? "，正在同步" : ""));
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
@@ -283,7 +283,7 @@ public partial class Front
         Text(title, 800, 103, 36, Ivory);
         if (manage)
         {
-            if (_deckProfile != null) Button(new(380, 81, 182, 45), "导入游客牌组", ImportGuestDecks, size: 19);
+            if (_cloudProfile != null) Button(new(380, 81, 182, 45), "导入游客牌组", ImportGuestDecks, size: 19);
             Button(new(1038, 81, 182, 45), "全部版本", () => OpenVersions(), enabled: _deckStore.History.Length > 0, size: 19);
         }
         for (int i = 0; i < Presets.Length - GameMatch.MixedPresets.Length; i++)
@@ -325,7 +325,7 @@ public partial class Front
             }
         }
         if (_deckError != "") Text(_deckError, 800, 703, 19, Coral, false);
-        else if (_deckProfile == null)
+        else if (_cloudProfile == null)
             Text("游客牌组保存在本机，邮箱登录后可导入并同步", 800, 703, 18, Mist, false);
         else if (_deckSyncError != "")
         {

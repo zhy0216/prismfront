@@ -5,12 +5,9 @@ namespace Prismfront;
 public partial class Front
 {
     private string _deckDirectory = "", _deckSyncError = "";
-    private RankedProfile? _deckProfile;
     private RankedClient? _deckSync;
     private bool _syncRequested, _reloadDecks;
     private long _retryDecksAt;
-
-    public override void _ExitTree() => _deckSync?.Dispose();
 
     // System.IO bypasses Godot's FileAccess notifications for IndexedDB.
     private static void FlushDecks()
@@ -20,11 +17,8 @@ public partial class Front
 
     private void UseDeckAccount(RankedProfile? profile)
     {
-        if (profile?.HasSession(_profiles) != true) profile = null;
-        if (_deckProfile == profile) return;
         _deckSync?.Dispose();
         _deckSync = null;
-        _deckProfile = profile;
         _syncRequested = _reloadDecks = false;
         _deckSyncError = "";
         _retryDecksAt = 0;
@@ -44,7 +38,7 @@ public partial class Front
 
     private void RequestDeckSync()
     {
-        if (_deckProfile == null) return;
+        if (_cloudProfile == null) return;
         _syncRequested = true;
         _retryDecksAt = 0;
         _deckSyncError = "";
@@ -62,7 +56,7 @@ public partial class Front
 
     private void PollDeckSync()
     {
-        if (_deckProfile == null) return;
+        if (_cloudProfile == null) return;
         try
         {
             if (_deckSync != null) _deckSync.Poll();
@@ -70,9 +64,8 @@ public partial class Front
             {
                 _syncRequested = false;
                 var upload = _deckStore.Pending();
-                _deckSync = new();
-                _deckSync.Received += packet => DeckSyncFailed(RankedProtocol.Text(packet["status"]) ?? "同步失败");
-                _deckSync.SyncDecks(_deckProfile, _profiles, _deckStore.Cursor, upload, page =>
+                _deckSync = NewSyncClient(DeckSyncFailed);
+                _deckSync.SyncDecks(_cloudProfile, _profiles, _deckStore.Cursor, upload, page =>
                 {
                     _deckSync = null;
                     _deckSyncError = "";

@@ -5,7 +5,7 @@ namespace Prismfront;
 public partial class Front
 {
     private LineEdit _rankedAddress = null!, _nickname = null!, _email = null!, _otp = null!, _registrationName = null!;
-    private RankedProfile? _emailProfile, _menuGuest;
+    private RankedProfile? _emailProfile, _menuGuest, _cloudProfile;
     private Page _rankedReturn = Page.Modes;
     private string _challenge = "", _registration = "", _accountLabel = "";
     private long _resendAt;
@@ -53,10 +53,26 @@ public partial class Front
     private RankedProfile? SavedProfile =>
         RankedProfile.Last(_profiles) is { } last && last.Saved(_profiles) ? last : null;
 
+    private void UseCloudAccount(RankedProfile? profile)
+    {
+        if (profile?.HasSession(_profiles) != true) profile = null;
+        if (_cloudProfile == profile) return;
+        _cloudProfile = profile;
+        UseDeckAccount(profile);
+        UseStoryAccount();
+    }
+
+    private static RankedClient NewSyncClient(Action<string> failed)
+    {
+        var client = new RankedClient("连接已断开，将自动重试");
+        client.Received += packet => failed(RankedProtocol.Text(packet["status"]) ?? "同步失败，将自动重试");
+        return client;
+    }
+
     private void UpdateAccountLabel()
     {
         var last = SavedProfile;
-        UseDeckAccount(last);
+        UseCloudAccount(last);
         _accountLabel = last == null ? "游客模式    ·    邮箱登录 / 注册" :
             last.HasSession(_profiles) ? $"账号    ·    {last.Name}" : $"游客    ·    {last.Name}    ·    绑定邮箱";
     }
@@ -227,7 +243,7 @@ public partial class Front
         _rankedAddress.Visible = _nickname.Visible = ShowLobbyFields;
         client.SignedIn += account =>
         {
-            UseDeckAccount(account);
+            UseCloudAccount(account);
             if (_page == Page.Custom && client.Board?.RoomsEnabled == true) client.ListRooms();
         };
         client.RoomMembershipChanged += () =>

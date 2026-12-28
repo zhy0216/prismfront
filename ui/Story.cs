@@ -6,40 +6,19 @@ public partial class Front
 {
     private const string StoryTitle = "第四十八个名字";
     private StoryChapter[] _chapters = [];
-    private int _chapterIndex, _completedChapters, _lineIndex;
-    private bool _outro, _storySaveFailed;
+    private int _chapterIndex, _lineIndex;
+    private bool _outro;
     private float _lineStarted;
     private StoryChapter Chapter => _chapters[_chapterIndex];
     private StoryLine[] Lines => _outro ? Chapter.Outro : Chapter.Intro;
     private bool LastChapter => _chapterIndex + 1 == _chapters.Length;
     private bool StoryBattle => _page == Page.Match && _session.Story != null;
-    private string StorySave => _testFolder == null ? "user://story.cfg" : Path.Combine(_testFolder.FullName, "story.cfg");
-
-    private int ReadStoryProgress()
-    {
-        using var config = new ConfigFile();
-        if (!Godot.FileAccess.FileExists(StorySave) || config.Load(StorySave) != Error.Ok) return 0;
-        var value = config.GetValue("grey_road", "cleared", 0);
-        return value.VariantType == Variant.Type.Int ? (int)Math.Clamp(value.AsInt64(), 0, _chapters.Length) : 0;
-    }
-
-    private void CompleteChapter()
-    {
-        if (_chapterIndex < _completedChapters && !_storySaveFailed) return;
-        _completedChapters = Math.Max(_completedChapters, _chapterIndex + 1);
-        using var config = new ConfigFile();
-        config.SetValue("grey_road", "cleared", _completedChapters);
-        _storySaveFailed = config.Save(StorySave) != Error.Ok;
-        if (!_storySaveFailed && OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
-    }
 
     private void OpenStory()
     {
-        if (_chapters.Length == 0)
-        {
-            _chapters = StoryChapter.Load();
-            _completedChapters = ReadStoryProgress();
-        }
+        if (_chapters.Length == 0) _chapters = StoryChapter.Load();
+        _completedChapters = Math.Max(_completedChapters, ReadStoryProgress());
+        if (_cloudProfile != null) _guestChapters = ReadStoryProgress(GuestStorySave);
         _chapterIndex = Math.Min(_completedChapters, _chapters.Length - 1);
         ShowChapters();
     }
@@ -47,6 +26,7 @@ public partial class Front
     private void ShowChapters()
     {
         Go(Page.Story);
+        RequestStorySync();
         SelectChapter(_chapterIndex);
     }
 
@@ -131,6 +111,7 @@ public partial class Front
 
         Button(new(54, 42, 148, 48), "‹  主菜单", Back, size: 20);
         Text($"已完成   {_completedChapters} / {_chapters.Length}", 372, 66, 20, Aqua, false);
+        DrawStorySync();
         Text(StoryTitle, 262, 154, 46, Ivory);
         Rule(262, 206, 368);
         for (int i = 0; i < _chapters.Length; ++i)

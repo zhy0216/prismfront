@@ -93,7 +93,7 @@ internal sealed record RankedProfile(string Address, string Name)
         if (File.Exists(path)) EmailEndpoint();
         else
         {
-            if (sessionOnly) throw new InvalidDataException("请先登录邮箱账号再同步牌组");
+            if (sessionOnly) throw new InvalidDataException("请先登录邮箱账号再同步");
             Directory.CreateDirectory(directory);
             path = prefix + ".key";
             if (!File.Exists(path))

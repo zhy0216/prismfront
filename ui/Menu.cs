@@ -175,7 +175,7 @@ public partial class Front
             return;
         }
         Text(settings ? "服务器设置" : "邮箱登录 / 注册", 800, 192, 34, Ivory);
-        Text(settings ? "仅在可信服务器上输入验证码" : "登录后可跨设备同步牌组、积分和战绩", 800, 241, 19, Aqua, false);
+        Text(settings ? "仅在可信服务器上输入验证码" : "登录后可跨设备同步故事进度、牌组、积分和战绩", 800, 241, 19, Aqua, false);
         if (settings)
         {
             Text("服务器地址", 800, 287, 20, Gold);

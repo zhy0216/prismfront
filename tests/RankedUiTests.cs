@@ -118,11 +118,12 @@ public partial class Front
         Check(!MenuLoginVisible && _page == Page.Home && _session.Ranked == null &&
             _email.Text == "" && _otp.Text == "" && !_registrationName.Visible && _registration == "" &&
             RankedProfile.Last(_profiles) == account &&
-            account.HasSession(_profiles) && _accountLabel.Contains(account.Name) && _deckProfile == account,
+            account.HasSession(_profiles) && _accountLabel.Contains(account.Name) && _cloudProfile == account,
             "sign in and sync decks from home " + _notice);
         OfferMenuLogin();
         Check(!MenuLoginVisible, "saved account skips login");
         foreach (int step in ExerciseAccountDeck()) yield return step;
+        foreach (int step in ExerciseAccountStory()) yield return step;
         Click(352, 400);
         yield return 0;
         foreach (var (y, page) in new[] { (557, Page.Ranked), (659, Page.Custom) })
@@ -146,7 +147,9 @@ public partial class Front
         Click(320, 760);
         while (_session.Ranked?.Pending == true) yield return 0;
         yield return 0;
-        Check(!account.HasSession(_profiles) && _deckProfile == null, "logout menu account");
+        Check(!account.HasSession(_profiles) && _cloudProfile == null, "logout menu account");
+        Check(_completedChapters == 0 && ReadStoryProgress() == 0 && _storySync == null && _nextStorySync == null,
+            "guest cannot see or sync the account's story progress");
         Check(_deckIndex == 0 && _decks.Count == Presets.Length && _deckStore.History.Length == 0,
             "guest cannot see the account's custom deck or history");
         Back();

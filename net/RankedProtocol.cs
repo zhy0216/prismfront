@@ -42,6 +42,7 @@ internal static class RoomLimits
 internal static class RankedProtocol
 {
     public const int Version = MatchAuthority.ProtocolVersion, Port = 27356, MaxName = 12, TopCount = 10;
+    public const int StoryChapters = 10;
     public const string Path = "/pvp";
     public const string NameHint = "昵称限 1 至 12 个汉字、英文字母、数字、短横线或下划线";
 
@@ -63,6 +64,13 @@ internal static class RankedProtocol
         value is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
 
     public static bool ValidKey(string? key) => key is { Length: 64 } && key.All(char.IsAsciiHexDigit);
+
+    public static bool TryStoryProgress(JsonObject packet, out int cleared)
+    {
+        cleared = 0;
+        return packet["cleared"] is JsonValue value && value.TryGetValue<int>(out cleared)
+            && cleared is >= 0 and <= StoryChapters;
+    }
 
     public static JsonObject Parse(ReadOnlySpan<byte> bytes) =>
         JsonNode.Parse(bytes, documentOptions: new() { AllowDuplicateProperties = false, MaxDepth = 32 }) as JsonObject

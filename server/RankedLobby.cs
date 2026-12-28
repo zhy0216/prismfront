@@ -92,19 +92,48 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
         }
     }
 
-    public JsonObject SyncDecks(JsonObject hello)
+    // Called with the lobby lock held. Sync must never create a guest, take a
+    // seat or reconnect a match.
+    private string? LoginForSync(JsonObject hello)
     {
         string account;
-        byte[] key;
+        string? session;
+        try
+        {
+            account = RankedProtocol.Text(hello["account"]) ?? "";
+            session = RankedProtocol.Text(hello["session"]);
+        }
+        catch (InvalidOperationException) { return null; } // Invalid Unicode in a JSON string.
+        if (!RankedProtocol.ValidName(account) || !RankedProtocol.ValidKey(session)) return null;
+        return ladder.Login(account, Convert.FromHexString(session!), sessionOnly: true);
+    }
+
+    public JsonObject SyncStory(JsonObject hello)
+    {
+        try
+        {
+            if (!RankedProtocol.TryStoryProgress(hello, out int cleared))
+                return new() { ["error"] = "故事进度无效" };
+            lock (_gate)
+            {
+                var name = LoginForSync(hello);
+                if (name == null) return new() { ["error"] = "请重新登录邮箱账号后同步故事进度" };
+                return new() { ["cleared"] = ladder.SyncStory(name, cleared) };
+            }
+        }
+        catch (SqliteException error)
+        {
+            log.LogError(error, "Failed to sync story progress");
+            return new() { ["error"] = "同步故事进度失败，请稍后重试" };
+        }
+    }
+
+    public JsonObject SyncDecks(JsonObject hello)
+    {
         long after;
         DeckRevision? upload;
         try
         {
-            account = RankedProtocol.Text(hello["account"]) ?? "";
-            string? session = RankedProtocol.Text(hello["session"]);
-            if (!RankedProtocol.ValidName(account) || !RankedProtocol.ValidKey(session))
-                return new() { ["error"] = "无效的登录凭据" };
-            key = Convert.FromHexString(session!);
             if (hello["after"] is not JsonValue value || !value.TryGetValue<long>(out after) || after < 0)
                 return new() { ["error"] = "牌组同步位置无效" };
             upload = hello["revision"]?.Deserialize<DeckRevision>(RankedProtocol.StrictJson)?.Validated();
@@ -118,8 +147,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
             DeckSyncPage? page;
             lock (_gate)
             {
-                // A sync must never create a guest, take a seat or reconnect a match.
-                var name = ladder.Login(account, key, sessionOnly: true);
+                var name = LoginForSync(hello);
                 if (name == null) return new() { ["error"] = "请重新登录邮箱账号后同步牌组" };
                 page = ladder.SyncDecks(name, after, upload);
             }

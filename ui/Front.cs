@@ -92,6 +92,7 @@ public partial class Front : Control
             _autoPass = ReadAutoPass();
             GetTree().AutoAcceptQuit = false;
             GetWindow().CloseRequested += QuitGame;
+            GetWindow().FocusEntered += () => { if (_page == Page.Story) RequestStorySync(); };
             int.TryParse(Arg("seed"), out _seed);
             _draftMode = _args.Contains("--draft");
             if (command == "pve")
@@ -218,6 +219,12 @@ public partial class Front : Control
         _noticeUntil = _clock + seconds;
     }
 
+    public override void _ExitTree()
+    {
+        _deckSync?.Dispose();
+        _storySync?.Dispose();
+    }
+
     public override void _Process(double delta)
     {
         if (_library == null) return;
@@ -226,6 +233,7 @@ public partial class Front : Control
         _hoverTime += dt;
         UpdateReconnect();
         PollDeckSync();
+        PollStorySync();
         if (_page == Page.Match)
         {
             Advance(dt);

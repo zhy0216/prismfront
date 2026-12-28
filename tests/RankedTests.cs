@@ -263,7 +263,7 @@ internal static partial class SessionTests
     }
 
     // Account requests use a separate socket even when a match is queued.
-    public static void DeckSync(int port, string directory, string mailbox)
+    public static void AccountSync(int port, string directory, string mailbox)
     {
         if (directory == "") throw new ArgumentException("请运行 tests/ranked.sh");
         var account = new RankedProfile($"127.0.0.1:{port}", "云上");
@@ -301,6 +301,17 @@ internal static partial class SessionTests
             return result ?? throw new InvalidDataException("deck sync " + request.Status);
         }
 
+        int Story(string folder, int cleared)
+        {
+            int? result = null;
+            request.Session.NewRankedClient().SyncStory(account, folder, cleared, progress => result = progress);
+            Wait();
+            return result ?? throw new InvalidDataException("story sync " + request.Status);
+        }
+
+        request.Session.NewRankedClient().SyncStory(account, directory, 2, _ => throw new InvalidDataException());
+        Check(!request.Client.Connecting && request.Status.Contains("邮箱") && !account.Saved(directory),
+            "story sync never registers a guest");
         request.Session.NewRankedClient().SyncDecks(account, directory, 0, null, _ => throw new InvalidDataException());
         Check(!request.Client.Connecting && request.Status.Contains("邮箱") && !account.Saved(directory),
             "sync never registers a guest");
@@ -321,8 +332,11 @@ internal static partial class SessionTests
         var retry = Sync(directory, 0, first);
         Check(retry.Cursor == saved.Cursor && retry.Revisions.Single().Id == first.Id, "lost acknowledgement retry");
         Check(Sync(directory, saved.Cursor).Revisions.Length == 0, "nothing new since last sync");
+        Check(Story(directory, 0) == 0 && Story(directory, 3) == 3, "save story from a queued player");
         Login(other, false);
         Check(account.Key(other) != account.Key(directory), "different sessions on two devices");
+        Check(Story(other, 0) == 3 && Story(other, 7) == 7 && Story(directory, 4) == 7 &&
+            Story(directory, 10) == 10 && Story(other, 7) == 10, "two devices keep their furthest story progress");
         var restored = Sync(other, 0, edited);
         Check(restored.Revisions.Select(r => r.Id).SequenceEqual([first.Id, edited.Id]) &&
             restored.Revisions[0].Deck.TowerSkill == "draw" && restored.Revisions[0].Deck.Cards.SequenceEqual(deck.Cards),
@@ -333,6 +347,7 @@ internal static partial class SessionTests
         lobby.Client.Refresh();
         PumpUntil(() => !lobby.Client.Pending, lobby);
         Check(logins == 1 && lobby.Client.Board?.Queued == true, "sync preserves the queue and login");
+        GD.Print("STORY_SYNC_OK");
         GD.Print("DECK_SYNC_OK");
     }
 

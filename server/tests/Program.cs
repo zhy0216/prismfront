@@ -25,6 +25,7 @@ if (args.Length == 0)
     await CheckRegistration();
     CheckAccounts();
     CheckDeckSync();
+    CheckStorySync();
     CheckRoomCompatibility();
     CheckBotQueue();
     Console.WriteLine("ACCOUNT_TESTS_OK");
@@ -462,6 +463,60 @@ static void CheckRoomCompatibility()
     lobby.Receive(modern, new() { ["cmd"] = "leaveRoom", ["id"] = id });
     lobby.Receive(modern, new() { ["cmd"] = "joinRoom", ["id"] = (int)listing["id"]! });
     Check((string?)first["room"]!["guest"] == "Sun", "New and old clients can share a standard room");
+}
+
+static void CheckStorySync()
+{
+    var clock = new TestClock();
+    string db = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    static JsonObject Save(string name, byte[] key, int cleared = 0) => new()
+    {
+        ["account"] = name, ["session"] = Convert.ToHexString(key), ["cleared"] = cleared
+    };
+    try
+    {
+        byte[] guest = RandomNumberGenerator.GetBytes(32), phone;
+        using (var ladder = new Ladder(db, clock))
+        {
+            var lobby = new RankedLobby(ladder, NullLogger<RankedLobby>.Instance);
+            Check(lobby.SyncStory(Save("Sun", guest, 1))["error"] != null &&
+                ladder.Login("Sun", guest) == "Sun" && lobby.SyncStory(Save("Sun", guest, 2))["error"] != null,
+                "Story sync cannot register a guest or use a guest key");
+            var first = ladder.LoginByEmail("sun@example.com", "Sun", guest)!.Value.Key;
+            phone = ladder.LoginByEmail("sun@example.com", "", [])!.Value.Key;
+            var moon = ladder.LoginByEmail("moon@example.com", "Moon", RandomNumberGenerator.GetBytes(32))!.Value.Key;
+            Check(lobby.SyncStory(Save("Moon", first, 7))["error"] != null &&
+                lobby.SyncStory(Save("Sun", guest, 7))["error"] != null, "Story sync requires the right email session");
+            foreach (string invalid in new[] { "null", "true", "\"5\"", "2.5", "-1", "11", "4294967297", "[]", "{}" })
+            {
+                var malformed = Save("Sun", first);
+                malformed["cleared"] = JsonNode.Parse(invalid);
+                Check(lobby.SyncStory(malformed)["error"] != null, "Reject invalid story progress " + invalid);
+            }
+            var badName = Save("Sun", first, 9);
+            badName["account"] = JsonNode.Parse("\"\\ud800\"");
+            Check(lobby.SyncStory(badName)["error"] != null, "Reject malformed account name");
+            Check((int?)lobby.SyncStory(Save("Sun", first))["cleared"] == 0, "New account starts at zero");
+            Check((int?)lobby.SyncStory(Save("SUN", first, 4))["cleared"] == 4 &&
+                (int?)lobby.SyncStory(Save("Sun", phone, 2))["cleared"] == 4 &&
+                (int?)lobby.SyncStory(Save("Sun", phone, 6))["cleared"] == 6 &&
+                (int?)lobby.SyncStory(Save("Sun", first, 4))["cleared"] == 6,
+                "New devices, offline wins and late retries share the furthest unlocked chapter");
+            Check((int?)lobby.SyncStory(Save("Moon", moon))["cleared"] == 0, "Each account has its own progress");
+            ladder.Logout("Sun", SHA256.HashData(first));
+            Check(lobby.SyncStory(Save("Sun", first, 9))["error"] != null, "Revoked session cannot save progress");
+        }
+        using var reopened = new Ladder(db, clock);
+        var restored = new RankedLobby(reopened, NullLogger<RankedLobby>.Instance);
+        Check((int?)restored.SyncStory(Save("Sun", phone))["cleared"] == 6, "Story survives a server restart");
+        clock.Advance(TimeSpan.FromDays(90));
+        Check(restored.SyncStory(Save("Sun", phone, 9))["error"] != null, "Expired session cannot save progress");
+        var renewed = reopened.LoginByEmail("sun@example.com", "", [])!.Value.Key;
+        Check((int?)restored.SyncStory(Save("Sun", renewed))["cleared"] == 6 &&
+            (int?)restored.SyncStory(Save("Sun", renewed, RankedProtocol.StoryChapters))["cleared"] == RankedProtocol.StoryChapters,
+            "Story survives reauthentication and accepts the last chapter");
+    }
+    finally { File.Delete(db); }
 }
 
 static void CheckDeckSync()

@@ -8,6 +8,7 @@ public partial class Front
     private static IEnumerable<string> VerifyStory(CardLibrary cards)
     {
         var chapters = StoryChapter.Load();
+        Check(chapters.Length == RankedProtocol.StoryChapters, "cloud saves cover every story chapter");
         var cast = chapters.SelectMany(c => c.Heroes).ToArray();
         Check(chapters.Length == 10 && cast.Length == cards.Heroes.Count &&
             cast.ToHashSet().SetEquals(cards.Heroes.Keys), "every hero has one playable chapter");
@@ -104,6 +105,56 @@ public partial class Front
         yield return 0;
         Check((int)View["seq"]! > seq && !MyPrompt && !Choosing && !BattleModal,
             $"{Chapter.Title} action {move} completed, {_notice}");
+    }
+
+    private IEnumerable<int> ExerciseAccountStory()
+    {
+        IEnumerable<int> WaitForSync()
+        {
+            while ((_storySync != null || _nextStorySync != null) && _storySyncError == "") yield return 0;
+            Check(_storySyncError == "", "sync story " + _storySyncError);
+        }
+
+        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=3\n");
+        Click(352, 464);
+        yield return 0;
+        foreach (int step in WaitForSync()) yield return step;
+        Check(_page == Page.Story && _completedChapters == 0 && _guestChapters == 3,
+            "older saves stay local until explicitly imported");
+        while (Age < .45f) yield return 0;
+        Capture("story-import");
+        Click(1160, 825);
+        while (Age < .76f) yield return 0;
+        foreach (int step in PlayStoryMove(StorySolutions[0][0])) yield return step;
+        ClickBox(PassButton);
+        while (Busy || _pending.Count > 0) yield return 0;
+        yield return 0;
+        foreach (int step in WaitForSync()) yield return step;
+        Check((int?)View["winner"] == 0 && ReadStoryProgress() == 1 && ReadStoryProgress(GuestStorySave) == 3,
+            "winning saves to the account without changing the guest save");
+        Capture("story-account-clear");
+        Click(550, 582);
+        yield return 0;
+        // Merge a higher local save while a request for the earlier win is still pending.
+        Check(_storySync != null, "refresh story on return");
+        Click(1098, 66);
+        foreach (int step in WaitForSync()) yield return step;
+        Check(_chapterIndex == 3 && _completedChapters == 3 && ReadStoryProgress() == 3 &&
+            ReadStoryProgress(GuestStorySave) == 3, "import advances the account and retains the guest save");
+        Back();
+        yield return 0;
+        File.Delete(GuestStorySave);
+        File.Delete(StorySave);
+        UseStoryAccount();
+        Click(352, 464);
+        Check(_completedChapters == 0, "new device has no local save");
+        foreach (int step in WaitForSync()) yield return step;
+        Check(_completedChapters == 3 && _chapterIndex == 3 && ReadStoryProgress() == 3,
+            "cloud progress restores the next chapter and offline cache");
+        while (Age < .45f) yield return 0;
+        Capture("story-account-restored");
+        Back();
+        yield return 0;
     }
 
     private IEnumerable<int> ExerciseStory()
@@ -224,6 +275,7 @@ public partial class Front
         Back();
         yield return 0;
         _chapters = [];
+        _completedChapters = 0;
         Click(352, 464);
         yield return 0;
         Check(_page == Page.Story && _completedChapters == _chapters.Length && LastChapter, "read progress on reopen");

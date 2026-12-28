@@ -6,7 +6,7 @@ namespace Prismfront;
 
 /// <summary>Polled on the game thread. A re-login restores an existing seat but
 /// never silently requeues a player after a lost lobby connection.</summary>
-internal sealed class RankedClient : IDisposable
+internal sealed class RankedClient(string disconnectMessage = "连接已断开，请检查服务器地址后重新连接") : IDisposable
 {
     public event Action<JsonObject>? Received;
     public event Action? MatchExpired;
@@ -113,22 +113,33 @@ internal sealed class RankedClient : IDisposable
 
     public void SyncDecks(RankedProfile profile, string directory, long after, DeckRevision? revision, Action<DeckSyncPage> synced)
     {
+        var request = new JsonObject { ["cmd"] = "deckSync", ["after"] = after };
+        if (revision != null) request["revision"] = RankedProtocol.Node(revision);
+        SyncAccount(profile, directory, request, packet =>
+        {
+            var page = packet["sync"]?.Deserialize<DeckSyncPage>(RankedProtocol.StrictJson) ?? throw new JsonException();
+            if (page.Revisions.Any(r => r == null) ||
+                (page.Revisions.Length == 0 ? page.More || page.Cursor != after : page.Cursor <= after))
+                throw new JsonException();
+            synced(page);
+        });
+    }
+
+    public void SyncStory(RankedProfile profile, string directory, int cleared, Action<int> synced) =>
+        SyncAccount(profile, directory, new() { ["cmd"] = "storySync", ["cleared"] = cleared }, packet =>
+        {
+            if (!RankedProtocol.TryStoryProgress(packet, out int progress) || progress < cleared)
+                throw new JsonException();
+            synced(progress);
+        });
+
+    private void SyncAccount(RankedProfile profile, string directory, JsonObject request, Action<JsonObject> reply)
+    {
         try
         {
-            var request = new JsonObject
-            {
-                ["cmd"] = "deckSync", ["account"] = profile.Name,
-                ["session"] = profile.Key(directory, sessionOnly: true), ["after"] = after
-            };
-            if (revision != null) request["revision"] = RankedProtocol.Node(revision);
-            AccountRequest(profile, request, packet =>
-            {
-                var page = packet["sync"]?.Deserialize<DeckSyncPage>(RankedProtocol.StrictJson) ?? throw new JsonException();
-                if (page.Revisions.Any(r => r == null) ||
-                    (page.Revisions.Length == 0 ? page.More || page.Cursor != after : page.Cursor <= after))
-                    throw new JsonException();
-                synced(page);
-            });
+            request["account"] = profile.Name;
+            request["session"] = profile.Key(directory, sessionOnly: true);
+            AccountRequest(profile, request, reply);
         }
         catch (InvalidDataException error) { Fail(error.Message); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -231,7 +242,7 @@ internal sealed class RankedClient : IDisposable
         CloseSocket();
         if (!_playing)
         {
-            Fail("连接已断开，请检查服务器地址后重新连接");
+            Fail(disconnectMessage);
             return;
         }
         if (_reconnectUntil == 0)

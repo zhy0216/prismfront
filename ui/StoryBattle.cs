@@ -82,6 +82,7 @@ public partial class Front
         Rule(800, 427, 400);
         Hud(caption, 800, 473, 24, Bright, 812);
         if (won && _storySaveFailed) Hud("本机进度保存失败，本次游戏仍可继续", 800, 512, 17, Coral);
+        else if (won) Hud(StorySyncStatus, 800, 512, 17, _storySyncError == "" ? Aqua : Coral, 780);
         CommandButton(new(424, 550, 232, 60), "返回选关", ShowChapters);
         CommandButton(new(684, 550, 232, 60), "重新开始", StartPuzzle);
         if (pause)
