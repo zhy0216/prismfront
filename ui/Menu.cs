@@ -56,7 +56,7 @@ public partial class Front
 
     private void Home()
     {
-        var start = new Rect2(109, 359, 486, 82);
+        var start = new Rect2(109, CanReconnect ? 359 : 341, 486, 82);
         if (CanReconnect)
         {
             if (Reconnecting) Text("正在重连…", MenuX, 400, 30, Aqua);
@@ -71,8 +71,10 @@ public partial class Front
         if (!Reconnecting || MenuLoginVisible)
         {
             int offset = CanReconnect ? 108 : 0;
-            MenuButtonFace(new(156, 472 + offset, 392, 64), "编辑牌组", MenuIcon.Quill, () => EditDeck(CurrentDeck));
-            MenuButtonFace(new(156, 552 + offset, 392, 64), "卡牌图鉴", MenuIcon.Cards, () => Go(Page.Gallery));
+            if (!CanReconnect)
+                MenuButtonFace(new(156, 437, 392, 56), "故事模式", MenuIcon.Book, OpenStory);
+            MenuButtonFace(new(156, 501 + offset, 392, 56), "编辑牌组", MenuIcon.Quill, () => EditDeck(CurrentDeck));
+            MenuButtonFace(new(156, 565 + offset, 392, 56), "卡牌图鉴", MenuIcon.Cards, () => Go(Page.Gallery));
             int y = 698 + offset;
             MenuLink(257, y, "玩法指引", MenuIcon.Book, () => Go(Page.Guide));
             Diamond(new(MenuX, y), 4, Ink, Gold, 1.6f);

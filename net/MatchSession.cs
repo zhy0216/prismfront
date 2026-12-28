@@ -38,6 +38,33 @@ public partial class MatchSession : Node
     private RoomTransport? _link;
     private int _seat, _seq;
     private JsonObject _record = new();
+    internal StoryRun? Story { get; private set; }
+
+    internal void StartStory(StoryPuzzle puzzle)
+    {
+        Close();
+        _mode = "story";
+        Story = new(puzzle);
+        PublishStory([]);
+    }
+
+    internal void UndoStory()
+    {
+        if (Story is not { CanUndo: true }) return;
+        Story.Undo();
+        PublishStory([]);
+    }
+
+    // Keep the same sequence checks and response protocol as a live board.
+    // A chapter has no remote peer, bot, clock, match record or rating.
+    private void PublishStory(JsonArray events)
+    {
+        var game = Story!.Game;
+        _seat = 0;
+        _seq = game.Seq;
+        CanSubmit = game.Winner == null;
+        Snapshot?.Invoke(game.View(0), game.Legal(0), 0, game.ProjectEvents(0, events));
+    }
 
     public void Start(string mode, string preset, int seed, string address = "127.0.0.1",
         string[]? deck = null, string[]? opponentDeck = null,
@@ -147,6 +174,7 @@ public partial class MatchSession : Node
 
     public void Close()
     {
+        Story = null;
         Ranked?.Dispose();
         Ranked = null;
         _link?.Dispose();
@@ -170,6 +198,13 @@ public partial class MatchSession : Node
             || !value.TryGetValue<int>(out int n) || n != _seq))
         {
             Status?.Invoke("局面已变化，请重新选择");
+            return;
+        }
+        if (Story != null)
+        {
+            var result = Story.Submit(intent);
+            if (result.Ok) PublishStory(result.Events);
+            else Status?.Invoke("这个行动无法完成，请重新选择");
             return;
         }
         JsonObject message = new() { ["seq"] = _seq, ["intent"] = intent.DeepClone() };

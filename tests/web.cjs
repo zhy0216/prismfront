@@ -184,10 +184,40 @@ async function testSite(browser) {
   assert.ok(requests.some(url => /\/play\/diagnostics\.js\?build=[a-f0-9]{12}$/.test(url)));
   assert.ok(!requests.includes(new URL('play/diagnostics', root).href), '正常游玩不应上传心跳');
   assert.ok(!requests.some(url => url.includes('/play/ai/')), '主菜单不应下载人机对战模块');
+  await testStory(page, requests);
   await page.goBack();
   await expect(find('.intro .start')).toBeVisible();
   assert.deepEqual(errors, []);
   await page.close();
+}
+
+// The menu is already open at 1280 × 720. Solve the first puzzle with real input,
+// then reload the game to check persistent progress and the separate image requests.
+async function testStory(page, requests) {
+  const art = () => requests.filter(url => url.startsWith(new URL('play/story/', root).href))
+    .map(url => url.split('/').at(-1));
+  const click = async (x, y, delay) => {
+    await page.mouse.click(x * .8, y * .8, { delay: 90 });
+    const frame = await page.evaluate(() => window.prismFrame);
+    await page.waitForFunction(t => window.prismFrame >= t, frame + delay);
+  };
+  assert.deepEqual(art(), [], '主菜单不应下载故事插画');
+  await click(352, 464, 650);
+  await expect.poll(art).toEqual(['bridge.webp']);
+  await click(1160, 825, 1100); // 直接解谜
+  await click(800, 718, 350);
+  await click(1164, 463, 1500); // 青锋螳螂守第六格
+  await click(1420, 767, 3300);
+  assert.deepEqual(art(), ['bridge.webp']);
+  await page.reload();
+  await page.waitForFunction(() => window.framesDrawn >= 2 && Number.isFinite(window.prismFrame) &&
+    !document.querySelector('#boot'), null, { timeout: 90000 });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(t => window.prismFrame >= t, await page.evaluate(() => window.prismFrame + 1000));
+  await click(352, 464, 650);
+  await expect.poll(art).toEqual(['bridge.webp', 'kite.webp']);
+  assert.ok(!requests.some(url => url.includes('/play/ai/')), '故事模式不应启动人机对战');
+  console.log('WEB_STORY_OK');
 }
 
 async function testTouchStart(browser) {

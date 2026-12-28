@@ -49,6 +49,8 @@ if [[ "${1:-}" != --deploy-only ]]; then
     # 只在独立的导出副本中更改纹理导入参数，保留桌面版的无损贴图和 .godot 缓存。
     cp -R assets data game net replays tests ui project.godot default_bus_layout.tres \
         export_presets.cfg Prismfront.sln web/global.json "$work/"
+    # 每章插画独立请求，避免将整套故事背景塞进首屏资源包。
+    touch "$work/assets/story/.gdignore"
     mkdir -p "$work/bot/profiles"
     cp bot/.gdignore bot/*.cs bot/Prismfront.Bot.csproj "$work/bot/"
     cp bot/profiles/*.json "$work/bot/profiles/"
@@ -71,6 +73,7 @@ if [[ "${1:-}" != --deploy-only ]]; then
             assets/cards/orchard.png.import|assets/cards/seers.png.import|assets/cards/tempest.png.import|assets/cards/omens.png.import) ;;
             assets/cards/*) limit=1024 ;;
             assets/heroes/*) limit=512; quality=0.76 ;;
+            assets/story-cast.webp.import) limit=640; quality=0.84 ;;
         esac
         sed -e 's|^compress/mode=0$|compress/mode=1|' \
             -e "s|^compress/lossy_quality=.*$|compress/lossy_quality=$quality|" \
@@ -109,7 +112,8 @@ if [[ "${1:-}" != --deploy-only ]]; then
     app="$work/web/AppBundle"
     bundle="$work/public"
     node scripts/build-site.mjs "$bundle"
-    mkdir -p "$bundle/play/_framework" "$bundle/play/ai/_framework"
+    mkdir -p "$bundle/play/_framework" "$bundle/play/ai/_framework" "$bundle/play/story"
+    cp assets/story/*.webp "$bundle/play/story/"
     cp "$app"/{index.html,diagnostics.js,bot.js,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
     cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/play/_framework/"
     # The standalone worker has no 2dog precompression step.

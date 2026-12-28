@@ -49,9 +49,13 @@ public partial class Front
                 GradientBar(new(x - 2 + sign * (64 + i * 10), 26, 5, 12), shade, shade, skew: -2 * sign);
             }
         }
-        Hud("第", x - 36, 32, 18, Muted);
-        Figure(round, x - 12, 31, 21, Muted);
-        Hud("回 合", x + 24, 32, 18, Muted);
+        if (StoryBattle) StoryBattleHeader();
+        else
+        {
+            Hud("第", x - 36, 32, 18, Muted);
+            Figure(round, x - 12, 31, 21, Muted);
+            Hud("回 合", x + 24, 32, 18, Muted);
+        }
         string phase = PhaseLabel();
         Glow(new(x, 70), 257, 69, Alpha(Ally, .095f));
         Hud(phase.Length <= 6 ? string.Join(" ", phase.ToCharArray()) : phase, x, 69, 30, Cyan, 280);
@@ -252,6 +256,7 @@ public partial class Front
 
     private void StatusRow(bool mine)
     {
+        if (StoryBattle && !mine) return;
         int side = mine ? Seat : 1 - Seat;
         var player = DisplayedRound["players"]![side]!;
         float y = mine ? 832 : Nexus(false).GetCenter().Y;

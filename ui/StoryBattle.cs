@@ -1,0 +1,95 @@
+using Godot;
+
+namespace Prismfront;
+
+public partial class Front
+{
+    private readonly Stack<int> _storyHistory = [];
+    private int _storyHint;
+
+    private void StartPuzzle()
+    {
+        ClearBoard();
+        _mode = "story";
+        _confirm = false;
+        _storyHistory.Clear();
+        _previewOn = true;
+        SetStoryScene(Chapter.Scene);
+        _session.StartStory(Chapter.Puzzle);
+    }
+
+    private void UndoStory()
+    {
+        if (_session.Story is not { CanUndo: true } || Busy || _pending.Count > 0) return;
+        int keep = _storyHistory.Pop();
+        _history.RemoveRange(keep, _history.Count - keep);
+        _historyTop = LastHistoryPage;
+        _confirm = false;
+        _battlePanel = BattlePanel.None;
+        _session.UndoStory();
+    }
+
+    private void StoryBattleHeader()
+    {
+        Hud($"第 {_chapterIndex + 1:00} 关", 180, 32, 19, Gold);
+        var goal = Chapter.Puzzle.Targets;
+        Hud(goal.Main, 480, 42, 21, Ivory, 326, true);
+        Hud(goal.Condition, 480, 73, 19, Bright, 326);
+        bool ready = !Busy && _pending.Count == 0 && !BattleModal && View["winner"] == null;
+        CommandButton(new(954, 36, 92, 46), "撤销", UndoStory, enabled: ready && !Choosing && _session.Story!.CanUndo);
+        CommandButton(new(1056, 36, 92, 46), "重试", StartPuzzle, enabled: ready);
+        CommandButton(new(1158, 36, 90, 46), "提示", OpenStoryHint, enabled: ready);
+
+        if (Busy || MyPrompt || Choosing || View["winner"] != null) return;
+        string tip = Chapter.Tip ?? "右键查看卡牌详情";
+        if (Chapter.Heroes.Contains("PF1_HERO_DRUMMER"))
+            tip = (int?)View["consecutivePasses"] == 0 ? "立即结算将由我方先让过" : "对手已让过，鼓姬可击鼓";
+        Hud(tip, 180, 635, 18, Cyan, 275);
+        Hud("Z  撤销一步      H  查看提示", 180, 668, 16, Muted, 275);
+    }
+
+    private void OpenStoryHint()
+    {
+        _storyHint = 0;
+        OpenBattlePanel(BattlePanel.StoryHint);
+    }
+
+    private void DrawStoryHint()
+    {
+        bool more = _storyHint + 1 < Chapter.Hints.Length;
+        BattleDialog(new(355, 245, 890, 410), $"{Chapter.Title}   ·   {(more ? "思路" : "一种解法")}", Back);
+        Hud(Chapter.Puzzle.Objective, 800, 351, 22, Ivory, 795);
+        DrawMultilineString(_sans, new(426, 424), Chapter.Hints[_storyHint], HorizontalAlignment.Left, 748, 24, 4, Bright);
+        if (more) CommandButton(new(530, 560, 254, 58), "查看一种解法", () => _storyHint++);
+        CommandButton(new(more ? 816 : 673, 560, 254, 58), "返回战场", Back, true, size: 22);
+    }
+
+    private void StoryResult()
+    {
+        bool pause = View["winner"] == null;
+        bool won = (int?)View["winner"] == 0;
+        string title = pause ? "暂停" : won ? "过关" : "再试一次";
+        string caption = pause ? Chapter.Puzzle.Objective : won
+            ? LastChapter ? "桥灯亮了。回第九驿看看吧。" : $"下一关已解锁   ·   {_chapters[_chapterIndex + 1].Title}"
+            : _session.Story!.Failure!;
+        _hits.Clear();
+        DrawRect(ScreenRect, new("04080ec4"));
+        var box = new Rect2(356, 249, 888, 402);
+        DrawStyleBox(_cardShadow, box);
+        Plate(box, new("102234"), won ? Gold : SlateEdge);
+        Hud($"第 {_chapterIndex + 1:00} 关    /    {Chapter.Title}", 800, 307, 21, Muted);
+        Text(title, 800, 376, 48, won ? Ivory : Cyan);
+        Rule(800, 427, 400);
+        Hud(caption, 800, 473, 24, Bright, 812);
+        if (won && _storySaveFailed) Hud("本机进度保存失败，本次游戏仍可继续", 800, 512, 17, Coral);
+        CommandButton(new(424, 550, 232, 60), "返回选关", ShowChapters);
+        CommandButton(new(684, 550, 232, 60), "重新开始", StartPuzzle);
+        if (pause)
+        {
+            CommandButton(new(944, 550, 232, 60), "继续解谜", Back, true, size: 22);
+            AudioControls(800, 712);
+        }
+        else if (won) CommandButton(new(944, 550, 232, 60), "继续故事  ›", () => ReadChapter(true), true, size: 22);
+        else CommandButton(new(944, 550, 232, 60), "撤销最后一步", UndoStory, true, size: 22);
+    }
+}

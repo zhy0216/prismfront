@@ -49,7 +49,7 @@ public partial class Front
         bool match = _page == Page.Match;
         bool board = match && !_handover && View["draft"] == null;
         _valley.Visible = match && !board;
-        _observatory.Visible = board;
+        _observatory.Visible = board && !StoryBattle;
         if (!board) return;
 
         _astrolabe ??= new(this);

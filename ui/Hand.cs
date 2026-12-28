@@ -264,6 +264,12 @@ public partial class Front
         }
 
         TowerCommand();
+        if (StoryBattle)
+        {
+            CommandButton(PassButton, Busy ? "结算中" : "结算本关", PrimaryAction, true, CanPass && Active, 25);
+            Hud("仅此一轮   ·   空格结算", x, 832, 17, Muted, 255);
+            return;
+        }
         string action = RevealingDeployment || ResolvingPreRound || ResolvingAfterCombat ? "结算中" :
             Busy && _combat ? "战斗中" :
             AutoPassing ? "自动让过" :

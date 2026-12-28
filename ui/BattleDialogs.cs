@@ -5,7 +5,7 @@ namespace Prismfront;
 public partial class Front
 {
     private int _detailUnit;
-    private enum BattlePanel { None, History, Decks }
+    private enum BattlePanel { None, History, Decks, StoryHint }
     private BattlePanel _battlePanel;
     private bool BattleModal => _battlePanel != BattlePanel.None || _detail != null || _spellWarning != null || _confirm || _handover;
 

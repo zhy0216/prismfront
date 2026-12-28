@@ -1583,3 +1583,101 @@ No arms, hand, extra stars, objects or scenery. A plain near-black indigo oil pa
 Use case: identity-preserve. One SQUARE full-bleed spell illustration for a fantasy card game, "Curtain of Stars". Repaint image 1, the old spell card, with the very same Nordic astrologer shown in image 2 AND a new northern background. Preserve the mirrored pose and framing of image 1: his upturned head on the RIGHT in left-facing three-quarter profile, the sweep of one wide blue sleeve across the lower foreground, one natural open palm held to the LEFT, a rain of stars above. Image 2 is the definitive identity, costume and painting style reference. Reproduce his exact mature weatherbeaten Scandinavian face, silver-blond hair and side braid flying toward the right, his pale beard gathered through a small gold cuff, the saturated lapis silk blindfold over both eyes with ONE distinct gold eight-pointed star at the bridge of his nose, blue robe with gold Nordic knot border and grey fur mantle with a round knotwork brooch.
 Redesign the background and the sky to give THIS spell its own striking identity: a vast, low-hanging curtain of luminous silvery shooting stars plunging diagonally from the upper left toward the flooded city below. Several distinct brilliant white-gold stars with long tapered painterly tails, descending like a veil at different heights including one just over his palm. Behind them a broad softly rippling TURQUOISE AURORA against inky midnight blue, snow-edged fjord peaks, a broken span of the old stone aqueduct and half-submerged steep-roofed northern halls with tiny amber windows reflected on the dark water at lower left. Make the shower of stars unmistakably the main event even at tiny size, casting a silver rim over face, hair and hand. Keep the stars separate from his face. Preserve ample dark shapes. Deep sapphire is dominant, aurora is a secondary accent. Strong diagonal rhythm. Use the SAME old-master oil on linen as these references, broad visible brushstrokes, opulent chiaroscuro and clear silhouettes. One natural upturned hand, five fingers. No second figure, no arm from the viewer, no letters, no UI, no frame, no logos or watermark. One square painting edge to edge.
 ```
+
+## 第四十八个名字
+
+故事模式采用内置 imagegen 绘制的十幅关卡背景、晨光结局和一张四人头像图集。场景以 16∶9 铺满画面，对白区的暗色渐变和字由游戏绘制。英雄对白使用现有卡图中的头像。
+
+### 十关背景的共同提示词
+
+每幅关卡插画使用这段美术说明和下面对应的场景描述。
+
+```text
+Use case: stylized-concept. A single breathtaking full-bleed cinematic landscape illustration, wide horizontal 16:9, for a chapter in the original high-fantasy game Prismfront. Museum-quality classical Romantic landscape painted in oils on linen, expressive confident broad brushwork in the shadows, crisp broken impasto on the lights, believable old stone, weathered brass, mysterious atmospheric depth, strong silhouette and poetic storytelling. Restrained chiaroscuro, luminous color contrast, jewel-like highlights. Hand painted, no game render, no anime. Keep the main focal point in the upper middle to center-right third of the frame, with clear readable masses and dark quieter foreground in the bottom quarter for later dialogue. Edge-to-edge art only. Absolutely no typography, signage, runes, writing, UI, labels, framing, watermark or signature. No large foreground characters.
+```
+
+### [灰路第九驿](../assets/story/bridge.webp)
+
+```text
+The Ninth Waystation. A rainy night in a deep indigo river gorge. An ancient wet arched stone bridge winds from the left towards a distant little timber tollhouse with steep shingled roof, one tiny glowing window. Center-right, the sole source of golden light is a magnificent large, suspended brass lantern like a cathedral housing a floating faceted amber prism, dangling by a heavy iron chain from a timber crane over the bridge parapet. Its light reflects like molten gold on the rain slick paving stones and illuminates the rain and a few tiny departing cloaked travelers against the storm. Turquoise mist, black rushing water far below. A hauntingly beautiful intimate view along the bridge towards that lamp, wind-torn pennant, a precarious refuge surrounded by darkness.
+```
+
+### [桥东绞盘](../assets/story/kite.webp)
+
+```text
+Beneath the winch of a rain-swept river bridge in a mountain gorge. A magical ivory origami crane with spread wings, traced in delicate lines of golden stars, pulls a taut red thread through the rain. It is the bright central subject in mid-flight, banked towards the right, with a torn paper wingtip. To the right stand the great toothed wheels and dripping iron chain of a wooden winch; a glint of broken silver caught between the teeth. Black timbers frame a view along the rain-wet stone bridge and ravine into blue stormlight. Strong contrast between the luminous small white bird caught in a shaft of warm lantern light and the vast dark machinery. Intimate, kinetic, wet and dangerous, deep Prussian blue and burnished umber.
+```
+
+### [榕桥渡口](../assets/story/ferry.webp)
+
+```text
+A runaway lantern convoy at the forest ferry. On a rough muddy causeway across marshes, a heavy horse-drawn medieval oak wagon lurches to the right, empty ornate brass lantern sockets lashed in rows onto its bed, its wet crimson tarpaulin flying away in the wind. Deep parallel wheel ruts glisten. A weathered rope ferry moored ahead under a colossal banyan tree, rusty mooring chains, distant misty green mountains, a few ember-red leaves. A shaft of cold peach morning sun breaks after the storm and catches the wheel rims, mane of the two driving horses and a burst of flying mud. Great urgency, sweeping diagonal, warm copper and misty jade.
+```
+
+### [苔谷山口](../assets/story/pass.webp)
+
+```text
+An ambush on a winding mountain path cut through jade moss and dark rock. A lone austere, pale-cloaked imperial magistrate with a staff stands in the distance barring the narrow leftward road, a pair of white streamers hang from a broken stone arch decorated with a diamond motif. A thin scarlet scarf trails from the black pine above. In the foreground at right a fallen apothecary's wicker basket, a spilled profusion of luminous wild herbs, copper flasks and one white foxglove. Slanting warm late-afternoon sunlight through ragged mountain pines, long shadows, billowing valley fog. An intimate narrative landscape of sudden danger. No visible faces or text.
+```
+
+### [翠冠林界](../assets/story/grove.webp)
+
+```text
+The long march through a giant thorn forest at golden hour. A gentle giant mossback river tortoise with a broad, knobbly old shell, a wooden pack saddle with small brass lamp cases, bound luggage, healing herbs and bedrolls lashed to its back, crosses a bright sunlit patch on a woodland path, seen in side profile in the middle distance. Flanked by huge arching black thorn vines with a few intense pink wild roses. An immense cathedral canopy of dark emerald leaves and shafts of warm dusty honey sunlight. The road beyond climbs towards a distant verdigris watchtower over the treetops. Quiet tenderness, wounded yet resilient. No human figures.
+```
+
+### [林海引光塔](../assets/story/storm.webp)
+
+```text
+The storm observatory at the far edge of an ancient forest. A verdigris open-crowned watchtower with massive tilted brass astronomical rings has been overtaken by twisting roots, moss, and living vines. Storm clouds over forested hills are torn apart by one jagged violet-white bolt of lightning striking the tower. Radiant emerald saplings begin to grow up the cracked stone stairs from the shadowed foreground toward the tower, each shaped like a delicate branching antler. The light is reflected in puddles. Dusk, deep blue storm clouds, acidic yellow-green highlights, mysterious and wild. No people.
+```
+
+### [霜泉镜湖](../assets/story/mirror.webp)
+
+```text
+An ice-bound mountain lake inside a giant cavern. A narrow moonlit path across glossy, fractured blue ice leads to the solitary monumental antique bronze timepiece suspended inside a broken circular stone arch. The great clock is a brass orrery with fine gilded rings and a monumental swinging pendulum, blank without any numbers; an uncanny perfect upside-down reflection of the arch and hanging clock lies just below on the ice. Two waterfalls frozen in midair, huge faceted ice formations catching wan pearly cyan and lavender light. Beautifully still, magical and solemn, deep blues and silver with one sharp point of golden light. Absolutely no people, numbers or symbols.
+```
+
+### [烬原外关](../assets/story/gate.webp)
+
+```text
+The wolf pack and the outer gate at the border of the Ember Steppe. In the center-right mid-distance a formidable fortress of dark prismatic basalt and red sandstone, its mighty bronze gate sealed with a white diamond motif, frayed white pennants, a thin bright seam of white fire shining through cracks in the doorway. Thin cascades descend down a canyon cliff. Three wolves seen from behind including two cubs on a rocky ledge on the left survey the gate. A sea of scarlet and russet grass, horizontal gusts blowing seeds and embers towards the fortress, hot light on the edges of the clouds, an enormous pale moon just rising in the copper-red twilight. Poised on the brink of a charge.
+```
+
+### [谐光沉城](../assets/story/eclipse.webp)
+
+```text
+The Sunken City under a blood moon. A majestic ancient capital of gilded domes and impossibly tall broken marble spires sinks into a dark chasm. Plunging view across the city. An impossibly thin crumbling causeway of fractured black stone arcs up from the dark lower left towards a mighty, dangerously leaning bell tower in the mid-distance. At its summit a colossal cracked bronze bell stirs inside an open stone belfry. The eclipsed moon is a deep oxblood disc with a thin orange corona in a violet storm-filled sky. A single tiny crimson-cloaked mounted rider moving against the wind on the causeway conveys scale. Ghostly river mist rises through the ruined city. Dramatic, heart-stopping height, haunting stillness before the last toll.
+```
+
+### [沉城旧圣坛](../assets/story/altar.webp)
+
+```text
+Interior of the original imperial sanctuary deep below the drowned capital. A vast, sombre ruined rotunda of cracked cream marble columns, flooded floor with still mirror-like pools leading to a raised round platform. An ancient enormous upright bronze ring hangs over the altar, studded with eight glittering suspended diamond-shaped shards of amber light and one conspicuous empty socket. Rays of red, green and blue converge on a blinding point of white light in its center, sending a narrow vertical shaft up through the shattered dome. A tiny solitary white-robed keeper seen from behind with his hand raised on the steps. Monumental and sacred, delicate golden arcs reflected in black water, terrifying beauty. No numbers, no diagram, no lettering.
+```
+
+再以原画为底图，调整最后一枚灯芯的位置。
+
+```text
+Make one precise edit to this existing, beautiful landscape painting. Preserve the EXACT aspect ratio, composition, ruined circular sanctuary, brass ring, ALL SEVEN existing golden diamond lights and the one empty round socket at 3 o'clock, all the light beams, water surface, and the white-clad monk. ADD ONLY ONE NEW SMALL GOLDEN DIAMOND CRYSTAL, like those on the ring but half their size, floating directly above the single outstretched hand of the tiny white-clad monk on the altar steps (near 55% of image width and 55% of image height). It is the eighth crystal, just about to fly from his hand up to the ring's empty socket. A warm golden glow on his white sleeve. Nothing else changes. No text, no numbers, no signatures.
+```
+
+### [晨光下的第九驿](../assets/story/dawn.webp)
+
+以灰路第九驿的雨夜画面为底图，保留石桥、绞盘和桥灯的原位。
+
+```text
+Use case: lighting-weather. This is the closing chapter of the same fantasy story, on that same stone bridge at a beautiful spring dawn. Preserve the exact distinctive bridge, hanging golden prism lantern, timber crane, mountain landscape and shingled tollhouse from this painting. Keep the same wide 16:9 composition and confident classical oil-on-linen brushwork. The danger has passed, rain is over, apricot sunrise breaks through clouds, sunlit emerald vegetation on the valley slopes, a little mist still rising from the turquoise river, lingering golden reflections on the drying stone paving, a new ruby banner on the crane. A handful of tiny travelers from both directions, a pack donkey, a woman and her little daughter in an ochre cloak standing together by the tollhouse, suggesting that the route has reopened. A warm, peaceful and hopeful ending. Beautiful and understated. No new buildings. Absolutely no letters, signs, text, logos, UI or watermark.
+```
+
+### [灰路上的四个人](../assets/story-cast.webp)
+
+左上为阿穗，右上为谷雨，左下为收灯人，右下为守坛人。
+
+```text
+Use case: stylized-concept. ONE square full-bleed FOUR-PORTRAIT art atlas for the dialogue portraits of a serious high fantasy card game. EXACT 2 by 2 grid of separate square head and shoulder paintings touching at the exact 50% center lines. No gutters, no borders, no frame, no letters, no UI, absolutely no writing, no signatures. Museum-quality classical portraiture painted in oils on linen, dramatic old master chiaroscuro. Subdued jewel tones, midnight teal backgrounds and warm amber lantern glow from upper left on faces. Intimate natural realistic expressions, strong compact silhouettes, full centered faces readable small, loose brushwork and tactile impasto highlights. Each portrait faces slightly RIGHT and shows head and upper shoulders. Make all four visually distinct original fictional people.
+UPPER LEFT: Ah Sui, brave young East Asian innkeeper's daughter about 10 years old in a thick saffron yellow hooded rain cloak buttoned up to chin, wet black bangs peeking out beneath the hood, wide worried dark eyes, slightly furrowed brows.
+UPPER RIGHT: Gu Yu, her mother, a rugged East Asian woman of about 37 years, kind crinkled eyes, deep brick-red shawl over dark blue high-collared dress, black hair wound in a messy bun held with a plain silver hairpin.
+LOWER LEFT: weatherbeaten older male toll collector wearing the broad brim of a battered wet leather hat, curly grey moustache, slate-blue wool rain cape. Looking up skeptically.
+LOWER RIGHT: the altar keeper, a pale gaunt young adult human man, tired compassionate dark eyes, short black curls partially hidden, ivory cowl of a medieval monastic order with a brass diamond clasp at the neck, haunted and gentle, cold grey background.
+```

@@ -176,6 +176,11 @@ public partial class Front
 
     private void Backdrop()
     {
+        if (_page is Page.Story or Page.Dialogue || StoryBattle)
+        {
+            DrawStoryScene();
+            return;
+        }
         if (_page == Page.Match) return;
         if (IsMenu(_page))
         {

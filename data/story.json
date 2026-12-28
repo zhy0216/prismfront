@@ -1,0 +1,288 @@
+[
+  {
+    "title": "点名",
+    "tip": "点选手牌，再点我方空格",
+    "place": "灰路第九驿",
+    "scene": "bridge",
+    "lead": "过桥簿上写了四十七个人。桥那头，还有人敲了两下栏杆。",
+    "intro": [
+      { "speaker": "", "text": "灰路上，人们用灯来量路程。今晚，你受雇护送第九驿最后一批旅客过桥。" },
+      { "speaker": "收灯人", "text": "四十五，四十六，四十七。铜钱正好。东岸，起灯！" },
+      { "speaker": "阿穗", "text": "等等！我娘还没过来！" },
+      { "speaker": "PF1_HERO_BULL", "text": "来，把簿子搁我盾上。你娘在哪一行？" },
+      { "speaker": "阿穗", "text": "每一行。这上头的字，全是我娘写的。" },
+      { "speaker": "PF1_HERO_DUEL", "text": "嘘。桥底下，有人拿金属敲石头。掌旗的，堵住缺口，给她留盏灯！" }
+    ],
+    "outro": [
+      { "speaker": "", "text": "螳螂合起前臂。桥栏底下，叮，叮。停了一下，又是两声。" },
+      { "speaker": "阿穗", "text": "是她！早上叫我起床，她就拿银簪这么敲床头。" },
+      { "speaker": "PF1_HERO_BULL", "text": "这回轮到咱们喊她了。喂！桥下那条船上，谁有纸笔？" }
+    ],
+    "puzzle": {
+      "goal": "Defend", "mana": 3,
+      "allies": [ { "card": "PF1_HERO_BULL", "lane": 2, "cooldown": 1 }, { "card": "PF1_HERO_DUEL", "lane": 4, "cooldown": 1 } ],
+      "enemies": [ { "card": "PF1_R02", "lane": 2 }, { "card": "PF1_G02", "lane": 4 }, { "card": "PF1_G38", "lane": 6 } ],
+      "hand": [ "PF1_G28" ]
+    },
+    "hints": [
+      "上排是敌军，下排是我方。正面空着的敌人会直攻基地。看哪支红箭头旁边标出了伤害数字。",
+      "点击手牌「青锋螳螂」，再点下排第 6 格。红箭头被截住后，点「结算本关」。"
+    ]
+  },
+  {
+    "title": "纸上的雨",
+    "tip": "拖动友军即可调遣",
+    "place": "桥东绞盘",
+    "scene": "kite",
+    "lead": "一只纸鸢带回半片沾着铁锈的翅膀。信还藏在里面。",
+    "intro": [
+      { "speaker": "PF1_HERO_STAR", "text": "捎信？可以。我这只纸鸢有个毛病，飞回来得挨一下，才肯把信交出来。" },
+      { "speaker": "阿穗", "text": "我就写一个「娘」字。线断了怎么办？" },
+      { "speaker": "PF1_HERO_BLUE", "text": "你攥好这头。我往旁边挪一挪，让我的影子替你守一处。" },
+      { "speaker": "PF1_HERO_STAR", "text": "它回来了！看翅膀，有墨迹！" }
+    ],
+    "outro": [
+      { "speaker": "", "text": "「我拿簪子卡住了绞盘。快，簪子要弯了。谷雨。」那个雨字，最后一点落在框外。" },
+      { "speaker": "", "text": "你扳回绞盘。一个散着头发的女人跑过桥，手里攥着半截银簪。阿穗一头撞进她怀里。" },
+      { "speaker": "谷雨", "text": "簿子给我吧。我把最后一个人记上。" },
+      { "speaker": "", "text": "阿穗咬开衣角的缝线，取出一枚铜钱，踮起脚，把钱放进桥头的木匣。" },
+      { "speaker": "阿穗", "text": "过桥钱我替您交了。这位客人，请站到白线后面。报名字。" },
+      { "speaker": "谷雨", "text": "……谷雨。稻谷的谷，下雨的雨。" },
+      { "speaker": "阿穗", "text": "第四十八个。娘，你看，我也把那一点写到外头去了。" }
+    ],
+    "puzzle": {
+      "goal": "Letter", "mana": 2,
+      "allies": [ { "card": "PF1_HERO_STAR", "lane": 2, "cooldown": 1 }, { "card": "PF1_HERO_BLUE", "lane": 3 } ],
+      "enemies": [ { "card": "PF1_R02", "lane": 2 }, { "card": "PF1_G02", "lane": 3 }, { "card": "PF1_R02", "lane": 5 }, { "card": "PF1_G02", "lane": 7 } ],
+      "hand": [ "PF1_B17" ], "deck": [ "PF1_B29", "PF1_B07" ]
+    },
+    "hints": [
+      "纸鸢能挡住一路，还差一路。镜界行者被调遣到空格时，原地会留下一道能挡刀的残影。",
+      "把星纸鸢放到第 7 格，再把第 3 格的镜界行者拖到第 5 格。纸鸢阵亡也能交信。"
+    ]
+  },
+  {
+    "title": "空灯车",
+    "tip": "点击英雄技能图标发动",
+    "place": "榕桥渡口",
+    "scene": "ferry",
+    "lead": "渡口有辆失控的车。八只灯座在车上磕得叮当响。",
+    "intro": [
+      { "speaker": "收灯人", "text": "前八驿的灯昨晚就装了车。你们要查，去渡口追那块红篷布。" },
+      { "speaker": "PF1_HERO_FERRY", "text": "来晚了半步，押车的已经上船。倒把两匹受惊的马留给了我。" },
+      { "speaker": "PF1_HERO_CHARIOT", "text": "把路让开！我从左边冲过去。那几处路障，车轮碾过一遍就松了。" },
+      { "speaker": "PF1_HERO_FERRY", "text": "我的斥候还能跑一趟。找个小家伙去换他的班。" }
+    ],
+    "outro": [
+      { "speaker": "PF1_HERO_CHARIOT", "text": "吁——好小子。咦，这车怎么轻成这样？" },
+      { "speaker": "PF1_HERO_FERRY", "text": "八只空壳。藏灯芯的夹层叫人撬开了。底下还压着半张货单。" },
+      { "speaker": "", "text": "收货人，白誓会。交货地，谐光沉城旧圣坛。第九盏的装车地点只写了四个字。" },
+      { "speaker": "PF1_HERO_FERRY", "text": "「原地取光」。糟了。快把货单送上山，去找签字的人！" }
+    ],
+    "puzzle": {
+      "goal": "Clear", "mana": 5,
+      "allies": [ { "card": "PF1_HERO_CHARIOT", "lane": 1 }, { "card": "PF1_HERO_FERRY", "lane": 7 }, { "card": "PF1_G75", "lane": 6 } ],
+      "enemies": [ { "card": "PF1_G14", "lane": 2 }, { "card": "PF1_R02", "lane": 3 }, { "card": "PF1_B12", "lane": 4 }, { "card": "PF1_R02", "lane": 6 }, { "card": "PF1_G02", "lane": 7 } ],
+      "hand": [ "PF1_R71", "PF1_R75" ]
+    },
+    "hints": [
+      "战侯的「长驱」只经过连续空格。先清道，再利用摆渡人的「换防」，让斥候重打一次出牌伤害。",
+      "点击战侯头像上的「长驱」冲到第 4 格。开路隼顶替第 6 格斥候，把回手的斥候打到第 2 格。"
+    ]
+  },
+  {
+    "title": "白蜡印",
+    "place": "苔谷山口",
+    "scene": "pass",
+    "lead": "签字的人拦住了山道。被打翻的竹篓里躺着一张揉皱的药方。",
+    "intro": [
+      { "speaker": "PF1_HERO_VOID", "text": "契约写得清楚。最后一名旅客离驿，商盟便可收灯。守灯人领工钱，不算旅客。" },
+      { "speaker": "PF1_HERO_HERBALIST", "text": "给你看样东西。前八驿送来的药方，全开了夜盲的药。白天也有人来讨。" },
+      { "speaker": "PF1_HERO_LIONESS", "text": "他把药篓打翻了。还能站吗？" },
+      { "speaker": "PF1_HERO_HERBALIST", "text": "能。给我一口气敷药。你绕去他跟前，别让他再出手。" }
+    ],
+    "outro": [
+      { "speaker": "PF1_HERO_LIONESS", "text": "拿好你的印。翻到背面，念念你盖住的那行小字。" },
+      { "speaker": "PF1_HERO_VOID", "text": "若第九盏未到，照常开坛……我签的只是一张运单。" },
+      { "speaker": "PF1_HERO_HERBALIST", "text": "你手抖什么？把药捡起来。想帮忙，就带我们去见收货人。" }
+    ],
+    "puzzle": {
+      "goal": "Rescue", "mana": 3,
+      "allies": [ { "card": "PF1_HERO_HERBALIST", "lane": 3, "damage": 4 }, { "card": "PF1_HERO_LIONESS", "lane": 6, "damage": 4 } ],
+      "enemies": [ { "card": "PF1_HERO_VOID", "lane": 2 }, { "card": "PF1_G02", "lane": 3 }, { "card": "PF1_R01", "lane": 6 } ],
+      "hand": [ "PF1_G36", "PF1_G40" ]
+    },
+    "hints": [
+      "猎姬只有 1 血。用「踏影」获得快攻，她就能赶在裁官还手前击倒他。还得给药师疗伤、给原位补人。",
+      "药师对自己「敷药」。猎姬「踏影」到裁官正面。最后把采药兔放到猎姬空出的第 6 格。"
+    ]
+  },
+  {
+    "title": "借一副甲",
+    "place": "翠冠林界",
+    "scene": "grove",
+    "lead": "驮龟背着八驿的药走了整夜。进林子时，它收起了右前脚。",
+    "intro": [
+      { "speaker": "PF1_HERO_SPRING", "text": "别催它。看脚底，这根刺从第三驿就扎进去了。它一直没吭声。" },
+      { "speaker": "PF1_HERO_SHELL", "text": "药卸在这里。我背它。" },
+      { "speaker": "PF1_HERO_BRIAR", "text": "你问过它吗？它往前又爬了一步。把甲借给它吧。" },
+      { "speaker": "PF1_HERO_SHELL", "text": "那就贴紧些。我的甲，能替身边的老伙计多挡一下。" }
+    ],
+    "outro": [
+      { "speaker": "PF1_HERO_SPRING", "text": "好了。它把脚伸给我了……这根刺是铜的，上面还缠着灯芯。" },
+      { "speaker": "PF1_HERO_BRIAR", "text": "整片林子都扎着这样的针。有人借树根把光往一处引。" },
+      { "speaker": "PF1_HERO_SHELL", "text": "顺着它走。驮龟认得送药的路，咱们去拔那根最大的。" }
+    ],
+    "puzzle": {
+      "goal": "Escort", "mana": 5,
+      "allies": [ { "card": "PF1_HERO_BRIAR", "lane": 2 }, { "card": "PF1_HERO_SHELL", "lane": 6 }, { "card": "PF1_HERO_SPRING", "lane": 7 }, { "card": "PF1_G77", "lane": 4, "damage": 4 } ],
+      "enemies": [ { "card": "PF1_G02", "lane": 3 }, { "card": "PF1_R02", "lane": 4 }, { "card": "PF1_G02", "lane": 5 } ],
+      "hand": [ "PF1_G54", "PF1_G22" ]
+    },
+    "hints": [
+      "让驮龟嘲讽可以拦住三路，但得扛住 8 伤。先治疗，再加甲。让玄甲长老走到它身旁，可以再添 1 甲。",
+      "把玄甲长老调到第 3 格。花母对驮龟用「甘露」，亡后对它用「荆棘甲」。看预判里的剩余生命。"
+    ]
+  },
+  {
+    "title": "树根引雷",
+    "place": "林海引光塔",
+    "scene": "storm",
+    "lead": "雷声从地底传来。塔下六名守军，全都背对着塔。",
+    "intro": [
+      { "speaker": "PF1_HERO_TEMPEST", "text": "好大的引雷针。每打一次雷，九条根就亮一次。快看，光全往山里跑了。" },
+      { "speaker": "PF1_HERO_GREEN", "text": "塔前那头黑熊，小时候我喂过它。叫它过来，得先腾个窝。" },
+      { "speaker": "PF1_HERO_STAG", "text": "我衔来两枚橡果。一枚给它安家，另一枚，替你们守住石阶。" },
+      { "speaker": "PF1_HERO_TEMPEST", "text": "那就借下一声雷，震断缠住它们的铜丝！" }
+    ],
+    "outro": [
+      { "speaker": "PF1_HERO_GREEN", "text": "瞧它跑的。记得回家的路呢。" },
+      { "speaker": "PF1_HERO_STAG", "text": "八条根已凉透。第九条还在跳。听，叮，叮。" },
+      { "speaker": "PF1_HERO_TEMPEST", "text": "是桥那头在敲。顺着这条光脉翻过山，就能赶在开坛前到沉城。" }
+    ],
+    "puzzle": {
+      "goal": "Clear", "mana": 9,
+      "allies": [ { "card": "PF1_HERO_GREEN", "lane": 1 }, { "card": "PF1_HERO_STAG", "lane": 5 }, { "card": "PF1_HERO_TEMPEST", "lane": 7 } ],
+      "enemies": [ { "card": "PF1_G14", "lane": 1 }, { "card": "PF1_G04", "lane": 2 }, { "card": "PF1_B12", "lane": 3 }, { "card": "PF1_G38", "lane": 5 }, { "card": "PF1_G37", "lane": 6 }, { "card": "PF1_G15", "lane": 7 } ],
+      "hand": [ "PF1_G61", "PF1_B63" ], "deck": [ "PF1_B57" ]
+    },
+    "hints": [
+      "趁敌人还站在一起，用引雷塔打出绿援。两株灵芽各有用处，一株能扎根，一株能换来最难对付的敌军。",
+      "打出引雷塔和双生橡果。驭灵者用「归林」牺牲第 2 格灵芽、收编第 6 格黑熊。白鹿让第 3 格灵芽「扎根」。"
+    ]
+  },
+  {
+    "title": "借来的一刻",
+    "place": "霜泉镜湖",
+    "scene": "mirror",
+    "lead": "冰下的钟比岸上快一刻。倒影里，沉城的门已经关了。",
+    "intro": [
+      { "speaker": "PF1_HERO_CLOCK", "text": "脚步放轻。冰下那座城是一刻钟之后的模样。看门闩，已经落下来了。" },
+      { "speaker": "PF1_HERO_MIRROR", "text": "你能把那边的我提前叫过来吗？两面镜子一齐照，才看得见暗门。" },
+      { "speaker": "PF1_HERO_FROST", "text": "我来冻住守门的。第一道法术的魔力，泉水会还给我们。" }
+    ],
+    "outro": [
+      { "speaker": "PF1_HERO_CLOCK", "text": "给你们借了一刻。钟摆一回头，就得还。" },
+      { "speaker": "PF1_HERO_MIRROR", "text": "冰裂了。里面还有一座桥！有人正踮着脚擦灯罩。" },
+      { "speaker": "PF1_HERO_FROST", "text": "把这面冰带去。得让圣坛上那个人看清，他要抽走的是谁家的灯。" }
+    ],
+    "puzzle": {
+      "goal": "Siege", "mana": 7, "targetHealth": 11,
+      "allies": [ { "card": "PF1_HERO_CLOCK", "lane": 1 }, { "card": "PF1_HERO_FROST", "lane": 2 }, { "card": "PF1_HERO_MIRROR", "lane": 4, "cooldown": 1 } ],
+      "enemies": [ { "card": "PF1_R02", "lane": 4 }, { "card": "PF1_G37", "lane": 6 } ],
+      "hand": [ "PF1_B25", "PF1_B11" ], "deck": [ "PF1_B33", "PF1_B50" ]
+    },
+    "hints": [
+      "用法术晕眩最危险的敌人，冰泉会回魔。守望者能给使者加速并抽到碎镜潮。分身要照着一条空路。",
+      "寒星冻住第 6 格。守望者对镜海使者「拨针」。使者在第 7 格开「镜像」，再打出碎镜潮。"
+    ]
+  },
+  {
+    "title": "门缝里的光",
+    "place": "烬原外关",
+    "scene": "gate",
+    "lead": "巨门下漏出一线白光。两只幼狼凑过去，忽然一起向后退。",
+    "intro": [
+      { "speaker": "PF1_HERO_MOON", "text": "别踩那条白线。刚才两只小家伙各照出三条影子，现在一条也没了。" },
+      { "speaker": "PF1_HERO_RED", "text": "门后那些人，听得见吗？退开！给你们三声狼嚎的工夫！" },
+      { "speaker": "PF1_HERO_BREACH", "text": "再厚的门也就一根闩。来，两翼朝我这里砸。剩下的交给狼群。" },
+      { "speaker": "PF1_HERO_MOON", "text": "等幼狼都过来，再嚎。它们只听得懂第一声。" }
+    ],
+    "outro": [
+      { "speaker": "PF1_HERO_BREACH", "text": "门后怎么一个兵也没有？" },
+      { "speaker": "PF1_HERO_RED", "text": "都是过路人。喂，那边的小子，站起来。谁叫你们跪着的？" },
+      { "speaker": "收灯人", "text": "我们在捡钱。守坛人把过桥钱全倒了。他说，等钟一响，谁也用不着再交了。" }
+    ],
+    "puzzle": {
+      "goal": "Siege", "mana": 7, "targetHealth": 24,
+      "allies": [ { "card": "PF1_HERO_MOON", "lane": 3 }, { "card": "PF1_HERO_BREACH", "lane": 4 }, { "card": "PF1_HERO_RED", "lane": 5 } ],
+      "enemies": [ { "card": "PF1_G14", "lane": 3 }, { "card": "PF1_R02", "lane": 4 }, { "card": "PF1_B12", "lane": 5 } ],
+      "hand": [ "PF1_G17", "PF1_R01", "PF1_R02" ]
+    },
+    "hints": [
+      "犀王正面的敌人虚弱。两翼英雄也攻击它，溢伤就能打到基地。斥候紧挨英雄能多补 1 攻。",
+      "先打出群狼呼唤，把烬鬃斥候放在第 6 格。再用「狼嚎」，让犀王对第 4 格用「合围」。"
+    ]
+  },
+  {
+    "title": "第二声钟",
+    "place": "谐光沉城",
+    "scene": "eclipse",
+    "lead": "通往钟楼的桥只剩半截。不灭先锋数了数马蹄印，先把缰绳交给了你。",
+    "intro": [
+      { "speaker": "PF1_HERO_ECLIPSE", "text": "这口钟响过一次，谐光城就沉了。今夜，他们还想听第二声。" },
+      { "speaker": "PF1_HERO_RIDER", "text": "断口我能越过去。回头的时候，麻烦掌旗的把我从泉里捞出来。" },
+      { "speaker": "PF1_HERO_TIGER", "text": "好。我的血给刀开锋。你的名字，先留在簿上。" },
+      { "speaker": "PF1_HERO_ECLIPSE", "text": "我用银针给守军都留道伤。趁伤口没合上，借月光再刺一次。" }
+    ],
+    "outro": [
+      { "speaker": "", "text": "钟舌穿过裂缝，坠入城底。泉水里伸出一只手，熟门熟路地来接缰绳。" },
+      { "speaker": "PF1_HERO_RIDER", "text": "掌旗的，刚才从下面瞧见个穿白衣的。他把最后一枚灯芯捏得死紧。" },
+      { "speaker": "PF1_HERO_TIGER", "text": "那他另外一只手拿着什么？" },
+      { "speaker": "PF1_HERO_RIDER", "text": "半截衣角。缝线都叫人咬开了。" }
+    ],
+    "puzzle": {
+      "goal": "Siege", "mana": 12, "targetHealth": 21, "tower": "recall",
+      "allies": [ { "card": "PF1_HERO_TIGER", "lane": 3 }, { "card": "PF1_HERO_RIDER", "lane": 4 }, { "card": "PF1_HERO_ECLIPSE", "lane": 5 } ],
+      "enemies": [ { "card": "PF1_R02", "lane": 3 }, { "card": "PF1_G58", "lane": 4 }, { "card": "PF1_R02", "lane": 5 } ],
+      "hand": [ "PF1_B40", "PF1_B42", "PF1_R40", "PF1_R47" ], "deck": [ "PF1_R39" ]
+    },
+    "hints": [
+      "让三名敌人一起受伤，再追击所有伤员。先锋能在本轮阵亡后立即被塔技能召回，归队时还会加攻。",
+      "银针点第 4 格，接月泪。给虎侯歃血盟誓，用以身破城牺牲先锋。花 5 魔力「召回」，点左侧泉水中的先锋，再选空格。"
+    ]
+  },
+  {
+    "title": "过桥钱",
+    "place": "沉城旧圣坛",
+    "scene": "altar",
+    "lead": "圣坛上亮起三道光。一道照着守坛人，另外两道，照进了桥头的木匣。",
+    "intro": [
+      { "speaker": "守坛人", "text": "你见过小孩子把衣角咬开，找过桥钱吗？我也找过。我的衣角里什么都没有。" },
+      { "speaker": "守坛人", "text": "等三道光重新合成白光，照遍辉洲，谁还收得了过桥钱？" },
+      { "speaker": "PF1_HERO_ORACLE", "text": "请看这面冰。第九驿的灯快灭了。桥上那个孩子，还在帮她娘点名。" },
+      { "speaker": "PF1_HERO_VOID", "text": "翻到第四十八行。她替母亲交了钱。照契约，那盏灯谁也不能动。我来撤印。" },
+      { "speaker": "PF1_HERO_DRUMMER", "text": "把旗交给我。让两边的人靠拢。等他们先收手，听我最后一声鼓。" }
+    ],
+    "outro": [
+      { "speaker": "", "text": "最后一声鼓落下。三道光散开了。守坛人摊开手，被灯芯烫红的掌心里，有一道缝衣针留下的旧疤。" },
+      { "speaker": "PF1_HERO_VOID", "text": "八盏灯，沿原路送回。你能帮忙带一盏吗？" },
+      { "speaker": "守坛人", "text": "第九驿还收钱吗？" },
+      { "speaker": "", "text": "第九驿重新开门那天，你把木匣搬到桥头，掀开了盖子。阿穗替你写了块小牌。", "scene": "dawn" },
+      { "speaker": "阿穗", "text": "过桥一人一枚。缺的，从这里拿。", "scene": "dawn" },
+      { "speaker": "谷雨", "text": "这位客人，您可以过去了。怎么还站在白线后面？", "scene": "dawn" },
+      { "speaker": "守坛人", "text": "我在等你问我名字。", "scene": "dawn" },
+      { "speaker": "", "text": "第一个人从匣里拿走一枚。第二个人走出几步，折回来，放了两枚。叮，叮。", "scene": "dawn" }
+    ],
+    "puzzle": {
+      "goal": "Siege", "mana": 11, "targetHealth": 16,
+      "allies": [ { "card": "PF1_HERO_DRUMMER", "lane": 3 }, { "card": "PF1_HERO_ORACLE", "lane": 4 }, { "card": "PF1_HERO_VOID", "lane": 5 } ],
+      "enemies": [ { "card": "PF1_R02", "lane": 1 }, { "card": "PF1_R01", "lane": 3 }, { "card": "PF1_G03", "lane": 4 }, { "card": "PF1_G06", "lane": 5 } ],
+      "hand": [ "PF1_B21", "PF1_B74", "PF1_B75", "PF1_R82", "PF1_B73" ]
+    },
+    "hints": [
+      "左边两人用断桥和碎星针解决。裁决能杀戮已沉默的敌人，悬星能在出击前清掉 4 血。最后把鼓姬换到正中。",
+      "断桥拉第 3 格，碎星针补第 2 格。封咒环点第 4 格，再对它「裁决」。第 5 格挂「悬星」。交旗交换鼓姬和占星师，等对方让过再结算。"
+    ]
+  }
+]

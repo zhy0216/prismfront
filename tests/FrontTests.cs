@@ -20,6 +20,7 @@ public partial class Front
     {
         var cards = new CardLibrary();
         var labels = cards.All.Values.SelectMany(c => new[] { c.Name, c.Text })
+            .Concat(VerifyStory(cards))
             .Concat(cards.Heroes.Values.SelectMany(h => new[] { h.Theme, h.Active?.Name, h.Active?.Text,
                 h.Passive?.Name, h.Passive?.Text }))
             .Concat(DeckNames).Concat(DeckNotes).Concat(Enum.GetValues<BotDifficulty>().Select(DifficultyName));
@@ -152,8 +153,9 @@ public partial class Front
         // Include the positioning lesson, its retry, two PvE openings, a full
         // match, and all hero previews including the oracle's follow-up turns.
         // Online tests also play through deployment on all seven custom board sizes.
-        _testTimeout = Arg("ranked-port") == "" ? 165 : 210;
-        _steps = (_args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
+        _testTimeout = Arg("ranked-port") == "" ? 245 : 290;
+        _steps = (_args.Contains("--story-only") ? ExerciseStory() :
+            _args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
     }
@@ -1736,8 +1738,8 @@ public partial class Front
     {
         foreach (int step in ExerciseMenuLogin()) yield return step;
         while (Age < 1.1f || _loginZoom > .001f) yield return 0;
-        Check(_page == Page.Home && _hits.Count == 6 && _hits.All(h => h.Card == null),
-            "home offers start, deck editor, gallery, guide, settings and account");
+        Check(_page == Page.Home && _hits.Count == 7 && _hits.All(h => h.Card == null),
+            "home offers start, story, deck editor, gallery, guide, settings and account");
         Capture("home");
         foreach (int direction in new[] { -1, 1 })
         {
@@ -1828,6 +1830,7 @@ public partial class Front
         Back();
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;
+        foreach (int step in ExerciseStory()) yield return step;
         foreach (int step in ExerciseMinionReplacement()) yield return step;
         foreach (int step in ExerciseFerry()) yield return step;
         foreach (int step in ExerciseTwilight()) yield return step;

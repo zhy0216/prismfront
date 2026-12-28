@@ -16,6 +16,20 @@ function verify(directory, stamp) {
     'ai/_framework/Prismfront.Game.wasm.gz',
   ];
   const files = new Set([...siteFiles, ...gameFiles.map(file => 'play/' + file)]);
+  const chapters = JSON.parse(readFileSync(new URL('../data/story.json', import.meta.url), 'utf8'));
+  const scenes = new Set(chapters.flatMap(chapter => [
+    chapter.scene, ...[...chapter.intro, ...chapter.outro].map(line => line.scene).filter(Boolean),
+  ]));
+  const storyArt = createHash('sha256');
+  for (const scene of scenes) {
+    if (!/^[a-z0-9-]+$/.test(scene)) throw Error('异常场景名 ' + scene);
+    const file = 'play/story/' + scene + '.webp';
+    files.add(file);
+    const image = readFileSync(file);
+    if (image.toString('ascii', 0, 4) !== 'RIFF' || image.toString('ascii', 8, 12) !== 'WEBP' ||
+        image.readUInt32LE(4) + 8 !== image.length) throw Error('故事插画损坏 ' + file);
+    storyArt.update(file).update(image);
+  }
   const home = readFileSync('index.html', 'utf8');
   if (!home.includes('href="play/"')) throw Error('官网缺少游戏入口');
   const data = home.match(/<script type="application\/json" id="hero-data">([^<]+)<\/script>/)?.[1];
@@ -53,7 +67,7 @@ function verify(directory, stamp) {
   for (const entry of readdirSync('.', { recursive: true })) {
     const file = entry.replaceAll('\\', '/');
     const stat = lstatSync(file);
-    if (['images', 'play', 'play/_framework', 'play/ai', 'play/ai/_framework'].includes(file) && stat.isDirectory()) continue;
+    if (['images', 'play', 'play/story', 'play/_framework', 'play/ai', 'play/ai/_framework'].includes(file) && stat.isDirectory()) continue;
     if (!files.delete(file) || !stat.isFile() || !stat.size) throw Error('异常文件 ' + file);
     if (stat.size > 25 * 1024 * 1024) throw Error('文件超过 Pages 的 25 MiB 上限 ' + file);
     bytes += stat.size;
@@ -72,7 +86,7 @@ function verify(directory, stamp) {
   const template = html.replace(/diagnostics\.js\?build=[a-f0-9]{12}/, 'diagnostics.js?build=__BUILD__');
   const build = createHash('sha256').update(template).update(boot).update(readFileSync('play/godot.js'))
     .update(botBoot).update(readFileSync('play/bot.js')).update(readFileSync('play/ai/worker.js'))
-    .update(readFileSync('play/diagnostics.js')).update(readFileSync('play/godot.pck.gz'))
+    .update(readFileSync('play/diagnostics.js')).update(readFileSync('play/godot.pck.gz')).update(storyArt.digest())
     .digest('hex').slice(0, 12);
   const stamped = template.replace('__BUILD__', build);
   if (!stamped.includes('diagnostics.js?build=' + build)) throw Error('缺少游戏诊断脚本');
