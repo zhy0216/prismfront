@@ -45,6 +45,8 @@ public partial class Front
             {
                 int[] picks = [i / 16, i / 4 % 4, i % 4];
                 var lineup = challenge.Assemble(picks);
+                Check(lineup.Puzzle.Targets == challenge.Puzzle.Targets,
+                    $"{challenge.Title} lineup {i} keeps the objectives shown before picking heroes");
                 var offers = positions.Select((p, col) => p.Offers[picks[col]]).ToArray();
                 var run = new StoryRun(lineup.Puzzle);
                 var game = run.Game;

@@ -38,26 +38,57 @@ internal enum StoryGoal { Defend, Letter, Clear, Rescue, Escort, Siege, Sweep, R
 internal sealed record StoryPuzzle(StoryGoal Goal, int Mana, StoryUnit[] Allies, StoryUnit[] Enemies,
     string[] Hand, int Health = 1, int TargetHealth = 40, string[]? Deck = null, string Tower = "shift")
 {
-    private const string PreserveHeroes = "守住基地，结算时初始英雄都在场";
-
-    internal (string Main, string Condition) Targets => Goal switch
+    // The catalogue, battle and result must agree on which conditions are mandatory.
+    private enum ExtraGoal { None, KiteHit, KeepTurtle, KeepHeroes, ThreeMinions, FullRow }
+    private readonly record struct Requirements(ExtraGoal Extra = ExtraGoal.None, bool BreakBase = false, bool ClearRow = false);
+    private Requirements Objectives => Goal switch
     {
-        StoryGoal.Defend => ("守住桥灯", "我方基地不能被击破"),
-        StoryGoal.Letter => ("让星纸鸢受到攻击", "守住我方基地"),
-        StoryGoal.Clear => ("清空敌方战线", "守住我方基地"),
-        StoryGoal.Rescue => ("清空敌方战线", PreserveHeroes),
-        StoryGoal.Escort => ("让渡口驮龟存活", "守住我方基地"),
-        StoryGoal.Siege => ($"击破敌方基地（{TargetHealth} 血）", "守住我方基地"),
-        StoryGoal.Sweep => ($"击破敌方基地（{TargetHealth} 血）", "清空敌军并守住我方基地"),
-        StoryGoal.Rally => ("清空敌军并守住基地", "我方场上至少留下 3 名小兵"),
-        StoryGoal.Breakthrough => ($"击破敌方基地（{TargetHealth} 血）", PreserveHeroes),
-        StoryGoal.Triumph => ($"清空敌军，击破 {TargetHealth} 血基地", PreserveHeroes),
-        StoryGoal.Hold => ("清空敌军并守住基地", "结算时我方七格都要有单位"),
-        StoryGoal.Occupy => ($"清空敌军，击破 {TargetHealth} 血基地", "守住基地，结算时我方站满七格"),
+        StoryGoal.Defend => new(),
+        StoryGoal.Letter => new(ExtraGoal.KiteHit),
+        StoryGoal.Clear => new(ClearRow: true),
+        StoryGoal.Rescue => new(ExtraGoal.KeepHeroes, ClearRow: true),
+        StoryGoal.Escort => new(ExtraGoal.KeepTurtle),
+        StoryGoal.Siege => new(BreakBase: true),
+        StoryGoal.Sweep => new(BreakBase: true, ClearRow: true),
+        StoryGoal.Rally => new(ExtraGoal.ThreeMinions, ClearRow: true),
+        StoryGoal.Breakthrough => new(ExtraGoal.KeepHeroes, BreakBase: true),
+        StoryGoal.Triumph => new(ExtraGoal.KeepHeroes, BreakBase: true, ClearRow: true),
+        StoryGoal.Hold => new(ExtraGoal.FullRow, ClearRow: true),
+        StoryGoal.Occupy => new(ExtraGoal.FullRow, BreakBase: true, ClearRow: true),
         _ => throw new InvalidDataException("未知关卡目标")
     };
 
-    internal string Objective => $"{Targets.Main}，{Targets.Condition}";
+    internal (string Main, string Condition) Targets
+    {
+        get
+        {
+            var goal = Objectives;
+            string main = goal.BreakBase ? $"击破敌方 {TargetHealth} 血基地，守住我方基地" : "守住我方基地";
+            if (goal.Extra == ExtraGoal.None && !goal.ClearRow)
+                return goal.BreakBase ? ("获得胜利", main) : ("守住桥灯", "我方基地至少剩 1 血");
+            if (goal.Extra == ExtraGoal.KiteHit) return (main, "让星纸鸢受到攻击");
+            string condition = goal.Extra switch
+            {
+                ExtraGoal.KeepTurtle => "渡口驮龟仍在场",
+                ExtraGoal.KeepHeroes => "我方初始英雄都在场",
+                ExtraGoal.ThreeMinions => "我方至少留下 3 名小兵",
+                ExtraGoal.FullRow => "我方站满七格",
+                _ => ""
+            };
+            if (goal.ClearRow)
+                condition = condition == "" ? "敌方七格全空" : $"敌方七格全空，{condition}";
+            return (main, $"结算后{condition}");
+        }
+    }
+
+    internal string Objective
+    {
+        get
+        {
+            var (main, condition) = Targets;
+            return $"{main}，{condition}";
+        }
+    }
 
     internal string? Failure(GameMatch game, JsonArray events)
     {
@@ -72,23 +103,27 @@ internal sealed record StoryPuzzle(StoryGoal Goal, int Mana, StoryUnit[] Allies,
             return lanes.Length == 0 ? "我方基地失守了。留意预判中的基地伤害。" :
                 $"我方基地失守了。第 {string.Join("、", lanes)} 格的敌人发动了直攻。";
         }
-        int remaining = game.Zones["p1:board"].Count;
-        var allies = game.Zones["p0:board"].Select(id => game.Entities[id]);
-        return Goal switch
+        var goal = Objectives;
+        if (goal.Extra == ExtraGoal.KeepHeroes && game.Entities.Values.Any(u =>
+            u.Owner == 0 && u.IsHero && u.Copy == null && u.Slot == null))
+            return "结算后，我方初始英雄都要在场。";
+        if (goal.ClearRow)
         {
-            StoryGoal.Letter when !events.Any(e => (string?)e!["name"] == "struck" &&
+            var row = game.Slots[1];
+            var lanes = Enumerable.Range(1, row.Length).Where(lane => row[lane - 1] != null).ToArray();
+            if (lanes.Length > 0)
+                return $"敌方第 {string.Join("、", lanes)} 格还有守军。结算后敌方七格都要为空。";
+        }
+        var allies = game.Slots[0].OfType<int>().Select(id => game.Entities[id]);
+        return goal.Extra switch
+        {
+            ExtraGoal.KiteHit when !events.Any(e => (string?)e!["name"] == "struck" &&
                 game.Entities[(int)e["target"]!].CardId == "PF1_B17") => "纸鸢没有挨到那一下，回信还夹在翅膀里。",
-            StoryGoal.Rescue or StoryGoal.Breakthrough or StoryGoal.Triumph when game.Entities.Values.Any(u =>
-                u.Owner == 0 && u.IsHero && u.Copy == null && u.Slot == null) => "有英雄离开了战场。结算时，初始英雄都要在场。",
-            StoryGoal.Clear or StoryGoal.Rescue or StoryGoal.Sweep or StoryGoal.Rally or StoryGoal.Triumph
-                or StoryGoal.Hold or StoryGoal.Occupy when remaining > 0 =>
-                $"敌方战线上还有 {remaining} 名守军。",
-            StoryGoal.Hold or StoryGoal.Occupy when game.Zones["p0:board"].Count < 7 =>
-                $"我方还空着 {7 - game.Zones["p0:board"].Count} 格。结算时七格都要有单位。",
-            StoryGoal.Rally when allies.Count(u => !u.IsHero) < 3 => "敌军已清空，但留下的友方小兵不足 3 名。",
-            StoryGoal.Escort when !allies.Any(u => u.CardId == "PF1_G77") => "渡口驮龟倒下了。给它留些护甲和生命。",
-            StoryGoal.Siege or StoryGoal.Sweep or StoryGoal.Breakthrough or StoryGoal.Triumph or StoryGoal.Occupy when !away.IsDead =>
-                $"敌方基地还剩 {away.CurrentHealth} 点生命。",
+            ExtraGoal.FullRow when game.Slots[0].Contains(null) =>
+                $"我方还空着 {game.Slots[0].Count(id => id == null)} 格。结算后七格都要有单位。",
+            ExtraGoal.ThreeMinions when allies.Count(u => !u.IsHero) < 3 => "敌军已清空，但留下的友方小兵不足 3 名。",
+            ExtraGoal.KeepTurtle when !allies.Any(u => u.CardId == "PF1_G77") => "渡口驮龟倒下了。给它留些护甲和生命。",
+            _ when goal.BreakBase && !away.IsDead => $"敌方基地还剩 {away.CurrentHealth} 点生命。",
             _ => null
         };
     }

@@ -69,6 +69,30 @@ public partial class Front
         Check(Wins(full) && !Wins(full with { TargetHealth = 15 }) && Wins(full with { Goal = StoryGoal.Hold, TargetHealth = 15 })
             && !Wins(full with { Goal = StoryGoal.Hold, Allies = full.Allies[..6] })
             && !Wins(full with { Allies = full.Allies[..6], TargetHealth = 12 }), "hold every lane after combat and meet the base objective");
+
+        // Meet the special conditions, then vary just the enemy row or the base.
+        foreach (var goal in Enum.GetValues<StoryGoal>())
+        {
+            var board = full with
+            {
+                Goal = goal, TargetHealth = 1,
+                Allies = [new("PF1_HERO_RED", 1), new("PF1_B17", 2), new("PF1_G77", 3), .. full.Allies[3..]],
+                Enemies = goal == StoryGoal.Letter ? [new("PF1_R02", 2)] : []
+            };
+            var defender = board with { Enemies = [.. board.Enemies, new("PF1_G05", 7, Stunned: true)] };
+            Check(Wins(board), $"{goal} control board meets all conditions");
+            Check(Wins(defender) == !board.Objective.Contains("敌方七格全空"),
+                $"{goal} only requires an empty enemy row when explicitly stated");
+            Check(Wins(board with { TargetHealth = 40 }) == !board.Objective.Contains("击破敌方"),
+                $"{goal} only requires breaking the base when explicitly stated");
+        }
+
+        // A lethal spell ends the match during the action, before the player presses settle.
+        var early = new StoryRun(siege with { Hand = ["PF1_R47"] });
+        Check(early.Submit(new() { ["t"] = "play_card", ["card"] = early.Game.Zones["p0:hand"].Single() }).Ok &&
+            early.Submit(new() { ["t"] = "respond", ["chosen"] = early.Game.Slots[0][1] }).Ok &&
+            early.Game.Entities[early.Game.Players[1].BaseId].IsDead && Equals(early.Game.Winner, 1) &&
+            early.Failure?.Contains("第 7 格") == true, "early lethal cannot bypass a defender and names its lane");
     }
 
     // The routes follow the final hints using the same mouse input as a player.
@@ -233,6 +257,23 @@ public partial class Front
             foreach (var move in PuzzleSolutions[index])
             {
                 var previous = View.DeepClone();
+                if (index == 19 && move.Source == "G27")
+                {
+                    // In 易帜破晓, buffing lane 2 instead of 3 still breaks the base but leaves lane 4 occupied.
+                    foreach (int frame in PlayStoryMove(move with { First = 2 })) yield return frame;
+                    ClickBox(PassButton);
+                    while (Busy || _pending.Count > 0) yield return 0;
+                    yield return 0;
+                    Check((int?)View["winner"] == 1 && DisplayHealth((int)View["players"]![1]!["baseId"]!) == 0 &&
+                        View["slots"]![1]![3] != null && _session.Story!.Failure?.Contains("第 4 格") == true &&
+                        !ReadStoryProgress().Solved(index), "breaking the base alone does not clear puzzle 20");
+                    Capture("puzzle-defender");
+                    Press(Key.Z);
+                    yield return 0;
+                    Press(Key.Z);
+                    yield return 0;
+                    Check(JsonNode.DeepEquals(View, previous), "undo the settlement and retarget the last spell");
+                }
                 foreach (int frame in PlayStoryMove(move)) yield return frame;
                 if (move.Source is "purify" or "B53" or "R44")
                 {
@@ -248,6 +289,9 @@ public partial class Front
             solved |= 1 << index;
             Check((int?)View["winner"] == 0 && ReadStoryProgress() == new StoryProgress(10, solved),
                 $"solve puzzle {index + 1} · {Level.Title}, {_session.Story?.Failure}");
+            if (Level.Puzzle.Objective.Contains("敌方七格全空"))
+                Check(View["slots"]![1]!.AsArray().All(slot => slot == null),
+                    $"{Level.Title} has no visible defenders after a victory that requires clearing the board");
             if (step == 0) Capture("puzzle-clear");
             if (AllSolved) Capture("puzzle-complete");
             if (index == 24)
