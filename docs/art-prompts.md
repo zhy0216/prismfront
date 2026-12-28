@@ -1400,7 +1400,7 @@ ROW 4: (1) An ornate glass hourglass in a gold bronze frame with streams of glit
 
 四位英雄的头像、完整立绘、28 幅专属卡插画及两行技能图标用内置 imagegen 生成。画面沿用旧卡的古典油画笔触，石拱桥是贯穿四组画面的地标。桥上是红色汗庭的落日和军阵，桥下是绿色榕林笼罩的渡口，河水一路流到蓝色的沉城遗迹。
 
-以下保留实际提示词和参考图的顺序。方形四宫格均按左上、右上、左下、右下排列。图集尺寸为 1254 × 1254，每格 627 × 627。卡牌裁切与索引见 [CardLibrary](../ui/CardLibrary.cs)。
+以下保留首版提示词和参考图的顺序。沉城占星师和「星幕低垂」的新版原画见[沉城占星师的北欧造型](#沉城占星师的北欧造型)。方形四宫格均按左上、右上、左下、右下排列。图集尺寸为 1254 × 1254，每格 627 × 627。卡牌裁切与索引见 [CardLibrary](../ui/CardLibrary.cs)。
 
 ### [四位英雄的头像](../assets/cards/wayfarers.png)
 
@@ -1548,4 +1548,38 @@ BOTTOM ROW. 2 green icons in emerald shadow with yellow-green light then 2 blue 
 3. A floating royal blue cloth blindfold with a golden star-shaped clasp, trailing blue silk flapping in the breeze against dark navy.
 4. One large white-gold radiant four-pointed star falling diagonally toward a tiny broken stone arch below, three brilliant streaks across sapphire night.
 Strictly preserve this grid and icon count. Give each distinct subject equal space and importance. Nothing else.
+```
+
+## 沉城占星师的北欧造型
+
+用内置 imagegen 重绘[英雄立绘](../assets/heroes/PF1_HERO_ORACLE.webp)、[头像](../assets/cards/wayfarers.png)和[星幕低垂](../assets/cards/starfall.png)。三幅画都保留蓝绸眼罩和金色八芒星。银金色侧辫、束须、毛皮披肩和金线结纹是新造型的共同特征。立绘中的一颗悬星到了「星幕低垂」里化为整片星雨，落向极光下的峡湾和半沉的屋舍。
+
+原版参考图取自提交 `a3640b8`。三张新原画均为 1254 × 1254。立绘缩至 619 × 619，以质量 96 编码为 WebP。头像和专属卡各缩至 627 × 627，写回各自图集右下格。同步更新[官网头像](../web/site/images/wayfarers.webp)和[插画图鉴第 7 页](英雄与专属卡.pdf#page=7)中的立绘与 B77。
+
+### 英雄立绘
+
+输入为原版 `PF1_HERO_ORACLE.webp`。
+
+```text
+Use case: style-transfer. One full-bleed SQUARE hero painting for the same fantasy card game. The supplied image is the edit target. Redesign the Oracle of the Drowned City into a distinctly Nordic star-seer. Keep this exact heroic low angle, upturned face on the left, sweep of his sleeve, one upturned hand on the right and one radiant falling star suspended just above the palm, the stone aqueduct in the flooded ruins, and the same dark blue and burnished gold oil-paint style.
+Make him a mature Scandinavian man in his late forties, weathered fair face, strong cheekbones and a proud straight nose, quietly listening to the sky. Striking windswept long ash-blond hair silvered at the temples, a tight side braid with small old gold cuffs swept back in the sea wind. A full pale flaxen and silver beard tapering into a single short plait with a gold binding. Keep the broad SAPPHIRE BLUE SILK BLINDFOLD tied across both eyes with the ONE bright GOLD EIGHT-POINTED COMPASS STAR centered on the bridge of his nose, very legible and iconic. Rich lapis blue cloth robes with broad gold Nordic interlace edging. A dark grey fur mantle over one shoulder and a single round Norse knotwork brooch. He is a mystic astrologer with an air of prophecy and calm, no helmet, no weapons, no armor.
+Preserve the single clear gesture and the dignity and light of the source painting. Hand anatomically natural, foreshortened, five fingers. Hints of a far northern fjord and a subtle veil of cold turquoise aurora behind the drowned arches of the city. Keep the sea very dark sapphire. Let pale warm starlight catch the planes of the face, fingertips, gold star emblem and hair, with deep ink blue shadows. Hero and gesture fill the whole frame. Strong silhouette immediately readable as a tiny card. Same rich classical fantasy oil on linen, confident directional brush marks, warm impasto accents, bold masses fading into shadow, no glossy CGI, no cartoon, no photographic realism, no glitter clutter. One square illustration only. No text, no runes, no border, no UI, no signature.
+```
+
+### 英雄头像
+
+依次输入原版 `wayfarers.png` 右下格和新版立绘原画。
+
+```text
+Use case: identity-preserve. A single full-bleed SQUARE character headshot for the very small round and square avatars of a painterly fantasy card game. Image 1 is the old avatar to replace, use it only for the close portrait framing, solemn low camera angle, warm dramatic modeling and deep midnight blue painted background. Image 2 is the new hero and definitive identity. Paint a tight head-and-shoulders portrait of exactly the Nordic star-seer in image 2, looking up and slightly toward the RIGHT as in image 1. He has a mature Nordic face weathered by the northern sea, windswept ash-blond and silver hair, one side plait held with small gold cuffs, a full flaxen beard pulled through one small carved gold band at the tip. Reproduce his iconic dark lapis-blue silk blindfold faithfully across both eyes with the SINGLE bold gold EIGHT-POINTED COMPASS STAR centered above his nose as in image 2. Keep his silver-grey fur mantle, lapis-blue gold knotwork collar and one round gold knot brooch from image 2 visible at the bottom. His large head dominates, centered with the star inside the central part of the circle crop, hair almost brushing the top, tips of the shoulders cut off by the edges. Calm and commanding. Dynamic sweep of hair and trailing blue cloth to the left. The man's face and the gold star should read beautifully and instantly at 48 pixels.
+No arms, hand, extra stars, objects or scenery. A plain near-black indigo oil painted ground, no aurora. Follow the original old master fantasy oil-on-linen style, a single soft light from above left picking up hair, weathered cheekbone and burnished gold with restrained sharp impasto. Deep painterly shadows, no airbrushed gloss, no CGI. One square painting filled to the edges, no circle mask, no frame, no grid, no labels, no text, no UI, no watermark.
+```
+
+### B77 星幕低垂
+
+依次输入原版 `starfall.png` 右下格和新版立绘原画。
+
+```text
+Use case: identity-preserve. One SQUARE full-bleed spell illustration for a fantasy card game, "Curtain of Stars". Repaint image 1, the old spell card, with the very same Nordic astrologer shown in image 2 AND a new northern background. Preserve the mirrored pose and framing of image 1: his upturned head on the RIGHT in left-facing three-quarter profile, the sweep of one wide blue sleeve across the lower foreground, one natural open palm held to the LEFT, a rain of stars above. Image 2 is the definitive identity, costume and painting style reference. Reproduce his exact mature weatherbeaten Scandinavian face, silver-blond hair and side braid flying toward the right, his pale beard gathered through a small gold cuff, the saturated lapis silk blindfold over both eyes with ONE distinct gold eight-pointed star at the bridge of his nose, blue robe with gold Nordic knot border and grey fur mantle with a round knotwork brooch.
+Redesign the background and the sky to give THIS spell its own striking identity: a vast, low-hanging curtain of luminous silvery shooting stars plunging diagonally from the upper left toward the flooded city below. Several distinct brilliant white-gold stars with long tapered painterly tails, descending like a veil at different heights including one just over his palm. Behind them a broad softly rippling TURQUOISE AURORA against inky midnight blue, snow-edged fjord peaks, a broken span of the old stone aqueduct and half-submerged steep-roofed northern halls with tiny amber windows reflected on the dark water at lower left. Make the shower of stars unmistakably the main event even at tiny size, casting a silver rim over face, hair and hand. Keep the stars separate from his face. Preserve ample dark shapes. Deep sapphire is dominant, aurora is a secondary accent. Strong diagonal rhythm. Use the SAME old-master oil on linen as these references, broad visible brushstrokes, opulent chiaroscuro and clear silhouettes. One natural upturned hand, five fingers. No second figure, no arm from the viewer, no letters, no UI, no frame, no logos or watermark. One square painting edge to edge.
 ```
