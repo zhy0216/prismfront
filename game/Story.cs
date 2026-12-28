@@ -8,9 +8,13 @@ internal sealed record StoryLine(string Speaker, string Text, string? Scene = nu
 
 internal record PuzzleLevel(string Title, string Scene, StoryPuzzle Puzzle, string[] Hints, string? Tip = null)
 {
-    internal static PuzzleLevel[] LoadPuzzles() =>
-        JsonSerializer.Deserialize<PuzzleLevel[]>(Godot.FileAccess.GetFileAsString("res://data/puzzles.json"),
-            JsonSerializerOptions.Web) ?? throw new InvalidDataException("找不到谜题");
+    internal static PuzzleLevel[] LoadPuzzles()
+    {
+        static T[] Load<T>(string name) => JsonSerializer.Deserialize<T[]>(
+            Godot.FileAccess.GetFileAsString($"res://data/{name}.json"), JsonSerializerOptions.Web)
+            ?? throw new InvalidDataException($"找不到谜题 · {name}");
+        return [.. Load<PuzzleLevel>("puzzles"), .. Load<HeroPuzzle>("hero-puzzles")];
+    }
 
     internal string[] Heroes { get; } = Puzzle.Allies.Select(a => a.Card)
         .Where(id => GameMatch.Definitions[id].Kind == "hero").ToArray();
@@ -29,7 +33,7 @@ internal sealed record StoryChapter(string Title, string Place, string Scene, st
 internal sealed record StoryUnit(string Card, int Lane, int Damage = 0, int Cooldown = 0, bool Stunned = false);
 
 [JsonConverter(typeof(JsonStringEnumConverter<StoryGoal>))]
-internal enum StoryGoal { Defend, Letter, Clear, Rescue, Escort, Siege, Sweep, Rally, Breakthrough }
+internal enum StoryGoal { Defend, Letter, Clear, Rescue, Escort, Siege, Sweep, Rally, Breakthrough, Triumph, Hold, Occupy }
 
 internal sealed record StoryPuzzle(StoryGoal Goal, int Mana, StoryUnit[] Allies, StoryUnit[] Enemies,
     string[] Hand, int Health = 1, int TargetHealth = 40, string[]? Deck = null, string Tower = "shift")
@@ -47,6 +51,9 @@ internal sealed record StoryPuzzle(StoryGoal Goal, int Mana, StoryUnit[] Allies,
         StoryGoal.Sweep => ($"击破敌方基地（{TargetHealth} 血）", "清空敌军并守住我方基地"),
         StoryGoal.Rally => ("清空敌军并守住基地", "我方场上至少留下 3 名小兵"),
         StoryGoal.Breakthrough => ($"击破敌方基地（{TargetHealth} 血）", PreserveHeroes),
+        StoryGoal.Triumph => ($"清空敌军，击破 {TargetHealth} 血基地", PreserveHeroes),
+        StoryGoal.Hold => ("清空敌军并守住基地", "结算时我方七格都要有单位"),
+        StoryGoal.Occupy => ($"清空敌军，击破 {TargetHealth} 血基地", "守住基地，结算时我方站满七格"),
         _ => throw new InvalidDataException("未知关卡目标")
     };
 
@@ -71,13 +78,16 @@ internal sealed record StoryPuzzle(StoryGoal Goal, int Mana, StoryUnit[] Allies,
         {
             StoryGoal.Letter when !events.Any(e => (string?)e!["name"] == "struck" &&
                 game.Entities[(int)e["target"]!].CardId == "PF1_B17") => "纸鸢没有挨到那一下，回信还夹在翅膀里。",
-            StoryGoal.Rescue or StoryGoal.Breakthrough when game.Entities.Values.Any(u =>
+            StoryGoal.Rescue or StoryGoal.Breakthrough or StoryGoal.Triumph when game.Entities.Values.Any(u =>
                 u.Owner == 0 && u.IsHero && u.Copy == null && u.Slot == null) => "有英雄离开了战场。结算时，初始英雄都要在场。",
-            StoryGoal.Clear or StoryGoal.Rescue or StoryGoal.Sweep or StoryGoal.Rally when remaining > 0 =>
+            StoryGoal.Clear or StoryGoal.Rescue or StoryGoal.Sweep or StoryGoal.Rally or StoryGoal.Triumph
+                or StoryGoal.Hold or StoryGoal.Occupy when remaining > 0 =>
                 $"敌方战线上还有 {remaining} 名守军。",
+            StoryGoal.Hold or StoryGoal.Occupy when game.Zones["p0:board"].Count < 7 =>
+                $"我方还空着 {7 - game.Zones["p0:board"].Count} 格。结算时七格都要有单位。",
             StoryGoal.Rally when allies.Count(u => !u.IsHero) < 3 => "敌军已清空，但留下的友方小兵不足 3 名。",
             StoryGoal.Escort when !allies.Any(u => u.CardId == "PF1_G77") => "渡口驮龟倒下了。给它留些护甲和生命。",
-            StoryGoal.Siege or StoryGoal.Sweep or StoryGoal.Breakthrough when !away.IsDead =>
+            StoryGoal.Siege or StoryGoal.Sweep or StoryGoal.Breakthrough or StoryGoal.Triumph or StoryGoal.Occupy when !away.IsDead =>
                 $"敌方基地还剩 {away.CurrentHealth} 点生命。",
             _ => null
         };

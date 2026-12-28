@@ -172,13 +172,13 @@ public partial class Front
         Click(1098, 66);
         foreach (int step in WaitForSync()) yield return step;
         Check(_storyProgress.Unlocked && _storyProgress.Solved(5), "import unlocks puzzle mode");
-        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\npuzzles=4\n");
+        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\npuzzles=4\nheroPuzzles=512\n");
         Click(655, 66);
         yield return 0;
         Check(_page == Page.Puzzles && CanImportStory, "merge even when both devices have finished the story");
         Click(1098, 66);
         foreach (int step in WaitForSync()) yield return step;
-        Check(ReadStoryProgress().Puzzles == 36 && ReadStoryProgress(GuestStorySave).Puzzles == 4,
+        Check(ReadStoryProgress().Puzzles == (1 << 29 | 36) && ReadStoryProgress(GuestStorySave).Puzzles == (1 << 29 | 4),
             "different puzzle wins are combined without rewriting the guest file");
         ClickBox(PuzzleTile(1));
         yield return 0;
@@ -192,7 +192,8 @@ public partial class Front
         while (Busy || _pending.Count > 0) yield return 0;
         yield return 0;
         foreach (int step in WaitForSync()) yield return step;
-        Check((int?)View["winner"] == 0 && ReadStoryProgress().Puzzles == 38 && ReadStoryProgress(GuestStorySave).Puzzles == 4,
+        Check((int?)View["winner"] == 0 && ReadStoryProgress().Puzzles == (1 << 29 | 38) &&
+            ReadStoryProgress(GuestStorySave).Puzzles == (1 << 29 | 4),
             "an alternate solution saves to the account and leaves the guest file unchanged");
         Back();
         yield return 0;
@@ -202,7 +203,7 @@ public partial class Front
         File.Delete(StorySave);
         UseStoryAccount();
         foreach (int step in WaitForSync()) yield return step;
-        Check(ReadStoryProgress() == new StoryProgress(10, 38) && _storyProgress == ReadStoryProgress(),
+        Check(ReadStoryProgress() == new StoryProgress(10, 1 << 29 | 38) && _storyProgress == ReadStoryProgress(),
             "cloud recovery at the main menu restores the unlock and individual puzzles");
     }
 

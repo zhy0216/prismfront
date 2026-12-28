@@ -154,7 +154,7 @@ public partial class Front
         // Include the positioning lesson, its retry, two PvE openings, a full
         // match, and all hero previews including the oracle's follow-up turns.
         // Online tests also play through deployment on all seven custom board sizes.
-        _testTimeout = Arg("ranked-port") == "" ? 245 : 290;
+        _testTimeout = _args.Contains("--puzzles-only") ? 450 : Arg("ranked-port") == "" ? 245 : 290;
         _steps = (_args.Contains("--puzzles-only") ? ExercisePuzzles() :
             _args.Contains("--story-only") ? ExerciseStory() :
             _args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
@@ -1834,7 +1834,7 @@ public partial class Front
         if (_args.Contains("--menu-only")) yield break;
         foreach (int step in ExerciseStory()) yield return step;
         // Include the casts, draws and combat animations on all 20 extra boards.
-        _testTimeout += 12 * RankedProtocol.PuzzleCount;
+        _testTimeout += 15 * RankedProtocol.PuzzleCount;
         foreach (int step in ExercisePuzzles()) yield return step;
         foreach (int step in ExerciseMinionReplacement()) yield return step;
         foreach (int step in ExerciseFerry()) yield return step;

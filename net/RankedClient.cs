@@ -125,21 +125,26 @@ internal sealed class RankedClient(string disconnectMessage = "连接已断开�
         });
     }
 
-    public void SyncStory(RankedProfile profile, string directory, StoryProgress local, Action<StoryProgress> synced) =>
-        SyncAccount(profile, directory, new()
-        {
-            ["cmd"] = "storySync", ["cleared"] = local.Cleared, ["puzzles"] = local.Puzzles
-        }, packet =>
+    public void SyncStory(RankedProfile profile, string directory, StoryProgress local, Action<StoryProgress, bool> synced)
+    {
+        var request = local.ToPacket();
+        request["cmd"] = "storySync";
+        SyncAccount(profile, directory, request, packet =>
         {
             if (local.Puzzles != 0 && !packet.ContainsKey("puzzles"))
             {
                 Fail("服务器暂不支持同步谜题进度");
                 return;
             }
-            if (!RankedProtocol.TryStoryProgress(packet, out var progress) || progress.Merge(local) != progress)
+            // A server with only the original twenty puzzles can still supply
+            // classic wins from another device. Keep the new wins locally.
+            bool supportsHeroes = packet.ContainsKey("heroPuzzles");
+            if (!RankedProtocol.TryStoryProgress(packet, out var progress) ||
+                progress.Merge(local.ForServer(supportsHeroes)) != progress)
                 throw new JsonException();
-            synced(progress);
+            synced(progress, supportsHeroes);
         });
+    }
 
     private void SyncAccount(RankedProfile profile, string directory, JsonObject request, Action<JsonObject> reply)
     {

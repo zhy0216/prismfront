@@ -331,6 +331,7 @@ public partial class Front
         Rule(1139, 441, 391);
         string stats = (card.Collectible ? $"魔力 {card.Cost}    " : "") + (card.Spell ? "" : $"攻击 {card.Attack}    生命 {card.Health}")
             + (card.Armor > 0 ? $"    护甲 {card.Armor}" : "");
+        if (_detailPreview != null) stats = StartingStats(_detailPreview);
         RulesText(card.IsCopy ? "攻、甲、血取自施放时的本体，包含加成" : stats.Trim(), 1139, 495, 24, Ivory, 510);
         RulesText(card.Text, 1139, 564, 22, Ivory, 515);
         string note = CardNote(card);
@@ -347,7 +348,9 @@ public partial class Front
         Text(hero.Name, x, 192, 52, Ivory);
         Text(hero.English, x, 253, 24, Gold);
         Rule(x, 294, 375);
-        RulesText($"攻击 {hero.Attack}      护甲 {hero.Armor}      生命 {hero.Health}", x, 339, 23, Ivory, 514);
+        string stats = _detailPreview == null ? $"攻击 {hero.Attack}      护甲 {hero.Armor}      生命 {hero.Health}"
+            : StartingStats(_detailPreview);
+        RulesText(stats, x, 339, 23, Ivory, 514);
         void Skill(HeroSkill skill, int y, string title, Color color)
         {
             Panel(new(x - 275, y - 53, 550, 106), Alpha(color, .06f), Alpha(color, .56f), 11);

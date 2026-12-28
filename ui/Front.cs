@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front : Control
 {
-    private enum Page { Home, Modes, Settings, Lineup, Guide, Gallery, DeckEditor, Ranked, Custom, Online, Waiting, Story, Puzzles, Dialogue, Match }
+    private enum Page { Home, Modes, Settings, Lineup, Guide, Gallery, DeckEditor, Ranked, Custom, Online, Waiting, Story, Puzzles, PuzzleLineup, Dialogue, Match }
     private Page _page;
     private CardLibrary _library = null!;
     private GameAudio _audio = null!;
@@ -32,7 +32,7 @@ public partial class Front : Control
     private bool _confirm, _handover;
     private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
         bool DeckDrag = false, bool ColorLocked = false, HeroSkill? Skill = null, bool Hand = false, float Rotation = 0,
-        Rect2? Extension = null)
+        Rect2? Extension = null, Entity? Preview = null)
     {
         public bool Contains(Vector2 point) => RotatedHit(Box, Rotation, point) || Extension?.HasPoint(point) == true;
     }
@@ -172,11 +172,16 @@ public partial class Front : Control
         if (!IsMenu(_page) || !IsMenu(page)) _entered = _clock;
         if (page == Page.DeckEditor) _editorReturn = _page == Page.Custom ? Page.Custom : Page.Home;
         _page = page;
-        if (page == Page.Home) UpdateAccountLabel();
-        _world.Visible = page is not (Page.Match or Page.Story or Page.Puzzles or Page.Dialogue);
+        if (page == Page.Home)
+        {
+            UpdateAccountLabel();
+            _assembledPuzzle = null;
+        }
+        _world.Visible = page is not (Page.Match or Page.Story or Page.Puzzles or Page.PuzzleLineup or Page.Dialogue);
         if (page is Page.Home or Page.Modes) ReleaseStoryScene();
         _prismSky.Visible = IsMenu(page);
         _detail = null;
+        _detailPreview = null;
         _notice = "";
         _address.Visible = page == Page.Online;
         HideRoomFields();
@@ -186,7 +191,7 @@ public partial class Front : Control
             if (PreviewingSkill) ClearBoard(); // Keep the hero and scroll position from the preview.
             else BrowseHeroes(CurrentDeck);
         }
-        if (page is Page.Home or Page.Modes or Page.Story or Page.Puzzles or Page.Dialogue)
+        if (page is Page.Home or Page.Modes or Page.Story or Page.Puzzles or Page.PuzzleLineup or Page.Dialogue)
         {
             _lineup = null;
             _session.Close();
@@ -283,7 +288,7 @@ public partial class Front : Control
             if (_drag || _detail != null || Choosing && _battlePanel == BattlePanel.None) Back();
             else if (hit?.Card is { } card)
             {
-                _detailUnit = hit.Unit;
+                (_detailUnit, _detailPreview) = (hit.Unit, hit.Preview);
                 _detail = card;
                 _hits.Clear();
                 _audio.Play(Sound.Pick);
@@ -323,7 +328,7 @@ public partial class Front : Control
         }
         else if (pressed?.Click != null && pressed.Contains(_pointer))
         {
-            _detailUnit = pressed.Unit;
+            (_detailUnit, _detailPreview) = (pressed.Unit, pressed.Preview);
             pressed.Click();
             if (_detail != null) _hits.Clear();
             if (pressed.Card != null)
@@ -402,6 +407,8 @@ public partial class Front : Control
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(FinishDeckEdit);
+        else if (_page == Page.PuzzleLineup && _lineupHint > 0) CloseLineupHint();
+        else if (_page == Page.PuzzleLineup) ShowPuzzles(_puzzleIndex);
         else if (_page == Page.Dialogue || StoryBattle && View["winner"] != null) ReturnToLevels();
         else if (PositionLesson) { ClearBoard(); Go(Page.Lineup); }
         else if (PreviewingSkill) Go(Page.Gallery);
@@ -422,6 +429,7 @@ public partial class Front : Control
             case Page.Home: case Page.Modes: case Page.Settings: MainMenu(); break;
             case Page.Story: DrawChapters(); break;
             case Page.Puzzles: DrawPuzzles(); break;
+            case Page.PuzzleLineup: DrawPuzzleLineup(); break;
             case Page.Dialogue: DrawDialogue(); break;
             case Page.Lineup: DrawLineup(); break;
             case Page.Ranked: case Page.Custom: MultiplayerLobby(); break;

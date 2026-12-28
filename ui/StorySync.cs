@@ -23,10 +23,14 @@ public partial class Front
         if (!Godot.FileAccess.FileExists(path) || config.Load(path) != Error.Ok) return default;
         var value = config.GetValue("grey_road", "cleared", 0);
         int cleared = value.VariantType == Variant.Type.Int ? (int)Math.Clamp(value.AsInt64(), 0, RankedProtocol.StoryChapters) : 0;
-        var bits = config.GetValue("grey_road", "puzzles", 0);
-        int puzzles = cleared == RankedProtocol.StoryChapters && bits.VariantType == Variant.Type.Int &&
-            bits.AsInt64() is >= 0 and <= RankedProtocol.PuzzleMask ? bits.AsInt32() : 0;
-        return new(cleared, puzzles);
+        if (cleared < RankedProtocol.StoryChapters) return new(cleared);
+        int ReadBits(string key, int mask)
+        {
+            var bits = config.GetValue("grey_road", key, 0);
+            return bits.VariantType == Variant.Type.Int && bits.AsInt64() >= 0 && bits.AsInt64() <= mask ? bits.AsInt32() : 0;
+        }
+        return new(cleared, ReadBits("puzzles", RankedProtocol.ClassicPuzzleMask) |
+            ReadBits("heroPuzzles", RankedProtocol.HeroPuzzleMask) << RankedProtocol.ClassicPuzzleCount);
     }
 
     private void RefreshStoryProgress()
@@ -52,7 +56,8 @@ public partial class Front
         _storyProgress = _storyProgress.Merge(progress);
         using var config = new ConfigFile();
         config.SetValue("grey_road", "cleared", _storyProgress.Cleared);
-        config.SetValue("grey_road", "puzzles", _storyProgress.Puzzles);
+        config.SetValue("grey_road", "puzzles", _storyProgress.ClassicPuzzles);
+        config.SetValue("grey_road", "heroPuzzles", _storyProgress.HeroPuzzles);
         _storySaveFailed = config.Save(StorySave) != Error.Ok;
         if (!_storySaveFailed && OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
     }
@@ -93,13 +98,13 @@ public partial class Front
             _storySyncError = message;
             _nextStorySync = System.Environment.TickCount64 + 30000;
         });
-        _storySync.SyncStory(_cloudProfile, _profiles, _storyProgress, progress =>
+        _storySync.SyncStory(_cloudProfile, _profiles, _storyProgress, (progress, supportsHeroes) =>
         {
             _storySync = null;
-            _storySyncError = "";
             // A win or import may have happened while this request was in flight.
             var merged = _storyProgress.Merge(progress);
-            _nextStorySync = progress != merged ? 0 : null;
+            _storySyncError = !supportsHeroes && merged.HeroPuzzles != 0 ? "服务器暂不支持选将题，仅存本机" : "";
+            _nextStorySync = progress != merged.ForServer(supportsHeroes) ? 0 : null;
             if (_storyProgress == merged && !_storySaveFailed) return;
             bool follow = _page == Page.Story && _chapterIndex == _storyProgress.Cleared && _detail == null && _pressed == null;
             SaveStoryProgress(merged);

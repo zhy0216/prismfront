@@ -1,0 +1,342 @@
+[
+  {
+    "title": "虚实之间", "scene": "mirror", "cover": "PF1_B12", "brief": "六名守军，唯独中路空着",
+    "puzzle": {
+      "goal": "Triumph", "mana": 16, "targetHealth": 16, "tower": "draw",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_G03", "lane": 1}, {"card": "PF1_G04", "lane": 2}, {"card": "PF1_G13", "lane": 3, "damage": 3}, {"card": "PF1_G13", "lane": 5, "damage": 3}, {"card": "PF1_G04", "lane": 6}, {"card": "PF1_G14", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 2, "draws": [1], "offers": [
+        { "hero": "PF1_HERO_CHARIOT", "hand": ["PF1_R77"], "deck": ["PF1_R71"] },
+        { "hero": "PF1_HERO_RED", "hand": ["PF1_R27"], "deck": ["PF1_R07"] },
+        { "hero": "PF1_HERO_RIDER", "hand": ["PF1_R45"], "deck": ["PF1_R43"] },
+        { "hero": "PF1_HERO_BULL", "hand": ["PF1_R56"], "deck": ["PF1_R55"] }
+      ] },
+      { "lane": 4, "suggested": 3, "draws": [3], "offers": [
+        { "hero": "PF1_HERO_TEMPEST", "hand": ["PF1_B61", "PF1_B60"], "deck": ["PF1_B57"] },
+        { "hero": "PF1_HERO_ECLIPSE", "hand": ["PF1_B40", "PF1_B41"], "deck": ["PF1_B36"] },
+        { "hero": "PF1_HERO_MIRROR", "hand": ["PF1_B33", "PF1_B15"], "deck": ["PF1_B11"] },
+        { "hero": "PF1_HERO_FROST", "hand": ["PF1_B09", "PF1_B35"], "deck": ["PF1_B22"] }
+      ] },
+      { "lane": 7, "suggested": 2, "draws": [2], "offers": [
+        { "hero": "PF1_HERO_ORACLE", "hand": ["PF1_B77"], "deck": ["PF1_B74"] },
+        { "hero": "PF1_HERO_STAR", "hand": ["PF1_B10"], "deck": ["PF1_B18"] },
+        { "hero": "PF1_HERO_CLOCK", "hand": ["PF1_B53"], "deck": ["PF1_B52"] },
+        { "hero": "PF1_HERO_BLUE", "hand": ["PF1_B01"], "deck": ["PF1_B16"] }
+      ] }
+    ],
+    "clue": "你要同时威胁两翼和正中。看看谁能让一次强化在三个位置生效，谁能让同一个技能连用两次。",
+    "hints": [
+      "中路直攻能打 7 伤，法术还能直打基地 2 伤。把两头巨鹿打到只剩 1 血，让溢伤补齐最后的 7 伤。",
+      "先给使者加 4 攻，再造两个分身。分身都在场时用碎镜潮，移除其中一个后，别忘了补上它的空位。",
+      "疾风号角、烈火架势都给使者。「镜像」放第 2 格，用「星辉」，星图指引给使者，再「镜像」到第 6 格。打出星海潮汐、碎镜潮，用镜海双相移除第 2 格分身，逐光信使补第 2 格。"
+    ]
+  },
+  {
+    "title": "列阵成林", "scene": "grove", "cover": "PF1_G05", "brief": "中路晕眩，结算时要守满七格",
+    "puzzle": {
+      "goal": "Hold", "mana": 16, "tower": "purify",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_R14", "lane": 1}, {"card": "PF1_G37", "lane": 2, "damage": 4}, {"card": "PF1_G04", "lane": 3}, {"card": "PF1_R01", "lane": 4}, {"card": "PF1_G37", "lane": 5, "damage": 5}, {"card": "PF1_G37", "lane": 6, "damage": 5}, {"card": "PF1_G06", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 4, "health": 3, "offers": [
+        { "hero": "PF1_HERO_MOON", "hand": ["PF1_G17", "PF1_G32", "PF1_G33"] },
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G18", "PF1_G26", "PF1_G27"] },
+        { "hero": "PF1_HERO_FERRY", "hand": ["PF1_G74", "PF1_G76", "PF1_G78"] },
+        { "hero": "PF1_HERO_STAG", "hand": ["PF1_G61", "PF1_G62", "PF1_G63"] }
+      ] },
+      { "lane": 4, "suggested": 1, "stunned": true, "offers": [
+        { "hero": "PF1_HERO_SHELL", "hand": ["PF1_G55"] },
+        { "hero": "PF1_HERO_BRIAR", "hand": ["PF1_G22"] },
+        { "hero": "PF1_HERO_HERBALIST", "hand": ["PF1_G41"] },
+        { "hero": "PF1_HERO_DRUMMER", "hand": ["PF1_R81"] }
+      ] },
+      { "lane": 7, "suggested": 2, "offers": [
+        { "hero": "PF1_HERO_DUEL", "hand": ["PF1_G10"] },
+        { "hero": "PF1_HERO_SPRING", "hand": ["PF1_G25"] },
+        { "hero": "PF1_HERO_RED", "hand": ["PF1_R03"] },
+        { "hero": "PF1_HERO_TIGER", "hand": ["PF1_R38"] }
+      ] }
+    ],
+    "clue": "需要四名小兵补满空格。留意谁能在战斗结束后补上最后一个空位，还有谁能把整排小兵一起养大。",
+    "hints": [
+      "右边两只黑熊各能打 5 伤。允许一名小兵阵亡，左边就必须全员生还。注意嘲讽的先后会改变敌人的攻击方向。",
+      "先把四株灵芽都种下，再用玉枝。第 2 格先嘲讽，第 3 格后嘲讽。让树卫接下第 2 至 4 格的三次攻击。",
+      "净化第 4 格长老。打出双生橡果，「甘露」点第 1 格白鹿，再用掌中种、玉枝。「覆甲」点第 2 格，「扎根」点第 3 格，龟息也给第 3 格。最后打出春潮漫野。"
+    ]
+  },
+  {
+    "title": "无声围猎", "scene": "pass", "cover": "PF1_R64", "brief": "右侧英雄仅剩 1 血，正对豪猪",
+    "puzzle": {
+      "goal": "Triumph", "mana": 21, "targetHealth": 9, "tower": "purify",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_G05", "lane": 1}, {"card": "PF1_G05", "lane": 2}, {"card": "PF1_G04", "lane": 3}, {"card": "PF1_G05", "lane": 4}, {"card": "PF1_HERO_TIGER", "lane": 5}, {"card": "PF1_G20", "lane": 6}, {"card": "PF1_G05", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 1, "draws": [1], "offers": [
+        { "hero": "PF1_HERO_VOID", "hand": ["PF1_B21", "PF1_B03"], "deck": ["PF1_B20"] },
+        { "hero": "PF1_HERO_TEMPEST", "hand": ["PF1_B59", "PF1_B61"], "deck": ["PF1_B62"] },
+        { "hero": "PF1_HERO_FROST", "hand": ["PF1_B35", "PF1_B09"], "deck": ["PF1_B24"] },
+        { "hero": "PF1_HERO_ECLIPSE", "hand": ["PF1_B40", "PF1_B42"], "deck": ["PF1_B41"] }
+      ] },
+      { "lane": 4, "suggested": 4, "offers": [
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G18", "PF1_G26"] },
+        { "hero": "PF1_HERO_CLOCK", "hand": ["PF1_B52", "PF1_B54"] },
+        { "hero": "PF1_HERO_MIRROR", "hand": ["PF1_B33", "PF1_B15"] },
+        { "hero": "PF1_HERO_ORACLE", "hand": ["PF1_B73", "PF1_B74"] }
+      ] },
+      { "lane": 6, "suggested": 1, "health": 1, "stunned": true, "offers": [
+        { "hero": "PF1_HERO_LIONESS", "hand": ["PF1_R69"] },
+        { "hero": "PF1_HERO_RIDER", "hand": ["PF1_R47"] },
+        { "hero": "PF1_HERO_TIGER", "hand": ["PF1_R39"] },
+        { "hero": "PF1_HERO_BULL", "hand": ["PF1_R55"] }
+      ] }
+    ],
+    "clue": "五名重甲或高血量的小兵，单靠攻击很难击破。找一组能先改变敌人站位，再一次处理多个目标的技能和牌。",
+    "hints": [
+      "把五个最难处理的目标分成相邻三人和分散两人。最后要为猎姬留一位敌方英雄，时机选对还能直攻基地。",
+      "把虎侯换到第 7 格，再沉默第 1、2、4、5、6 格守军。剩下的巨鹿要在战斗开始前倒下。",
+      "倒转星盘交换敌方第 5、7 格。断桥点第 4 格，封咒环点第 5 格，静默洞见点第 2 格，「裁决」点第 1 格，打出寂灭。第 3 格挂「悬星」。净化猎姬，「踏影」到第 7 格，对猎姬用绯契。"
+    ]
+  },
+  {
+    "title": "一命两用", "scene": "gate", "cover": "PF1_R43", "brief": "一轮打穿 40 血基地",
+    "puzzle": {
+      "goal": "Triumph", "mana": 24, "tower": "recall",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_G06", "lane": 1}, {"card": "PF1_G14", "lane": 3}, {"card": "PF1_R02", "lane": 4}, {"card": "PF1_G04", "lane": 5}, {"card": "PF1_G37", "lane": 7, "damage": 4}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 3, "offers": [
+        { "hero": "PF1_HERO_RED", "hand": ["PF1_R07", "PF1_R01", "PF1_R17"] },
+        { "hero": "PF1_HERO_DRUMMER", "hand": ["PF1_R81", "PF1_R82", "PF1_R78"] },
+        { "hero": "PF1_HERO_RIDER", "hand": ["PF1_R43", "PF1_R45", "PF1_R47"] },
+        { "hero": "PF1_HERO_BULL", "hand": ["PF1_R52", "PF1_R53", "PF1_R55"] }
+      ] },
+      { "lane": 3, "suggested": 2, "health": 1, "offers": [
+        { "hero": "PF1_HERO_MIRROR", "hand": ["PF1_B33", "PF1_B15"] },
+        { "hero": "PF1_HERO_TIGER", "hand": ["PF1_R40", "PF1_R39"] },
+        { "hero": "PF1_HERO_LIONESS", "hand": ["PF1_R68", "PF1_R67"] },
+        { "hero": "PF1_HERO_ECLIPSE", "hand": ["PF1_B38", "PF1_B41"] }
+      ] },
+      { "lane": 5, "suggested": 4, "offers": [
+        { "hero": "PF1_HERO_DUEL", "hand": ["PF1_G11", "PF1_G10"] },
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G18", "PF1_G27"] },
+        { "hero": "PF1_HERO_CHARIOT", "hand": ["PF1_R76", "PF1_R73"] },
+        { "hero": "PF1_HERO_BREACH", "hand": ["PF1_R13", "PF1_R32"] }
+      ] }
+    ],
+    "clue": "敌方基地满血。要让同一份攻击力先打出溢伤，再直接打向基地。初始英雄只需在结算时全部归队。",
+    "hints": [
+      "第 3 格只有 1 血，却能打出最高伤害。先算清楚哪名英雄在回到泉水后还会保留生命与攻击的加成。",
+      "把驿马放在两位英雄之间，虎侯要在牺牲前达到 14 攻。提前攻击打出 9 点溢伤，牺牲再打 14 点，结算时直攻刚好 17 点。",
+      "赤鬃驿马放第 4 格。冲锋号令、歃血盟誓给虎侯，依次打出破军怒吼、万军破城。用以身破城牺牲虎侯，塔技能召回到第 3 格，裂爪点敌方第 7 格黑熊。"
+    ]
+  },
+  {
+    "title": "满载归航", "scene": "ferry", "cover": "PF1_G19", "brief": "两名小兵在场，七格缺一不可",
+    "puzzle": {
+      "goal": "Occupy", "mana": 22, "targetHealth": 14, "tower": "draw",
+      "allies": [{"card": "PF1_G19", "lane": 3}, {"card": "PF1_G26", "lane": 5}], "hand": [],
+      "enemies": [{"card": "PF1_G02", "lane": 1}, {"card": "PF1_G38", "lane": 2}, {"card": "PF1_G02", "lane": 3}, {"card": "PF1_G02", "lane": 4}, {"card": "PF1_R01", "lane": 5}, {"card": "PF1_G02", "lane": 6}, {"card": "PF1_G02", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 2, "offers": [
+        { "hero": "PF1_HERO_MOON", "hand": ["PF1_G32", "PF1_G33"] },
+        { "hero": "PF1_HERO_DUEL", "hand": ["PF1_G11", "PF1_G10"] },
+        { "hero": "PF1_HERO_TIGER", "hand": ["PF1_R40", "PF1_R39"] },
+        { "hero": "PF1_HERO_BREACH", "hand": ["PF1_R14", "PF1_R15"] }
+      ] },
+      { "lane": 4, "suggested": 3, "draws": [2], "offers": [
+        { "hero": "PF1_HERO_STAG", "hand": ["PF1_G58"], "deck": ["PF1_G62"] },
+        { "hero": "PF1_HERO_BRIAR", "hand": ["PF1_G31"], "deck": ["PF1_G21"] },
+        { "hero": "PF1_HERO_FERRY", "hand": ["PF1_G75"], "deck": ["PF1_G80"] },
+        { "hero": "PF1_HERO_RED", "hand": ["PF1_R01"], "deck": ["PF1_R17"] }
+      ] },
+      { "lane": 7, "suggested": 4, "health": 1, "draws": [1], "offers": [
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G26"], "deck": ["PF1_G71"] },
+        { "hero": "PF1_HERO_SPRING", "hand": ["PF1_G23"], "deck": ["PF1_G25"] },
+        { "hero": "PF1_HERO_SHELL", "hand": ["PF1_G52"], "deck": ["PF1_G54"] },
+        { "hero": "PF1_HERO_HERBALIST", "hand": ["PF1_G38"], "deck": ["PF1_G41"] }
+      ] }
+    ],
+    "clue": "两名小兵已经在场。一名要提前攻击来抽牌，另一名得回到手中再上场。还要有人照顾右侧的伤员。",
+    "hints": [
+      "需要两路直攻。第 3 格的剑豹能打 12 伤，另外 2 伤来自第 5 格。让斥候出场时就击倒正面的敌人。",
+      "让剑豹先和自己的对手决斗。用斥候顶替蜂鸟，给右边留出加甲的位置。第 2 格的小兵需要和剑豹一起得到强化。",
+      "林间决斗选剑豹和正面木灵。枯木开花、繁茂祝福和「架势」给剑豹。苇舟斥候顶替第 5 格蜂鸟，蜂鸟再上第 6 格。药师给自己「敷药」，山谷药徒放第 2 格。塔抽一张，榕荫渡口给剑豹。"
+    ]
+  },
+  {
+    "title": "孤城夜雨", "scene": "eclipse", "cover": "PF1_R51", "brief": "中路三名敌军合计 13 攻",
+    "puzzle": {
+      "goal": "Triumph", "mana": 19, "targetHealth": 14, "tower": "draw",
+      "allies": [{"card": "PF1_G01", "lane": 5}], "hand": [],
+      "enemies": [{"card": "PF1_G02", "lane": 1}, {"card": "PF1_G04", "lane": 2, "damage": 2}, {"card": "PF1_G37", "lane": 3, "damage": 6}, {"card": "PF1_B51", "lane": 4}, {"card": "PF1_G38", "lane": 5, "damage": 3}, {"card": "PF1_G05", "lane": 6}, {"card": "PF1_G02", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 4, "health": 1, "offers": [
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G01"] },
+        { "hero": "PF1_HERO_HERBALIST", "hand": ["PF1_G36"] },
+        { "hero": "PF1_HERO_SHELL", "hand": ["PF1_G53"] },
+        { "hero": "PF1_HERO_BRIAR", "hand": ["PF1_G06"] }
+      ] },
+      { "lane": 4, "suggested": 2, "draws": [1], "offers": [
+        { "hero": "PF1_HERO_BREACH", "hand": ["PF1_R16", "PF1_R33"], "deck": ["PF1_R13"] },
+        { "hero": "PF1_HERO_BULL", "hand": ["PF1_R52", "PF1_R53"], "deck": ["PF1_R50"] },
+        { "hero": "PF1_HERO_DRUMMER", "hand": ["PF1_R83", "PF1_R82"], "deck": ["PF1_R81"] },
+        { "hero": "PF1_HERO_RIDER", "hand": ["PF1_R43", "PF1_R45"], "deck": ["PF1_R47"] }
+      ] },
+      { "lane": 7, "suggested": 1, "offers": [
+        { "hero": "PF1_HERO_ECLIPSE", "hand": ["PF1_B39"] },
+        { "hero": "PF1_HERO_FROST", "hand": ["PF1_B35"] },
+        { "hero": "PF1_HERO_ORACLE", "hand": ["PF1_B77"] },
+        { "hero": "PF1_HERO_TEMPEST", "hand": ["PF1_B61"] }
+      ] }
+    ],
+    "clue": "中路三人合计 13 攻。想办法借每次受击伤到敌方基地，再找一张能分多次造成伤害的牌。别急着先加甲。",
+    "hints": [
+      "要触发七次震城。主动挨四下，再让中路三名敌人一起打可汗。第 1 格的英雄只剩 1 血，必须有人替她承伤。",
+      "先让第 2 格小兵嘲讽，再让可汗嘲讽。可汗要叠到 12 甲，才能用一次盾击清掉第 6 格古木。",
+      "星陨雨打自己的可汗，确认施放。荆棘卫士放第 2 格，对它用「荆棘甲」。可汗「固守」，万夫莫开、铜墙都给可汗。星使「点星」打第 7 格，熔铜盾击选可汗和第 6 格古木。"
+    ]
+  },
+  {
+    "title": "旌旗越岭", "scene": "altar", "cover": "PF1_R79", "brief": "三人守中路，两翼各空两格",
+    "puzzle": {
+      "goal": "Occupy", "mana": 25, "targetHealth": 7, "tower": "draw",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_B51", "lane": 1}, {"card": "PF1_B51", "lane": 2}, {"card": "PF1_G03", "lane": 3}, {"card": "PF1_B51", "lane": 4}, {"card": "PF1_B51", "lane": 5}, {"card": "PF1_G05", "lane": 6}, {"card": "PF1_G04", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 3, "suggested": 4, "offers": [
+        { "hero": "PF1_HERO_SPRING", "hand": ["PF1_G25"] },
+        { "hero": "PF1_HERO_DUEL", "hand": ["PF1_G10"] },
+        { "hero": "PF1_HERO_BRIAR", "hand": ["PF1_G31"] },
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G27"] }
+      ] },
+      { "lane": 4, "suggested": 1, "offers": [
+        { "hero": "PF1_HERO_MOON", "hand": ["PF1_G17", "PF1_G32", "PF1_G33"] },
+        { "hero": "PF1_HERO_STAG", "hand": ["PF1_G61", "PF1_G63", "PF1_G62"] },
+        { "hero": "PF1_HERO_FERRY", "hand": ["PF1_G75", "PF1_G76", "PF1_G80"] },
+        { "hero": "PF1_HERO_SHELL", "hand": ["PF1_G53", "PF1_G52", "PF1_G54"] }
+      ] },
+      { "lane": 5, "suggested": 4, "draws": [1], "offers": [
+        { "hero": "PF1_HERO_RED", "hand": ["PF1_R17", "PF1_R07"], "deck": ["PF1_R03"] },
+        { "hero": "PF1_HERO_BREACH", "hand": ["PF1_R16", "PF1_R13"], "deck": ["PF1_R32"] },
+        { "hero": "PF1_HERO_CHARIOT", "hand": ["PF1_R75", "PF1_R72"], "deck": ["PF1_R74"] },
+        { "hero": "PF1_HERO_DRUMMER", "hand": ["PF1_R82", "PF1_R81"], "deck": ["PF1_R84"] }
+      ] }
+    ],
+    "clue": "七格必须全满，敌军也不能留下。找能让敌人替你直攻的英雄，配合一次能铺出多名小兵的召唤。",
+    "hints": [
+      "第 6 格守军刚好有 7 攻。让它换到我方原位。左边两名小兵各要打 8 伤，最右一名只需要打 6 伤。",
+      "先让三只狼都吃到红援和狼嚎，站满也能狼嚎。交旗把鼓姬换到正中，给她补 1 甲，最后一次行动不能用快速施法。",
+      "群狼呼唤，月林猎手放第 6 格，使用「狼嚎」。「归林」用猎手换对面古木。打出月林守望，连枝战舞点第 2 格。交旗交换第 4、5 格。塔抽一张，无声令、并肩依次给第 4 格鼓姬。"
+    ]
+  },
+  {
+    "title": "星河俱灭", "scene": "dawn", "cover": "PF1_B71", "brief": "三位英雄都只剩 1 血",
+    "puzzle": {
+      "goal": "Triumph", "mana": 24, "targetHealth": 5, "tower": "draw",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_G37", "lane": 1}, {"card": "PF1_G05", "lane": 2}, {"card": "PF1_G13", "lane": 3}, {"card": "PF1_G37", "lane": 4}, {"card": "PF1_G05", "lane": 5}, {"card": "PF1_G20", "lane": 6, "damage": 1}, {"card": "PF1_G05", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 4, "health": 1, "offers": [
+        { "hero": "PF1_HERO_RIDER", "hand": ["PF1_R43", "PF1_R45"] },
+        { "hero": "PF1_HERO_TEMPEST", "hand": ["PF1_B62", "PF1_B63"] },
+        { "hero": "PF1_HERO_VOID", "hand": ["PF1_B21", "PF1_B20"] },
+        { "hero": "PF1_HERO_FROST", "hand": ["PF1_B09", "PF1_B25"] }
+      ] },
+      { "lane": 4, "suggested": 2, "health": 1, "draws": [1], "offers": [
+        { "hero": "PF1_HERO_CLOCK", "hand": ["PF1_B54"], "deck": ["PF1_B55"] },
+        { "hero": "PF1_HERO_ORACLE", "hand": ["PF1_B74"], "deck": ["PF1_B77"] },
+        { "hero": "PF1_HERO_TIGER", "hand": ["PF1_R38"], "deck": ["PF1_R39"] },
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G18"], "deck": ["PF1_G27"] }
+      ] },
+      { "lane": 7, "suggested": 3, "health": 1, "draws": [2], "offers": [
+        { "hero": "PF1_HERO_STAR", "hand": ["PF1_B18", "PF1_B02"], "deck": ["PF1_B10"] },
+        { "hero": "PF1_HERO_MIRROR", "hand": ["PF1_B33", "PF1_B13"], "deck": ["PF1_B15"] },
+        { "hero": "PF1_HERO_ECLIPSE", "hand": ["PF1_B40", "PF1_B38"], "deck": ["PF1_B41"] },
+        { "hero": "PF1_HERO_BLUE", "hand": ["PF1_B16", "PF1_B08"], "deck": ["PF1_B04"] }
+      ] }
+    ],
+    "clue": "三位英雄都只剩 1 血，出击时最好一个敌人都不剩。考虑全体伤害、穿透护甲和战斗开始前落下的最后一击。",
+    "hints": [
+      "三张群伤牌依次能打 3、2、3 伤。透甲追击只对伤员生效，先处理护甲。第一张牌至少花 2 魔力，别浪费冰泉。",
+      "第 2、5、7 格的古木各需再补 4 伤。银针打左边，断桥正好能收拾第 4、6 格。",
+      "霜镜风暴起手。银针、缺月、「点星」都打第 2 格。断桥点第 5 格，再用星幕低垂、血月倒影。第 5 格挂「悬星」，寒星和「霜封」都打第 7 格。"
+    ]
+  },
+  {
+    "title": "七关往复", "scene": "pass", "cover": "PF1_R73", "brief": "起手只有 3 张牌，敌军站满七格",
+    "puzzle": {
+      "goal": "Triumph", "mana": 18, "targetHealth": 7, "tower": "draw",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_R02", "lane": 1}, {"card": "PF1_R02", "lane": 2}, {"card": "PF1_G06", "lane": 3}, {"card": "PF1_G04", "lane": 4}, {"card": "PF1_G37", "lane": 5}, {"card": "PF1_R02", "lane": 6}, {"card": "PF1_R02", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 1, "draws": [1], "offers": [
+        { "hero": "PF1_HERO_CHARIOT", "hand": ["PF1_R75"], "deck": ["PF1_R74"] },
+        { "hero": "PF1_HERO_LIONESS", "hand": ["PF1_R67"], "deck": ["PF1_R68"] },
+        { "hero": "PF1_HERO_RIDER", "hand": ["PF1_R46"], "deck": ["PF1_R48"] },
+        { "hero": "PF1_HERO_BULL", "hand": ["PF1_R54"], "deck": ["PF1_R55"] }
+      ] },
+      { "lane": 4, "suggested": 4, "offers": [
+        { "hero": "PF1_HERO_MIRROR", "hand": ["PF1_B33"] },
+        { "hero": "PF1_HERO_ORACLE", "hand": ["PF1_B74"] },
+        { "hero": "PF1_HERO_ECLIPSE", "hand": ["PF1_B40"] },
+        { "hero": "PF1_HERO_BLUE", "hand": ["PF1_B16"] }
+      ] },
+      { "lane": 7, "suggested": 2, "draws": [2], "offers": [
+        { "hero": "PF1_HERO_STAR", "hand": ["PF1_B18"], "deck": ["PF1_B29"] },
+        { "hero": "PF1_HERO_CLOCK", "hand": ["PF1_B55"], "deck": ["PF1_B52"] },
+        { "hero": "PF1_HERO_FROST", "hand": ["PF1_B24"], "deck": ["PF1_B35"] },
+        { "hero": "PF1_HERO_DRUMMER", "hand": ["PF1_R82"], "deck": ["PF1_R81"] }
+      ] }
+    ],
+    "clue": "需要在七格之间来回移动。留在原地的残影会挡住去路。看看谁能用它打伤敌人，顺便补牌。",
+    "hints": [
+      "战侯要冲锋三次，行者要折跃两次。两人用完第一次技能后要站在相邻位置，让一张牌同时给两人加速。",
+      "先让行者去第 5 格，战侯到第 4 格。第一次残影用回流术，第二次用清道令。最后一趟战车要从右往左走。",
+      "行者「折跃」到第 5 格，回流术点第 4 格残影。战侯「长驱」到第 4 格。双烛给战侯，淬火车轴给行者，「拨针」给战侯。行者回第 1 格，清道令点第 5 格。战侯到第 6 格，沙漏给战侯，再到第 3 格。"
+    ]
+  },
+  {
+    "title": "第六声钟", "scene": "altar", "cover": "PF1_B51", "brief": "四头黑熊，中路还有重甲古木",
+    "puzzle": {
+      "goal": "Triumph", "mana": 24, "targetHealth": 21, "tower": "draw",
+      "allies": [], "hand": [],
+      "enemies": [{"card": "PF1_G37", "lane": 1}, {"card": "PF1_G37", "lane": 2}, {"card": "PF1_G37", "lane": 3}, {"card": "PF1_G05", "lane": 4}, {"card": "PF1_G03", "lane": 5}, {"card": "PF1_G03", "lane": 6}, {"card": "PF1_G37", "lane": 7}]
+    },
+    "positions": [
+      { "lane": 1, "suggested": 3, "draws": [1, 2], "offers": [
+        { "hero": "PF1_HERO_FROST", "hand": ["PF1_B09", "PF1_B25"], "deck": ["PF1_B23", "PF1_B35"] },
+        { "hero": "PF1_HERO_VOID", "hand": ["PF1_B21", "PF1_B03"], "deck": ["PF1_B20", "PF1_B19"] },
+        { "hero": "PF1_HERO_CLOCK", "hand": ["PF1_B54", "PF1_B52"], "deck": ["PF1_B55", "PF1_B53"] },
+        { "hero": "PF1_HERO_ECLIPSE", "hand": ["PF1_B38", "PF1_B39"], "deck": ["PF1_B40", "PF1_B41"] }
+      ] },
+      { "lane": 4, "suggested": 4, "draws": [3, 4], "offers": [
+        { "hero": "PF1_HERO_GREEN", "hand": ["PF1_G18"], "deck": ["PF1_G26", "PF1_G27"] },
+        { "hero": "PF1_HERO_MIRROR", "hand": ["PF1_B33"], "deck": ["PF1_B15", "PF1_B13"] },
+        { "hero": "PF1_HERO_ORACLE", "hand": ["PF1_B74"], "deck": ["PF1_B77", "PF1_B76"] },
+        { "hero": "PF1_HERO_TEMPEST", "hand": ["PF1_B61"], "deck": ["PF1_B59", "PF1_B62"] }
+      ] },
+      { "lane": 7, "suggested": 4, "draws": [5], "offers": [
+        { "hero": "PF1_HERO_BLUE", "hand": ["PF1_B08"], "deck": ["PF1_B01"] },
+        { "hero": "PF1_HERO_DRUMMER", "hand": ["PF1_R84"], "deck": ["PF1_R81"] },
+        { "hero": "PF1_HERO_CHARIOT", "hand": ["PF1_R77"], "deck": ["PF1_R75"] },
+        { "hero": "PF1_HERO_STAR", "hand": ["PF1_B18"], "deck": ["PF1_B28"] }
+      ] }
+    ],
+    "clue": "中路古木有 2 甲 10 血。谁能让同一个被动越打越重？数一数能让这个被动重新生效的牌和技能。",
+    "hints": [
+      "六道雷依次打出 1 到 6 伤。头四道合计 10 伤，散页要在第五道雷之前击倒古木，让最后两道雷直接打基地。",
+      "四次刷新分别靠沙漏、双烛、星图指引和拨针。再把星晷鸮送到蓄雷者旁边。钟摆要选回魔，连环闪电要早于群岛雷暴。",
+      "球雷打第 7 格。溯时沙漏、双烛、星图指引都给蓄雷者。钟摆选回魔，使用「星辉」，再给蓄雷者「拨针」。打出散页，星晷鸮放第 5 格。连环闪电点第 2 格，最后打出群岛雷暴。"
+    ]
+  }
+]

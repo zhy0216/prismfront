@@ -45,6 +45,11 @@ internal readonly record struct StoryProgress(int Cleared, int Puzzles = 0)
 {
     public bool Unlocked => Cleared == RankedProtocol.StoryChapters;
     public int SolvedCount => System.Numerics.BitOperations.PopCount((uint)Puzzles);
+    // Keep the original 20-bit field readable by clients without the hero catalogue.
+    public int ClassicPuzzles => Puzzles & RankedProtocol.ClassicPuzzleMask;
+    public int HeroPuzzles => Puzzles >> RankedProtocol.ClassicPuzzleCount;
+    public StoryProgress ForServer(bool supportsHeroes) => supportsHeroes ? this : new(Cleared, ClassicPuzzles);
+    public JsonObject ToPacket() => new() { ["cleared"] = Cleared, ["puzzles"] = ClassicPuzzles, ["heroPuzzles"] = HeroPuzzles };
     public bool Solved(int index) => (Puzzles & (1 << index)) != 0;
     public StoryProgress Merge(StoryProgress other) => new(Math.Max(Cleared, other.Cleared), Puzzles | other.Puzzles);
 }
@@ -53,7 +58,9 @@ internal static class RankedProtocol
 {
     public const int Version = MatchAuthority.ProtocolVersion, Port = 27356, MaxName = 12, TopCount = 10;
     public const int StoryChapters = 10;
-    public const int PuzzleCount = 20, PuzzleMask = (1 << PuzzleCount) - 1;
+    public const int ClassicPuzzleCount = 20, ClassicPuzzleMask = (1 << ClassicPuzzleCount) - 1;
+    public const int HeroPuzzleCount = 10, HeroPuzzleMask = (1 << HeroPuzzleCount) - 1;
+    public const int PuzzleCount = ClassicPuzzleCount + HeroPuzzleCount, PuzzleMask = (1 << PuzzleCount) - 1;
     public const string Path = "/pvp";
     public const string NameHint = "昵称限 1 至 12 个汉字、英文字母、数字、短横线或下划线";
 
@@ -81,11 +88,16 @@ internal static class RankedProtocol
         progress = default;
         if (packet["cleared"] is not JsonValue value || !value.TryGetValue<int>(out int cleared)
             || cleared is < 0 or > StoryChapters) return false;
-        int puzzles = 0;
-        if (packet.TryGetPropertyValue("puzzles", out var field) &&
-            (field is not JsonValue bits || !bits.TryGetValue(out puzzles) || puzzles is < 0 or > PuzzleMask
-                || puzzles != 0 && cleared != StoryChapters)) return false;
-        progress = new(cleared, puzzles);
+        bool ReadBits(string key, int mask, out int bits)
+        {
+            bits = 0;
+            return !packet.TryGetPropertyValue(key, out var field) ||
+                field is JsonValue number && number.TryGetValue(out bits) && bits >= 0 && bits <= mask &&
+                (bits == 0 || cleared == StoryChapters);
+        }
+        if (!ReadBits("puzzles", ClassicPuzzleMask, out int classic) ||
+            !ReadBits("heroPuzzles", HeroPuzzleMask, out int heroes)) return false;
+        progress = new(cleared, classic | heroes << ClassicPuzzleCount);
         return true;
     }
 

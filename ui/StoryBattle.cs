@@ -9,6 +9,12 @@ public partial class Front
 
     private void StartPuzzle()
     {
+        if (Level is HeroPuzzle challenge)
+        {
+            if (_page != Page.PuzzleLineup) { OpenPuzzleLineup(); return; }
+            if (!LineupReady || _lineupHint != 0) return;
+            _assembledPuzzle = challenge.Assemble(_puzzlePicks);
+        }
         ClearBoard();
         _mode = PuzzleMode ? "puzzle" : "story";
         _confirm = false;
@@ -24,7 +30,7 @@ public partial class Front
         else if (AllSolved) ReturnToLevels();
         else
         {
-            _puzzleIndex = NextUnsolved(_puzzleIndex);
+            SelectPuzzle(NextUnsolved(_puzzleIndex));
             StartPuzzle();
         }
     }
@@ -56,7 +62,7 @@ public partial class Front
         if (Level.Heroes.Contains("PF1_HERO_DRUMMER"))
             tip = (int?)View["consecutivePasses"] == 0 ? "立即结算将由我方先让过" : "对手已让过，鼓姬可击鼓";
         Hud(tip, 180, 635, 18, Cyan, 275);
-        Hud("Z  撤销一步      H  查看提示", 180, 668, 16, Muted, 275);
+        Hud(_assembledPuzzle != null ? "Z 撤销    H 提示    Esc 暂停换将" : "Z  撤销一步      H  查看提示", 180, 668, 16, Muted, 275);
     }
 
     private void OpenStoryHint()
@@ -70,15 +76,18 @@ public partial class Front
         int left = Level.Hints.Length - _storyHint - 1;
         bool more = left > 0;
         string stage = !more ? "一种解法" : _storyHint == 0 ? "思路" : "关键一步";
+        bool lineup = _assembledPuzzle != null && _storyHint > 0;
         BattleDialog(new(355, 245, 890, 410), $"{Level.Title}   ·   {stage}", Back);
-        Hud(Level.Puzzle.Objective, 800, 351, 22, Ivory, 795);
+        if (lineup) Hud(ReferenceHeroes, 800, 351, 21, Gold, 825);
+        else Hud(Level.Puzzle.Objective, 800, 351, 22, Ivory, 795);
         DrawMultilineString(_sans, new(426, 416), Level.Hints[_storyHint], HorizontalAlignment.Left, 748, 24, 4, Bright);
         if (more) CommandButton(new(530, 560, 254, 58), left == 1 ? "查看一种解法" : "再看一条提示", () =>
         {
             _storyHint++;
             _hits.Clear();
         });
-        CommandButton(new(more ? 816 : 673, 560, 254, 58), "返回战场", Back, true, size: 22);
+        if (lineup && !more) CommandButton(new(530, 560, 254, 58), "重新选将", ReselectPuzzleHeroes);
+        CommandButton(new(more || lineup ? 816 : 673, 560, 254, 58), "返回战场", Back, true, size: 22);
     }
 
     private void StoryResult()
@@ -101,17 +110,21 @@ public partial class Front
         Hud(caption, 800, 473, 24, Bright, 812);
         if (won && _storySaveFailed) Hud("本机进度保存失败，本次游戏仍可继续", 800, 512, 17, Coral);
         else if (won) Hud(StorySyncStatus, 800, 512, 17, _storySyncError == "" ? Aqua : Coral, 780);
-        if (complete) CommandButton(new(424, 550, 232, 60), "主菜单", () => Go(Page.Home));
-        else CommandButton(new(424, 550, 232, 60), PuzzleMode ? "返回选题" : "返回选关", ReturnToLevels);
-        CommandButton(new(684, 550, 232, 60), "重新开始", StartPuzzle);
+        bool lineup = _assembledPuzzle != null && PuzzleMode;
+        Rect2 ActionBox(int index) => lineup ? new(382 + index * 213, 550, 197, 60) : new(424 + index * 260, 550, 232, 60);
+        if (complete) CommandButton(ActionBox(0), "主菜单", () => Go(Page.Home));
+        else CommandButton(ActionBox(0), PuzzleMode ? "返回选题" : "返回选关", ReturnToLevels);
+        if (lineup) CommandButton(ActionBox(1), "重新选将", ReselectPuzzleHeroes);
+        CommandButton(ActionBox(lineup ? 2 : 1), lineup ? "原阵重试" : "重新开始", StartPuzzle);
+        var proceed = ActionBox(lineup ? 3 : 2);
         if (pause)
         {
-            CommandButton(new(944, 550, 232, 60), "继续解谜", Back, true, size: 22);
+            CommandButton(proceed, "继续解谜", Back, true, size: 22);
             AudioControls(800, 712);
         }
-        else if (won) CommandButton(new(944, 550, 232, 60), complete ? "返回选题" : PuzzleMode ? "下一题  ›" : "继续故事  ›",
+        else if (won) CommandButton(proceed, complete ? "返回选题" : PuzzleMode ? "下一题  ›" : "继续故事  ›",
             ContinueLevel, true, size: 22);
-        else CommandButton(new(944, 550, 232, 60), "撤销最后一步", UndoStory, true, size: 22);
+        else CommandButton(proceed, "撤销最后一步", UndoStory, true, size: 22);
     }
 
     private string PuzzleWinCaption()

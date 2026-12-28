@@ -118,8 +118,7 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
             {
                 var name = LoginForSync(hello);
                 if (name == null) return new() { ["error"] = "请重新登录邮箱账号后同步故事进度" };
-                var saved = ladder.SyncStory(name, progress);
-                return new() { ["cleared"] = saved.Cleared, ["puzzles"] = saved.Puzzles };
+                return ladder.SyncStory(name, progress).ToPacket();
             }
         }
         catch (SqliteException error)

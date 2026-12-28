@@ -38,6 +38,13 @@ public partial class Front
     {
         var previous = At(_pointer);
         _cursor = mouse.Position;
+        // The twelve offers are tightly stacked. Allow moving directly to the
+        // next candidate even when its portrait is underneath a tooltip.
+        if (_page == Page.PuzzleLineup && _popover != null && previous?.Box != At(_cursor)?.Box)
+        {
+            _popover = null;
+            _hoverTime = 0;
+        }
         if (_popover?.Contains(_cursor) == true) return true;
         // Track movement between badges on this unit. Pin the origin only
         // once the cursor leaves the card on its way to the popover.
@@ -96,6 +103,7 @@ public partial class Front
             Page.Match => !_handover && !_confirm && _battlePanel == BattlePanel.None && !Choosing && !MyPrompt && !Busy && !SuppressDeploymentHover &&
                 (Watching || View["winner"] == null),
             Page.Gallery => true,
+            Page.PuzzleLineup => _lineupHint == 0 && _detail == null,
             Page.DeckEditor => _detail != null || !DeckPanel.HasPoint(_pointer),
             _ => false
         };
@@ -197,7 +205,12 @@ public partial class Front
             if (text.Length > 0) lines.Add((text, tint, size, mark, skill, rows));
         }
 
-        if (!card.Spell)
+        if (hit.Preview is { } preview)
+        {
+            Line(StartingStats(preview), Steel, 16);
+            if (preview.IsStunned) Line("无法施放主动技能或解锁同色手牌。", Coral, 16);
+        }
+        else if (!card.Spell)
         {
             int attack = (int?)unit?["tags"]?["atk"] ?? card.Attack;
             int health = UnitHealth(card, unit);

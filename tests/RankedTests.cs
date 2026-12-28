@@ -304,12 +304,16 @@ internal static partial class SessionTests
         StoryProgress Story(string folder, int cleared, int puzzles = 0)
         {
             StoryProgress? result = null;
-            request.Session.NewRankedClient().SyncStory(account, folder, new(cleared, puzzles), progress => result = progress);
+            request.Session.NewRankedClient().SyncStory(account, folder, new(cleared, puzzles), (progress, supportsHeroes) =>
+            {
+                Check(supportsHeroes, "server advertises hero puzzle sync");
+                result = progress;
+            });
             Wait();
             return result ?? throw new InvalidDataException("story sync " + request.Status);
         }
 
-        request.Session.NewRankedClient().SyncStory(account, directory, new(2), _ => throw new InvalidDataException());
+        request.Session.NewRankedClient().SyncStory(account, directory, new(2), (_, _) => throw new InvalidDataException());
         Check(!request.Client.Connecting && request.Status.Contains("邮箱") && !account.Saved(directory),
             "story sync never registers a guest");
         request.Session.NewRankedClient().SyncDecks(account, directory, 0, null, _ => throw new InvalidDataException());
@@ -339,6 +343,8 @@ internal static partial class SessionTests
             Story(directory, 10).Unlocked && Story(other, 7).Unlocked, "two devices keep their furthest story progress");
         Check(Story(directory, 10, 1).Puzzles == 1 && Story(other, 10, 1 << 19).SolvedCount == 2 &&
             Story(directory, 8).Puzzles == (1 << 19 | 1), "puzzles from both devices survive an older save");
+        Check(Story(other, 10, 1 << 29).HeroPuzzles == 1 << 9 && Story(directory, 10, 1 << 20).SolvedCount == 4 &&
+            Story(other, 10).Puzzles == (1 << 29 | 1 << 20 | 1 << 19 | 1), "both sets of puzzle wins sync across devices");
         var restored = Sync(other, 0, edited);
         Check(restored.Revisions.Select(r => r.Id).SequenceEqual([first.Id, edited.Id]) &&
             restored.Revisions[0].Deck.TowerSkill == "draw" && restored.Revisions[0].Deck.Cards.SequenceEqual(deck.Cards),

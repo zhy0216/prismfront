@@ -20,8 +20,10 @@ function verify(directory, stamp) {
   const scenes = new Set(chapters.flatMap(chapter => [
     chapter.scene, ...[...chapter.intro, ...chapter.outro].map(line => line.scene).filter(Boolean),
   ]));
-  const puzzles = JSON.parse(readFileSync(new URL('../data/puzzles.json', import.meta.url), 'utf8'));
-  for (const puzzle of puzzles) scenes.add(puzzle.scene);
+  for (const name of ['puzzles', 'hero-puzzles']) {
+    const puzzles = JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8'));
+    for (const puzzle of puzzles) scenes.add(puzzle.scene);
+  }
   const storyArt = createHash('sha256');
   for (const scene of scenes) {
     if (!/^[a-z0-9-]+$/.test(scene)) throw Error('异常场景名 ' + scene);

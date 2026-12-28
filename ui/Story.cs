@@ -13,7 +13,7 @@ public partial class Front
     private StoryLine[] Lines => _outro ? Chapter.Outro : Chapter.Intro;
     private bool LastChapter => _chapterIndex + 1 == _chapters.Length;
     private bool StoryBattle => _page == Page.Match && _session.Story != null;
-    private PuzzleLevel Level => PuzzleMode ? _puzzles[_puzzleIndex] : Chapter;
+    private PuzzleLevel Level => PuzzleMode ? _assembledPuzzle ?? _puzzles[_puzzleIndex] : Chapter;
     private string LevelNumber => PuzzleMode ? $"第 {_puzzleIndex + 1:00} 题" : $"第 {_chapterIndex + 1:00} 关";
 
     private void OpenStory()
@@ -88,11 +88,16 @@ public partial class Front
         else if (_page == Page.Puzzles)
         {
             if (key is Key.Enter or Key.Space) StartPuzzle();
-            else if (key == Key.Left) SelectPuzzle(_puzzleIndex - 1);
-            else if (key == Key.Right) SelectPuzzle(_puzzleIndex + 1);
-            else if (key == Key.Up) SelectPuzzle(_puzzleIndex - PuzzleColumns);
-            else if (key == Key.Down) SelectPuzzle(_puzzleIndex + PuzzleColumns);
+            else if (key == Key.Tab) SwitchPuzzles(!HeroCatalogue);
+            else if (key == Key.Left) MovePuzzle(-1);
+            else if (key == Key.Right) MovePuzzle(1);
+            else if (key == Key.Up) MovePuzzle(HeroCatalogue ? -2 : -PuzzleColumns);
+            else if (key == Key.Down) MovePuzzle(HeroCatalogue ? 2 : PuzzleColumns);
             else return false;
+        }
+        else if (_page == Page.PuzzleLineup)
+        {
+            if (!HandlePuzzleLineupKey(key)) return false;
         }
         else if (_page == Page.Story)
         {
