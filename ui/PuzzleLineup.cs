@@ -244,7 +244,7 @@ public partial class Front
     {
         bool show = _lineupHint == 2;
         BattleDialog(new(355, 245, 890, 410), show ? "一种可行的阵容" : "选将思路", CloseLineupHint);
-        DrawMultilineString(_sans, new(416, 375), Challenge.Clue, HorizontalAlignment.Left, 768, 23, 3, Bright);
+        DrawMultilineString(_sans, new(416, 375), Challenge.Clue, HorizontalAlignment.Left, 768, 23, 3, Bright, StoryBreaks);
         if (show) Hud(ReferenceHeroes, 800, 493, 22, Gold, 802);
         else Hud("下一条会展示一种阵容，出牌步骤留在战斗提示里。", 800, 493, 19, Muted);
         CommandButton(new(530, 560, 254, 58), show ? "选用这套阵容" : "查看参考阵容", () =>

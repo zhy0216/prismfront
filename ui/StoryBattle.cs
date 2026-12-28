@@ -80,7 +80,7 @@ public partial class Front
         BattleDialog(new(355, 245, 890, 410), $"{Level.Title}   ·   {stage}", Back);
         if (lineup) Hud(ReferenceHeroes, 800, 351, 21, Gold, 825);
         else Hud(Level.Puzzle.Objective, 800, 351, 22, Ivory, 795);
-        DrawMultilineString(_sans, new(426, 416), Level.Hints[_storyHint], HorizontalAlignment.Left, 748, 24, 4, Bright);
+        DrawMultilineString(_sans, new(426, 416), Level.Hints[_storyHint], HorizontalAlignment.Left, 748, 24, 4, Bright, StoryBreaks);
         if (more) CommandButton(new(530, 560, 254, 58), left == 1 ? "查看一种解法" : "再看一条提示", () =>
         {
             _storyHint++;

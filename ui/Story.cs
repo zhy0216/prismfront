@@ -5,6 +5,10 @@ namespace Prismfront;
 public partial class Front
 {
     private const string StoryTitle = "第四十八个名字";
+    // The web text driver may treat a whole Chinese sentence as a single word.
+    private const TextServer.LineBreakFlag StoryBreaks = TextServer.LineBreakFlag.Mandatory |
+        TextServer.LineBreakFlag.WordBound | TextServer.LineBreakFlag.Adaptive |
+        TextServer.LineBreakFlag.TrimStartEdgeSpaces | TextServer.LineBreakFlag.TrimEndEdgeSpaces;
     private StoryChapter[] _chapters = [];
     private int _chapterIndex, _lineIndex;
     private bool _outro;
@@ -246,7 +250,7 @@ public partial class Front
         DrawString(_serif, position, heading, fontSize: 31, modulate: tint);
         GradientBar(new(left, y - 17, 1070, 1.5f), tint, Alpha(tint, 0));
         Diamond(new(left - 18, y - 17), 4, tint, Ivory, 1.5f);
-        DrawMultilineString(_sans, new(left, y + 32), line.Text, HorizontalAlignment.Left, 1450 - left, 29, 3, Bright);
+        DrawMultilineString(_sans, new(left, y + 32), line.Text, HorizontalAlignment.Left, 1450 - left, 29, 3, Bright, StoryBreaks);
         string stage = _outro ? "尾声" : "序幕";
         Hud($"{stage}     {_lineIndex + 1} / {Lines.Length}", left, 833, 19, Mist, 205, alignment: HorizontalAlignment.Left);
         if (_lineIndex > 0) Button(new(1040, 805, 153, 56), "‹  上一句", () => ShowLine(_lineIndex - 1), size: 20);

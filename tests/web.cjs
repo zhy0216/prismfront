@@ -35,26 +35,30 @@ async function testPrism(browser) {
   await page.close();
 }
 
-// Track the red beam in a strip of sky to the right of both rings at 1280 × 720.
-// A static painting or idle animation cannot follow the pointer between these two heights.
-async function redBeamHeight(page) {
-  const clip = { x: 1130, y: 130, width: 24, height: 160 };
+async function screenshotPixels(page, clip) {
   const png = await page.screenshot({ clip });
-  return page.evaluate(async ({ src, y }) => {
+  return page.evaluate(async src => {
     const image = new Image();
     image.src = src;
     await image.decode();
     const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
     ctx.drawImage(image, 0, 0);
-    const { data } = ctx.getImageData(0, 0, image.width, image.height);
-    let weight = 0, moment = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const red = Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2]) - 30);
-      weight += red;
-      moment += red * Math.floor(i / 4 / image.width);
-    }
-    return y + moment / weight;
-  }, { src: 'data:image/png;base64,' + png.toString('base64'), y: clip.y });
+    return Array.from(ctx.getImageData(0, 0, image.width, image.height).data);
+  }, 'data:image/png;base64,' + png.toString('base64'));
+}
+
+// Track the red beam in a strip of sky to the right of both rings at 1280 × 720.
+// A static painting or idle animation cannot follow the pointer between these two heights.
+async function redBeamHeight(page) {
+  const clip = { x: 1130, y: 130, width: 24, height: 160 };
+  const data = await screenshotPixels(page, clip);
+  let weight = 0, moment = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const red = Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2]) - 30);
+    weight += red;
+    moment += red * Math.floor(i / 4 / clip.width);
+  }
+  return clip.y + moment / weight;
 }
 
 async function testSite(browser) {
@@ -205,6 +209,11 @@ async function testStory(page, requests) {
   await click(352, 464, 650);
   await expect.poll(art).toEqual(['bridge.webp']);
   await click(1160, 825, 1100); // 直接解谜
+  // The first hint has no spaces. Check the continuation line inside the dark dialog.
+  await click(1204, 59, 550);
+  const line = await screenshotPixels(page, { x: 342, y: 341, width: 162, height: 21 });
+  assert.ok(line.filter((v, i) => i % 4 === 0 && v > 150).length > 50, '长中文提示应换行显示');
+  await click(944, 589, 500); // 返回战场
   await click(800, 718, 350);
   await click(1164, 463, 1500); // 青锋螳螂守第六格
   await click(1420, 767, 3300);
