@@ -148,7 +148,7 @@ public partial class Front
         while (_session.Ranked?.Pending == true) yield return 0;
         yield return 0;
         Check(!account.HasSession(_profiles) && _cloudProfile == null, "logout menu account");
-        Check(_completedChapters == 0 && ReadStoryProgress() == 0 && _storySync == null && _nextStorySync == null,
+        Check(_storyProgress.Cleared == 0 && ReadStoryProgress().Cleared == 0 && _storySync == null && _nextStorySync == null,
             "guest cannot see or sync the account's story progress");
         Check(_deckIndex == 0 && _decks.Count == Presets.Length && _deckStore.History.Length == 0,
             "guest cannot see the account's custom deck or history");

@@ -7,6 +7,7 @@ public partial class Front
 {
     // Legacy recordings and older hosts only supply zone totals.
     private bool HasDeckLists => View["deckLists"] is JsonArray { Count: 2 };
+    private bool HasPuzzleDeck => StoryBattle && PuzzleMode && Level.Puzzle.Deck is { Length: > 0 };
     private void OpenDeckTracker() => OpenBattlePanel(BattlePanel.Decks);
 
     private void DeckButton(bool mine, int side)
@@ -21,14 +22,15 @@ public partial class Front
         if (mine)
         {
             DrawLine(new(x + 104, y - 10), new(x + 104, y + 10), SlateEdge);
-            Hud("记牌器", x + 137, y, 16, Cyan);
+            Hud(HasPuzzleDeck ? "牌序" : "记牌器", x + 137, y, 16, Cyan);
         }
-        if (hover) Hud("双方牌组  D", mine ? 230 : 1310, mine ? 872 : 99, 15, Cyan);
+        if (hover) Hud(HasPuzzleDeck ? "抽牌顺序  D" : "双方牌组  D", mine ? 230 : 1310, mine ? 872 : 99, 15, Cyan);
         _hits.Add(new(box, OpenDeckTracker));
     }
 
     private void DeckTracker()
     {
+        if (HasPuzzleDeck) { DrawPuzzleDeck(); return; }
         BattleDialog(new(248, 14, 1104, 872), "记牌器", Back);
         Hud($"第 {DisplayedRound["round"]} 回合   ·   {PhaseLabel()}", 280, 58, 17, Muted, 231, alignment: HorizontalAlignment.Left);
         ActionClock(550, 58);
@@ -38,6 +40,29 @@ public partial class Front
         TrackerSide(1 - Seat, 818);
         Hud("悬停英雄高亮专属卡   ·   点击卡牌查看详情", 530, 858, 16, Muted);
         Hud("对手余牌包含手牌和牌库，回手后重新计入", 1070, 858, 16, Muted);
+    }
+
+    private void DrawPuzzleDeck()
+    {
+        var deck = Level.Puzzle.Deck!;
+        int drawn = deck.Length - DisplayedCount(Seat, "deck");
+        var panel = Center(new(800, 450), new(850, 190 + deck.Length * 110));
+        BattleDialog(panel, "抽牌顺序", Back);
+        Hud("从上到下依次抽取，重试后顺序不变。点击卡牌查看详情。", 800, panel.Position.Y + 106, 20, Muted);
+        for (int i = 0; i < deck.Length; ++i)
+        {
+            var card = _library.Get(deck[i]);
+            float y = panel.Position.Y + 193 + i * 110;
+            var row = Center(new(800, y), new(782, 98));
+            Color tint = i == drawn ? Cyan : i < drawn ? Slate : Bright;
+            Plate(row, Alpha(tint, row.HasPoint(_pointer) ? .16f : .05f), i == drawn ? Ally : SlateEdge);
+            Hud(i < drawn ? "已抽" : i == drawn ? "下一张" : $"第 {i + 1} 张", 460, y, 20, tint);
+            DrawCardArt(card.Thumbnail, Center(new(557, y), new(82, 82)));
+            Hud($"{card.Name}    ·    {card.Cost} 魔力", 623, y - 19, 22, tint, 540, true, HorizontalAlignment.Left);
+            Hud(card.Text, 623, y + 19, 20, Bright, 540, alignment: HorizontalAlignment.Left);
+            _hits.Add(new(row, () => _detail = card, card));
+        }
+        Hud("D / Esc   关闭", 800, panel.End.Y - 26, 17, Muted);
     }
 
     private void TrackerSide(int side, float x)

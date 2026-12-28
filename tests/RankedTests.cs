@@ -301,15 +301,15 @@ internal static partial class SessionTests
             return result ?? throw new InvalidDataException("deck sync " + request.Status);
         }
 
-        int Story(string folder, int cleared)
+        StoryProgress Story(string folder, int cleared, int puzzles = 0)
         {
-            int? result = null;
-            request.Session.NewRankedClient().SyncStory(account, folder, cleared, progress => result = progress);
+            StoryProgress? result = null;
+            request.Session.NewRankedClient().SyncStory(account, folder, new(cleared, puzzles), progress => result = progress);
             Wait();
             return result ?? throw new InvalidDataException("story sync " + request.Status);
         }
 
-        request.Session.NewRankedClient().SyncStory(account, directory, 2, _ => throw new InvalidDataException());
+        request.Session.NewRankedClient().SyncStory(account, directory, new(2), _ => throw new InvalidDataException());
         Check(!request.Client.Connecting && request.Status.Contains("邮箱") && !account.Saved(directory),
             "story sync never registers a guest");
         request.Session.NewRankedClient().SyncDecks(account, directory, 0, null, _ => throw new InvalidDataException());
@@ -332,11 +332,13 @@ internal static partial class SessionTests
         var retry = Sync(directory, 0, first);
         Check(retry.Cursor == saved.Cursor && retry.Revisions.Single().Id == first.Id, "lost acknowledgement retry");
         Check(Sync(directory, saved.Cursor).Revisions.Length == 0, "nothing new since last sync");
-        Check(Story(directory, 0) == 0 && Story(directory, 3) == 3, "save story from a queued player");
+        Check(Story(directory, 0) == default && Story(directory, 3) == new StoryProgress(3), "save story from a queued player");
         Login(other, false);
         Check(account.Key(other) != account.Key(directory), "different sessions on two devices");
-        Check(Story(other, 0) == 3 && Story(other, 7) == 7 && Story(directory, 4) == 7 &&
-            Story(directory, 10) == 10 && Story(other, 7) == 10, "two devices keep their furthest story progress");
+        Check(Story(other, 0).Cleared == 3 && Story(other, 7).Cleared == 7 && Story(directory, 4).Cleared == 7 &&
+            Story(directory, 10).Unlocked && Story(other, 7).Unlocked, "two devices keep their furthest story progress");
+        Check(Story(directory, 10, 1).Puzzles == 1 && Story(other, 10, 1 << 19).SolvedCount == 2 &&
+            Story(directory, 8).Puzzles == (1 << 19 | 1), "puzzles from both devices survive an older save");
         var restored = Sync(other, 0, edited);
         Check(restored.Revisions.Select(r => r.Id).SequenceEqual([first.Id, edited.Id]) &&
             restored.Revisions[0].Deck.TowerSkill == "draw" && restored.Revisions[0].Deck.Cards.SequenceEqual(deck.Cards),

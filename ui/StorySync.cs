@@ -4,7 +4,8 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private int _completedChapters, _guestChapters;
+    private StoryProgress _storyProgress, _guestStory;
+    private bool CanImportStory => _cloudProfile != null && _storyProgress.Merge(_guestStory) != _storyProgress;
     private bool _storySaveFailed;
     private RankedClient? _storySync;
     private long? _nextStorySync;
@@ -15,13 +16,23 @@ public partial class Front
     private string GuestStorySave => _testFolder == null ? "user://story.cfg" : Path.Combine(_testFolder.FullName, "story.cfg");
     private string StorySave => _cloudProfile == null ? GuestStorySave : _cloudProfile.BasePath(_profiles) + ".story.cfg";
 
-    private int ReadStoryProgress(string? path = null)
+    private StoryProgress ReadStoryProgress(string? path = null)
     {
         path ??= StorySave;
         using var config = new ConfigFile();
-        if (!Godot.FileAccess.FileExists(path) || config.Load(path) != Error.Ok) return 0;
+        if (!Godot.FileAccess.FileExists(path) || config.Load(path) != Error.Ok) return default;
         var value = config.GetValue("grey_road", "cleared", 0);
-        return value.VariantType == Variant.Type.Int ? (int)Math.Clamp(value.AsInt64(), 0, RankedProtocol.StoryChapters) : 0;
+        int cleared = value.VariantType == Variant.Type.Int ? (int)Math.Clamp(value.AsInt64(), 0, RankedProtocol.StoryChapters) : 0;
+        var bits = config.GetValue("grey_road", "puzzles", 0);
+        int puzzles = cleared == RankedProtocol.StoryChapters && bits.VariantType == Variant.Type.Int &&
+            bits.AsInt64() is >= 0 and <= RankedProtocol.PuzzleMask ? bits.AsInt32() : 0;
+        return new(cleared, puzzles);
+    }
+
+    private void RefreshStoryProgress()
+    {
+        _storyProgress = _storyProgress.Merge(ReadStoryProgress());
+        _guestStory = _cloudProfile == null ? default : ReadStoryProgress(GuestStorySave);
     }
 
     private void UseStoryAccount()
@@ -31,32 +42,35 @@ public partial class Front
         _nextStorySync = null;
         _storySyncError = "";
         _storySaveFailed = false;
-        _guestChapters = 0;
-        _completedChapters = ReadStoryProgress();
+        _storyProgress = default;
+        RefreshStoryProgress();
         RequestStorySync();
     }
 
-    private void SaveStoryProgress(int cleared)
+    private void SaveStoryProgress(StoryProgress progress)
     {
-        _completedChapters = Math.Max(_completedChapters, cleared);
+        _storyProgress = _storyProgress.Merge(progress);
         using var config = new ConfigFile();
-        config.SetValue("grey_road", "cleared", _completedChapters);
+        config.SetValue("grey_road", "cleared", _storyProgress.Cleared);
+        config.SetValue("grey_road", "puzzles", _storyProgress.Puzzles);
         _storySaveFailed = config.Save(StorySave) != Error.Ok;
         if (!_storySaveFailed && OperatingSystem.IsBrowser()) JavaScriptBridge.ForceFsSync();
     }
 
-    private void CompleteChapter()
+    private void CompleteLevel()
     {
-        if (_chapterIndex < _completedChapters && !_storySaveFailed) return;
-        SaveStoryProgress(_chapterIndex + 1);
+        var win = PuzzleMode ? new StoryProgress(RankedProtocol.StoryChapters, 1 << _puzzleIndex)
+            : new StoryProgress(_chapterIndex + 1);
+        if (_storyProgress.Merge(win) == _storyProgress && !_storySaveFailed) return;
+        SaveStoryProgress(win);
         RequestStorySync();
     }
 
     private void ImportGuestStory()
     {
-        if (_cloudProfile == null || _guestChapters <= _completedChapters) return;
-        SaveStoryProgress(_guestChapters);
-        SelectChapter(Math.Min(_completedChapters, _chapters.Length - 1));
+        if (!CanImportStory) return;
+        SaveStoryProgress(_guestStory);
+        if (_page == Page.Story) SelectChapter(Math.Min(_storyProgress.Cleared, _chapters.Length - 1));
         RequestStorySync();
     }
 
@@ -79,22 +93,23 @@ public partial class Front
             _storySyncError = message;
             _nextStorySync = System.Environment.TickCount64 + 30000;
         });
-        _storySync.SyncStory(_cloudProfile, _profiles, _completedChapters, cleared =>
+        _storySync.SyncStory(_cloudProfile, _profiles, _storyProgress, progress =>
         {
             _storySync = null;
             _storySyncError = "";
             // A win or import may have happened while this request was in flight.
-            _nextStorySync = cleared < _completedChapters ? 0 : null;
-            if (cleared <= _completedChapters && !_storySaveFailed) return;
-            bool follow = _page == Page.Story && _chapterIndex == _completedChapters && _detail == null && _pressed == null;
-            SaveStoryProgress(cleared);
-            if (follow) SelectChapter(Math.Min(_completedChapters, _chapters.Length - 1));
+            var merged = _storyProgress.Merge(progress);
+            _nextStorySync = progress != merged ? 0 : null;
+            if (_storyProgress == merged && !_storySaveFailed) return;
+            bool follow = _page == Page.Story && _chapterIndex == _storyProgress.Cleared && _detail == null && _pressed == null;
+            SaveStoryProgress(merged);
+            if (follow) SelectChapter(Math.Min(_storyProgress.Cleared, _chapters.Length - 1));
         });
     }
 
     private string StorySyncStatus => _cloudProfile == null ? "游客进度仅存本机，邮箱登录后可导入"
         : _storySyncError != "" ? _storySyncError
-        : _storySync != null || _nextStorySync != null ? "正在同步故事进度…" : "故事进度已同步";
+        : _storySync != null || _nextStorySync != null ? "正在同步进度…" : "进度已同步";
 
     private void DrawStorySync()
     {
@@ -107,8 +122,11 @@ public partial class Front
         Panel(new(1230, 30, 316, 72), Alpha(Ink, .9f), SlateEdge, 10);
         Hud(_cloudProfile.Name, 1388, 51, 18, Ivory, 286);
         Hud(StorySyncStatus, 1388, 80, 18, _storySyncError == "" ? Aqua : Coral, 286);
-        if (_guestChapters > _completedChapters)
-            Button(new(986, 42, 224, 48), $"导入本机进度 · {_guestChapters} 关", ImportGuestStory, size: 19);
+        if (CanImportStory)
+        {
+            string amount = _guestStory.SolvedCount > 0 ? $"{_guestStory.SolvedCount} 题" : $"{_guestStory.Cleared} 关";
+            Button(new(986, 42, 224, 48), $"导入本机进度 · {amount}", ImportGuestStory, size: 19);
+        }
         else if (_storySyncError != "")
             Button(new(1062, 42, 148, 48), "重试同步", RequestStorySync, size: 19);
     }

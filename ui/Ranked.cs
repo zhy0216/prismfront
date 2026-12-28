@@ -48,6 +48,7 @@ public partial class Front
             _resendAt = 0;
         };
         UpdateAccountLabel();
+        if (_cloudProfile == null) UseStoryAccount();
     }
 
     private RankedProfile? SavedProfile =>

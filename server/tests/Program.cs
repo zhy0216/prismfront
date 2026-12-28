@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Prismfront;
 using System.Net;
@@ -469,22 +470,24 @@ static void CheckStorySync()
 {
     var clock = new TestClock();
     string db = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-    static JsonObject Save(string name, byte[] key, int cleared = 0) => new()
+    static JsonObject Save(string name, byte[] key, int cleared = 0, int? puzzles = null)
     {
-        ["account"] = name, ["session"] = Convert.ToHexString(key), ["cleared"] = cleared
-    };
+        var save = new JsonObject { ["account"] = name, ["session"] = Convert.ToHexString(key), ["cleared"] = cleared };
+        if (puzzles != null) save["puzzles"] = puzzles.Value;
+        return save;
+    }
     try
     {
-        byte[] guest = RandomNumberGenerator.GetBytes(32), phone;
+        byte[] guest = RandomNumberGenerator.GetBytes(32), first, phone, moon;
         using (var ladder = new Ladder(db, clock))
         {
             var lobby = new RankedLobby(ladder, NullLogger<RankedLobby>.Instance);
             Check(lobby.SyncStory(Save("Sun", guest, 1))["error"] != null &&
                 ladder.Login("Sun", guest) == "Sun" && lobby.SyncStory(Save("Sun", guest, 2))["error"] != null,
                 "Story sync cannot register a guest or use a guest key");
-            var first = ladder.LoginByEmail("sun@example.com", "Sun", guest)!.Value.Key;
+            first = ladder.LoginByEmail("sun@example.com", "Sun", guest)!.Value.Key;
             phone = ladder.LoginByEmail("sun@example.com", "", [])!.Value.Key;
-            var moon = ladder.LoginByEmail("moon@example.com", "Moon", RandomNumberGenerator.GetBytes(32))!.Value.Key;
+            moon = ladder.LoginByEmail("moon@example.com", "Moon", RandomNumberGenerator.GetBytes(32))!.Value.Key;
             Check(lobby.SyncStory(Save("Moon", first, 7))["error"] != null &&
                 lobby.SyncStory(Save("Sun", guest, 7))["error"] != null, "Story sync requires the right email session");
             foreach (string invalid in new[] { "null", "true", "\"5\"", "2.5", "-1", "11", "4294967297", "[]", "{}" })
@@ -503,12 +506,42 @@ static void CheckStorySync()
                 (int?)lobby.SyncStory(Save("Sun", first, 4))["cleared"] == 6,
                 "New devices, offline wins and late retries share the furthest unlocked chapter");
             Check((int?)lobby.SyncStory(Save("Moon", moon))["cleared"] == 0, "Each account has its own progress");
+        }
+        // Reopen a populated database in the format shipped before puzzle mode.
+        using (var previous = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = db, Pooling = false }.ToString()))
+        {
+            previous.Open();
+            using var command = previous.CreateCommand();
+            command.CommandText = "ALTER TABLE story_progress DROP COLUMN puzzles";
+            command.ExecuteNonQuery();
+        }
+        using (var ladder = new Ladder(db, clock))
+        {
+            var lobby = new RankedLobby(ladder, NullLogger<RankedLobby>.Instance);
+            var upgraded = lobby.SyncStory(Save("Sun", phone));
+            Check((int?)upgraded["cleared"] == 6 && (int?)upgraded["puzzles"] == 0,
+                "Upgrading a story save preserves the last chapter and starts with empty puzzle progress");
+            Check(lobby.SyncStory(Save("Sun", first, 9, 1))["error"] != null, "Puzzles require the entire story");
+            foreach (string invalid in new[] { "null", "true", "\"1\"", "2.5", "-1", "1048576", "4294967297", "[]", "{}" })
+            {
+                var malformed = Save("Sun", first, 10);
+                malformed["puzzles"] = JsonNode.Parse(invalid);
+                Check(lobby.SyncStory(malformed)["error"] != null, "Reject invalid solved puzzles " + invalid);
+            }
+            Check((int?)lobby.SyncStory(Save("Moon", moon, 10, 1 << 19))["puzzles"] == 1 << 19 &&
+                (int?)lobby.SyncStory(Save("MOON", moon, 10, 5))["puzzles"] == (1 << 19 | 5) &&
+                (int?)lobby.SyncStory(Save("Moon", moon, 10))["puzzles"] == (1 << 19 | 5),
+                "Out-of-order puzzle wins merge and survive clients without puzzle support");
+            Check((int?)lobby.SyncStory(Save("Sun", phone))["puzzles"] == 0, "Puzzle saves are private to the account");
             ladder.Logout("Sun", SHA256.HashData(first));
             Check(lobby.SyncStory(Save("Sun", first, 9))["error"] != null, "Revoked session cannot save progress");
         }
         using var reopened = new Ladder(db, clock);
         var restored = new RankedLobby(reopened, NullLogger<RankedLobby>.Instance);
         Check((int?)restored.SyncStory(Save("Sun", phone))["cleared"] == 6, "Story survives a server restart");
+        var returning = reopened.LoginByEmail("moon@example.com", "", [])!.Value.Key;
+        Check((int?)restored.SyncStory(Save("Moon", returning))["puzzles"] == (1 << 19 | 5),
+            "Solved puzzles survive a server restart");
         clock.Advance(TimeSpan.FromDays(90));
         Check(restored.SyncStory(Save("Sun", phone, 9))["error"] != null, "Expired session cannot save progress");
         var renewed = reopened.LoginByEmail("sun@example.com", "", [])!.Value.Key;

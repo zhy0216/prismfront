@@ -21,6 +21,7 @@ public partial class Front
         var cards = new CardLibrary();
         var labels = cards.All.Values.SelectMany(c => new[] { c.Name, c.Text })
             .Concat(VerifyStory(cards))
+            .Concat(VerifyPuzzles(cards))
             .Concat(cards.Heroes.Values.SelectMany(h => new[] { h.Theme, h.Active?.Name, h.Active?.Text,
                 h.Passive?.Name, h.Passive?.Text }))
             .Concat(DeckNames).Concat(DeckNotes).Concat(Enum.GetValues<BotDifficulty>().Select(DifficultyName));
@@ -154,7 +155,8 @@ public partial class Front
         // match, and all hero previews including the oracle's follow-up turns.
         // Online tests also play through deployment on all seven custom board sizes.
         _testTimeout = Arg("ranked-port") == "" ? 245 : 290;
-        _steps = (_args.Contains("--story-only") ? ExerciseStory() :
+        _steps = (_args.Contains("--puzzles-only") ? ExercisePuzzles() :
+            _args.Contains("--story-only") ? ExerciseStory() :
             _args.Contains("--effects-only") ? ExerciseCasts(fullSpeed: true) :
             _args.Contains("--statuses-only") ? ExerciseUnitStatuses(fullSpeed: true) : ExerciseUi()).GetEnumerator();
         _testing = true;
@@ -1831,6 +1833,9 @@ public partial class Front
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;
         foreach (int step in ExerciseStory()) yield return step;
+        // Include the casts, draws and combat animations on all 20 extra boards.
+        _testTimeout += 12 * RankedProtocol.PuzzleCount;
+        foreach (int step in ExercisePuzzles()) yield return step;
         foreach (int step in ExerciseMinionReplacement()) yield return step;
         foreach (int step in ExerciseFerry()) yield return step;
         foreach (int step in ExerciseTwilight()) yield return step;

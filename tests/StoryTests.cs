@@ -56,7 +56,7 @@ public partial class Front
 
     // A positive target is our lane, a negative one is the opposite lane.
     // Only the tests know this route. The game checks the resulting board.
-    private record StoryMove(string Source, int First = 0, int Second = 0);
+    private record StoryMove(string Source, int First = 0, int Second = 0, string? Branch = null);
 
     private static readonly StoryMove[][] StorySolutions = [
         [new("G28", 6)],
@@ -79,19 +79,29 @@ public partial class Front
             ClickBox(Lane(true, move.First - 1), Lane(true, move.Second - 1).GetCenter());
         else
         {
-            if (move.Source == "recall")
+            if (move.Source is "recall" or "purify" or "bounce" or "draw")
             {
                 ClickBox(TowerButton);
-                yield return 0;
-                ClickBox(_hits.Single(h => h.Unit == Zone(Seat, "fountain").Single()).Box);
+                if (move.Source == "recall")
+                {
+                    yield return 0;
+                    ClickBox(_hits.Single(h => h.Unit == Zone(Seat, "fountain").Single()).Box);
+                }
             }
             else
             {
-                var hit = _hits.Single(h => h.Card?.Id == "PF1_" + move.Source && (h.Hand || h.Skill?.IsActive == true));
+                var hit = _hits.SingleOrDefault(h => h.Card?.Id == "PF1_" + move.Source && (h.Hand || h.Skill?.IsActive == true))
+                    ?? throw new InvalidOperationException($"{Level.Title} missing action {move}");
                 ClickBox(hit.Box);
+            }
+            if (move.Branch != null)
+            {
+                yield return 0;
+                ClickBox(BranchChoices().Single(b => b.Key == move.Branch).Box);
             }
             foreach (int n in new[] { move.First, move.Second }.Where(i => i != 0))
             {
+                while (Busy || _pending.Count > 0) yield return 0;
                 yield return 0;
                 ClickBox(Lane(n > 0, Math.Abs(n) - 1));
             }
@@ -104,7 +114,7 @@ public partial class Front
         while (Busy || _pending.Count > 0) yield return 0;
         yield return 0;
         Check((int)View["seq"]! > seq && !MyPrompt && !Choosing && !BattleModal,
-            $"{Chapter.Title} action {move} completed, {_notice}");
+            $"{Level.Title} action {move} completed, {_notice}");
     }
 
     private IEnumerable<int> ExerciseAccountStory()
@@ -119,7 +129,7 @@ public partial class Front
         Click(352, 464);
         yield return 0;
         foreach (int step in WaitForSync()) yield return step;
-        Check(_page == Page.Story && _completedChapters == 0 && _guestChapters == 3,
+        Check(_page == Page.Story && _storyProgress.Cleared == 0 && _guestStory.Cleared == 3,
             "older saves stay local until explicitly imported");
         while (Age < .45f) yield return 0;
         Capture("story-import");
@@ -130,7 +140,7 @@ public partial class Front
         while (Busy || _pending.Count > 0) yield return 0;
         yield return 0;
         foreach (int step in WaitForSync()) yield return step;
-        Check((int?)View["winner"] == 0 && ReadStoryProgress() == 1 && ReadStoryProgress(GuestStorySave) == 3,
+        Check((int?)View["winner"] == 0 && ReadStoryProgress().Cleared == 1 && ReadStoryProgress(GuestStorySave).Cleared == 3,
             "winning saves to the account without changing the guest save");
         Capture("story-account-clear");
         Click(550, 582);
@@ -139,22 +149,61 @@ public partial class Front
         Check(_storySync != null, "refresh story on return");
         Click(1098, 66);
         foreach (int step in WaitForSync()) yield return step;
-        Check(_chapterIndex == 3 && _completedChapters == 3 && ReadStoryProgress() == 3 &&
-            ReadStoryProgress(GuestStorySave) == 3, "import advances the account and retains the guest save");
+        Check(_chapterIndex == 3 && _storyProgress.Cleared == 3 && ReadStoryProgress().Cleared == 3 &&
+            ReadStoryProgress(GuestStorySave).Cleared == 3, "import advances the account and retains the guest save");
         Back();
         yield return 0;
         File.Delete(GuestStorySave);
         File.Delete(StorySave);
         UseStoryAccount();
         Click(352, 464);
-        Check(_completedChapters == 0, "new device has no local save");
+        Check(_storyProgress.Cleared == 0, "new device has no local save");
         foreach (int step in WaitForSync()) yield return step;
-        Check(_completedChapters == 3 && _chapterIndex == 3 && ReadStoryProgress() == 3,
+        Check(_storyProgress.Cleared == 3 && _chapterIndex == 3 && ReadStoryProgress().Cleared == 3,
             "cloud progress restores the next chapter and offline cache");
         while (Age < .45f) yield return 0;
         Capture("story-account-restored");
         Back();
         yield return 0;
+        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\npuzzles=32\n");
+        Click(352, 464);
+        yield return 0;
+        Check(!_storyProgress.Unlocked && CanImportStory, "a guest's puzzle wins require explicit import");
+        Click(1098, 66);
+        foreach (int step in WaitForSync()) yield return step;
+        Check(_storyProgress.Unlocked && _storyProgress.Solved(5), "import unlocks puzzle mode");
+        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\npuzzles=4\n");
+        Click(655, 66);
+        yield return 0;
+        Check(_page == Page.Puzzles && CanImportStory, "merge even when both devices have finished the story");
+        Click(1098, 66);
+        foreach (int step in WaitForSync()) yield return step;
+        Check(ReadStoryProgress().Puzzles == 36 && ReadStoryProgress(GuestStorySave).Puzzles == 4,
+            "different puzzle wins are combined without rewriting the guest file");
+        ClickBox(PuzzleTile(1));
+        yield return 0;
+        Click(1248, 819);
+        while (Age < .76f) yield return 0;
+        // Solve the second puzzle with healing in place of the hinted armor spell.
+        StoryMove[] alternate = [new("B39", 4), new("G40", 4), new("HERO_HERBALIST", 4), new("HERO_BULL")];
+        foreach (var move in alternate)
+            foreach (int step in PlayStoryMove(move)) yield return step;
+        ClickBox(PassButton);
+        while (Busy || _pending.Count > 0) yield return 0;
+        yield return 0;
+        foreach (int step in WaitForSync()) yield return step;
+        Check((int?)View["winner"] == 0 && ReadStoryProgress().Puzzles == 38 && ReadStoryProgress(GuestStorySave).Puzzles == 4,
+            "an alternate solution saves to the account and leaves the guest file unchanged");
+        Back();
+        yield return 0;
+        Back();
+        yield return 0;
+        File.Delete(GuestStorySave);
+        File.Delete(StorySave);
+        UseStoryAccount();
+        foreach (int step in WaitForSync()) yield return step;
+        Check(ReadStoryProgress() == new StoryProgress(10, 38) && _storyProgress == ReadStoryProgress(),
+            "cloud recovery at the main menu restores the unlock and individual puzzles");
     }
 
     private IEnumerable<int> ExerciseStory()
@@ -164,7 +213,8 @@ public partial class Front
         Capture("story-home");
         Click(352, 464);
         while (Age < .45f) yield return 0;
-        Check(_page == Page.Story && _chapterIndex == 0 && _completedChapters == 0, "start a fresh story");
+        Check(_page == Page.Story && _chapterIndex == 0 && _storyProgress.Cleared == 0, "start a fresh story");
+        Check(At(new(655, 66)) == null, "puzzle mode is locked before the final story victory");
         Click(215, 325);
         yield return 0;
         Check(_chapterIndex == 0 && _page == Page.Story, "cannot skip a locked chapter");
@@ -207,7 +257,7 @@ public partial class Front
                 ClickBox(PassButton);
                 while (Busy) yield return 0;
                 yield return 0;
-                Check((int?)View["winner"] == 1 && ReadStoryProgress() == 0, "failure does not unlock next");
+                Check((int?)View["winner"] == 1 && ReadStoryProgress().Cleared == 0, "failure does not unlock next");
                 Capture("story-failed");
                 Click(1050, 584);
                 yield return 0;
@@ -252,7 +302,7 @@ public partial class Front
             }
             while (Busy || _pending.Count > 0) yield return 0;
             yield return 0;
-            Check((int?)View["winner"] == 0 && ReadStoryProgress() == i + 1,
+            Check((int?)View["winner"] == 0 && ReadStoryProgress().Cleared == i + 1,
                 $"solve {i + 1} and save locally, {_session.Story?.Failure}");
             if (i == 0) Capture("story-clear");
             Click(1050, 584);
@@ -265,6 +315,12 @@ public partial class Front
                     while (_clock - _lineStarted < .28f) yield return 0;
                     Capture("story-dawn");
                 }
+                if (LastChapter && _lineIndex == Lines.Length - 1)
+                {
+                    while (_clock - _lineStarted < .28f) yield return 0;
+                    Check(At(new(901, 831))?.Click == OpenPuzzles, "the epilogue offers puzzle mode");
+                    Capture("story-unlock");
+                }
                 Click(1325, 830);
                 yield return 0;
             }
@@ -275,10 +331,10 @@ public partial class Front
         Back();
         yield return 0;
         _chapters = [];
-        _completedChapters = 0;
+        _storyProgress = default;
         Click(352, 464);
         yield return 0;
-        Check(_page == Page.Story && _completedChapters == _chapters.Length && LastChapter, "read progress on reopen");
+        Check(_page == Page.Story && _storyProgress.Cleared == _chapters.Length && LastChapter, "read progress on reopen");
         Click(210, 263);
         yield return 0;
         Click(1054, 826);
@@ -312,7 +368,7 @@ public partial class Front
         Press(Key.Space);
         while (Busy || _pending.Count > 0) yield return 0;
         yield return 0;
-        Check((int?)View["winner"] == 0 && ReadStoryProgress() == _chapters.Length,
+        Check((int?)View["winner"] == 0 && ReadStoryProgress().Cleared == _chapters.Length,
             "another solution works and replay never reduces progress");
         Press(Key.Enter);
         yield return 0;

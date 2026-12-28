@@ -13,13 +13,14 @@ public partial class Front
     private StoryLine[] Lines => _outro ? Chapter.Outro : Chapter.Intro;
     private bool LastChapter => _chapterIndex + 1 == _chapters.Length;
     private bool StoryBattle => _page == Page.Match && _session.Story != null;
+    private PuzzleLevel Level => PuzzleMode ? _puzzles[_puzzleIndex] : Chapter;
+    private string LevelNumber => PuzzleMode ? $"第 {_puzzleIndex + 1:00} 题" : $"第 {_chapterIndex + 1:00} 关";
 
     private void OpenStory()
     {
         if (_chapters.Length == 0) _chapters = StoryChapter.Load();
-        _completedChapters = Math.Max(_completedChapters, ReadStoryProgress());
-        if (_cloudProfile != null) _guestChapters = ReadStoryProgress(GuestStorySave);
-        _chapterIndex = Math.Min(_completedChapters, _chapters.Length - 1);
+        RefreshStoryProgress();
+        _chapterIndex = Math.Min(_storyProgress.Cleared, _chapters.Length - 1);
         ShowChapters();
     }
 
@@ -30,9 +31,15 @@ public partial class Front
         SelectChapter(_chapterIndex);
     }
 
+    private void ReturnToLevels()
+    {
+        if (PuzzleMode) ShowPuzzles(_puzzleIndex);
+        else ShowChapters();
+    }
+
     private void SelectChapter(int index)
     {
-        if (index < 0 || index >= _chapters.Length || index > _completedChapters) return;
+        if (index < 0 || index >= _chapters.Length || index > _storyProgress.Cleared) return;
         _chapterIndex = index;
         _hits.Clear();
         SetStoryScene(Chapter.Scene);
@@ -78,6 +85,15 @@ public partial class Front
             else if (key == Key.Left && _lineIndex > 0) ShowLine(_lineIndex - 1);
             else return false;
         }
+        else if (_page == Page.Puzzles)
+        {
+            if (key is Key.Enter or Key.Space) StartPuzzle();
+            else if (key == Key.Left) SelectPuzzle(_puzzleIndex - 1);
+            else if (key == Key.Right) SelectPuzzle(_puzzleIndex + 1);
+            else if (key == Key.Up) SelectPuzzle(_puzzleIndex - PuzzleColumns);
+            else if (key == Key.Down) SelectPuzzle(_puzzleIndex + PuzzleColumns);
+            else return false;
+        }
         else if (_page == Page.Story)
         {
             if (key is Key.Space or Key.Enter) ReadChapter();
@@ -89,7 +105,7 @@ public partial class Front
         {
             if (View["winner"] != null && key is (Key.Enter or Key.Space))
             {
-                if ((int)View["winner"]! == 0) ReadChapter(true);
+                if ((int)View["winner"]! == 0) ContinueLevel();
                 else UndoStory();
             }
             else if (key == Key.Z && _session.Story!.CanUndo && !Choosing && (int?)View["winner"] != 0) UndoStory();
@@ -110,7 +126,16 @@ public partial class Front
         DrawRect(new(0, 885, 1600, 15), ink);
 
         Button(new(54, 42, 148, 48), "‹  主菜单", Back, size: 20);
-        Text($"已完成   {_completedChapters} / {_chapters.Length}", 372, 66, 20, Aqua, false);
+        Text($"已完成   {_storyProgress.Cleared} / {_chapters.Length}", 372, 66, 20, Aqua, false);
+        if (_storyProgress.Unlocked)
+            Button(new(511, 38, 282, 56), $"谜题模式   {_storyProgress.SolvedCount} / {RankedProtocol.PuzzleCount}   ›",
+                OpenPuzzles, true, size: 21);
+        else
+        {
+            Panel(new(511, 42, 282, 48), Alpha(Ink, .84f), SlateEdge, 10);
+            ChapterLock(new(538, 65));
+            Hud($"通关解锁谜题模式 · {RankedProtocol.PuzzleCount} 题", 666, 66, 18, Bright);
+        }
         DrawStorySync();
         Text(StoryTitle, 262, 154, 46, Ivory);
         Rule(262, 206, 368);
@@ -119,7 +144,7 @@ public partial class Front
             int index = i;
             int y = 263 + i * 62;
             var row = new Rect2(51, y - 27, 410, 54);
-            bool selected = i == _chapterIndex, done = i < _completedChapters, locked = i > _completedChapters;
+            bool selected = i == _chapterIndex, done = i < _storyProgress.Cleared, locked = i > _storyProgress.Cleared;
             bool hover = !locked && MenuHover(row);
             var color = selected || hover ? Ivory : locked ? new Color("8295a3") : Gold;
             if (selected || hover)
@@ -150,23 +175,28 @@ public partial class Front
         Text(place, x, 455, 23, Ivory);
         Text(Chapter.Title, x, 522, 62, Ivory);
         Text(Chapter.Lead, x, 593, 24, Bright, false, 905);
-        var party = Chapter.Heroes.Select(_library.Get).ToArray();
-        for (int i = 0; i < party.Length; ++i)
-        {
-            var hero = party[i];
-            var center = new Vector2(x + (i - (party.Length - 1) / 2f) * 207, 674);
-            var box = Center(center, new(92, 92));
-            bool hover = MenuHover(box);
-            StoryPortrait(hero.Thumbnail, box, hover ? Ivory : hero.Tint);
-            Text(hero.Name, center.X, 748, 20, hover ? Ivory : Bright);
-            _hits.Add(new(box, () => _detail = hero, hero));
-        }
-        bool replay = _chapterIndex < _completedChapters;
+        DrawParty(Chapter, x, 674, 207);
+        bool replay = _chapterIndex < _storyProgress.Cleared;
         int left = replay ? 688 : 789;
         Button(new(left, 794, 246, 62), replay ? "重温故事" : "进入故事", () => ReadChapter(), true, size: 24);
         Button(new(left + 267, 794, 216, 62), "直接解谜", StartPuzzle);
         if (replay) Button(new(left + 504, 794, 180, 62), "看尾声", () => ReadChapter(true));
         if (_storySaveFailed) Hud("本机进度保存失败，本次游戏仍可继续", x, 881, 17, Coral);
+    }
+
+    private void DrawParty(PuzzleLevel level, int x, int y, int spacing)
+    {
+        var party = level.Heroes;
+        for (int i = 0; i < party.Length; ++i)
+        {
+            var hero = _library.Get(party[i]);
+            var center = new Vector2(x + (i - (party.Length - 1) / 2f) * spacing, y);
+            var box = Center(center, new(92, 92));
+            bool hover = MenuHover(box);
+            StoryPortrait(hero.Thumbnail, box, hover ? Ivory : hero.Tint);
+            Text(hero.Name, center.X, y + 74, 20, hover ? Ivory : Bright);
+            _hits.Add(new(box, () => _detail = hero, hero));
+        }
     }
 
     private void ChapterLock(Vector2 p)
@@ -216,6 +246,8 @@ public partial class Front
         Hud($"{stage}     {_lineIndex + 1} / {Lines.Length}", left, 833, 19, Mist, 205, alignment: HorizontalAlignment.Left);
         if (_lineIndex > 0) Button(new(1040, 805, 153, 56), "‹  上一句", () => ShowLine(_lineIndex - 1), size: 20);
         string next = !last ? "下一句  ›" : !_outro ? "开始解谜" : ending ? "全篇完  ·  选关" : "前往下一关  ›";
+        if (ending && _storyProgress.Unlocked)
+            Button(new(796, 805, 222, 56), "谜题模式  ›", OpenPuzzles, size: 21);
         Button(new(1217, 805, 236, 56), next, NextLine, true);
     }
 }

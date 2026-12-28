@@ -76,6 +76,11 @@ public partial class Front
             MenuButtonFace(new(156, 501 + offset, 392, 56), "编辑牌组", MenuIcon.Quill, () => EditDeck(CurrentDeck));
             MenuButtonFace(new(156, 565 + offset, 392, 56), "卡牌图鉴", MenuIcon.Cards, () => Go(Page.Gallery));
             int y = 698 + offset;
+            if (!CanReconnect && _storyProgress.Unlocked)
+            {
+                MenuButtonFace(new(156, 629, 392, 56), "谜题模式", MenuIcon.Puzzle, OpenPuzzles);
+                y = 725;
+            }
             MenuLink(257, y, "玩法指引", MenuIcon.Book, () => Go(Page.Guide));
             Diamond(new(MenuX, y), 4, Ink, Gold, 1.6f);
             MenuLink(447, y, "设置", MenuIcon.Settings, () => Go(Page.Settings));

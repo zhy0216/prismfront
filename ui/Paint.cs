@@ -176,7 +176,7 @@ public partial class Front
 
     private void Backdrop()
     {
-        if (_page is Page.Story or Page.Dialogue || StoryBattle)
+        if (_page is Page.Story or Page.Puzzles or Page.Dialogue || StoryBattle)
         {
             DrawStoryScene();
             return;

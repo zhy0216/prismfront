@@ -98,7 +98,7 @@ public partial class Front
         if (StoryBattle)
         {
             if (_session.Story!.ActionCount > _storyHistory.Count) _storyHistory.Push(_history.Count);
-            if ((int?)view["winner"] == 0) CompleteChapter();
+            if ((int?)view["winner"] == 0) CompleteLevel();
         }
         long now = System.Environment.TickCount64;
         _clockPausedAt = _session.CanSubmit ? null : now;
@@ -382,7 +382,7 @@ public partial class Front
         if (MyPrompt && SelectingSlot) return "选择空格";
         if (MyPrompt && (string?)Prompt!["kind"] == "select_amount") return "选择点数";
         if (MyPrompt || Choosing) return "选择目标";
-        if (StoryBattle && CanPass) return Chapter.Title;
+        if (StoryBattle && CanPass) return Level.Title;
         if (CanPass && QuickReady) return "抢先 · 继续行动";
         if (CanPass && _quick) return "快速施法 · 继续行动";
         return CanPass ? "我方行动" : "等待对手";

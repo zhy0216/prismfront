@@ -303,7 +303,7 @@ public partial class Front
             Figure(DisplayedCount(side, zone), x + 69, y - 1, 19, Bright);
         }
         Count(Glyph.Hand, "手牌", "hand", mine ? 65 : 1060);
-        if (HasDeckLists) DeckButton(mine, side);
+        if (HasDeckLists || HasPuzzleDeck) DeckButton(mine, side);
         else Count(Glyph.Deck, "牌库", "deck", mine ? 231 : 1159);
     }
 

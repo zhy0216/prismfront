@@ -112,13 +112,14 @@ internal sealed partial class RankedLobby(Ladder ladder, ILogger<RankedLobby> lo
     {
         try
         {
-            if (!RankedProtocol.TryStoryProgress(hello, out int cleared))
+            if (!RankedProtocol.TryStoryProgress(hello, out var progress))
                 return new() { ["error"] = "故事进度无效" };
             lock (_gate)
             {
                 var name = LoginForSync(hello);
                 if (name == null) return new() { ["error"] = "请重新登录邮箱账号后同步故事进度" };
-                return new() { ["cleared"] = ladder.SyncStory(name, cleared) };
+                var saved = ladder.SyncStory(name, progress);
+                return new() { ["cleared"] = saved.Cleared, ["puzzles"] = saved.Puzzles };
             }
         }
         catch (SqliteException error)

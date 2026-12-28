@@ -39,10 +39,21 @@ internal static class RoomLimits
         Slots.Allows(settings.Slots);
 }
 
+// Chapters are sequential. Each puzzle can be solved independently, so its
+// position in the append-only catalogue owns one bit in the save.
+internal readonly record struct StoryProgress(int Cleared, int Puzzles = 0)
+{
+    public bool Unlocked => Cleared == RankedProtocol.StoryChapters;
+    public int SolvedCount => System.Numerics.BitOperations.PopCount((uint)Puzzles);
+    public bool Solved(int index) => (Puzzles & (1 << index)) != 0;
+    public StoryProgress Merge(StoryProgress other) => new(Math.Max(Cleared, other.Cleared), Puzzles | other.Puzzles);
+}
+
 internal static class RankedProtocol
 {
     public const int Version = MatchAuthority.ProtocolVersion, Port = 27356, MaxName = 12, TopCount = 10;
     public const int StoryChapters = 10;
+    public const int PuzzleCount = 20, PuzzleMask = (1 << PuzzleCount) - 1;
     public const string Path = "/pvp";
     public const string NameHint = "昵称限 1 至 12 个汉字、英文字母、数字、短横线或下划线";
 
@@ -65,11 +76,17 @@ internal static class RankedProtocol
 
     public static bool ValidKey(string? key) => key is { Length: 64 } && key.All(char.IsAsciiHexDigit);
 
-    public static bool TryStoryProgress(JsonObject packet, out int cleared)
+    public static bool TryStoryProgress(JsonObject packet, out StoryProgress progress)
     {
-        cleared = 0;
-        return packet["cleared"] is JsonValue value && value.TryGetValue<int>(out cleared)
-            && cleared is >= 0 and <= StoryChapters;
+        progress = default;
+        if (packet["cleared"] is not JsonValue value || !value.TryGetValue<int>(out int cleared)
+            || cleared is < 0 or > StoryChapters) return false;
+        int puzzles = 0;
+        if (packet.TryGetPropertyValue("puzzles", out var field) &&
+            (field is not JsonValue bits || !bits.TryGetValue(out puzzles) || puzzles is < 0 or > PuzzleMask
+                || puzzles != 0 && cleared != StoryChapters)) return false;
+        progress = new(cleared, puzzles);
+        return true;
     }
 
     public static JsonObject Parse(ReadOnlySpan<byte> bytes) =>

@@ -4,7 +4,7 @@ namespace Prismfront;
 
 public partial class Front
 {
-    private enum MenuIcon { Bot, Globe, Quill, Cards, Shuffle, Book, Settings }
+    private enum MenuIcon { Bot, Globe, Quill, Cards, Shuffle, Book, Settings, Puzzle }
     private Texture2D _menuArt = null!, _prism = null!, _wordmark = null!;
 
     private bool MenuHover(Rect2 box) => box.HasPoint(_pointer) && _deckDialog == DeckDialog.None
@@ -69,8 +69,11 @@ public partial class Front
         Text(label, p.X + 23, p.Y - 1, 32, Colors.White);
     }
 
-    private void DrawMenuIcon(MenuIcon icon, Vector2 center, float size, Color tint) =>
-        DrawTextureRectRegion(_menuArt, Center(center, new(size, size)), new((int)icon * 128, 0, 128, 128), tint);
+    private void DrawMenuIcon(MenuIcon icon, Vector2 center, float size, Color tint)
+    {
+        if (icon == MenuIcon.Puzzle) Icon(Glyph.Crystal, center, size, tint);
+        else DrawTextureRectRegion(_menuArt, Center(center, new(size, size)), new((int)icon * 128, 0, 128, 128), tint);
+    }
 
     private void ModeButton(int y, string label, string description, MenuIcon icon, Action click)
     {

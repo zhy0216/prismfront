@@ -5,7 +5,7 @@ namespace Prismfront;
 
 public partial class Front : Control
 {
-    private enum Page { Home, Modes, Settings, Lineup, Guide, Gallery, DeckEditor, Ranked, Custom, Online, Waiting, Story, Dialogue, Match }
+    private enum Page { Home, Modes, Settings, Lineup, Guide, Gallery, DeckEditor, Ranked, Custom, Online, Waiting, Story, Puzzles, Dialogue, Match }
     private Page _page;
     private CardLibrary _library = null!;
     private GameAudio _audio = null!;
@@ -92,7 +92,7 @@ public partial class Front : Control
             _autoPass = ReadAutoPass();
             GetTree().AutoAcceptQuit = false;
             GetWindow().CloseRequested += QuitGame;
-            GetWindow().FocusEntered += () => { if (_page == Page.Story) RequestStorySync(); };
+            GetWindow().FocusEntered += () => { if (_page is Page.Story or Page.Puzzles) RequestStorySync(); };
             int.TryParse(Arg("seed"), out _seed);
             _draftMode = _args.Contains("--draft");
             if (command == "pve")
@@ -119,6 +119,7 @@ public partial class Front : Control
                     ConnectRanked();
                     break;
                 case "story": OpenStory(); break;
+                case "puzzles": OpenPuzzles(); break;
                 case "gallery": Go(Page.Gallery); break;
                 case "decks": EditDeck(CurrentDeck); break;
                 case "watch":
@@ -172,7 +173,7 @@ public partial class Front : Control
         if (page == Page.DeckEditor) _editorReturn = _page == Page.Custom ? Page.Custom : Page.Home;
         _page = page;
         if (page == Page.Home) UpdateAccountLabel();
-        _world.Visible = page is not (Page.Match or Page.Story or Page.Dialogue);
+        _world.Visible = page is not (Page.Match or Page.Story or Page.Puzzles or Page.Dialogue);
         if (page is Page.Home or Page.Modes) ReleaseStoryScene();
         _prismSky.Visible = IsMenu(page);
         _detail = null;
@@ -185,7 +186,7 @@ public partial class Front : Control
             if (PreviewingSkill) ClearBoard(); // Keep the hero and scroll position from the preview.
             else BrowseHeroes(CurrentDeck);
         }
-        if (page is Page.Home or Page.Modes or Page.Story or Page.Dialogue)
+        if (page is Page.Home or Page.Modes or Page.Story or Page.Puzzles or Page.Dialogue)
         {
             _lineup = null;
             _session.Close();
@@ -347,7 +348,7 @@ public partial class Front : Control
         }
         if (k.Keycode == Key.Escape) { Back(); return; }
         if (_detail == null && HandleStoryKey(k.Keycode)) return;
-        if (_page == Page.Match && !_drag && k.Keycode == Key.D && HasDeckLists)
+        if (_page == Page.Match && !_drag && k.Keycode == Key.D && (HasDeckLists || HasPuzzleDeck))
         {
             if (_battlePanel == BattlePanel.Decks && _detail == null) Back();
             else if (!BattleModal) OpenDeckTracker();
@@ -401,7 +402,7 @@ public partial class Front : Control
         else if (_page == Page.Online) Go(Page.Ranked);
         else if (_page == Page.Waiting) { _session.Close(); Go(Page.Online); }
         else if (_page == Page.DeckEditor) LeaveEditor(FinishDeckEdit);
-        else if (_page == Page.Dialogue || StoryBattle && View["winner"] != null) ShowChapters();
+        else if (_page == Page.Dialogue || StoryBattle && View["winner"] != null) ReturnToLevels();
         else if (PositionLesson) { ClearBoard(); Go(Page.Lineup); }
         else if (PreviewingSkill) Go(Page.Gallery);
         else if (_page == Page.Match && _mode != "watch" && View["winner"] == null) _confirm = true;
@@ -420,6 +421,7 @@ public partial class Front : Control
         {
             case Page.Home: case Page.Modes: case Page.Settings: MainMenu(); break;
             case Page.Story: DrawChapters(); break;
+            case Page.Puzzles: DrawPuzzles(); break;
             case Page.Dialogue: DrawDialogue(); break;
             case Page.Lineup: DrawLineup(); break;
             case Page.Ranked: case Page.Custom: MultiplayerLobby(); break;

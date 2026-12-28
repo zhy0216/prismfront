@@ -6,34 +6,47 @@ namespace Prismfront;
 
 internal sealed record StoryLine(string Speaker, string Text, string? Scene = null);
 
-internal sealed record StoryChapter(string Title, string Place, string Scene, string Lead,
-    StoryLine[] Intro, StoryLine[] Outro, StoryPuzzle Puzzle, string[] Hints, string? Tip = null)
+internal record PuzzleLevel(string Title, string Scene, StoryPuzzle Puzzle, string[] Hints, string? Tip = null)
 {
-    internal static StoryChapter[] Load() =>
-        JsonSerializer.Deserialize<StoryChapter[]>(Godot.FileAccess.GetFileAsString("res://data/story.json"),
-            JsonSerializerOptions.Web) ?? throw new InvalidDataException("找不到灰路故事");
+    internal static PuzzleLevel[] LoadPuzzles() =>
+        JsonSerializer.Deserialize<PuzzleLevel[]>(Godot.FileAccess.GetFileAsString("res://data/puzzles.json"),
+            JsonSerializerOptions.Web) ?? throw new InvalidDataException("找不到谜题");
 
     internal string[] Heroes { get; } = Puzzle.Allies.Select(a => a.Card)
         .Where(id => GameMatch.Definitions[id].Kind == "hero").ToArray();
 }
 
+internal sealed record StoryChapter(string Title, string Place, string Scene, string Lead,
+    StoryLine[] Intro, StoryLine[] Outro, StoryPuzzle Puzzle, string[] Hints, string? Tip = null)
+    : PuzzleLevel(Title, Scene, Puzzle, Hints, Tip)
+{
+    internal static StoryChapter[] Load() =>
+        JsonSerializer.Deserialize<StoryChapter[]>(Godot.FileAccess.GetFileAsString("res://data/story.json"),
+            JsonSerializerOptions.Web) ?? throw new InvalidDataException("找不到灰路故事");
+}
+
 // Lanes in the script use the numbers printed on the board, starting at one.
-internal sealed record StoryUnit(string Card, int Lane, int Damage = 0, int Cooldown = 0);
+internal sealed record StoryUnit(string Card, int Lane, int Damage = 0, int Cooldown = 0, bool Stunned = false);
 
 [JsonConverter(typeof(JsonStringEnumConverter<StoryGoal>))]
-internal enum StoryGoal { Defend, Letter, Clear, Rescue, Escort, Siege }
+internal enum StoryGoal { Defend, Letter, Clear, Rescue, Escort, Siege, Sweep, Rally, Breakthrough }
 
 internal sealed record StoryPuzzle(StoryGoal Goal, int Mana, StoryUnit[] Allies, StoryUnit[] Enemies,
     string[] Hand, int Health = 1, int TargetHealth = 40, string[]? Deck = null, string Tower = "shift")
 {
+    private const string PreserveHeroes = "守住基地，结算时初始英雄都在场";
+
     internal (string Main, string Condition) Targets => Goal switch
     {
         StoryGoal.Defend => ("守住桥灯", "我方基地不能被击破"),
         StoryGoal.Letter => ("让星纸鸢受到攻击", "守住我方基地"),
         StoryGoal.Clear => ("清空敌方战线", "守住我方基地"),
-        StoryGoal.Rescue => ("清空敌方战线", "保全基地和两位友方英雄"),
+        StoryGoal.Rescue => ("清空敌方战线", PreserveHeroes),
         StoryGoal.Escort => ("让渡口驮龟存活", "守住我方基地"),
         StoryGoal.Siege => ($"击破敌方基地（{TargetHealth} 血）", "守住我方基地"),
+        StoryGoal.Sweep => ($"击破敌方基地（{TargetHealth} 血）", "清空敌军并守住我方基地"),
+        StoryGoal.Rally => ("清空敌军并守住基地", "我方场上至少留下 3 名小兵"),
+        StoryGoal.Breakthrough => ($"击破敌方基地（{TargetHealth} 血）", PreserveHeroes),
         _ => throw new InvalidDataException("未知关卡目标")
     };
 
@@ -58,10 +71,14 @@ internal sealed record StoryPuzzle(StoryGoal Goal, int Mana, StoryUnit[] Allies,
         {
             StoryGoal.Letter when !events.Any(e => (string?)e!["name"] == "struck" &&
                 game.Entities[(int)e["target"]!].CardId == "PF1_B17") => "纸鸢没有挨到那一下，回信还夹在翅膀里。",
-            StoryGoal.Rescue when allies.Count(u => u.IsHero) != 2 => "有人倒在了山道上。让两位英雄都活下来。",
-            StoryGoal.Clear or StoryGoal.Rescue when remaining > 0 => $"敌方战线上还有 {remaining} 名守军。",
-            StoryGoal.Escort when !allies.Any(u => u.CardId == "PF1_G77") => "渡口驮龟没能走出林子。给它留些护甲和生命。",
-            StoryGoal.Siege when !away.IsDead => $"敌方基地还剩 {away.CurrentHealth} 点生命。",
+            StoryGoal.Rescue or StoryGoal.Breakthrough when game.Entities.Values.Any(u =>
+                u.Owner == 0 && u.IsHero && u.Copy == null && u.Slot == null) => "有英雄离开了战场。结算时，初始英雄都要在场。",
+            StoryGoal.Clear or StoryGoal.Rescue or StoryGoal.Sweep or StoryGoal.Rally when remaining > 0 =>
+                $"敌方战线上还有 {remaining} 名守军。",
+            StoryGoal.Rally when allies.Count(u => !u.IsHero) < 3 => "敌军已清空，但留下的友方小兵不足 3 名。",
+            StoryGoal.Escort when !allies.Any(u => u.CardId == "PF1_G77") => "渡口驮龟倒下了。给它留些护甲和生命。",
+            StoryGoal.Siege or StoryGoal.Sweep or StoryGoal.Breakthrough when !away.IsDead =>
+                $"敌方基地还剩 {away.CurrentHealth} 点生命。",
             _ => null
         };
     }
@@ -89,9 +106,10 @@ public sealed partial class GameMatch
         {
             var unit = Create(side, entry.Card, "hand");
             if (unit.Definition?.Kind is not ("hero" or "minion") || !Move(unit.Id, "board", entry.Lane - 1))
-                throw new InvalidDataException($"故事模式 · {entry.Card} 无法进入第 {entry.Lane} 格");
+                throw new InvalidDataException($"关卡配置 · {entry.Card} 无法进入第 {entry.Lane} 格");
             unit.Damage = entry.Damage;
             unit.SkillCooldown = entry.Cooldown;
+            if (entry.Stunned) unit.BaseFlags.Add(UnitFlag.Stunned);
         }
         foreach (var entry in puzzle.Allies) Place(0, entry);
         foreach (var entry in puzzle.Enemies) Place(1, entry);

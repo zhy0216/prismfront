@@ -49,27 +49,38 @@ internal sealed class Ladder : IDisposable
             CREATE INDEX IF NOT EXISTS deck_history ON deck_revisions(name, seq);
             CREATE TABLE IF NOT EXISTS story_progress (
                 name TEXT PRIMARY KEY COLLATE NOCASE REFERENCES email_bindings(name),
-                cleared INTEGER NOT NULL CHECK (cleared >= 0)
+                cleared INTEGER NOT NULL CHECK (cleared >= 0),
+                puzzles INTEGER NOT NULL DEFAULT 0
             );
             """;
         create.ExecuteNonQuery();
+        create.CommandText = "SELECT COUNT(*) FROM pragma_table_info('story_progress') WHERE name = 'puzzles'";
+        if ((long)create.ExecuteScalar()! == 0)
+        {
+            create.CommandText = "ALTER TABLE story_progress ADD COLUMN puzzles INTEGER NOT NULL DEFAULT 0";
+            create.ExecuteNonQuery();
+        }
     }
 
     public void Dispose() => _db.Dispose();
 
     // Each device can have an older offline save. Merge and read in one statement
-    // so a retry or an out-of-order request can never take a chapter away.
-    public int SyncStory(string name, int cleared)
+    // so a retry or an out-of-order request can never take a win away.
+    public StoryProgress SyncStory(string name, StoryProgress progress)
     {
         using var cmd = _db.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO story_progress(name, cleared) VALUES ($name, $cleared)
-            ON CONFLICT(name) DO UPDATE SET cleared = MAX(cleared, excluded.cleared)
-            RETURNING cleared;
+            INSERT INTO story_progress(name, cleared, puzzles) VALUES ($name, $cleared, $puzzles)
+            ON CONFLICT(name) DO UPDATE SET cleared = MAX(cleared, excluded.cleared),
+                puzzles = puzzles | excluded.puzzles
+            RETURNING cleared, puzzles;
             """;
         cmd.Parameters.AddWithValue("$name", name);
-        cmd.Parameters.AddWithValue("$cleared", cleared);
-        return (int)(long)cmd.ExecuteScalar()!;
+        cmd.Parameters.AddWithValue("$cleared", progress.Cleared);
+        cmd.Parameters.AddWithValue("$puzzles", progress.Puzzles);
+        using var reader = cmd.ExecuteReader();
+        reader.Read();
+        return new(reader.GetInt32(0), reader.GetInt32(1));
     }
 
     // Only matchmaking can create these identities. Neither a guest nor an email
