@@ -43,7 +43,7 @@ internal static class RoomLimits
 // position in the append-only catalogue owns one bit in the save.
 internal readonly record struct StoryProgress(int Cleared, int Puzzles = 0)
 {
-    public bool Unlocked => Cleared == RankedProtocol.StoryChapters;
+    public bool StoryComplete => Cleared == RankedProtocol.StoryChapters;
     public int SolvedCount => System.Numerics.BitOperations.PopCount((uint)Puzzles);
     // Keep the original 20-bit field readable by clients without the hero catalogue.
     public int ClassicPuzzles => Puzzles & RankedProtocol.ClassicPuzzleMask;
@@ -92,8 +92,7 @@ internal static class RankedProtocol
         {
             bits = 0;
             return !packet.TryGetPropertyValue(key, out var field) ||
-                field is JsonValue number && number.TryGetValue(out bits) && bits >= 0 && bits <= mask &&
-                (bits == 0 || cleared == StoryChapters);
+                field is JsonValue number && number.TryGetValue(out bits) && bits >= 0 && bits <= mask;
         }
         if (!ReadBits("puzzles", ClassicPuzzleMask, out int classic) ||
             !ReadBits("heroPuzzles", HeroPuzzleMask, out int heroes)) return false;

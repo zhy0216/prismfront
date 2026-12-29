@@ -165,17 +165,17 @@ public partial class Front
         Capture("story-account-restored");
         Back();
         yield return 0;
-        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\npuzzles=32\n");
+        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=0\npuzzles=32\n");
         Click(352, 464);
         yield return 0;
-        Check(!_storyProgress.Unlocked && CanImportStory, "a guest's puzzle wins require explicit import");
+        Check(_storyProgress == new StoryProgress(3) && CanImportStory, "a guest's puzzle wins require explicit import");
         Click(1098, 66);
         foreach (int step in WaitForSync()) yield return step;
-        Check(_storyProgress.Unlocked && _storyProgress.Solved(5), "import unlocks puzzle mode");
-        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\npuzzles=4\nheroPuzzles=512\n");
+        Check(_storyProgress == new StoryProgress(3, 32), "import puzzle wins without advancing the story");
+        File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=2\npuzzles=4\nheroPuzzles=512\n");
         Click(655, 66);
         yield return 0;
-        Check(_page == Page.Puzzles && CanImportStory, "merge even when both devices have finished the story");
+        Check(_page == Page.Puzzles && CanImportStory, "merge both puzzle sets before finishing the story");
         Click(1098, 66);
         foreach (int step in WaitForSync()) yield return step;
         Check(ReadStoryProgress().Puzzles == (1 << 29 | 36) && ReadStoryProgress(GuestStorySave).Puzzles == (1 << 29 | 4),
@@ -192,7 +192,7 @@ public partial class Front
         while (Busy || _pending.Count > 0) yield return 0;
         yield return 0;
         foreach (int step in WaitForSync()) yield return step;
-        Check((int?)View["winner"] == 0 && ReadStoryProgress().Puzzles == (1 << 29 | 38) &&
+        Check((int?)View["winner"] == 0 && ReadStoryProgress() == new StoryProgress(3, 1 << 29 | 38) &&
             ReadStoryProgress(GuestStorySave).Puzzles == (1 << 29 | 4),
             "an alternate solution saves to the account and leaves the guest file unchanged");
         Back();
@@ -203,8 +203,8 @@ public partial class Front
         File.Delete(StorySave);
         UseStoryAccount();
         foreach (int step in WaitForSync()) yield return step;
-        Check(ReadStoryProgress() == new StoryProgress(10, 1 << 29 | 38) && _storyProgress == ReadStoryProgress(),
-            "cloud recovery at the main menu restores the unlock and individual puzzles");
+        Check(ReadStoryProgress() == new StoryProgress(3, 1 << 29 | 38) && _storyProgress == ReadStoryProgress(),
+            "cloud recovery restores both puzzle sets and the unfinished story");
     }
 
     private IEnumerable<int> ExerciseStory()
@@ -215,7 +215,13 @@ public partial class Front
         Click(352, 464);
         while (Age < .45f) yield return 0;
         Check(_page == Page.Story && _chapterIndex == 0 && _storyProgress.Cleared == 0, "start a fresh story");
-        Check(At(new(655, 66)) == null, "puzzle mode is locked before the final story victory");
+        Click(655, 66);
+        while (Age < .45f) yield return 0;
+        Check(_page == Page.Puzzles && _puzzleIndex == 0, "open puzzles from the first story chapter");
+        Capture("puzzle-story-tip");
+        Click(297, 66);
+        while (Age < .45f) yield return 0;
+        Check(_page == Page.Story && _storyProgress == default, "return to the story without starting a puzzle");
         Click(215, 325);
         yield return 0;
         Check(_chapterIndex == 0 && _page == Page.Story, "cannot skip a locked chapter");
@@ -320,7 +326,7 @@ public partial class Front
                 {
                     while (_clock - _lineStarted < .28f) yield return 0;
                     Check(At(new(901, 831))?.Click == OpenPuzzles, "the epilogue offers puzzle mode");
-                    Capture("story-unlock");
+                    Capture("story-ending");
                 }
                 Click(1325, 830);
                 yield return 0;

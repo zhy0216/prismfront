@@ -242,6 +242,11 @@ async function testTouchStart(browser) {
   assert.equal(await field.evaluate(input => input.selectionStart), 0);
   await page.touchscreen.tap(367, 256); // 游客继续
   await expect(field).toHaveCount(0);
+  const [puzzle] = await Promise.all([
+    page.waitForResponse(new URL('play/story/pass.webp', root).href), // 借影开道
+    page.touchscreen.tap(228, 285), // 未开始故事也能进入谜题模式
+  ]);
+  assert.ok(puzzle.ok());
   assert.deepEqual(errors, []);
   await page.close();
   console.log('WEB_TOUCH_OK');

@@ -16,7 +16,6 @@ public partial class Front
     private void OpenPuzzles()
     {
         RefreshStoryProgress();
-        if (!_storyProgress.Unlocked) { OpenStory(); return; }
         if (_puzzles.Length == 0) _puzzles = PuzzleLevel.LoadPuzzles();
         ShowPuzzles(NextUnsolved(-1));
     }
@@ -85,7 +84,8 @@ public partial class Front
             () => SwitchPuzzles(true), HeroCatalogue, size: 20);
         DrawStorySync();
         Text("谜题模式", 166, 147, 47, Ivory);
-        Rule(477, 150, 332);
+        if (_storyProgress.StoryComplete) Rule(477, 150, 332);
+        else Hud("建议先通关故事模式，也可以直接挑战", 477, 150, 20, Gold);
         Text(AllSolved ? "全部解开" : $"已解   {_storyProgress.SolvedCount} / {_puzzles.Length}", 796, 147, 26, Aqua);
         if (HeroCatalogue) DrawHeroCatalogue();
         else DrawClassicCatalogue();

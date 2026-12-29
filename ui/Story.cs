@@ -136,15 +136,8 @@ public partial class Front
 
         Button(new(54, 42, 148, 48), "‹  主菜单", Back, size: 20);
         Text($"已完成   {_storyProgress.Cleared} / {_chapters.Length}", 372, 66, 20, Aqua, false);
-        if (_storyProgress.Unlocked)
-            Button(new(511, 38, 282, 56), $"谜题模式   {_storyProgress.SolvedCount} / {RankedProtocol.PuzzleCount}   ›",
-                OpenPuzzles, true, size: 21);
-        else
-        {
-            Panel(new(511, 42, 282, 48), Alpha(Ink, .84f), SlateEdge, 10);
-            ChapterLock(new(538, 65));
-            Hud($"通关解锁谜题模式 · {RankedProtocol.PuzzleCount} 题", 666, 66, 18, Bright);
-        }
+        Button(new(511, 38, 282, 56), $"谜题模式   {_storyProgress.SolvedCount} / {RankedProtocol.PuzzleCount}   ›",
+            OpenPuzzles, true, size: 21);
         DrawStorySync();
         Text(StoryTitle, 262, 154, 46, Ivory);
         Rule(262, 206, 368);
@@ -255,7 +248,7 @@ public partial class Front
         Hud($"{stage}     {_lineIndex + 1} / {Lines.Length}", left, 833, 19, Mist, 205, alignment: HorizontalAlignment.Left);
         if (_lineIndex > 0) Button(new(1040, 805, 153, 56), "‹  上一句", () => ShowLine(_lineIndex - 1), size: 20);
         string next = !last ? "下一句  ›" : !_outro ? "开始解谜" : ending ? "全篇完  ·  选关" : "前往下一关  ›";
-        if (ending && _storyProgress.Unlocked)
+        if (ending)
             Button(new(796, 805, 222, 56), "谜题模式  ›", OpenPuzzles, size: 21);
         Button(new(1217, 805, 236, 56), next, NextLine, true);
     }

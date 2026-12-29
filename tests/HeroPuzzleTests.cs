@@ -95,7 +95,7 @@ public partial class Front
         void Press(Key key) => _Input(new InputEventKey { Keycode = key, Pressed = true });
         Click(766, 66);
         yield return 0;
-        Check(HeroCatalogue && _puzzleIndex == 20, "select the hero catalogue immediately after the story");
+        Check(HeroCatalogue && _puzzleIndex == 20, "select the hero catalogue before solving any fixed puzzles");
         Capture("hero-map");
         Press(Key.Right);
         Press(Key.Down);

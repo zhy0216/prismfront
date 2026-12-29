@@ -97,7 +97,7 @@ public partial class Front
         bool complete = PuzzleMode && won && AllSolved;
         string title = pause ? "暂停" : !won ? "再试一次" : complete ? "全部解开" : PuzzleMode ? "解开了" : "过关";
         string caption = pause ? Level.Puzzle.Objective : !won ? _session.Story!.Failure! :
-            PuzzleMode ? PuzzleWinCaption() : LastChapter ? $"桥灯亮了。谜题模式已解锁，共 {RankedProtocol.PuzzleCount} 题。"
+            PuzzleMode ? PuzzleWinCaption() : LastChapter ? "桥灯亮了。你已通关故事模式。"
             : $"下一关已解锁   ·   {_chapters[_chapterIndex + 1].Title}";
         _hits.Clear();
         DrawRect(ScreenRect, new("04080ec4"));

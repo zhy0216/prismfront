@@ -223,7 +223,7 @@ public partial class Front
         var music = GetNode<AudioStreamPlayer>("Citadel");
         var effects = GetNode<AudioStreamPlayer>("Effects");
         Check(music.Playing && !GetNode<AudioStreamPlayer>("Arena").Playing, "home music");
-        Click(447, 698);
+        Click(447, 725);
         yield return 0;
         Check(_page == Page.Settings, "open settings from home");
         Capture("settings");
@@ -1740,8 +1740,8 @@ public partial class Front
     {
         foreach (int step in ExerciseMenuLogin()) yield return step;
         while (Age < 1.1f || _loginZoom > .001f) yield return 0;
-        Check(_page == Page.Home && _hits.Count == 7 && _hits.All(h => h.Card == null),
-            "home offers start, story, deck editor, gallery, guide, settings and account");
+        Check(_page == Page.Home && _hits.Count == 8 && _hits.All(h => h.Card == null) && At(new(352, 657))?.Click == OpenPuzzles,
+            "home offers start, story, deck editor, gallery, puzzles, guide, settings and account");
         Capture("home");
         foreach (int direction in new[] { -1, 1 })
         {
@@ -1760,7 +1760,7 @@ public partial class Front
         foreach (int step in ExerciseHeroDraft()) yield return step;
         foreach (int step in ExerciseRanked()) yield return step;
         foreach (int step in ExerciseRoomResume()) yield return step;
-        Click(257, 698);
+        Click(257, 725);
         while (Age < .5f) yield return 0;
         Check(_page == Page.Guide && _hits.Count == 3, "guide offers only the rules, keywords and back buttons");
         Check(!_prismSky.IsVisibleInTree(), "the animated sky only renders in the menu");
@@ -1833,7 +1833,7 @@ public partial class Front
         yield return 0;
         if (_args.Contains("--menu-only")) yield break;
         foreach (int step in ExerciseStory()) yield return step;
-        // Include the casts, draws and combat animations on all 20 extra boards.
+        // Include the casts, draws and combat animations on every puzzle board.
         _testTimeout += 15 * RankedProtocol.PuzzleCount;
         foreach (int step in ExercisePuzzles()) yield return step;
         foreach (int step in ExerciseMinionReplacement()) yield return step;

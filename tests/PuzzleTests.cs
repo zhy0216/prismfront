@@ -150,13 +150,14 @@ public partial class Front
     private IEnumerable<int> ExercisePuzzles()
     {
         void Press(Key key) => _Input(new InputEventKey { Keycode = key, Pressed = true });
-        if (_args.Contains("--puzzles-only"))
+        bool puzzlesOnly = _args.Contains("--puzzles-only");
+        if (puzzlesOnly)
         {
             File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=9\npuzzles=1\n");
             OpenPuzzles();
             yield return 0;
-            Check(_page == Page.Story && _storyProgress == new StoryProgress(9) && At(new(655, 66)) == null,
-                "a stale puzzle field cannot unlock the catalogue or its direct command");
+            Check(_page == Page.Puzzles && _storyProgress == new StoryProgress(9, 1) && _puzzleIndex == 1,
+                "the direct command resumes puzzles before the last story chapter");
             Back();
             File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\npuzzles=1048575\n");
             UseStoryAccount();
@@ -166,12 +167,13 @@ public partial class Front
                 _storyProgress == new StoryProgress(10, RankedProtocol.ClassicPuzzleMask),
                 "an old save with 20 wins opens the first new challenge");
             Back();
-            File.WriteAllText(GuestStorySave, "[grey_road]\ncleared=10\n");
+            File.Delete(GuestStorySave);
             UseStoryAccount();
         }
+        int cleared = puzzlesOnly ? 0 : RankedProtocol.StoryChapters;
         while (Age < 1.1f) yield return 0;
-        Check(_page == Page.Home && _storyProgress.Unlocked && _storyProgress.SolvedCount == 0,
-            "story completion unlocks a fresh puzzle catalogue");
+        Check(_page == Page.Home && _storyProgress == new StoryProgress(cleared) && At(new(352, 657))?.Click == OpenPuzzles,
+            "puzzle mode is available from home regardless of story progress");
         Capture("puzzle-home");
         Click(352, 657);
         while (Age < .45f) yield return 0;
@@ -245,7 +247,7 @@ public partial class Front
                 ClickBox(PassButton);
                 while (Busy || _pending.Count > 0) yield return 0;
                 yield return 0;
-                Check((int?)View["winner"] == 1 && ReadStoryProgress() == new StoryProgress(10), "failure saves no win");
+                Check((int?)View["winner"] == 1 && ReadStoryProgress() == new StoryProgress(cleared), "failure saves no win");
                 Press(Key.Z);
                 yield return 0;
                 Check(JsonNode.DeepEquals(View, initial), "undo a failed puzzle");
@@ -287,7 +289,7 @@ public partial class Front
             while (Busy || _pending.Count > 0) yield return 0;
             yield return 0;
             solved |= 1 << index;
-            Check((int?)View["winner"] == 0 && ReadStoryProgress() == new StoryProgress(10, solved),
+            Check((int?)View["winner"] == 0 && ReadStoryProgress() == new StoryProgress(cleared, solved),
                 $"solve puzzle {index + 1} · {Level.Title}, {_session.Story?.Failure}");
             if (Level.Puzzle.Objective.Contains("敌方七格全空"))
                 Check(View["slots"]![1]!.AsArray().All(slot => slot == null),
@@ -297,7 +299,7 @@ public partial class Front
             if (index == 24)
             {
                 foreach (int frame in AlternateVictory()) yield return frame;
-                Check(ReadStoryProgress() == new StoryProgress(10, solved), "a different winning lineup counts once");
+                Check(ReadStoryProgress() == new StoryProgress(cleared, solved), "a different winning lineup counts once");
             }
             if (index == 0)
             {
@@ -312,7 +314,7 @@ public partial class Front
                 yield return 0;
                 Click(651, 66);
                 yield return 0;
-                Check(_storyProgress.Puzzles == solved && _puzzleIndex == 1 && _page == Page.Puzzles,
+                Check(_storyProgress == new StoryProgress(cleared, solved) && _puzzleIndex == 1 && _page == Page.Puzzles,
                     "load nonconsecutive wins from disk and open the next unsolved puzzle from the story");
                 Press(Key.Enter);
             }

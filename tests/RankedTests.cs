@@ -336,14 +336,16 @@ internal static partial class SessionTests
         var retry = Sync(directory, 0, first);
         Check(retry.Cursor == saved.Cursor && retry.Revisions.Single().Id == first.Id, "lost acknowledgement retry");
         Check(Sync(directory, saved.Cursor).Revisions.Length == 0, "nothing new since last sync");
-        Check(Story(directory, 0) == default && Story(directory, 3) == new StoryProgress(3), "save story from a queued player");
+        Check(Story(directory, 0) == default && Story(directory, 0, 1) == new StoryProgress(0, 1) &&
+            Story(directory, 3) == new StoryProgress(3, 1), "play puzzles first and keep wins when starting the story");
         Login(other, false);
         Check(account.Key(other) != account.Key(directory), "different sessions on two devices");
-        Check(Story(other, 0).Cleared == 3 && Story(other, 7).Cleared == 7 && Story(directory, 4).Cleared == 7 &&
-            Story(directory, 10).Unlocked && Story(other, 7).Unlocked, "two devices keep their furthest story progress");
-        Check(Story(directory, 10, 1).Puzzles == 1 && Story(other, 10, 1 << 19).SolvedCount == 2 &&
-            Story(directory, 8).Puzzles == (1 << 19 | 1), "puzzles from both devices survive an older save");
-        Check(Story(other, 10, 1 << 29).HeroPuzzles == 1 << 9 && Story(directory, 10, 1 << 20).SolvedCount == 4 &&
+        Check(Story(other, 0, 1 << 29) == new StoryProgress(3, 1 << 29 | 1) &&
+            Story(other, 7).Cleared == 7 && Story(directory, 4).Cleared == 7 &&
+            Story(directory, 10).StoryComplete && Story(other, 7).StoryComplete, "two devices keep their furthest story progress");
+        Check(Story(other, 10, 1 << 19).SolvedCount == 3 && Story(directory, 8).Puzzles == (1 << 29 | 1 << 19 | 1),
+            "puzzles from both devices survive an older save");
+        Check(Story(directory, 10, 1 << 20).SolvedCount == 4 &&
             Story(other, 10).Puzzles == (1 << 29 | 1 << 20 | 1 << 19 | 1), "both sets of puzzle wins sync across devices");
         var restored = Sync(other, 0, edited);
         Check(restored.Revisions.Select(r => r.Id).SequenceEqual([first.Id, edited.Id]) &&

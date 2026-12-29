@@ -14,7 +14,7 @@ public partial class Front
         Check(CurrentDeck.Name == "破阵" && IsPreset, "load expansion preset");
         Back();
         yield return 0;
-        Click(257, 698);
+        Click(257, 725);
         yield return 0;
         Click(450, 72);
         while (Age < .5f) yield return 0;

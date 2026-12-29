@@ -23,7 +23,6 @@ public partial class Front
         if (!Godot.FileAccess.FileExists(path) || config.Load(path) != Error.Ok) return default;
         var value = config.GetValue("grey_road", "cleared", 0);
         int cleared = value.VariantType == Variant.Type.Int ? (int)Math.Clamp(value.AsInt64(), 0, RankedProtocol.StoryChapters) : 0;
-        if (cleared < RankedProtocol.StoryChapters) return new(cleared);
         int ReadBits(string key, int mask)
         {
             var bits = config.GetValue("grey_road", key, 0);
@@ -64,7 +63,7 @@ public partial class Front
 
     private void CompleteLevel()
     {
-        var win = PuzzleMode ? new StoryProgress(RankedProtocol.StoryChapters, 1 << _puzzleIndex)
+        var win = PuzzleMode ? new StoryProgress(0, 1 << _puzzleIndex)
             : new StoryProgress(_chapterIndex + 1);
         if (_storyProgress.Merge(win) == _storyProgress && !_storySaveFailed) return;
         SaveStoryProgress(win);

@@ -522,8 +522,9 @@ static void CheckStorySync()
             var upgraded = lobby.SyncStory(Save("Sun", phone));
             Check((int?)upgraded["cleared"] == 6 && (int?)upgraded["puzzles"] == 0 && (int?)upgraded["heroPuzzles"] == 0,
                 "Upgrading a story save preserves the last chapter and starts with empty puzzle progress");
-            Check(lobby.SyncStory(Save("Sun", first, 9, 1))["error"] != null &&
-                lobby.SyncStory(Save("Sun", first, 9, 0, 1))["error"] != null, "Puzzles require the entire story");
+            var early = lobby.SyncStory(Save("Moon", moon, 0, 1 << 19, 1 << 9));
+            Check((int?)early["cleared"] == 0 && (int?)early["puzzles"] == 1 << 19 && (int?)early["heroPuzzles"] == 1 << 9,
+                "Both puzzle sets can be saved before starting the story");
             foreach (string invalid in new[] { "null", "true", "\"1\"", "2.5", "-1", "1048576", "4294967297", "[]", "{}" })
             {
                 var malformed = Save("Sun", first, 10);
@@ -534,8 +535,7 @@ static void CheckStorySync()
                 Check(lobby.SyncStory(malformed)["error"] != null, "Reject invalid hero puzzles " + invalid);
             }
             Check(lobby.SyncStory(Save("Sun", first, 10, 0, 1024))["error"] != null, "Only ten hero puzzle bits are defined");
-            Check((int?)lobby.SyncStory(Save("Moon", moon, 10, 1 << 19))["puzzles"] == 1 << 19 &&
-                (int?)lobby.SyncStory(Save("MOON", moon, 10, 5))["puzzles"] == (1 << 19 | 5) &&
+            Check((int?)lobby.SyncStory(Save("MOON", moon, 9, 5))["puzzles"] == (1 << 19 | 5) &&
                 (int?)lobby.SyncStory(Save("Moon", moon, 10))["puzzles"] == (1 << 19 | 5),
                 "Out-of-order puzzle wins merge and survive clients without puzzle support");
             var newest = lobby.SyncStory(Save("Moon", moon, 10, 0, 1 << 9));
