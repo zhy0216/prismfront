@@ -210,7 +210,7 @@ godot
 
 官网和游戏共用一份静态发布包。根目录是[官网](web/site)，支持切换三幅主视觉、观看实机演示、放大玩法截图和查看 26 位英雄的属性与技能。首页按需播放音乐和视频，点击「开始游戏」后才从 `/play/` 加载游戏。可直接收藏 `/play/` 跳过首页。
 
-网页版使用 [2dog 4.8.0.252](https://2dog.dev/hosts/web) 运行同一套 Godot 场景和 C# 代码。准备 Bash、gzip、.NET 10 SDK、Python 3、Node.js 22 或更高版本。Web 导出使用 Godot 4.8.0 SDK 和 2dog 内置的编辑器，也可用 `GODOT_BIN` 指定本机 Godot 4.8 编辑器预导入资源。桌面版仍使用 Godot 4.7.2 .NET。脚本会在临时副本中压缩贴图并生成单线程 WebAssembly 包，不会改动桌面版资源。首次使用先安装 `wasm-tools`。
+网页版使用 [2dog 4.8.0.257](https://2dog.dev/hosts/web) 运行同一套 Godot 场景和 C# 代码。准备 Bash、gzip、.NET 10 SDK、Python 3、Node.js 22 或更高版本。Web 导出使用 Godot 4.8.0 SDK 和 2dog 内置的编辑器，也可用 `GODOT_BIN` 指定本机 Godot 4.8 编辑器预导入资源。桌面版仍使用 Godot 4.7.2 .NET。脚本会在临时副本中压缩贴图并生成单线程 WebAssembly 包，不会改动桌面版资源。首次使用先安装 `wasm-tools`。
 
 ```sh
 dotnet workload install wasm-tools
