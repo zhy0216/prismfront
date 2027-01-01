@@ -9,7 +9,7 @@ function verify(directory, stamp) {
   const gameFiles = [
     'index.html', 'diagnostics.js', 'diagnostic-details.mjs', 'godot.js', 'godot.audio.worklet.js',
     'godot.audio.position.worklet.js', 'twodog.sizes.json', 'godot.pck.gz', 'godot.wasm.gz',
-    '_framework/dotnet.js', '_framework/dotnet.boot.js', '_framework/Prismfront.wasm.gz',
+    '_framework/dotnet.js', '_framework/dotnet.boot.js', '_framework/dotnet.native.js', '_framework/Prismfront.wasm.gz',
     '_framework/Prismfront.Web.wasm.gz', 'bot.js', 'ai/worker.js',
     'ai/_framework/dotnet.js', 'ai/_framework/dotnet.boot.js',
     'ai/_framework/Prismfront.Web.Bot.wasm.gz', 'ai/_framework/Prismfront.Bot.wasm.gz',
@@ -65,6 +65,9 @@ function verify(directory, stamp) {
   }
   const boot = manifest('play');
   const botBoot = manifest('play/ai');
+  // The .NET boot manifest lists the native JS module without a content hash.
+  const native = readFileSync('play/_framework/dotnet.native.js', 'utf8');
+  if (!native.includes('function recycleWebGLIds(')) throw Error('游戏运行时缺少 WebGL 资源编号复用逻辑');
 
   // --deploy-only 也只允许上传完整的公开资源，避免混入本地配置或旧版产物。
   let bytes = 0;
@@ -88,7 +91,7 @@ function verify(directory, stamp) {
 
   // Stamp the actual game bundle, so even a tab opened before a deploy reports its own build.
   const template = html.replace(/(diagnostics\.js|diagnostic-details\.mjs)\?build=[a-f0-9]{12}/g, '$1?build=__BUILD__');
-  const build = createHash('sha256').update(template).update(boot).update(readFileSync('play/godot.js'))
+  const build = createHash('sha256').update(template).update(boot).update(native).update(readFileSync('play/godot.js'))
     .update(botBoot).update(readFileSync('play/bot.js')).update(readFileSync('play/ai/worker.js'))
     .update(readFileSync('play/diagnostics.js')).update(readFileSync('play/diagnostic-details.mjs'))
     .update(readFileSync('play/godot.pck.gz')).update(storyArt.digest())

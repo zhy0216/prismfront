@@ -225,6 +225,8 @@ dotnet workload install wasm-tools
 
 可在静态服务器运行时另开终端，用 [Playwright 测试](tests/web.cjs)检查媒体播放、英雄图鉴、手机布局及从首页启动游戏的流程。测试还会检查官网的动态效果切换、主菜单光束跟随鼠标的效果，以及人机对局施法后等待 AI 回复时游戏能否继续出帧。
 
+网页版通过 [webgl-ids.js](web/webgl-ids.js) 分别复用已释放的 WebGL 缓冲区、顶点数组和同步对象编号，避免资源表逐帧增长。升级 2dog 或 .NET 后，运行 `node --test tests/webgl-ids.test.mjs` 检查编号分配，再对新构建运行下方的浏览器测试。测试会检查谜题选关页在鼠标移动时能否复用编号、静止后能否停止重复重绘，以及延迟加载的插画和触屏操作是否正常。
+
 ```sh
 npm install --prefix build/browser-tests --no-save @playwright/test
 build/browser-tests/node_modules/.bin/playwright install chromium

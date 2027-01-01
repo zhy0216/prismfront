@@ -29,6 +29,7 @@ public partial class Front : Control
         "负伤追击", "换位归阵", "重甲反攻", "灵芽雷暴", "踏影决斗", "清道换防", "落星合击",
         "英雄攻城", "小兵守线", "回魔清场"
     ];
+    private const float PageFade = .35f;
     private float _clock, _entered, _noticeUntil;
     private float Age => _clock - _entered;
     private Card? _detail;
@@ -255,6 +256,10 @@ public partial class Front : Control
         UpdateBackdrop(dt);
         if (LastReplayFrame && !Busy && _clock >= _nextFrame + 1.8f && _args.Contains("--quit-on-end"))
             QuitGame();
+#if GODOT_WEB
+        // Keep processing input and sync while Godot reuses the static canvas commands.
+        if (_drawnPuzzles is { } previous && _hits.Count > 0 && previous == CurrentPuzzleFrame) return;
+#endif
         QueueRedraw();
     }
 
@@ -422,6 +427,15 @@ public partial class Front : Control
     }
 
 #if GODOT_WEB
+    // Rebuilding the catalogue's polygons creates hundreds of WebGL objects per frame.
+    // Art and cloud progress can arrive independently of pointer and keyboard input.
+    private readonly record struct PuzzleFrame(int Index, Vector2 Pointer, Texture2D? Scene,
+        StoryProgress Progress, string Sync, bool SaveFailed);
+    private PuzzleFrame? _drawnPuzzles;
+    private PuzzleFrame? CurrentPuzzleFrame => _page == Page.Puzzles && Age >= PageFade
+        && _detail == null && _deckDialog == DeckDialog.None
+        ? new(_puzzleIndex, _pointer, _storyScene, _storyProgress, StorySyncStatus, _storySaveFailed) : null;
+
     private (string Mode, string Phase) _webStage;
 
     // Publish before drawing, even if this is the first frame that never finishes.
@@ -478,6 +492,7 @@ public partial class Front : Control
         if (_library == null) return;
 #if GODOT_WEB
         PublishWebStage();
+        _drawnPuzzles = CurrentPuzzleFrame;
 #endif
         _hits.Clear();
         _keywords.Clear();
@@ -506,6 +521,6 @@ public partial class Front : Control
         if (_deckDialog != DeckDialog.None) DrawDeckDialog();
         DrawCardHelp();
         if (_page == Page.Match) DrawBattleClock();
-        if (Age < 0.35f) DrawRect(ScreenRect, Alpha(Ink, 1 - Age / .35f));
+        if (Age < PageFade) DrawRect(ScreenRect, Alpha(Ink, 1 - Age / PageFade));
     }
 }

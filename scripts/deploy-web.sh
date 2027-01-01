@@ -59,7 +59,7 @@ if [[ "${1:-}" != --deploy-only ]]; then
     [[ -n "$web_sdk" ]] || fail '无法从 web/2dog.props 确定 Godot SDK 版本。'
     sed -E "s|Godot[.]NET[.]Sdk/[0-9.]+|Godot.NET.Sdk/$web_sdk|" Prismfront.csproj >"$work/Prismfront.csproj"
     mkdir -p "$work/web/ai"
-    cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/wwwroot "$work/web/"
+    cp -R web/.gdignore web/2dog.props web/Prismfront.Web.csproj web/Program.cs web/webgl-ids.js web/wwwroot "$work/web/"
     cp web/ai/{Prismfront.Web.Bot.csproj,Program.cs,worker.js} "$work/web/ai/"
     for texture in assets/*.png.import assets/*.webp.import assets/cards/*.png.import assets/heroes/*.webp.import; do
         # 网页版单张立绘和卡图最多 512 像素，头像最多 256 像素。
@@ -116,6 +116,8 @@ if [[ "${1:-}" != --deploy-only ]]; then
     cp assets/story/*.webp "$bundle/play/story/"
     cp "$app"/{index.html,diagnostics.js,diagnostic-details.mjs,bot.js,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
     cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/play/_framework/"
+    # emcc 的 include 注释含本地路径和随机导出目录。只保留文件名，避免影响版本标识。
+    sed -E 's|^(// (end )?include: ).*/([^/]+\.js)$|\1\3|' "$app/_framework/dotnet.native.js" > "$bundle/play/_framework/dotnet.native.js"
     # The standalone worker has no 2dog precompression step.
     cp "$ai/worker.js" "$bundle/play/ai/"
     cp "$ai"/_framework/*.js "$bundle/play/ai/_framework/"

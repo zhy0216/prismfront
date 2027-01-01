@@ -245,15 +245,63 @@ async function testTouchStart(browser) {
   assert.equal(await field.evaluate(input => input.selectionStart), 0);
   await page.touchscreen.tap(367, 256); // 游客继续
   await expect(field).toHaveCount(0);
-  const [puzzle] = await Promise.all([
-    page.waitForResponse(new URL('play/story/pass.webp', root).href), // 借影开道
-    page.touchscreen.tap(228, 285), // 未开始故事也能进入谜题模式
-  ]);
-  assert.ok(puzzle.ok());
+  // Hold the first painting past the entrance fade. It must still appear without input.
+  const scene = new URL('play/story/pass.webp', root).href; // 借影开道
+  const art = Promise.withResolvers();
+  await page.route(scene, async route => { await art.promise; await route.continue(); });
+  await page.touchscreen.tap(228, 285); // 未开始故事也能进入谜题模式
   await page.waitForFunction(() => window.prismMode === 'puzzle' && window.prismPhase === 'select');
+  await page.waitForFunction(t => window.prismFrame >= t, await page.evaluate(() => window.prismFrame + 1200));
+  const sky = () => screenshotPixels(page, { x: 600, y: 60, width: 8, height: 8 });
+  const fallback = await sky();
+  const response = page.waitForResponse(scene);
+  art.resolve();
+  assert.ok((await response).ok());
+  await expect.poll(sky).not.toEqual(fallback);
+  await testPuzzleRendering(page);
   assert.deepEqual(errors, []);
   await page.close();
   console.log('WEB_TOUCH_OK');
+}
+
+// Track the IDs Emscripten passes to the real WebGL context. In the old runtime
+// every deletion had a new ID, so even a stationary catalogue grew without limit.
+async function testPuzzleRendering(page) {
+  const samples = await page.evaluateHandle(() => {
+    const gl = document.querySelector('#canvas').getContext('webgl2');
+    return ['deleteBuffer', 'deleteVertexArray', 'deleteSync'].map(method => {
+      const remove = gl[method];
+      const sample = { method, ids: new Set(), count: 0, restore() { gl[method] = remove; } };
+      gl[method] = function (object) {
+        if (object?.name) {
+          sample.ids.add(object.name);
+          sample.count++;
+        }
+        return remove.call(this, object);
+      };
+      return sample;
+    });
+  });
+  // Move in and out of the second tile to force fresh draw commands.
+  for (let i = 0; i < 24; i++) {
+    await page.mouse.move(i % 2 ? 240 : 205, 117);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
+  const results = await samples.evaluate(async samples => {
+    const active = samples.map(({ method, ids, count }) => ({ method, distinct: ids.size, count }));
+    for (let i = 0; i < 40; i++) await new Promise(requestAnimationFrame);
+    for (const sample of samples) sample.restore();
+    return active.map((sample, i) => ({ ...sample, idle: samples[i].count - sample.count }));
+  });
+  await samples.dispose();
+  for (const { method, distinct, count, idle } of results) {
+    assert.ok(count > 0 && distinct * 2 < count, `${method} 使用了 ${distinct} 个编号，释放 ${count} 次`);
+    // Allow the last pointer movement to finish drawing. Sync fences continue every frame.
+    if (method !== 'deleteSync') assert.ok(idle <= distinct, `选关页静止后仍调用 ${method} ${idle} 次`);
+  }
+  await page.touchscreen.tap(616, 356); // 静止后仍能开始挑战
+  await page.waitForFunction(() => window.prismMode === 'puzzle' && window.prismPhase === 'actions');
+  console.log('WEB_PUZZLE_RENDERING_OK');
 }
 
 async function testBattle(browser) {

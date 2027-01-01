@@ -32,9 +32,9 @@ jobs:
         run: |
           dotnet build
           godot --headless --import
-      - name: Check Workers and card editors and build the admin site
+      - name: Test Workers, WebGL and card editors, then build the admin site
         run: |
-          node --test tests/worker-*.test.mjs tests/admin.test.mjs tests/card-editor-*.test.mjs
+          node --test tests/worker-*.test.mjs tests/webgl-ids.test.mjs tests/admin.test.mjs tests/card-editor-*.test.mjs
           node scripts/build-admin.mjs
       - name: Validate card data, rules, recorded matches and sessions
         run: |
