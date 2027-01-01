@@ -1,5 +1,6 @@
-import { isStackId, validContext, validFault } from './wwwroot/diagnostic-details.mjs';
+import { gameContext, isBuild, isStackId, validContext, validFault } from './wwwroot/diagnostic-details.mjs';
 
+const gamePages = new Set(['/play', '/play/', '/play/index.html']);
 const clientEvents = new Set([
   'main_stall', 'game_stall', 'resumed', 'webgl_lost', 'webgl_restored',
   'boot_error', 'engine_error', 'engine_exit', 'js_error', 'rejection',
@@ -8,6 +9,37 @@ const clientReasons = new Set([
   'oom', 'bounds', 'unreachable', 'stack', 'null_reference', 'dotnet', 'abort', 'wasm', 'type', 'other',
 ]);
 const seconds = n => Number.isInteger(n) && n >= 0 && n <= 86400;
+
+async function gamePage(request, env) {
+  const asset = await env.ASSETS.fetch(request);
+  if (asset.status !== 304 && (asset.status !== 200 || !asset.headers.get('Content-Type')?.startsWith('text/html')))
+    return asset;
+  const response = new Response(asset.body, asset);
+  // A dedicated group avoids subscribing to unrelated browser reports.
+  response.headers.set('Reporting-Endpoints', 'crash-reporting="/play/diagnostics"');
+  return response;
+}
+
+function crashEvent(report, origin) {
+  if (report?.type !== 'crash' || typeof report.url !== 'string') return;
+  const { body, age } = report;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return;
+  if ('is_top_level' in body && body.is_top_level !== true) return;
+  let page;
+  try { page = new URL(report.url); } catch { return; }
+  if (page.origin !== origin || !gamePages.has(page.pathname)) return;
+
+  // Never copy the browser's URL, stack, user agent or arbitrary crash keys into the log.
+  const { build, mode, phase, uptime } = body.crash_report_api ?? {};
+  const event = {
+    kind: 'tab_crash', build: isBuild(build) ? build : 'unknown', ...gameContext(mode, phase),
+    reason: ['oom', 'unresponsive'].includes(body.reason) ? body.reason : 'unknown',
+    visibility: ['visible', 'hidden'].includes(body.visibility_state) ? body.visibility_state : 'unknown',
+  };
+  if (typeof uptime === 'string' && /^\d{1,5}$/.test(uptime) && seconds(+uptime)) event.uptime = +uptime;
+  if (Number.isInteger(age) && age >= 0 && age <= 86400000) event.reportAge = Math.floor(age / 1000);
+  return event;
+}
 
 function validFields(kind, fields) {
   const count = Object.keys(fields).length;
@@ -25,14 +57,16 @@ async function recordDiagnostic(request, env, url) {
   const site = request.headers.get('Sec-Fetch-Site');
   if (request.headers.get('Origin') !== url.origin || (site && site !== 'same-origin'))
     return new Response(null, { status: 403 });
-  if (request.headers.get('Content-Type') !== 'application/json')
+  const type = request.headers.get('Content-Type');
+  const native = type === 'application/reports+json';
+  if (!native && type !== 'application/json')
     return new Response(null, { status: 415 });
   const key = request.headers.get('CF-Connecting-IP') || 'local';
   if (!(await env.DIAGNOSTIC_LIMITER.limit({ key })).success)
     return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
 
   // Bound the stream even when a client omits Content-Length.
-  const bytes = new Uint8Array(512);
+  const bytes = new Uint8Array(native ? 8192 : 512);
   let size = 0, data;
   try {
     for await (const chunk of request.body || []) {
@@ -42,19 +76,36 @@ async function recordDiagnostic(request, env, url) {
     }
     data = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)));
   } catch { return new Response(null, { status: 400 }); }
+  if (native) {
+    if (!Array.isArray(data)) return new Response(null, { status: 400 });
+    if (data.length > 8) return new Response(null, { status: 413 });
+    let logged = false;
+    for (const report of data) {
+      const event = crashEvent(report, url.origin);
+      if (!event) continue;
+      // A browser may batch reports. Charge each additional log to the same IP limit.
+      if (logged && !(await env.DIAGNOSTIC_LIMITER.limit({ key })).success) break;
+      logDiagnostic(request, event);
+      logged = true;
+    }
+    return new Response(null, { status: 204 });
+  }
   const { build, kind, reason, uptime, gap, ...fields } = data ?? {};
   if (!clientEvents.has(kind) || !clientReasons.has(reason) || !seconds(uptime) || !seconds(gap) ||
-      typeof build !== 'string' || !/^[a-f0-9]{12}$/.test(build) || !validFields(kind, fields))
+      !isBuild(build) || !validFields(kind, fields))
     return new Response(null, { status: 400 });
+  logDiagnostic(request, { kind, reason, build, uptime, gap, ...fields });
+  return new Response(null, { status: 204 });
+}
 
+function logDiagnostic(request, event) {
   // Only fixed categories and bounded values enter Workers Logs, never raw headers or error text.
   const ua = request.headers.get('User-Agent') || '';
   const browser = /Edg(?:A|iOS)?\//.test(ua) ? 'edge' : /Firefox|FxiOS/.test(ua) ? 'firefox'
     : /Chrome|CriOS/.test(ua) ? 'chromium' : /Safari/.test(ua) ? 'safari' : 'other';
   const platform = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android'
     : /Windows/.test(ua) ? 'windows' : /Macintosh/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'other';
-  console.log({ message: 'prismfront.client ' + kind, kind, reason, build, uptime, gap, browser, platform, ...fields });
-  return new Response(null, { status: 204 });
+  console.log({ message: 'prismfront.client ' + event.kind, browser, platform, ...event });
 }
 
 // The ranked server owns code generation, throttling and verification. Only it
@@ -121,6 +172,8 @@ export default {
       }
       return fetch(upstream, { redirect: 'manual' });
     }
+    if (gamePages.has(url.pathname) && (request.method === 'GET' || request.method === 'HEAD'))
+      return gamePage(request, env);
     return env.ASSETS.fetch(request);
   },
 };

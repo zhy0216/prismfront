@@ -199,7 +199,7 @@ function post(body, headers = {}, success = true) {
     body: typeof body === 'string' ? body : JSON.stringify(body),
   }), { DIAGNOSTIC_LIMITER: { limit({ key }) {
     assert.equal(key, '192.0.2.1');
-    return { success };
+    return { success: typeof success === 'function' ? success() : success };
   } } });
 }
 
@@ -221,6 +221,103 @@ test('only allowlisted fields and coarse browser categories can reach Workers Lo
   assert.equal((await post(sample, {}, false)).status, 429);
   assert.equal((await worker.fetch(new Request(origin + '/play/diagnostics'), {})).status, 405);
   assert.equal(log.mock.callCount(), 1);
+});
+
+test('only game documents register the dedicated native crash endpoint', async () => {
+  async function get(path, status = 200, type = 'text/html; charset=utf-8', method = 'GET') {
+    const headers = { 'Content-Type': type, ETag: '"game"' };
+    const body = status === 304 || method === 'HEAD' ? null : 'intact';
+    return worker.fetch(new Request(origin + path, { method }), {
+      ASSETS: { fetch: () => new Response(body, { status, headers }) },
+    });
+  }
+  for (const response of [await get('/play'), await get('/play/?private'), await get('/play/index.html'),
+    await get('/play/', 304), await get('/play/', 200, 'text/html', 'HEAD')]) {
+    assert.equal(response.headers.get('Reporting-Endpoints'), 'crash-reporting="/play/diagnostics"');
+    assert.equal(response.headers.get('ETag'), '"game"');
+    if (response.body) assert.equal(await response.text(), 'intact');
+  }
+  for (const response of [await get('/'), await get('/play/bot.js'), await get('/play/', 404),
+    await get('/play', 308), await get('/play/', 200, 'text/plain')]) {
+    assert.equal(response.headers.has('Reporting-Endpoints'), false);
+  }
+});
+
+test('native crash context uses the loaded module build and only bounded game state', async () => {
+  const { prepareCrashReport } = await import('../web/wwwroot/diagnostic-details.mjs?build=' + build);
+  assert.equal(await prepareCrashReport(undefined), undefined);
+  const values = {};
+  let initialized = false;
+  const update = await prepareCrashReport({
+    async initialize(size) { assert.equal(size, 1024); initialized = true; },
+    set(key, value) { assert.ok(initialized); values[key] = value; },
+  });
+  update({ ...context, build: 'private', extra: 'private' });
+  assert.match(values.uptime, /^\d{1,5}$/);
+  assert.deepEqual(values, { build, ...context, uptime: values.uptime });
+  update({ mode: ['pve'], phase: 'private' });
+  assert.deepEqual(values, { build, mode: 'unknown', phase: 'unknown', uptime: values.uptime });
+});
+
+const nativeHeaders = { 'Content-Type': 'application/reports+json' };
+const crash = {
+  type: 'crash', url: origin + '/play/?private=token', age: 2401, user_agent: 'private',
+  body: {
+    is_top_level: true, visibility_state: 'visible', stack: 'private',
+    crash_report_api: { build, ...context, uptime: '42', secret: 'private' },
+  },
+};
+
+test('native crash batches log only same-origin game crashes, with optional reasons', async t => {
+  const log = t.mock.method(console, 'log', () => {});
+  const batch = [null, { ...crash, type: 'deprecation' }, { ...crash, url: 'invalid' },
+    { ...crash, url: origin + '.example/play/' }, { ...crash, url: origin + '/' },
+    { ...crash, body: { is_top_level: false } }, crash,
+    { ...crash, body: { ...crash.body, reason: 'oom' } }];
+  assert.equal((await post(batch, nativeHeaders)).status, 204);
+  const expected = {
+    message: 'prismfront.client tab_crash', kind: 'tab_crash', browser: 'chromium', platform: 'android',
+    build, ...context, uptime: 42, visibility: 'visible', reportAge: 2,
+  };
+  assert.deepEqual(log.mock.calls.map(c => c.arguments[0]), [
+    { ...expected, reason: 'unknown' }, { ...expected, reason: 'oom' },
+  ]);
+});
+
+test('missing and untrusted native fields never turn into raw log data', async t => {
+  const log = t.mock.method(console, 'log', () => {});
+  const invalid = {
+    reason: 'private', visibility_state: 'private',
+    crash_report_api: { build: [build], mode: 'private', phase: ['boot'], uptime: '86401' },
+  };
+  assert.equal((await post([
+    { ...crash, age: -1, body: invalid },
+    { ...crash, age: '1000', body: { reason: 'unresponsive', visibility_state: 'hidden' } },
+  ], nativeHeaders)).status, 204);
+  const expected = {
+    message: 'prismfront.client tab_crash', kind: 'tab_crash', browser: 'chromium', platform: 'android',
+    build: 'unknown', mode: 'unknown', phase: 'unknown',
+  };
+  assert.deepEqual(log.mock.calls.map(c => c.arguments[0]), [
+    { ...expected, reason: 'unknown', visibility: 'unknown' },
+    { ...expected, reason: 'unresponsive', visibility: 'hidden' },
+  ]);
+});
+
+test('native reports keep origin, size, event and per-log rate limits', async t => {
+  const log = t.mock.method(console, 'log', () => {});
+  assert.equal((await post({ ...sample, kind: 'tab_crash' })).status, 400);
+  assert.equal((await post(crash, nativeHeaders)).status, 400);
+  assert.equal((await post([{ ...crash, body: { is_top_level: 'false' } }], nativeHeaders)).status, 204);
+  assert.equal((await post([crash], { ...nativeHeaders, Origin: 'https://example.com' })).status, 403);
+  assert.equal((await post([crash], { ...nativeHeaders, 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  assert.equal((await post('大'.repeat(2731), nativeHeaders)).status, 413);
+  assert.equal((await post(Array(9).fill(crash), nativeHeaders)).status, 413);
+  assert.equal((await post([crash], nativeHeaders, false)).status, 429);
+  let remaining = 1;
+  assert.equal((await post([crash, crash], nativeHeaders, () => remaining-- > 0)).status, 204);
+  assert.equal(log.mock.callCount(), 1);
+  assert.equal(remaining, -1);
 });
 
 test('the Worker enforces exact per-event schemas on enriched reports', async t => {

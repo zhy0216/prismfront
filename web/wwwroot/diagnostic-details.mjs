@@ -20,9 +20,24 @@ const scripts = new Set([
 const coordinate = n => Number.isInteger(n) && n >= 0 && n <= 10_000_000;
 const wasmPosition = (fn, offset) => coordinate(fn) && Number.isInteger(offset) && offset >= 0 && offset <= 0xffffffff;
 export const isStackId = id => typeof id === 'string' && /^[a-f0-9]{16}$/.test(id);
+export const isBuild = build => typeof build === 'string' && /^[a-f0-9]{12}$/.test(build);
 
 export function gameContext(mode, phase) {
   return { mode: modes.has(mode) ? mode : 'unknown', phase: phases.has(phase) ? phase : 'unknown' };
+}
+
+// The browser can send this small snapshot even if the page and its worker die together.
+export async function prepareCrashReport(report) {
+  if (!report) return;
+  const build = new URL(import.meta.url).searchParams.get('build');
+  await report.initialize(1024);
+  if (isBuild(build)) report.set('build', build);
+  return ({ mode, phase }) => {
+    const context = gameContext(mode, phase);
+    report.set('mode', context.mode);
+    report.set('phase', context.phase);
+    report.set('uptime', String(Math.min(86400, Math.floor(performance.now() / 1000))));
+  };
 }
 
 export function validContext({ mode, phase }) {

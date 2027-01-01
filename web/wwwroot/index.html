@@ -92,12 +92,18 @@
     });
 
     // A separate thread can still report a blocked JS/Wasm main thread.
-    let monitor, timer, diagnostics;
+    let monitor, timer, diagnostics, updateCrash;
     try { monitor = new Worker('diagnostics.js?build=__BUILD__'); }
     catch { /* The game also works without dedicated workers. */ }
-    // Loading the optional formatter must never gate engine startup.
-    if (monitor) import('./diagnostic-details.mjs?build=__BUILD__')
-      .then(module => { diagnostics = module; }).catch(() => {});
+    // Neither the formatter nor native crash reporting may delay engine startup.
+    if (monitor || 'crashReport' in window) import('./diagnostic-details.mjs?build=__BUILD__')
+      .then(async module => {
+        diagnostics = module;
+        updateCrash = await module.prepareCrashReport(window.crashReport);
+        if (!updateCrash) return;
+        if (boot.isConnected) updateCrash(gameContext());
+        else watch(!document.hidden);
+      }).catch(() => { updateCrash = undefined; });
     function gameContext() {
       if (boot.isConnected) return { mode: 'unknown', phase: 'boot' };
       return diagnostics?.gameContext(window.prismMode, window.prismPhase);
@@ -105,9 +111,14 @@
 
     function watch(visible) {
       clearInterval(timer);
-      if (!monitor) return;
-      if (!visible || boot.isConnected) return monitor.postMessage({ type: 'pause' });
-      const pulse = () => monitor.postMessage({ type: 'pulse', frame: window.prismFrame, context: gameContext() });
+      if (!monitor && !updateCrash) return;
+      if (!visible || boot.isConnected) return monitor?.postMessage({ type: 'pause' });
+      const pulse = () => {
+        const context = gameContext();
+        monitor?.postMessage({ type: 'pulse', frame: window.prismFrame, context });
+        try { updateCrash?.(context); }
+        catch { updateCrash = undefined; }
+      };
       pulse();
       timer = setInterval(pulse, 1000);
     }

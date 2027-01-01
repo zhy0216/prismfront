@@ -254,6 +254,7 @@ npx wrangler@4 login --device
 | `main_stall` | 前台页面主线程连续 10 秒没有发出心跳，可能阻塞在 JavaScript 或 WebAssembly 中 |
 | `game_stall` | 页面心跳正常，但连续 10 秒没有新的 Godot 帧完成信号 |
 | `resumed` | 停顿后重新收到心跳，可用 `gap` 估计这次停顿的总时长 |
+| `tab_crash` | 浏览器报告游戏标签页崩溃。查看 `reason`、`visibility` 和最后一次采样的游戏阶段 |
 | `webgl_lost`、`webgl_restored` | 游戏画布的 WebGL 上下文丢失、恢复 |
 | `js_error`、`rejection`、`engine_error`、`engine_exit`、`boot_error` | 浏览器异常、未处理的 Promise 拒绝、引擎报错、异常退出或启动失败，查看 `reason` 了解错误类别 |
 
@@ -262,7 +263,11 @@ npx wrangler@4 login --device
 - `exception` 是异常类型。能识别本站脚本时，`script`、`line`、`column` 指向脚本和行列号。可从 WebAssembly 栈帧中提取的函数编号和字节偏移分别记为 `wasmFunction` 和 `wasmOffset`。
 - `stackId` 是浏览器对最多 8 个已识别的代码位置计算的指纹。若同一标签页在停顿起点前后 3 秒内报错，停帧及恢复事件可带上对应的 `relatedStackId`。用它查找同一版本的异常记录。时间接近只能帮助定位，不能单独证明因果关系。没有可用位置时指纹为空，旧标签页可能没有这些字段。
 
-心跳只在当前标签页内传递。切到后台时暂停检测，正常游玩不上传心跳。异常时通过同源的 `POST /play/diagnostics` 上报，Worker 另记浏览器和操作系统大类。诊断事件不含账号、聊天、对局内容、完整网址、原始报错或调用栈。每次加载最多上报 10 条，其中最多 5 种不同错误。整个标签页进程退出、网络不可用或停顿不到 10 秒就刷新时，可能没有停帧记录。
+心跳只在当前标签页内传递。切到后台时暂停检测，正常游玩不上传心跳。诊断脚本每次加载最多上报 10 条，其中最多 5 种不同错误。整个标签页进程退出、网络不可用或停顿不到 10 秒就刷新时，可能没有停帧记录。
+
+游戏页还通过 [Reporting API](https://developer.mozilla.org/en-US/docs/Web/API/CrashReport) 单独订阅浏览器原生崩溃报告。支持的浏览器可在页面和诊断线程都已退出后发送 `tab_crash`。浏览器明确给出原因时，`oom` 表示内存不足，`unresponsive` 表示无响应，其他情况记为 `unknown`。`reportAge` 是发送时距崩溃的秒数，可用来估算发生时间。支持附加上下文时，`build`、`mode`、`phase` 和 `uptime` 来自启动时或最近一次前台心跳的快照。浏览器可能省略部分字段或整份报告。
+
+两种报告均发往同源的 `POST /play/diagnostics`。浏览器原生请求可能附带完整网址、浏览器标识和 Cookie。Worker 仅将白名单允许的诊断字段及浏览器、操作系统大类写入应用日志，丢弃网址、原始请求头、错误文本和调用栈。诊断日志不含账号、聊天或对局内容。
 
 运行 `node --test tests/worker-*.test.mjs` 检查停帧判定、字段限制和限流。`tests/web.cjs` 仅在本机回环地址模拟渲染异常并拦截上报，检查异常和停帧记录能否关联。静态预览没有日志接收端，如需本机联调，可在构建后运行 `npx wrangler@4.173.1 dev --local --infer-origin-from-routes=false`。
 
