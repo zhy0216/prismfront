@@ -257,9 +257,14 @@ npx wrangler@4 login --device
 | `webgl_lost`、`webgl_restored` | 游戏画布的 WebGL 上下文丢失、恢复 |
 | `js_error`、`rejection`、`engine_error`、`engine_exit`、`boot_error` | 浏览器异常、未处理的 Promise 拒绝、引擎报错、异常退出或启动失败，查看 `reason` 了解错误类别 |
 
-心跳只在当前标签页内传递。切到后台时暂停检测，正常游玩不上传心跳。异常时通过同源的 `POST /play/diagnostics` 上报上述字段，Worker 另记浏览器和操作系统大类。诊断日志不写入账号、聊天、对局内容、原始报错或调用栈。每次加载最多上报 10 条，重复错误会合并。整个标签页进程退出、网络不可用或停顿不到 10 秒就刷新时，可能没有停帧记录。
+排查时先按 `build` 区分版本，再看 `mode` 和 `phase`。例如 `puzzle / actions` 表示正在谜题中行动，`ranked / combat` 表示排位战斗动画。异常事件会尽可能记录以下信息。
 
-运行 `node --test tests/worker-*.test.mjs` 检查停帧判定、字段限制和限流。使用静态预览时没有日志接收端，如需本机联调，可在构建后运行 `npx wrangler@4.173.1 dev --local --infer-origin-from-routes=false`。
+- `exception` 是异常类型。能识别本站脚本时，`script`、`line`、`column` 指向脚本和行列号。可从 WebAssembly 栈帧中提取的函数编号和字节偏移分别记为 `wasmFunction` 和 `wasmOffset`。
+- `stackId` 是浏览器对最多 8 个已识别的代码位置计算的指纹。若同一标签页在停顿起点前后 3 秒内报错，停帧及恢复事件可带上对应的 `relatedStackId`。用它查找同一版本的异常记录。时间接近只能帮助定位，不能单独证明因果关系。没有可用位置时指纹为空，旧标签页可能没有这些字段。
+
+心跳只在当前标签页内传递。切到后台时暂停检测，正常游玩不上传心跳。异常时通过同源的 `POST /play/diagnostics` 上报，Worker 另记浏览器和操作系统大类。诊断事件不含账号、聊天、对局内容、完整网址、原始报错或调用栈。每次加载最多上报 10 条，其中最多 5 种不同错误。整个标签页进程退出、网络不可用或停顿不到 10 秒就刷新时，可能没有停帧记录。
+
+运行 `node --test tests/worker-*.test.mjs` 检查停帧判定、字段限制和限流。`tests/web.cjs` 仅在本机回环地址模拟渲染异常并拦截上报，检查异常和停帧记录能否关联。静态预览没有日志接收端，如需本机联调，可在构建后运行 `npx wrangler@4.173.1 dev --local --infer-origin-from-routes=false`。
 
 ### 操作
 

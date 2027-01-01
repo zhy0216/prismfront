@@ -178,6 +178,7 @@ async function testSite(browser) {
   await expect(find('#canvas')).toBeVisible();
   await expect(find('#boot')).toHaveCount(0);
   await page.waitForFunction(() => Number.isFinite(window.prismFrame));
+  assert.deepEqual(await page.evaluate(() => [window.prismMode, window.prismPhase]), ['menu', 'menu']);
   const pulse = await page.evaluate(() => window.prismFrame);
   await page.waitForFunction(previous => window.prismFrame > previous, pulse);
   await page.keyboard.press('Escape');
@@ -186,6 +187,7 @@ async function testSite(browser) {
   await page.mouse.move(1152, 648);
   await expect.poll(() => redBeamHeight(page), { timeout: 20000 }).toBeGreaterThan(210);
   assert.ok(requests.some(url => /\/play\/diagnostics\.js\?build=[a-f0-9]{12}$/.test(url)));
+  assert.ok(requests.some(url => /\/play\/diagnostic-details\.mjs\?build=[a-f0-9]{12}$/.test(url)));
   assert.ok(!requests.includes(new URL('play/diagnostics', root).href), '正常游玩不应上传心跳');
   assert.ok(!requests.some(url => url.includes('/play/ai/')), '主菜单不应下载人机对战模块');
   await testStory(page, requests);
@@ -208,6 +210,7 @@ async function testStory(page, requests) {
   assert.deepEqual(art(), [], '主菜单不应下载故事插画');
   await click(352, 464, 650);
   await expect.poll(art).toEqual(['bridge.webp']);
+  assert.deepEqual(await page.evaluate(() => [window.prismMode, window.prismPhase]), ['story', 'select']);
   await click(1160, 825, 1100); // 直接解谜
   // The first hint has no spaces. Check the continuation line inside the dark dialog.
   await click(1204, 59, 550);
@@ -247,6 +250,7 @@ async function testTouchStart(browser) {
     page.touchscreen.tap(228, 285), // 未开始故事也能进入谜题模式
   ]);
   assert.ok(puzzle.ok());
+  await page.waitForFunction(() => window.prismMode === 'puzzle' && window.prismPhase === 'select');
   assert.deepEqual(errors, []);
   await page.close();
   console.log('WEB_TOUCH_OK');
@@ -289,6 +293,7 @@ async function testBattle(browser) {
   ]);
   await page.waitForFunction(() => !document.querySelector('#boot') && Number.isFinite(window.prismFrame),
     null, { timeout: 90000 });
+  await page.waitForFunction(() => window.prismMode === 'pve' && window.prismPhase === 'deploy');
   const click = (x, y) => page.mouse.click(x * .6, y * .6, { delay: 80 });
   await click(1362, 694); // Auto-deploy.
   await page.keyboard.press('Space');
@@ -310,6 +315,52 @@ async function testBattle(browser) {
   console.log('WEB_BATTLE_OK');
 }
 
+// Inject a one-off rendering failure only on loopback and intercept the dedicated
+// worker's requests. No synthetic faults should ever go to production.
+async function testStall(browser) {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(root.hostname)) return;
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, serviceWorkers: 'block' });
+  const reports = [];
+  await page.context().route(new URL('play/diagnostics', root).href, async route => {
+    reports.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    for (const name of ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced']) {
+      const draw = gl[name];
+      gl[name] = function (...args) {
+        if (window.breakRender) {
+          window.breakRender = false;
+          throw new Error('private@example.com');
+        }
+        return Reflect.apply(draw, this, args);
+      };
+    }
+  });
+  await page.goto(new URL('play/', root).href);
+  await page.waitForFunction(() => !document.querySelector('#boot') && Number.isFinite(window.prismFrame),
+    null, { timeout: 90000 });
+  await page.evaluate(() => { window.breakRender = true; });
+  await expect.poll(() => reports.map(r => r.kind), { timeout: 25000 }).toEqual(['js_error', 'game_stall']);
+  const [error, stall] = reports;
+  assert.equal(JSON.stringify(reports).includes('private'), false);
+  assert.equal(error.reason, 'other');
+  assert.equal(error.exception, 'Error');
+  assert.equal(error.script, '_framework/dotnet.native.js');
+  assert.ok(error.line > 0 && error.column > 0);
+  const source = await page.request.get(new URL('play/' + error.script, root).href);
+  assert.match((await source.text()).split('\n')[error.line - 1], /draw(?:Arrays|Elements)/);
+  assert.ok(Number.isInteger(error.wasmFunction) && Number.isInteger(error.wasmOffset));
+  assert.match(error.stackId, /^[a-f0-9]{16}$/);
+  assert.equal(stall.relatedStackId, error.stackId);
+  assert.equal(stall.build, error.build);
+  assert.ok(stall.gap >= 10);
+  for (const event of reports) assert.deepEqual([event.mode, event.phase], ['menu', 'menu']);
+  await page.close();
+  console.log('WEB_STALL_OK');
+}
+
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   try {
@@ -317,6 +368,7 @@ async function testBattle(browser) {
     await testSite(browser);
     await testTouchStart(browser);
     await testBattle(browser);
+    await testStall(browser);
     console.log('WEB_TESTS_OK');
   }
   finally { await browser.close(); }

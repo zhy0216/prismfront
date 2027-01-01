@@ -7,7 +7,7 @@ import { heroIds, siteFiles } from './build-site.mjs';
 function verify(directory, stamp) {
   process.chdir(directory);
   const gameFiles = [
-    'index.html', 'diagnostics.js', 'godot.js', 'godot.audio.worklet.js',
+    'index.html', 'diagnostics.js', 'diagnostic-details.mjs', 'godot.js', 'godot.audio.worklet.js',
     'godot.audio.position.worklet.js', 'twodog.sizes.json', 'godot.pck.gz', 'godot.wasm.gz',
     '_framework/dotnet.js', '_framework/dotnet.boot.js', '_framework/Prismfront.wasm.gz',
     '_framework/Prismfront.Web.wasm.gz', 'bot.js', 'ai/worker.js',
@@ -87,13 +87,15 @@ function verify(directory, stamp) {
   if (files.size) throw Error('缺少文件 ' + [...files].join(', '));
 
   // Stamp the actual game bundle, so even a tab opened before a deploy reports its own build.
-  const template = html.replace(/diagnostics\.js\?build=[a-f0-9]{12}/, 'diagnostics.js?build=__BUILD__');
+  const template = html.replace(/(diagnostics\.js|diagnostic-details\.mjs)\?build=[a-f0-9]{12}/g, '$1?build=__BUILD__');
   const build = createHash('sha256').update(template).update(boot).update(readFileSync('play/godot.js'))
     .update(botBoot).update(readFileSync('play/bot.js')).update(readFileSync('play/ai/worker.js'))
-    .update(readFileSync('play/diagnostics.js')).update(readFileSync('play/godot.pck.gz')).update(storyArt.digest())
+    .update(readFileSync('play/diagnostics.js')).update(readFileSync('play/diagnostic-details.mjs'))
+    .update(readFileSync('play/godot.pck.gz')).update(storyArt.digest())
     .digest('hex').slice(0, 12);
-  const stamped = template.replace('__BUILD__', build);
-  if (!stamped.includes('diagnostics.js?build=' + build)) throw Error('缺少游戏诊断脚本');
+  const stamped = template.replaceAll('__BUILD__', build);
+  for (const file of ['diagnostics.js', 'diagnostic-details.mjs'])
+    if (!stamped.includes(file + '?build=' + build)) throw Error('缺少游戏诊断脚本 ' + file);
   if (stamp) writeFileSync('play/index.html', stamped);
   else if (html !== stamped) throw Error('游戏版本标识与发布包不符');
   console.log('网页版校验通过  ' + (bytes / 1048576).toFixed(1) + ' MiB  build ' + build);

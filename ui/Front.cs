@@ -1,5 +1,8 @@
 using Godot;
 using System.Text.Json.Nodes;
+#if GODOT_WEB
+using System.Runtime.InteropServices.JavaScript;
+#endif
 
 namespace Prismfront;
 
@@ -418,9 +421,64 @@ public partial class Front : Control
         _audio.Play(Sound.Back);
     }
 
+#if GODOT_WEB
+    private (string Mode, string Phase) _webStage;
+
+    // Publish before drawing, even if this is the first frame that never finishes.
+    // Only fixed categories cross the bridge. Never send a view or a room identifier.
+    private (string Mode, string Phase) WebStage()
+    {
+        if (_page != Page.Match) return _page switch
+        {
+            Page.Ranked => ("ranked", "lobby"),
+            Page.Custom => ("custom", "lobby"),
+            Page.Story => ("story", "select"),
+            Page.Dialogue => ("story", "dialogue"),
+            Page.Puzzles => ("puzzle", "select"),
+            Page.PuzzleLineup => ("puzzle", "lineup"),
+            Page.Lineup => ("menu", "lineup"),
+            Page.Gallery => ("menu", "gallery"),
+            Page.DeckEditor => ("menu", "deck"),
+            Page.Waiting => ("menu", "waiting"),
+            _ => ("menu", "menu")
+        };
+        string mode = _mode switch
+        {
+            "ranked" => _customInfo != null ? "custom" : "ranked",
+            "pve" or "hotseat" or "story" or "puzzle" => _mode,
+            "watch" => "replay",
+            _ => "unknown"
+        };
+        if (_current == null) return (mode, "waiting");
+        if (Busy) return (mode, _combat ? "combat" : "animation");
+        if (View["winner"] != null) return (mode, "over");
+        if (Prompt != null) return (mode, "choice");
+        if (View["phase"] is JsonValue value && value.TryGetValue<string>(out var phase) &&
+            phase is "draft" or "draft_setup" or "deploy" or "actions") return (mode, phase);
+        return (mode, "unknown");
+    }
+
+    private void PublishWebStage()
+    {
+        if (!OperatingSystem.IsBrowser()) return;
+        var stage = WebStage();
+        if (stage == _webStage) return;
+        _webStage = stage;
+        try
+        {
+            JSHost.GlobalThis.SetProperty("prismMode", stage.Mode);
+            JSHost.GlobalThis.SetProperty("prismPhase", stage.Phase);
+        }
+        catch (JSException) { } // Never interrupt rendering for diagnostics.
+    }
+#endif
+
     public override void _Draw()
     {
         if (_library == null) return;
+#if GODOT_WEB
+        PublishWebStage();
+#endif
         _hits.Clear();
         _keywords.Clear();
         Backdrop();

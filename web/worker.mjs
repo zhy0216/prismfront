@@ -1,3 +1,5 @@
+import { isStackId, validContext, validFault } from './wwwroot/diagnostic-details.mjs';
+
 const clientEvents = new Set([
   'main_stall', 'game_stall', 'resumed', 'webgl_lost', 'webgl_restored',
   'boot_error', 'engine_error', 'engine_exit', 'js_error', 'rejection',
@@ -6,6 +8,17 @@ const clientReasons = new Set([
   'oom', 'bounds', 'unreachable', 'stack', 'null_reference', 'dotnet', 'abort', 'wasm', 'type', 'other',
 ]);
 const seconds = n => Number.isInteger(n) && n >= 0 && n <= 86400;
+
+function validFields(kind, fields) {
+  const count = Object.keys(fields).length;
+  if (!count) return true; // Tabs opened before the upgrade still send five fields.
+  if (!validContext(fields)) return false;
+  if (count === 2) return true;
+  if (kind === 'main_stall' || kind === 'game_stall' || kind === 'resumed')
+    return count === 3 && isStackId(fields.relatedStackId);
+  return count === 9 && ['js_error', 'rejection', 'boot_error', 'engine_error'].includes(kind) &&
+    validFault(fields);
+}
 
 async function recordDiagnostic(request, env, url) {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
@@ -29,9 +42,9 @@ async function recordDiagnostic(request, env, url) {
     }
     data = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)));
   } catch { return new Response(null, { status: 400 }); }
-  const { build, kind, reason, uptime, gap } = data ?? {};
+  const { build, kind, reason, uptime, gap, ...fields } = data ?? {};
   if (!clientEvents.has(kind) || !clientReasons.has(reason) || !seconds(uptime) || !seconds(gap) ||
-      typeof build !== 'string' || !/^[a-f0-9]{12}$/.test(build) || Object.keys(data).length !== 5)
+      typeof build !== 'string' || !/^[a-f0-9]{12}$/.test(build) || !validFields(kind, fields))
     return new Response(null, { status: 400 });
 
   // Only fixed categories and bounded values enter Workers Logs, never raw headers or error text.
@@ -40,7 +53,7 @@ async function recordDiagnostic(request, env, url) {
     : /Chrome|CriOS/.test(ua) ? 'chromium' : /Safari/.test(ua) ? 'safari' : 'other';
   const platform = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android'
     : /Windows/.test(ua) ? 'windows' : /Macintosh/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'other';
-  console.log({ message: 'prismfront.client ' + kind, kind, reason, build, uptime, gap, browser, platform });
+  console.log({ message: 'prismfront.client ' + kind, kind, reason, build, uptime, gap, browser, platform, ...fields });
   return new Response(null, { status: 204 });
 }
 

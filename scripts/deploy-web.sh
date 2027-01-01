@@ -114,7 +114,7 @@ if [[ "${1:-}" != --deploy-only ]]; then
     node scripts/build-site.mjs "$bundle"
     mkdir -p "$bundle/play/_framework" "$bundle/play/ai/_framework" "$bundle/play/story"
     cp assets/story/*.webp "$bundle/play/story/"
-    cp "$app"/{index.html,diagnostics.js,bot.js,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
+    cp "$app"/{index.html,diagnostics.js,diagnostic-details.mjs,bot.js,godot*.js,godot.wasm.gz,godot.pck.gz,twodog.sizes.json} "$bundle/play/"
     cp "$app"/_framework/{*.js,*.wasm.gz,*.dat.gz} "$bundle/play/_framework/"
     # The standalone worker has no 2dog precompression step.
     cp "$ai/worker.js" "$bundle/play/ai/"
