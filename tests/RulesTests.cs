@@ -557,7 +557,7 @@ public static partial class RulesTests
         Step(0, Respond(4));
         int recallFrame = game.Seq;
         Step(0, Play(4, 2));
-        Check(game.Entities[65].Attack == game.Entities[65].BaseStats.Attack + 1,
+        Check(game.Entities[65].Attack == game.Entities[65].BaseStats.Attack + 2,
             "the returned scout replays its entry effect beside the new hero");
         Step(1, new() { ["t"] = "pass" });
         Step(0, new() { ["t"] = "pass" });
@@ -730,7 +730,7 @@ public static partial class RulesTests
             (string?)events[2]!["reason"] == "replace" && (int)events[3]!["slot"]! == 2 &&
             game.Entities[bud] is { Zone: "p0:graveyard", Slot: null, IsDead: true } &&
             game.Slots[0][2] == 4 && game.Entities[4].Attack == game.Entities[4].BaseStats.Attack &&
-            game.Entities[64].Attack == attack + 1 && game.Players[0].Crystals == 2 && game.Priority == 1,
+            game.Entities[64].Attack == attack + 2 && game.Players[0].Crystals == 2 && game.Priority == 1,
             "one payment, token destruction before entry and one scout effect");
     }
 

@@ -125,7 +125,7 @@ public static partial class EffectsTests
         game.Effects.Play(spell.Id);
         Check(Options(game).SequenceEqual([hero.Id]), "R07 only offers friendly heroes");
         game.Effects.Respond(hero.Id);
-        Check(hero.Attack == hero.BaseStats.Attack + 2 && hero.ArmorLeft == 0, "stance grants only temporary attack");
+        Check(hero.Attack == hero.BaseStats.Attack + 2 && hero.ArmorLeft == 1, "stance grants temporary attack and armor");
         game.Effects.Expire("end_of_round");
         Check(hero.Attack == hero.BaseStats.Attack && hero.ArmorLeft == 0, "stance expires");
         Cast(game, "R17", hero.Id);

@@ -14,6 +14,7 @@ public static partial class EffectsTests
         }
         SupportEligibility();
         SameColorPairs();
+        SameColorCardChoices();
         PartialCooldown();
         AllianceLesson();
     }
@@ -87,6 +88,36 @@ public static partial class EffectsTests
             "the follow-up skill damages the stunned target without a second refund");
     }
 
+    private static void SameColorCardChoices()
+    {
+        foreach (var (code, attack, heroBonus, minionBonus) in new[] { ("R01", 1, 2, 0), ("R43", 2, 1, 1) })
+        {
+            var game = new GameMatch();
+            var hero = Place(game, "HERO_RED", 0, 1);
+            var minion = Place(game, "G03", 0, 3);
+            var rider = Place(game, code, 0, 2);
+            Check(rider.Attack == attack && hero.Attack == hero.BaseStats.Attack + heroBonus &&
+                minion.Attack == minion.BaseStats.Attack + minionBonus, $"{code} flanked by a hero and a minion");
+            game.Effects.Expire("end_of_round");
+            Check(hero.Attack == hero.BaseStats.Attack && minion.Attack == minion.BaseStats.Attack,
+                $"{code} bonuses last one round");
+        }
+
+        var field = SkillField("DUEL", "SPRING");
+        var wounded = Place(field, "G03", 0, 2);
+        wounded.Damage = 4;
+        Play(field, "G10");
+        Step(field, 0, new() { ["t"] = "respond", ["chosen"] = wounded.Id });
+        Check(field.Priority == 0 && field.Players[0].Crystals == 3 && wounded.Damage == 4 &&
+            wounded.Attack == wounded.BaseStats.Attack + 2 && wounded.MaxHealth == wounded.BaseStats.Health + 2,
+            "quick blessing retains priority and leaves existing wounds");
+        Play(field, "G12");
+        Step(field, 0, new() { ["t"] = "respond", ["chosen"] = wounded.Id });
+        Check(field.Priority == 1 && field.Players[0].Crystals == 1 && wounded.Damage == 0 &&
+            wounded.Attack == wounded.BaseStats.Attack + 4 && wounded.MaxHealth == wounded.BaseStats.Health + 4,
+            "prayer also heals four and gives the opponent a turn");
+    }
+
     private static void PartialCooldown()
     {
         var game = SkillField("DUEL", "STAR");
@@ -140,10 +171,18 @@ public static partial class EffectsTests
         int hand = game.Zones["p0:hand"].Count;
         var captain = Place(game, "HERO_BREACH", 0, 6);
         Cast(game, "R27", captain.Id);
-        Check(captain.Attack == captain.BaseStats.Attack + 2 && horse.Attack == horse.BaseStats.Attack + bonus && horse.MaxHealth == horse.BaseStats.Health + bonus &&
+        Check(captain.Attack == captain.BaseStats.Attack + 2 && captain.ArmorLeft == captain.BaseStats.Armor &&
+            horse.Attack == horse.BaseStats.Attack + bonus && horse.MaxHealth == horse.BaseStats.Health + bonus &&
             game.Zones["p0:hand"].Count == hand + bonus, "courser grows with green, horn draws with blue");
         game.Effects.Expire("end_of_round");
-        Check(horse.Attack == horse.BaseStats.Attack + bonus, "only the horn wears off");
+        Check(captain.Attack == captain.BaseStats.Attack && horse.Attack == horse.BaseStats.Attack + bonus,
+            "only the horn wears off");
+        Cast(game, "R07", captain.Id);
+        Check(captain.Attack == captain.BaseStats.Attack + 2 && captain.ArmorLeft == captain.BaseStats.Armor + 1 &&
+            game.Zones["p0:hand"].Count == hand + bonus, "stance protects the hero without drawing, even with blue support");
+        var thorns = Place(game, "G06", 1, 6);
+        game.Effects.ResolveStrikes([new(captain.Id, thorns.Id, captain.Attack)]);
+        Check(captain.ArmorLeft == 0 && captain.Damage == 0, "the extra armor absorbs the second point of retaliation");
 
         game = SupportBoard(supported);
         var right = Place(game, "G03", 1, 5);

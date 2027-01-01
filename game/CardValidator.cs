@@ -132,6 +132,7 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         }
         Require(descriptions.Count == cards.Count, descriptions, "存在未知卡牌文案");
         Decks(cards, presets);
+        validator.CheckTradeoffs();
         var expected = new JsonArray(validator._ops.Select(op => (JsonNode?)op).ToArray());
         Require(JsonNode.DeepEquals(expected, bundle["opsUsed"]), bundle, $"opsUsed 应为 {expected.ToJsonString()}");
         var fingerprint = CardTools.BundleId(bundle);
@@ -223,15 +224,17 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
         else Only(script, "target", "play", "chooseOne");
     }
 
+    // Group actions have a range, but no individually bound first target.
+    private static bool IsGroupPlay(JsonNode script) => script["target"] != null &&
+        JsonNode.DeepEquals(script["target"], Items(script, "play")[0]!["target"]);
+
     private void Play(JsonObject script, Scope scope, string? cardColor = null)
     {
         if (script["target"] != null)
         {
             Selector(Object(script, "target"), scope);
             Require(script.ContainsKey("play"), script, "指定 target 时需要 play");
-            // Group actions have a range, but no individually bound first target.
-            if (!JsonNode.DeepEquals(script["target"], Items(script, "play")[0]!["target"]))
-                scope |= Scope.Target;
+            if (!IsGroupPlay(script)) scope |= Scope.Target;
         }
         if (script.ContainsKey("play")) Actions(Items(script, "play"), scope, cardColor);
         if (script.ContainsKey("chooseOne"))

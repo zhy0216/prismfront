@@ -29,6 +29,8 @@ test('保存单卡时同步文案，并按游戏规则重算操作列表和指�
   card.data.cost++;
   card.data.name.zh = '新护卫🌱';
   card.script = {};
+  // 去掉圣盾后，4 费白板需要比 3 费的林海巨兽更耐打。
+  card.data.tags.health = 8;
   const description = '没有出牌效果。';
   const saved = await saveCard(card.id, { revision, card, description }, options);
   assert.notEqual(saved.bundle.bundleId, bundle.bundleId);
@@ -41,6 +43,17 @@ test('保存单卡时同步文案，并按游戏规则重算操作列表和指�
   assert.deepEqual(saved.descriptions, { ...descriptions, [card.id]: description });
   assert.deepEqual(loadCards(options), saved);
   await assert.rejects(saveCard(card.id, { revision, card, description }, options), { statusCode: 409 });
+});
+
+test('不能保存被另一张同色牌完全替代的改动', async t => {
+  const options = copyData(t);
+  const original = loadCards(options);
+  const card = structuredClone(original.bundle.cards.PF1_R07);
+  card.script.play.pop();
+  await assert.rejects(saveCard(card.id, {
+    revision: original.revision, card, description: '一名友方英雄本轮+2攻。',
+  }, options), { statusCode: 422, message: /疾风号角.*PF1_R27.*烈火架势.*PF1_R07/ });
+  assert.deepEqual(loadCards(options), original);
 });
 
 test('只改独立文案时保留原卡表及指纹', async t => {

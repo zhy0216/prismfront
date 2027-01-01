@@ -175,14 +175,14 @@ public static partial class EffectsTests
         var game = SkillField("RED");
         var khan = game.Entities[63];
         var scout = Place(game, "R01", 0, 3);
-        Check(khan.Attack == 6 && scout.Attack == 1, "the scout empowers the hero");
+        Check(khan.Attack == 7 && scout.Attack == 1, "the scout empowers the hero");
         Cast(game, "R17", khan.Id);
         Use(game, 64);
         Check(game.Entities[67].Damage == game.Entities[64].Attack && game.Entities[64].Damage == 0 &&
             game.Priority == 1 && game.Players[0].Crystals == 2 && khan.SkillCooldown == 3,
             "another hero strikes without a return hit, spending three mana and passing priority");
         game.Effects.ResolveStrikes([new(khan.Id, 66, khan.Attack)]);
-        Check(khan.Attack == 9 && khan.MaxHealth == khan.BaseStats.Health + 2, "the surviving attacker grows");
+        Check(khan.Attack == 10 && khan.MaxHealth == khan.BaseStats.Health + 2, "the surviving attacker grows");
         Pass(game);
         Check(game.Submit(0, Skill(63, 64)).Reason == "skill_used" && !game.Entities[64].SkillUsed,
             "only the khan has spent his skill this round");

@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@8c18b0f967dc78c5",
+  "bundleId": "pf1@e3fc3c5d5350c723",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -1116,7 +1116,8 @@
         "rarity": "common",
         "art": "pf1/g10-verdant-blessing",
         "collectible": true,
-        "hero": "PF1_HERO_DUEL"
+        "hero": "PF1_HERO_DUEL",
+        "quick": true
       },
       "script": {
         "target": {
@@ -1756,7 +1757,7 @@
               },
               "kind": "hero"
             },
-            "ench": "PF1_SCOUT_ENCH"
+            "ench": "PF1_R16_ENCH"
           }
         ]
       }
@@ -1848,7 +1849,7 @@
           "en": "Flame Stance"
         },
         "text": {
-          "zh": "一名友方英雄本轮+2攻。"
+          "zh": "一名友方英雄本轮+2攻、+1甲。"
         },
         "kind": "spell",
         "cost": 1,
@@ -1877,6 +1878,13 @@
               "op": "sel.target"
             },
             "ench": "PF1_R16_ENCH"
+          },
+          {
+            "op": "act.buff",
+            "target": {
+              "op": "sel.target"
+            },
+            "ench": "PF1_GUARD_ENCH"
           }
         ]
       }

@@ -42,6 +42,24 @@ public static class CardToolsTests
             throw new InvalidOperationException($"Card validator missed {message}");
         }
 
+        // Revert each tradeoff independently. The error must name the stronger
+        // card, even when it belongs to another hero of the same color.
+        Reject("PF1_R27", (b, _, _) => b["cards"]!["PF1_R07"]!["script"]!["play"]!.AsArray().RemoveAt(1));
+        Reject("PF1_R43", (b, _, _) => b["cards"]!["PF1_R01"]!["script"]!["play"]![0]!["ench"] = "PF1_SCOUT_ENCH");
+        Reject("PF1_G12", (b, _, _) => b["cards"]!["PF1_G10"]!["data"]!.AsObject().Remove("quick"));
+        Reject("PF1_B35", (b, _, _) => b["cards"]!["PF1_B25"]!["data"]!["quick"] = false);
+        Reject("PF1_G26", (b, _, _) => b["cards"]!["PF1_G15"]!["data"]!["tags"]!["health"] = 4);
+        Reject("PF1_G40", (b, _, _) => b["cards"]!["PF1_G29"]!["script"]!["play"]!.AsArray().RemoveAt(1));
+        // The one-mana oath only outclasses the two-mana drum if it loses its self-damage.
+        Reject("PF1_R40", (b, _, _) => b["cards"]!["PF1_R40"]!["script"]!["play"]!.AsArray().RemoveAt(1));
+        Reject("PF1_G38", (b, _, _) =>
+        {
+            var cards = b["cards"]!;
+            var play = cards["PF1_G38"]!["script"]!["play"]!;
+            play[0] = cards["PF1_G26"]!["script"]!["play"]![0]!.DeepClone();
+            play[1]!["do"]![0]!["count"] = 2;
+        });
+
         Reject("PF1_G02", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_HERO_BLUE");
         Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "PF1_G01");
         Reject("所属英雄", (b, _, _) => b["cards"]!["PF1_G02"]!["data"]!["hero"] = "UNKNOWN");

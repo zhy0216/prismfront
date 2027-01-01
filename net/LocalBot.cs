@@ -9,7 +9,7 @@ internal static class LocalBot
     private static BotProfile Load()
     {
         var current = BotProfile.Current;
-        if (current.Bundle != "pf1@8c18b0f967dc78c5" || current.Planning?.Model != null) return current;
+        if (current.Bundle != "pf1@e3fc3c5d5350c723" || current.Planning?.Model != null) return current;
 
         // Only local practice uses the previous checkpoint. Ranked play and
         // training still require an exact match for the whole bundle.
