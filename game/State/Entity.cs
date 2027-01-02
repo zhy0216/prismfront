@@ -17,6 +17,8 @@ public sealed class Entity
     public int Cost => Definition?.Cost ?? 0;
     public string Zone { get; set; }
     public int? Slot { get; set; }
+    internal bool OnBoardOrInReserve => Slot != null || Zone.EndsWith(":hand", StringComparison.Ordinal) ||
+        Zone.EndsWith(":fountain", StringComparison.Ordinal);
     public int PlayOrder { get; set; }
     public int? RespawnAt { get; set; }
     public int SkillCooldown { get; set; }
@@ -94,15 +96,16 @@ public sealed class Entity
         RestorePersonalStats();
     }
 
-    internal void ResetForReturn()
+    internal void PrepareForDeployment()
     {
-        // The hero's skill clock continues through both death and bounce.
         RespawnAt = null;
+        // Only death grants a fresh life. Recall can bring a bounced hero
+        // straight back with the same wounds and effects in the same round.
+        if (!IsDead) return;
         Damage = Charges = 0;
         RefillArmor();
         Order = null;
-        if (IsHero) Enchantments.RemoveAll(effect => effect.Definition.Duration != "permanent");
-        else Enchantments.Clear();
+        Enchantments.RemoveAll(effect => effect.Definition.Duration != "permanent");
         BaseStats = Definition!.Stats;
         BaseFlags.Clear();
         BaseFlags.UnionWith(Definition.Flags);

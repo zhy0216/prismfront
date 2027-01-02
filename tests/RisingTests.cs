@@ -191,6 +191,17 @@ public static partial class EffectsTests
         game.Effects.Expire("end_of_round");
         Check(eagle.Attack == eagle.BaseStats.Attack + attack + 1 && eagle.CurrentHealth == eagle.BaseStats.Health + health,
             "the devoured attack and remaining health persist");
+
+        game = SkillField("RIDER");
+        var rider = game.Entities[63];
+        rider.Damage = 2;
+        int remaining = rider.CurrentHealth;
+        events = Play(game, "R44", 4);
+        eagle = game.Entities[game.Slots[0][4]!.Value];
+        Check(game.PendingInput == null && rider.DeploymentBuff != null && rider.RespawnAt == 2 &&
+            eagle.Attack == eagle.BaseStats.Attack + rider.Attack && eagle.MaxHealth == eagle.BaseStats.Health + remaining &&
+            events.Any(e => (string?)e!["name"] == "hero_died") && !events.Any(e => (string?)e!["name"] == "unit_bounced"),
+            "automatic devour takes precedence over bouncing a hero and triggers rapid deployment");
     }
 
     private static void ChargeOrder()
@@ -517,6 +528,21 @@ public static partial class EffectsTests
 
     private static void LateGameSpells()
     {
+        var pages = Field();
+        pages.Players[0].CrystalCap = pages.Players[0].Crystals = 6;
+        var armored = Place(pages, "G13", 1, 1);
+        var shield = Place(pages, "G07", 1, 2);
+        var spell = pages.Create(0, "PF1_B54", "hand");
+        var preview = GameMatch.Predict(pages.View(0), spell.Id)!;
+        var events = Step(pages, 0, new() { ["t"] = "play_card", ["card"] = spell.Id });
+        Check(pages.PendingInput == null && preview.Resources[0].Drawn == 2 &&
+            events.Count(e => (string?)e!["name"] == "card_drawn") == 2 &&
+            preview.BeforeCombat.Count(e => (bool?)e["piercing"] == true && (int?)e["amount"] == 3) == 3 &&
+            armored.Damage == 3 && armored.ArmorLeft == 3 && shield.Damage == 0 && !shield.HasDivineShield &&
+            pages.Entities[66].Damage == 3 && pages.Entities[67].Damage == 3 &&
+            pages.Entities[63].Damage == 0 && pages.Entities[2].Damage == 0,
+            "Loose Leaves draws twice and pierces each enemy unit while shields still block the hit");
+
         var game = Field();
         var ally = Place(game, "G02", 0, 1);
         var tortoise = Place(game, "G13", 1, 1);

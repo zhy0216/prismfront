@@ -172,7 +172,8 @@ public sealed partial class EffectExecutor(GameMatch game)
                     game.Recruit(game.Entities[source], unit, game.Entities[enemy]);
                 break;
             case EffectAction.RemoveCopy:
-                if (unit.Copy == null || unit.Owner != game.Entities[source].Owner) break;
+                // The spell's selector specifies whether the original is eligible too.
+                if (!unit.IsHero || unit.Owner != game.Entities[source].Owner) break;
                 game.EventLog.Add(new JsonObject
                 {
                     ["name"] = "unit_removed", ["source"] = source, ["target"] = unit.Id, ["slot"] = unit.Slot

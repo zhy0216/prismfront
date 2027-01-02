@@ -98,20 +98,21 @@ public partial class Front
         return false;
     }
 
-    // By deployment, round effects have expired. Show full health and armor,
-    // permanent growth and any queued return bonus before the player commits.
+    // Fallen heroes revive at full health. A bounced hero keeps its wounds.
     private Card DeploymentFace(int id)
     {
         var hero = Face(id);
         var unit = Entity(id);
-        if (unit["enchants"] == null && unit["deploymentBuff"] == null) return hero;
         var stats = unit["tags"]!;
+        int health = UnitHealth(hero, unit);
+        if (health == 0) health = (int)stats["health"]!;
+        if (health == hero.Health && unit["enchants"] == null && unit["deploymentBuff"] == null) return hero;
         var bonus = (string?)unit["deploymentBuff"] is string buff
             ? GameMatch.EnchantmentDefinitions[buff].Bonus.Stats : default;
         return hero with
         {
             Attack = (int)stats["atk"]! + bonus.Attack,
-            Health = (int)stats["health"]! + bonus.Health,
+            Health = health + bonus.Health,
             Armor = (int)stats["armor"]! + bonus.Armor
         };
     }

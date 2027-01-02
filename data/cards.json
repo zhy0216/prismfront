@@ -1,6 +1,6 @@
 {
   "irVersion": "2.4.0",
-  "bundleId": "pf1@e3fc3c5d5350c723",
+  "bundleId": "pf1@3e634ce2ec776546",
   "createdAt": "1970-01-01T00:00:00.000Z",
   "opsUsed": [
     "act.bounce",
@@ -681,7 +681,7 @@
           "en": "Divided Tides"
         },
         "text": {
-          "zh": "移除一个分身，敌军各受3点透甲。"
+          "zh": "移除镜海使者或分身，敌军各受3点透甲"
         },
         "kind": "spell",
         "cost": 3,
@@ -701,8 +701,7 @@
             "side": "friendly",
             "zone": "board"
           },
-          "card": "PF1_HERO_MIRROR",
-          "copy": true
+          "card": "PF1_HERO_MIRROR"
         },
         "play": [
           {
@@ -6461,7 +6460,7 @@
           ]
         },
         "active": {
-          "name": "踏影",
+          "name": "暗影步",
           "text": "移至一名未受反抗的敌方英雄正面，本轮获得快攻。",
           "cost": 1,
           "cooldown": 2,
@@ -8859,7 +8858,7 @@
           "en": "Loose Leaves"
         },
         "text": {
-          "zh": "抽2张，全体敌军各受3伤。"
+          "zh": "抽2张，全体敌军各受3点透甲。"
         },
         "kind": "spell",
         "cost": 6,
@@ -8887,7 +8886,8 @@
               "side": "enemy",
               "zone": "board"
             },
-            "amount": 3
+            "amount": 3,
+            "piercing": true
           }
         ]
       }
@@ -10013,7 +10013,7 @@
           "en": "Steppe War Drummer"
         },
         "text": {
-          "zh": "让过并战斗，自身与近邻英雄+1攻。"
+          "zh": "以后手进入战斗，自身与近邻英雄+1攻"
         },
         "kind": "hero",
         "colors": [
@@ -10031,7 +10031,7 @@
       "script": {
         "passive": {
           "name": "暮鼓",
-          "text": "由你让过并战斗时，自身和近邻友方英雄本次出击各+1攻。",
+          "text": "己方以后手进入战斗时，自身和近邻友方英雄本次出击各+1攻。",
           "triggers": [
             {
               "on": "combat_began",

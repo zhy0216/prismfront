@@ -80,7 +80,8 @@ public sealed partial class EffectExecutor
             if (duration == "end_of_combat")
             {
                 unit.BaseFlags.Remove(UnitFlag.Stunned);
-                if (unit.Slot != null) unit.BaseFlags.Remove(UnitFlag.Taunt);
+                // A printed taunt expires even if the unit bounced after using it.
+                if (unit.PlayOrder > 0) unit.BaseFlags.Remove(UnitFlag.Taunt);
             }
             if (unit.Order?.Duration == duration) unit.Order = null;
             unit.Enchantments.RemoveAll(attached => attached.Definition.Duration == duration);

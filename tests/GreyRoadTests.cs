@@ -87,6 +87,11 @@ public static partial class EffectsTests
     private static void FerryDuty()
     {
         var game = SkillField("FERRY", "DRUMMER");
+        Play(game, "G74", 8);
+        Check(game.Entities[64].Zone == "p0:fountain" && game.Entities[63].PassiveUses == 0,
+            "a hero returns to the fountain without using the ferry");
+
+        game = SkillField("FERRY", "DRUMMER");
         var token = Place(game, "BUD", 0, 1);
         Play(game, "G74", 1);
         Check(token.Zone == "p0:graveyard" && game.Entities[63].PassiveUses == 0, "a token cannot consume the ferry");
@@ -97,15 +102,16 @@ public static partial class EffectsTests
             devour.Any(e => (string?)e!["reason"] == "devour"), "devour takes precedence");
         Pass(game);
         var eater = game.Entities[game.Slots[0][1]!.Value];
+        var growth = (eater.Attack, eater.CurrentHealth);
         var replacement = game.Create(0, "PF1_G74", "hand");
         var forecast = GameMatch.Predict(game.View(0), replacement.Id, 1)!;
         Check(forecast.BeforeCombat.Any(e => (string?)e["name"] == "unit_bounced" &&
             (int?)e["target"] == eater.Id) && !forecast.Fallen.Contains(eater.Id) && eater.Slot == 1,
             "replacement predicts return, not death");
         var events = Step(game, 0, new() { ["t"] = "play_card", ["card"] = replacement.Id, ["slot"] = 1 });
-        Check(eater.Zone == "p0:hand" && eater.Attack == 2 && eater.CurrentHealth == 2 &&
+        Check(eater.Zone == "p0:hand" && growth == (eater.Attack, eater.CurrentHealth) && eater.Enchantments.Count == 1 &&
             game.Entities[63].PassiveUses == 1 && game.View(1)["entities"]![eater.Id.ToString()] == null &&
-            (int?)game.View(1)["entities"]!["63"]!["passiveUses"] == 1, "return clears buffs and hides the new hand");
+            (int?)game.View(1)["entities"]!["63"]!["passiveUses"] == 1, "return preserves devoured stats and hides the new hand");
         var beats = BattleTimeline.Plan(events).Beats;
         Check(beats.Single(b => b.Kind == "unit_bounced").Begin < beats.Single(b => b.Kind == "unit_summoned").Begin,
             "the ferry clears the old slot first");

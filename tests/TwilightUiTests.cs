@@ -225,19 +225,36 @@ public partial class Front
             TwilightPosition(game);
             foreach (int i in Enumerable.Range(0, game.Slots[0].Length).Where(i => game.Slots[0][i] == null))
                 game.Move(game.Create(0, "PF1_BUD", "hand").Id, "board", i);
+            game.Create(0, "PF1_R78", "hand");
             game.Create(0, "PF1_R12", "hand");
             game.Create(0, "PF1_R44", "hand");
             game.Effects.RefreshStats();
         });
         while (Age < .7f) yield return 0;
+        var heroLane = Lane(true, 3);
+        int spring = (int)View["slots"]![0]![3]!;
+        BeginDrag(Held("PF1_R78"), heroLane.GetCenter());
+        yield return 0;
+        Check(Accepts(3) && ShowPrediction && Hint().Contains("原英雄回泉") && ForecastSlot(spring) == null &&
+            !_forecast!.Fallen.Contains(spring) && _forecast.BeforeCombat.Any(e =>
+                (int?)e["target"] == spring && (string?)e["destination"] == "fountain"),
+            "a full row offers a hero slot and forecasts its return to the fountain");
+        Capture("minion-over-hero");
+        Release();
+        Check((string?)Entity(spring)["zone"] == "p0:fountain" && DeploymentFace(spring).Health == 5 &&
+            _history[^1].Detail.Contains("长春花母下轮归队") &&
+            _cues.Single(c => c.Kind == "unit_bounced").Begin < _cues.Single(c => c.Kind == "unit_summoned").Begin,
+            "the hero keeps wounds and leaves before the new minion arrives");
+        while (Busy) yield return 0;
+        yield return 0;
         var lane = Lane(true, 5);
         int bud = (int)View["slots"]![0]![5]!;
         BeginDrag(Held("PF1_R12"), lane.GetCenter());
         yield return 0;
         int rider = _selected;
-        Check(Accepts(5) && !Accepts(4) && Hint() == "选择要破坏的己方小兵" && ShowPrediction && _forecast!.Fallen.Contains(bud) &&
+        Check(Accepts(5) && Accepts(4) && Hint().Contains("英雄回泉") && ShowPrediction && _forecast!.Fallen.Contains(bud) &&
             ForecastSlot(bud) == null && ForecastSlot(rider) == lane && _previewLabels[bud].Single().Text == "破坏",
-            "drag over a full row without marking the new minion as dead or allowing a hero replacement");
+            "drag over a full row without marking the new minion as dead");
         Capture("minion-replace");
         Release();
         Check((int)View["slots"]![0]![5]! == rider && _history[^1].Detail.Contains("破坏灵芽") &&
@@ -250,7 +267,7 @@ public partial class Front
         _GuiInput(new InputEventMouseMotion { Position = lane.GetCenter() });
         yield return 0;
         int eagle = _selected;
-        Check(ShowPrediction && Hint() == "选择要吞噬的己方小兵" && ForecastSlot(rider) == null &&
+        Check(ShowPrediction && Hint() == "选择要吞噬的己方单位" && ForecastSlot(rider) == null &&
             _previewLabels[rider].Single().Text == "吞噬" &&
             (int)_forecast!.PreviewUnits[eagle]["tags"]!["atk"]! == 5 && _forecast.Resources[0].Drawn == 1,
             "click placement previews the devoured stats and blue draw");
@@ -545,6 +562,8 @@ public partial class Front
         int ally = game.Slots[0][1]!.Value, rival = game.Slots[1][1]!.Value;
         int hero = game.Slots[0][3]!.Value, wolf = game.Create(0, "PF1_WOLF", "hand").Id;
         game.Move(wolf, "board", 5);
+        game.Entities[ally].Damage = 1;
+        game.Move(rival, "board", 3);
         game.Entities[rival].BaseFlags.Add(UnitFlag.Silenced);
         game.Effects.RefreshStats();
         game.EventLog.Clear();
@@ -572,11 +591,26 @@ public partial class Front
         yield return 0;
         Advance(2);
         Check(!Returning(ally) && Zone(0, "hand").Contains(ally), "returned ally joins the hand");
-        Step(new() { ["t"] = "play_card", ["card"] = provost, ["slot"] = 1 });
-        Advance(.42f);
         yield return 0;
-        Check(Returning(rival) && Entity(rival) == null && _history[^1].Detail.Contains("弹开·回手"),
-            "animate a public opponent leaving for a hidden hand");
+        var returned = _hits.Single(h => h.HandId == ally);
+        Check(_hits.Count(h => h.Hand && h.Card?.Id == returned.Card!.Id) == 2 &&
+            UnitHealth(returned.Card!, Entity(returned.DetailUnit)) == 2,
+            "the wounded doe can be distinguished from the untouched copy in hand");
+        _GuiInput(new InputEventMouseButton
+        {
+            Position = returned.Box.GetCenter(), ButtonIndex = MouseButton.Right, Pressed = true
+        });
+        Check(_detailUnit == ally && _detail == returned.Card, "inspect the returned card with its remaining health");
+        while (Age < PageFade) yield return 0;
+        yield return 0;
+        Capture("returned-minion");
+        Back();
+        Step(new() { ["t"] = "play_card", ["card"] = provost, ["slot"] = 3 });
+        Advance(_cues.Single(c => c.Kind == "unit_bounced" && c.Id == rival).Begin + .12f);
+        yield return 0;
+        Check(Returning(rival) && Entity(rival) == null && _history[^1].Detail.Contains("长春花母下轮归队") &&
+            _history[^1].Detail.Contains("弹开·回手"),
+            "record both the replaced hero returning to the fountain and the opponent leaving for a hidden hand");
         Go(Page.Home);
         yield return 0;
         foreach (int step in ExerciseForecastPositions()) yield return step;
@@ -694,8 +728,9 @@ public partial class Front
         Check(!Choosing && JsonNode.DeepEquals(before, View), "cancel the sprout without paying");
         Hover(Held("PF1_B54"));
         yield return 0;
-        Check(ShowPrediction && _forecast!.Resources[Seat].Drawn == 2 && _forecast.GroupTargets.ToHashSet().SetEquals(Zone(1, "board")),
-            "a draw followed by a wave highlights all enemies");
+        Check(ShowPrediction && _forecast!.Resources[Seat].Drawn == 2 && _forecast.GroupTargets.ToHashSet().SetEquals(Zone(1, "board")) &&
+            _forecast.BeforeCombat.Any(e => (bool?)e["piercing"] == true && (int?)e["amount"] == 3),
+            "a draw followed by a piercing wave highlights all enemies");
         var wipe = _hits.Single(h => h.Hand && h.Card?.Id == "PF1_B20");
         Hover(wipe.Box.GetCenter());
         for (int i = 0; i < 9; i++) yield return 0;
@@ -846,7 +881,7 @@ public partial class Front
         BeginDrag(Held("PF1_B06"), Lane(true, 5).GetCenter());
         yield return 0;
         var planned = GameMatch.Predict(View, _selected, 5, choice: walker)!;
-        Check(!ShowPrediction && Hint() == "选空格或破坏己方小兵" && planned.Fallen.Contains(bud),
+        Check(!ShowPrediction && Hint().Contains("破坏小兵") && planned.Fallen.Contains(bud),
             "the apprentice can replace a bud without previewing the bud's attack while awaiting a choice");
         Release();
         while (Busy || _pending.Count > 0) yield return 0;

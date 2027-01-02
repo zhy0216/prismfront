@@ -89,11 +89,14 @@ public partial class Front
         ClickBox(TowerButton);
         Hover(Lane(true, 0));
         yield return 0;
-        Check(TowerTarget((int)View["slots"]![1]![5]!) == null && ShowPrediction &&
-            _previewLabels[hero].Any(x => x.Text == "下轮归队"), "tower bounce targets allies only");
+        Check(TowerTarget((int)View["slots"]![1]![5]!) == null && ShowPrediction && (int)TowerOption["cost"]! == 1 &&
+            _forecast!.Resources[0].Crystals == 5 && _previewLabels[hero].Any(x => x.Text == "下轮归队"),
+            "one-mana tower bounce targets allies only");
+        Capture("tower-bounce");
         ClickBox(Lane(true, 0));
         yield return 0;
-        Check(_handover && _history[^1].Icon == Glyph.Bounce, "bounce recorded once");
+        Check(_handover && _history[^1].Icon == Glyph.Bounce && _history[^1].Title.Contains("1 魔力") &&
+            (int)View["players"]![0]!["crystals"]! == 5, "bounce recorded once");
 
         foreach (int step in Open("recall")) yield return step;
         ClickBox(TowerButton);

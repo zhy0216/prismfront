@@ -1371,7 +1371,7 @@ ROW 4: (1) Three interlocked golden hexagonal shield scales in a tight triangula
 
 参考图依次为绿色技能原图集、`RED`、`BREACH`、`RIDER`、`LIONESS`。
 
-战意、催锋、冲阵、合围 / 怒痕、预留、复燃、预留 / 震城、固守、猎首、踏影
+战意、催锋、冲阵、合围 / 怒痕、预留、复燃、预留 / 震城、固守、猎首、暗影步
 
 ```text
 The blazing army. Cohesive deep wine, crimson and burnt umber shadows, brass and pale amber highlights. Majestic, fiery kinetic energy and expression. Contrast steel, ivory and glowing honey against deep blood red, with dark violet shadows for the huntress. Do not put flames on everything. Unique silhouettes, textures and accents, all one shared painter.

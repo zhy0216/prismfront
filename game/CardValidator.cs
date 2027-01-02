@@ -437,6 +437,10 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
             (string?)zone["op"] == "sel.zone" && (string?)zone["side"] == "friendly" &&
             JsonNode.DeepEquals(zone["zone"], "board");
         static bool FriendlyBoard(JsonObject filter) => filter["of"] is JsonObject zone && FriendlyRow(zone);
+        bool RemovableHero(JsonObject filter) => FriendlyBoard(filter) && (string?)filter["op"] == "sel.filter" &&
+            (JsonNode.DeepEquals(filter["copy"], true) ||
+                !filter.ContainsKey("copy") && (string?)filter["card"] is string hero &&
+                hero == (string?)actions.Parent?.Parent?["data"]?["hero"]);
         bool hasSupport = false;
         foreach (var entry in actions)
         {
@@ -524,9 +528,8 @@ internal sealed partial class CardValidator(JsonObject cards, JsonObject enchant
                     Only(node, "op", "target");
                     Require(CardPlay("spell") && scope.HasFlag(Scope.Target) && node == actions[0] &&
                         Text(Object(node, "target"), "op") == "sel.target" &&
-                        actions.Parent?["target"] is JsonObject copy && FriendlyBoard(copy) &&
-                        (string?)copy["op"] == "sel.filter" && JsonNode.DeepEquals(copy["copy"], true),
-                        node, "移除分身须指定己方英雄分身");
+                        actions.Parent?["target"] is JsonObject mirror && RemovableHero(mirror),
+                        node, "移除分身或本体须限定为己方分身或本牌所属英雄及其分身");
                     break;
                 case "act.sacrifice" or "act.devour":
                     Only(node, "op", "target");

@@ -62,6 +62,7 @@ public partial class Front
                 "armor_absorbed" when mine => $"将失去 {effect["amount"]} 点护甲",
                 "shield_broken" when mine => "将失去圣盾",
                 "destroyed" when mine => $"将被{DestroyLabel(effect)}",
+                "unit_removed" when mine && !Face(id).IsCopy => "将被永久移除，无法归队",
                 "buffed" when !mine && effect["ench"] is { } key &&
                     Enchantment.FromSnapshot(key) is { Harmful: false } grant => $"将获得{BuffLabel(grant)}",
                 "healed" when !mine => $"将恢复 {effect["amount"]} 点生命",

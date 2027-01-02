@@ -396,6 +396,14 @@ public static partial class EffectsTests
         Check(guard.Slot == 3 && !guard.HasTaunt && guard.Armor == guard.BaseStats.Armor + 1 &&
             ForecastAttack(game, 1, 4) is { Direction: 0, Open: true },
             "the permanent armor survives the granted taunt");
+
+        var unused = game.Create(0, "PF1_G05", "hand");
+        var returned = Place(game, "G05", 0, 5);
+        Cast(game, "B16", returned.Id);
+        Check(returned.HasTaunt, "bounce keeps the current taunt");
+        game.ResolveRound();
+        Check(!returned.HasTaunt && unused.HasTaunt,
+            "combat expires a bounced taunt without spending one still waiting for its first play");
     }
 
     private static void ReplacingDirectionOrders()
@@ -540,10 +548,29 @@ public static partial class EffectsTests
 
     private static void DividedTides()
     {
+        var absent = SkillField("BLUE");
+        var unavailable = absent.Create(0, "PF1_B15", "hand");
+        Check(absent.Submit(0, new() { ["t"] = "play_card", ["card"] = unavailable.Id }).Reason == "no_target",
+            "other blue heroes cannot stand in for the envoy");
+        var solo = Field();
+        var envoy = solo.Entities[64];
+        var tide = solo.Create(0, "PF1_B15", "hand");
+        var plan = GameMatch.Predict(solo.View(0), tide.Id, choice: envoy.Id)!;
+        Step(solo, 0, new() { ["t"] = "play_card", ["card"] = tide.Id });
+        Check(Options(solo).SequenceEqual([envoy.Id]) &&
+            solo.Submit(0, new() { ["t"] = "respond", ["chosen"] = 67 }).Reason == "invalid_choice",
+            "the original alone enables the spell, the opposing envoy is excluded");
+        var wave = Answer(solo, envoy.Id);
+        Check(envoy.Zone == "p0:graveyard" && envoy.RespawnAt == null && !solo.HasHeroColor(0, "blue") &&
+            !plan.Fallen.Contains(envoy.Id) && JsonNode.DeepEquals(wave[0], plan.BeforeCombat.Single(e =>
+                (string?)e["name"] == "unit_removed")) &&
+            !wave.Any(e => (string?)e!["name"] is "hero_died" or "unit_bounced") &&
+            wave.Count(e => (bool?)e!["piercing"] == true && (int?)e["amount"] == 3) == 2,
+            "removing the last blue hero still resolves the piercing wave without a return");
+
         var game = Field();
         var spell = game.Create(0, "PF1_B15", "hand");
         var cast = new JsonObject { ["t"] = "play_card", ["card"] = spell.Id };
-        Check(game.Submit(0, cast).Reason == "no_target", "the envoy alone cannot pay for Divided Tides");
         var one = game.Create(0, "PF1_HERO_MIRROR", "hand", new(1, new(3, 4, 0, 0)));
         var two = game.Create(0, "PF1_HERO_MIRROR", "hand", new(2, new(3, 4, 0, 0)));
         game.Move(one.Id, "board", 1);
@@ -554,9 +581,9 @@ public static partial class EffectsTests
         var before = game.View(0);
         var forecast = GameMatch.Predict(before, spell.Id, choice: one.Id)!;
         Step(game, 0, cast);
-        Check(Options(game).SequenceEqual([one.Id, two.Id]) &&
-            game.Submit(0, new() { ["t"] = "respond", ["chosen"] = 64 }).Reason == "invalid_choice",
-            "only friendly copies, never the original");
+        Check(Options(game).SequenceEqual([one.Id, two.Id, 64]) &&
+            game.Submit(0, new() { ["t"] = "respond", ["chosen"] = 63 }).Reason == "invalid_choice",
+            "choose one friendly copy or the original, excluding other friendly heroes");
         var preview = GameMatch.Predict(game.View(0), choice: one.Id)!;
         var result = Step(game, 0, new() { ["t"] = "respond", ["chosen"] = one.Id });
         Check(one.Zone == "p0:graveyard" && one.RespawnAt == null && two.Slot == 2 &&

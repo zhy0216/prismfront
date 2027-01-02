@@ -106,6 +106,7 @@ public sealed partial class GameMatch
         Entities.Add(id, unit);
         Zones[zone].Add(id);
         if (unit.Slot is int slot) Slots[unit.Owner][slot] = id;
+        else unit.RestorePersonalStats();
         return unit;
     }
 

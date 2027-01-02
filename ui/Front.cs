@@ -26,7 +26,7 @@ public partial class Front : Control
     ];
     private static readonly string[] DeckNotes = [
         "邻位突击", "沉默换位", "攻城决斗", "狼群集火", "冰霜追击",
-        "负伤追击", "换位归阵", "重甲反攻", "灵芽雷暴", "踏影决斗", "清道换防", "落星合击",
+        "负伤追击", "换位归阵", "重甲反攻", "灵芽雷暴", "暗影步决斗", "清道换防", "落星合击",
         "英雄攻城", "小兵守线", "回魔清场"
     ];
     private const float PageFade = .35f;
@@ -35,9 +35,11 @@ public partial class Front : Control
     private Card? _detail;
     private bool _confirm, _handover;
     private record Hit(Rect2 Box, Action? Click, Card? Card = null, int Source = 0, int Slot = -1, int Unit = 0,
-        bool DeckDrag = false, bool ColorLocked = false, HeroSkill? Skill = null, bool Hand = false, float Rotation = 0,
+        bool DeckDrag = false, bool ColorLocked = false, HeroSkill? Skill = null, int HandId = 0, float Rotation = 0,
         Rect2? Extension = null, Entity? Preview = null)
     {
+        public bool Hand => HandId > 0;
+        public int DetailUnit => Hand ? HandId : Unit;
         public bool Contains(Vector2 point) => RotatedHit(Box, Rotation, point) || Extension?.HasPoint(point) == true;
     }
     private readonly List<Hit> _hits = [];
@@ -296,7 +298,7 @@ public partial class Front : Control
             if (_drag || _detail != null || Choosing && _battlePanel == BattlePanel.None) Back();
             else if (hit?.Card is { } card)
             {
-                (_detailUnit, _detailPreview) = (hit.Unit, hit.Preview);
+                (_detailUnit, _detailPreview) = (hit.DetailUnit, hit.Preview);
                 _detail = card;
                 _hits.Clear();
                 _audio.Play(Sound.Pick);
@@ -336,7 +338,7 @@ public partial class Front : Control
         }
         else if (pressed?.Click != null && pressed.Contains(_pointer))
         {
-            (_detailUnit, _detailPreview) = (pressed.Unit, pressed.Preview);
+            (_detailUnit, _detailPreview) = (pressed.DetailUnit, pressed.Preview);
             pressed.Click();
             if (_detail != null) _hits.Clear();
             if (pressed.Card != null)

@@ -201,6 +201,13 @@ public static class CardToolsTests
             b["cards"]!["PF1_G07"]!["script"]!["intercepts"]![0]!["then"]![0]!["op"] = "act.hit");
         Reject("PF1_B53", (b, _, _) => b["cards"]!["PF1_B53"]!["script"]!["chooseOne"]![1]!["id"] = "pages");
         Reject("移除分身", (b, _, _) => b["cards"]!["PF1_B15"]!["script"]!["target"]!["copy"] = false);
+        Reject("移除分身", (b, _, _) => b["cards"]!["PF1_B15"]!["script"]!["target"]!["card"] = "PF1_HERO_STAR");
+        Reject("移除分身", (b, _, _) =>
+        {
+            var target = b["cards"]!["PF1_B15"]!["script"]!["target"]!.AsObject();
+            target.Remove("card");
+            target["kind"] = "hero";
+        });
         Reject("移除分身", (b, _, _) => b["cards"]!["PF1_B15"]!["script"]!["target"]!["of"]!["side"] = "enemy");
         Reject("后续入场", (b, _, _) => b["cards"]!["PF1_G33"]!["script"]!["play"]![0]!["includeEntering"] = 1);
         Reject("收编", (b, _, _) => Skills(b, "GREEN")["active"]!["play"]![1]!["from"]!["op"] = "sel.target");

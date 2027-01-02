@@ -219,15 +219,18 @@ public static partial class RulesTests
         game.Move(minion.Id, "board", 6);
         minion.Damage = 2;
         game.EventLog.Clear();
-        CastTower(game, 0, 2, "bounce", minion.Id);
-        Check(minion.Zone == "p0:hand" && minion.Damage == 0 && game.View(1)["entities"]![minion.Id.ToString()] == null,
-            "bounced ally resets and returns to a private hand");
+        game.Players[0].Crystals = 0;
+        Reject(game, 0, Tower("bounce", minion.Id), "not_enough_crystals");
+        game.Players[0].Crystals = 1;
+        CastTower(game, 0, 1, "bounce", minion.Id);
+        Check(minion.Zone == "p0:hand" && minion.Damage == 2 && game.View(1)["entities"]![minion.Id.ToString()] == null,
+            "one mana returns the wounded ally to a private hand");
         Pass(game);
         RejectRepeat(game, "bounce", 63);
 
         game = new GameMatch(towerSkill: "bounce");
         Start(game);
-        CastTower(game, 0, 2, "bounce", 63);
+        CastTower(game, 0, 1, "bounce", 63);
         Check(game.Entities[63].RespawnAt == 2 && !game.HasHeroColor(0, "red"), "bounced hero rests until next round");
 
         static GameMatch RestingHeroes()
@@ -260,13 +263,16 @@ public static partial class RulesTests
         keeper.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_DRUM_ENCH"], 63));
         keeper.Enchantments.Add(new(GameMatch.EnchantmentDefinitions["PF1_GUARD_ENCH"], 63));
         game.Effects.RefreshStats();
+        keeper.Damage = 2;
+        keeper.SpendArmor(1);
         game.Bounce(game.Players[0].BaseId, keeper);
-        Check(keeper.Attack == keeper.BaseStats.Attack + 2 && keeper.Armor == keeper.BaseStats.Armor,
-            "the fountain keeps permanent stats only");
+        Check(keeper.Attack == keeper.BaseStats.Attack + 2 && keeper.Armor == keeper.BaseStats.Armor + 1 &&
+            keeper.ArmorSpent == 1 && keeper.Damage == 2, "the fountain retains both grants and spent armor");
         game.EventLog.Clear();
         CastTower(game, 0, 5, "recall", 64, 2);
-        Check(keeper.Attack == keeper.BaseStats.Attack + 2 && keeper.CurrentHealth == keeper.BaseStats.Health + 1,
-            "recall previews and applies permanent growth once");
+        Check(keeper.Attack == keeper.BaseStats.Attack + 2 && keeper.CurrentHealth == keeper.BaseStats.Health - 1 &&
+            keeper.Armor == keeper.BaseStats.Armor + 1 && keeper.ArmorSpent == 1,
+            "same-round recall preserves injuries, grants and armor usage");
         Check(game.Slots[0][2] == 64 && game.Entities[65].RespawnAt == 3 &&
             game.Zones["p0:fountain"].SequenceEqual([63, 65]), "recall out of queue order and replace a hero");
         game.RestoreCrystals(0, 4);
@@ -283,7 +289,7 @@ public static partial class RulesTests
         CastTower(game, 0, 2, "initiative");
         Reject(game, 0, Tower("shift", 63, 6), "invalid_skill");
         Check(game.Players[0].QuickReady, "rejected shift does not consume quick");
-        Reject(game, 0, Play(4, 0), "slot_occupied");
+        Reject(game, 0, Play(4, -1), "invalid_slot");
         Apply(game, 0, Play(4, 2));
         Check(game.Priority == 0 && !game.Players[0].QuickReady, "only a successful card play consumes quick");
         Pass(game);

@@ -156,8 +156,7 @@ public partial class Front
     private void UnitCard(Card card, Rect2 box, JsonNode? unit = null, bool lit = false, bool faded = false,
         Reinforcement? summon = null, Hit? board = null)
     {
-        // Staged heroes keep their cooldowns, but DeploymentFace supplies their
-        // restored health, armor and any bonus for returning from the fountain.
+        // DeploymentFace already accounts for wounds, revival and any return bonus.
         var skillState = unit;
         if (unit != null && unit["slot"] == null && DeploymentStage) unit = null;
         float k = box.Size.X / LaneWidth;

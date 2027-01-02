@@ -7,7 +7,7 @@ public sealed partial class GameMatch
     public const string DefaultTowerSkill = "shift";
     internal static readonly IReadOnlyDictionary<string, int> TowerCosts = new Dictionary<string, int>
     {
-        ["shift"] = 1, ["purify"] = 1, ["bounce"] = 2, ["recall"] = 5, ["initiative"] = 2, ["draw"] = 2
+        ["shift"] = 1, ["purify"] = 1, ["bounce"] = 1, ["recall"] = 5, ["initiative"] = 2, ["draw"] = 2
     };
 
     internal static string DeckTowerSkill(string? skill) => string.IsNullOrEmpty(skill) ? DefaultTowerSkill :

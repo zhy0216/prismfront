@@ -114,14 +114,14 @@ public sealed partial class GameMatch
             ["damage"] = e.Damage,
             ["armorLeft"] = e.ArmorLeft,
             ["respawnAt"] = e.RespawnAt,
-            // Recall and deployment previews rebuild the hero from its fountain snapshot.
-            ["enchants"] = (e.Slot != null || e.IsHero) && e.Enchantments.Count > 0
+            // Replaying a bounced card must restore the same personal effects as the board.
+            ["enchants"] = e.Enchantments.Count > 0 && e.OnBoardOrInReserve
                 ? new JsonArray(e.Enchantments.Select(a => a.Definition.Snapshot()).ToArray()) : null,
             // Preserve which flags survive if a temporary grant expires in a planning copy.
             ["baseFlags"] = e.Flags.SetEquals(e.BaseFlags) ? null : Json(e.BaseFlags.Select(flag => flag.Name())),
             ["flags"] = Json(e.Flags.ToDictionary(flag => flag.Name(), _ => true))
         };
-        if (e.Slot != null && e.SpentAuraArmor != null)
+        if (e.SpentAuraArmor != null && e.OnBoardOrInReserve)
         {
             visible["personalArmorSpent"] = e.PersonalArmorSpent;
             visible["spentAuraArmor"] = Json(e.SpentAuraArmor);

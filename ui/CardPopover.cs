@@ -196,7 +196,7 @@ public partial class Front
     private CardPopover DrawCardPopover(Hit hit)
     {
         var card = hit.Card!;
-        var unit = hit.Unit == 0 ? null : Entity(hit.Unit);
+        var unit = hit.DetailUnit == 0 ? null : Entity(hit.DetailUnit);
         const float iconSide = 46, skillWidth = PopoverWidth - 40 - iconSide - 12;
         var lines = new List<(string Text, Color Tint, int Size, StatusMark? Mark, HeroSkill? Skill, int Rows)>();
         void Line(string text, Color tint, int size = 18, StatusMark? mark = null, HeroSkill? skill = null)
@@ -241,10 +241,10 @@ public partial class Front
             if (card.Support is { } support) Line(support.Rule, support.Tint, 16);
             if (hit is { Hand: true, ColorLocked: true } && DebutHint(card) is { } debut)
                 Line(debut, Gold, 16);
-            if (hit is { Hand: true, Source: 0, ColorLocked: false } && _hoveredCard != 0 && Active && CanPass)
-                Line(CardBlockReason(_hoveredCard), Coral, 16);
+            if (hit is { Hand: true, Source: 0, ColorLocked: false } && Active && CanPass)
+                Line(CardBlockReason(hit.HandId), Coral, 16);
         }
-        if (unit?["slot"] != null)
+        if (unit?["slot"] != null || hit.Hand && unit != null && !card.Spell)
             foreach (var mark in UnitMarks(card, unit))
             {
                 Line(mark.Hint, mark.Tint, 16, mark);

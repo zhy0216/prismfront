@@ -81,7 +81,8 @@ public sealed partial class GameMatch
         // Summon-only minions have no printed cost and cannot be played from hand.
         string destination = unit.IsHero ? "fountain" : unit.Definition!.Cost == null ? "graveyard" : "hand";
         Move(unit.Id, destination);
-        unit.ResetForReturn();
+        // Drop positional auras, keeping wounds, spent armor and personal effects.
+        unit.RestorePersonalStats();
         var entry = new JsonObject
         {
             ["name"] = "unit_bounced", ["source"] = source, ["target"] = unit.Id,

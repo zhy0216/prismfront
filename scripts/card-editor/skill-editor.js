@@ -188,7 +188,7 @@ export function renderSkills(panel, card, bundle, ui) {
         if (context.needsSacrifice)
           box.append(el('p', 'hint', '如需替换或删除牺牲，请先更改后续效果中依赖牺牲的伤害方式。'));
         break;
-      case 'act.remove_copy': box.append(el('p', 'hint', '移除所选友方分身。分身不会阵亡或返回泉水。')); break;
+      case 'act.remove_copy': box.append(el('p', 'hint', '移除所选的己方英雄本体或分身。移除不算阵亡，也不会返回泉水。')); break;
       case 'act.transfer_damage':
         box.append(number('接过伤势的上限', action, 'amount', 1, null, 3),
           el('p', 'hint', '可跳过。选择受伤的友方英雄，再选择接过的伤势点数。'));
@@ -329,7 +329,7 @@ export function renderSkills(panel, card, bundle, ui) {
               !['act.chain_hit', 'act.transform', 'act.recruit', 'act.remove_copy', 'act.transfer_damage'].includes(next.op))
             next.target = action.target;
           if (next.op === 'act.remove_copy')
-            owner.target = { op: 'sel.filter', of: zone('friendly'), card: 'PF1_HERO_MIRROR', copy: true };
+            owner.target = { op: 'sel.filter', of: zone('friendly'), card: data.hero };
           if (next.op === 'act.transfer_damage')
             owner.target = { op: 'sel.filter', of: zone('friendly'), kind: 'hero', damaged: true };
           if (next.placement === 'vacated') owner.filter = { target: { op: 'sel.self' } };
@@ -479,7 +479,7 @@ export function renderSkills(panel, card, bundle, ui) {
         } });
       }
       if (hitTiming(on)) box.append(row(filterField('来源', 'source'), filterField('命中目标', 'target')));
-      else box.append(filterField(on === 'spell_resolved' ? '施法方' : on === 'combat_began' ? '让过并战斗的一方' : '事件目标', 'target'));
+      else box.append(filterField(on === 'spell_resolved' ? '施法方' : on === 'combat_began' ? '以后手进入战斗的一方' : '事件目标', 'target'));
     }
     if (on !== 'self_died') condition(box, rule, context, true);
     effects(box, rule, intercept ? 'then' : 'do', context);

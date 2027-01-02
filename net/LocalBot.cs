@@ -9,7 +9,7 @@ internal static class LocalBot
     private static BotProfile Load()
     {
         var current = BotProfile.Current;
-        if (current.Bundle != "pf1@e3fc3c5d5350c723" || current.Planning?.Model != null) return current;
+        if (current.Bundle != "pf1@3e634ce2ec776546" || current.Planning?.Model != null) return current;
 
         // Only local practice uses the previous checkpoint. Ranked play and
         // training still require an exact match for the whole bundle.
@@ -29,6 +29,7 @@ internal static class LocalBot
         var model = trained.Planning!.Model!;
         var adapted = trained with
         {
+            Rules = current.Rules,
             Bundle = current.Bundle,
             Draft = heroes.ToDictionary(id => id, id => trained.Draft!.GetValueOrDefault(id, Lineups.Strength(id))),
             Selection = selection with

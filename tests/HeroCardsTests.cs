@@ -8,6 +8,7 @@ public static partial class EffectsTests
     {
         NeighborsAndFlanks();
         ReturnCurrent();
+        BouncedMinionEffects();
         BouncedHero();
         RiftProvost();
         DuelReactions();
@@ -64,10 +65,13 @@ public static partial class EffectsTests
         var bounce = batch.Single(e => (string?)e!["name"] == "unit_bounced")!;
         Check(JsonNode.DeepEquals(bounce, preview.BeforeCombat.Single(e => (string?)e["name"] == "unit_bounced")) &&
             (string?)bounce["destination"] == "hand" && game.Priority == 0 && hand.Count == before + 2 &&
-            hand.Contains(scholar.Id) && game.Slots[0][2] == null && scholar.Damage == 0 && scholar.ArmorSpent == 0 &&
-            !scholar.HasTaunt && scholar.Enchantments.Count == 0, "quick return clears the old unit and draws once");
+            hand.Contains(scholar.Id) && game.Slots[0][2] == null && scholar.Damage == 2 && scholar.ArmorSpent == 1 &&
+            scholar.HasTaunt && scholar.Enchantments.Count == 2, "quick return preserves the unit and draws once");
+        var replayPreview = GameMatch.Predict(game.View(0), scholar.Id, 3)!;
         var replay = Step(game, 0, new() { ["t"] = "play_card", ["card"] = scholar.Id, ["slot"] = 3 });
         Check(scholar.Slot == 3 && scholar.PlayOrder > order && game.Players[0].Crystals == 1 &&
+            scholar.Damage == 2 && scholar.ArmorLeft == 0 && scholar.HasTaunt &&
+            JsonNode.DeepEquals(replayPreview.PreviewUnits[scholar.Id], game.View(1)["entities"]![scholar.Id.ToString()]) &&
             replay.Count(e => (string?)e!["name"] == "card_drawn") == 1, "replaying costs full price and repeats entry");
 
         Cast(game, "G17");
@@ -79,6 +83,43 @@ public static partial class EffectsTests
             !game.EventLog.Any(e => (string?)e!["name"] == "unit_died") &&
             (string?)game.EventLog.Single(e => (string?)e!["name"] == "unit_bounced")!["destination"] == "graveyard",
             "a summon-only token disappears without dying or becoming a free hand card");
+    }
+
+    private static void BouncedMinionEffects()
+    {
+        var game = SkillField("SHELL");
+        var scholar = Place(game, "B07", 0, 3);
+        Check(scholar.ArmorLeft == 1, "the scholar starts next to the armor aura");
+        scholar.SpendArmor(1);
+        Cast(game, "B16", scholar.Id);
+        Check(scholar.Armor == 0 && scholar.SpentAuraArmor?[63] == 1,
+            "leaving the aura removes the bonus but remembers its use");
+        var preview = GameMatch.Predict(game.View(0), scholar.Id, 3)!;
+        Step(game, 0, new() { ["t"] = "play_card", ["card"] = scholar.Id, ["slot"] = 3 });
+        Check(scholar.Armor == 1 && scholar.ArmorLeft == 0 &&
+            (int?)preview.PreviewUnits[scholar.Id]["armorLeft"] == 0,
+            "returning to the same aura cannot grant a second block");
+        Cast(game, "G22", scholar.Id);
+        scholar.SpendArmor(1);
+        scholar.Damage = 1;
+        Cast(game, "B16", scholar.Id);
+        Pass(game);
+        Pass(game);
+        Check(scholar.Zone == "p0:hand" && scholar.ArmorLeft == 1 && scholar.SpentAuraArmor == null &&
+            scholar.Damage == 1 && !scholar.HasTaunt,
+            "a new round restores armor in hand and expires taunt without healing the card");
+
+        game = SkillField("BLUE");
+        scholar = Place(game, "B07", 0, 3);
+        game.Effects.Play(game.Create(1, "PF1_B03", "graveyard").Id);
+        game.Effects.Respond(scholar.Id);
+        Cast(game, "B16", scholar.Id);
+        game.EventLog.Clear();
+        preview = GameMatch.Predict(game.View(0), scholar.Id, 3)!;
+        var batch = Step(game, 0, new() { ["t"] = "play_card", ["card"] = scholar.Id, ["slot"] = 3 });
+        Check(scholar.IsSilenced && preview.Resources[0].Drawn == 0 &&
+            batch.All(e => (string?)e!["name"] != "card_drawn"),
+            "a silenced scholar cannot replay its draw before the silence expires");
     }
 
     private static void BouncedHero()
@@ -98,11 +139,11 @@ public static partial class EffectsTests
         Pass(game);
         Pass(game);
         for (int side = 0; side < 2; side++) Step(game, side, MatchBot.Fallback(game.View(side), game.Legal(side)));
-        Check(game.Round == 2 && hero.Slot != null && hero.RespawnAt == null && hero.Damage == 0 &&
+        Check(game.Round == 2 && hero.Slot != null && hero.RespawnAt == null && hero.Damage == 3 &&
             hero.Attack == hero.BaseStats.Attack + 2 && hero.MaxHealth == hero.BaseStats.Health + 1 &&
             hero.SkillCooldown == 2 && !hero.SkillUsed &&
             game.Submit(0, Skill(hero.Id)).Reason == "skill_cooldown",
-            "the bounced hero redeploys next round with permanent growth while cooldown ticks normally");
+            "the bounced hero keeps wounds and growth while cooldown ticks normally");
     }
 
     private static void RiftProvost()
@@ -119,9 +160,9 @@ public static partial class EffectsTests
         var batch = Step(game, 0, new() { ["t"] = "play_card", ["card"] = provost.Id, ["slot"] = 2 });
         var bounce = batch.Single(e => (string?)e!["name"] == "unit_bounced")!;
         Check((int?)bounce["source"] == provost.Id && (int?)bounce["target"] == guard.Id && (int?)bounce["slot"] == 2 &&
-            (int?)bounce["player"] == game.Players[1].BaseId && guard.Zone == "p1:hand" && guard.HasTaunt &&
-            !guard.IsSilenced && !batch.Any(e => (string?)e!["name"] is "unit_died" or "silenced"),
-            "an already silenced enemy returns to its owner with printed abilities");
+            (int?)bounce["player"] == game.Players[1].BaseId && guard.Zone == "p1:hand" && !guard.HasTaunt &&
+            guard.IsSilenced && !batch.Any(e => (string?)e!["name"] is "unit_died" or "silenced"),
+            "an already silenced enemy returns to its owner still silenced");
         var view = game.View(0);
         Check(view["entities"]![guard.Id.ToString()] == null &&
             view["zones"]!["p1:hand"]!.AsArray().All(id => (int)id! < 0 && view["entities"]![id!.ToString()]!["cardId"] == null) &&

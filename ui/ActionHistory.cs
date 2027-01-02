@@ -120,9 +120,8 @@ public partial class Front
                     if ((int?)replacement?["source"] == id)
                         position += $" · {DestroyLabel(replacement)}{Face((int)replacement["target"]!).Name}";
                     // Replacement precedes deployment, while an entry effect follows the summon.
-                    var bounce = batch.OfType<JsonObject>().FirstOrDefault(v =>
-                        (string?)v["name"] == "unit_bounced" && (int?)v["source"] == id);
-                    if (bounce != null)
+                    foreach (var bounce in batch.OfType<JsonObject>().Where(v =>
+                        (string?)v["name"] == "unit_bounced" && (int?)v["source"] == id))
                     {
                         string zone = (string)bounce["destination"]!;
                         var outgoing = zone == "fountain" ? Face((int)bounce["target"]!) : _library.Get((string)bounce["cardId"]!);

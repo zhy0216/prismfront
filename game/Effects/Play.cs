@@ -132,6 +132,7 @@ public sealed partial class EffectExecutor
         {
             var victim = game.Entities[id];
             if (!card.IsSilenced && definition.Play.Devours) growth = Devour(card.Id, victim);
+            else if (victim.IsHero) game.Bounce(card.Id, victim);
             else
             {
                 // Only regular, replayable minions can be ferried back. A token

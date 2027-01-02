@@ -23,7 +23,7 @@ export const actions = {
   'act.charge': '积蓄雷能', 'act.chain_hit': '传导伤害', 'act.rapid_deploy': '快速部署', 'act.copy_hero': '复制英雄自身',
   'act.recruit': '收编敌方小兵', 'act.transform': '变为衍生小兵',
   'act.devour': '吞噬', 'act.sacrifice': '牺牲',
-  'act.remove_copy': '移除分身', 'act.transfer_damage': '接过伤势',
+  'act.remove_copy': '移除本体或分身', 'act.transfer_damage': '接过伤势',
   'act.swap': '换位', 'act.strike': '发动攻击', 'act.strike_units': '按当前方向攻击敌军', 'act.duel': '战斗',
   'act.when': '条件判断', 'act.support': '援色', 'act.select_target': '选择第二目标',
 };

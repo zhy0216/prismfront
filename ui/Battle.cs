@@ -177,7 +177,7 @@ public partial class Front
         "not_enough_crystals" => $"魔力不足，还差 {Face(id).Cost - (int)View["players"]![Seat]!["crystals"]!} 点",
         "no_target" when GameMatch.Definitions[Face(id).Id].Play.Target == null => "战线已满，无法召唤",
         "no_target" => "当前没有符合条件的目标",
-        "slot_occupied" => "小兵不能顶替英雄",
+        "slot_occupied" => "该格已有单位",
         _ => Deploying ? "请先完成英雄部署" : "当前无法打出这张牌"
     };
 
@@ -213,9 +213,10 @@ public partial class Front
         return (bool?)option?["legal"] == true && option["slots"]!.AsArray().Any(i => (int)i! == slot);
     }
 
-    private string ReplacementVerb => GameMatch.Definitions[Face(_selected).Id].Play.Devours ? "吞噬" : "破坏";
+    private bool Devouring => GameMatch.Definitions[Face(_selected).Id].Play.Devours &&
+        (bool?)Entity(_selected)["flags"]?["silenced"] != true;
 
-    private bool CanFerry => ReplacementVerb != "吞噬" && Zone(Seat, "board").Any(id =>
+    private bool CanFerry => Zone(Seat, "board").Any(id =>
         (string?)Entity(id)["cardId"] == "PF1_HERO_FERRY" && Entity(id)["heroCopy"] == null &&
         (bool?)Entity(id)["flags"]?["silenced"] != true && (int?)Entity(id)["passiveUses"] is not > 0);
 
@@ -224,10 +225,13 @@ public partial class Front
         var row = View["slots"]![Seat]!;
         var slots = Option(_selected)!["slots"]!.AsArray();
         if (slots.All(i => row[(int)i!] == null)) return "选择己方空格";
+        bool vacancy = slots.Any(i => row[(int)i!] == null);
+        if (Devouring) return vacancy ? "选空格或直接吞噬己方单位" : "选择要吞噬的己方单位";
+        if (_previewSlot >= 0 && row[_previewSlot] is { } target && Face((int)target).Hero)
+            return "顶替英雄 · 原英雄回泉，下轮可部署";
         if (CanFerry && slots.Any(i => row[(int)i!] is { } old && GameMatch.Definitions[Face((int)old).Id].Cost != null))
             return "换防就绪 · 顶替普通小兵使其回手";
-        return slots.Any(i => row[(int)i!] == null)
-            ? $"选空格或{ReplacementVerb}己方小兵" : $"选择要{ReplacementVerb}的己方小兵";
+        return vacancy ? "选空格、弹开英雄或破坏小兵" : "顶替友军 · 英雄回泉，小兵阵亡";
     }
 
     private void Place(int slot)

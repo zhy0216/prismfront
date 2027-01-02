@@ -128,7 +128,7 @@ test('分身、选格、转伤与后续入场加成保留各自的目标范围',
   const tide = copy('PF1_B33').script;
   assert.ok(groupPlay(tide));
   assert.equal(selectorName(tide.target), '友方镜海使者与分身正面（空位各打基地）');
-  assert.equal(selectorName(copy('PF1_B15').script.target), '友方镜海使者分身');
+  assert.equal(selectorName(copy('PF1_B15').script.target), '友方镜海使者与分身');
   for (const [code, context] of [['B33', spell], ['B15', spell], ['R37', fighter]]) {
     const target = copy('PF1_' + code).script.target;
     assert.ok(selectorChoices(context, {}).some(s => JSON.stringify(s) === JSON.stringify(target)));

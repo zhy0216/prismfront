@@ -205,7 +205,7 @@ public partial class Front
             var (e, effect, id, source, begin, span, via) = beat;
             string kind = (string)e["name"]!;
             var grant = kind == "buffed" && e["ench"] is { } ench ? Enchantment.FromSnapshot(ench) : null;
-            string label = kind == "unit_removed" ? "graveyard" : kind == "unit_bounced" ? (string)e["destination"]! :
+            string label = kind == "unit_removed" ? "removed" : kind == "unit_bounced" ? (string)e["destination"]! :
                 kind == "destroyed" ? DestroyLabel(e) :
                 kind == "struck" && (bool?)e["quickstrike"] == true ? "快攻" :
                 kind is "skill_refreshed" or "skill_cooled" ? CooldownLabel(e) :
@@ -574,7 +574,7 @@ public partial class Front
         if (t > 0 && SourceTheme(cue.Source) == Motif.Tide) Undertow(origin, t);
         if (t > 0) Trail(origin, dest, arch, Cyan, progress);
         float scale = 1 - progress * (cue.Label == "hand" && mine ? .08f : .80f);
-        if (cue.Label != "graveyard" || t < .65f)
+        if (cue.Label is not ("graveyard" or "removed") || t < .65f)
             UnitCard(_library.ForUnit(unit), Center(at, slot.Size * scale), unit);
         if (t <= 0) return;
         float alpha = Clamp((1 - t) * 4);

@@ -90,6 +90,30 @@ public partial class Front
         Click(940, 570);
         yield return 0;
 
+        // Even without a copy the original can pay for Divided Tides.
+        foreach (int step in DeployHotseatCorners()) yield return step;
+        var solo = Held("PF1_B15");
+        Click(solo.X, solo.Y);
+        yield return 0;
+        var envoy = Lane(true, (int)Entity(64)["slot"]!);
+        _GuiInput(new InputEventMouseMotion { Position = envoy.GetCenter() });
+        yield return 0;
+        Check(AimingSpell && Target(64) && !Target(63) && !Target(67) && PromptHint().Contains("镜海使者") &&
+            _completePrediction && _previewLabels[64].Single().Text == "移除本体", "the original is eligible without copies");
+        ClickBox(envoy);
+        yield return 0;
+        Check(_spellWarning?.Message.Contains("永久移除") == true && (int)View["players"]![0]!["crystals"]! == 5,
+            "choosing the original warns of permanent removal before spending mana");
+        Capture("divided-tides-original");
+        Click(933, 596);
+        while (Busy && !_handover) yield return 0;
+        yield return 0;
+        Check(_handover && (int)View["players"]![0]!["crystals"]! == 2 &&
+            (string?)Entity(64)["zone"] == "p0:graveyard" && (int)Entity(66)["damage"]! == 3 &&
+            (int)Entity(67)["damage"]! == 3, "confirming removes the original and resolves the wave once");
+        Go(Page.Home);
+        yield return 0;
+
         // Seed 7001 gives P1 the vanguard and Divided Tides, P2 the pack spell for round two.
         foreach (int step in DeployHotseatCorners()) yield return step;
         var horse = Held("PF1_R12");
@@ -98,8 +122,6 @@ public partial class Front
         yield return 0;
         Check(_quick && !_handover && Seat == 0 && CanPass, "quick retains the same hotseat");
         Capture("quick");
-        Check(_hits.Single(h => h.Hand && h.Card?.Id == "PF1_B15").Source == 0,
-            "Divided Tides requires a copy even with three mana and the envoy on board");
         int copy = 0;
         _session.ArrangeUiTest(game =>
         {
@@ -111,7 +133,7 @@ public partial class Front
         var spell = Held("PF1_B15");
         Click(spell.X, spell.Y);
         yield return 0;
-        Check(AimingSpell && Target(copy) && !Target(64), "only a copy can be removed");
+        Check(AimingSpell && Target(copy) && Target(64), "both the copy and the original can be removed");
         _GuiInput(new InputEventMouseMotion { Position = Lane(true, 2).GetCenter() });
         yield return 0;
         Check(_completePrediction && _forecast!.BeforeCombat.Any(e => (string?)e["name"] == "unit_removed") &&

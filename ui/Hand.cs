@@ -116,7 +116,7 @@ public partial class Front
                     center = deck.Lerp(center, Ease(draw)) - Vector2.Down * (80 * Mathf.Sin(draw * Mathf.Pi));
                     Glow(center, 285, 332, Alpha(card.Tint, Envelope(draw) * .51f));
                     Palm(card, center, Mathf.Lerp(-.46f, angle, Ease(draw)), Mathf.Lerp(.2f, scale, Ease(draw)),
-                        dim: dim, lockReason: lockReason, supported: supported);
+                        dim: dim, lockReason: lockReason, supported: supported, unit: Entity(id));
                 }
                 else if (i == hovered)
                 {
@@ -124,25 +124,25 @@ public partial class Front
                     if (!Choosing) extension = top;
                     float t = Ease((_clock - _liftStarted) / .16f);
                     raised = () => Palm(card, center.Lerp(top.GetCenter(), t), angle * (1 - t),
-                        Mathf.Lerp(scale, top.Size.X / PalmSize.X, t), lit: true, lockReason: lockReason, supported: supported);
+                        Mathf.Lerp(scale, top.Size.X / PalmSize.X, t), lit: true, lockReason: lockReason, supported: supported, unit: Entity(id));
                 }
                 else
                 {
                     if (selected) center.Y -= 9;
-                    Palm(card, center, angle, selected ? 1.025f : scale, selected, dim || _drag && selected, lockReason, supported);
+                    Palm(card, center, angle, selected ? 1.025f : scale, selected, dim || _drag && selected, lockReason, supported, Entity(id));
                 }
             }
             _hits.Add(new(box, () =>
             {
                 if (Watching || DeploymentStage) _detail = card;
                 else SelectCard(id, enabled, lockReason);
-            }, card, enabled ? id : 0, ColorLocked: locked, Hand: true, Rotation: angle, Extension: extension));
+            }, card, enabled ? id : 0, ColorLocked: locked, HandId: id, Rotation: angle, Extension: extension));
         }
         raised?.Invoke();
     }
 
     private void Palm(Card card, Vector2 center, float angle, float scale, bool lit = false, bool dim = false,
-        string? lockReason = null, bool? supported = null)
+        string? lockReason = null, bool? supported = null, JsonNode? unit = null)
     {
         DrawSetTransform(center - (PalmSize * (scale * .5f)).Rotated(angle), angle, new(scale, scale));
         var box = new Rect2(Vector2.Zero, PalmSize);
@@ -163,7 +163,7 @@ public partial class Front
         for (int line = 0; line < rows.Length; line++)
             Hud(rows[line], 77, rows.Length == 1 ? 152 : 142 + 20 * line, 15, new("d2e3f0"), 132);
         if (card.Spell) Icon(Glyph.Flare, new(79, 193), 20, hue);
-        else Stats(card, box, hand: true);
+        else Stats(card, box, unit, hand: true);
         DrawRect(new(1, 3, 37, 42), new("0b101bea"));
         DrawRect(new(1, 43, 37, 2), hue);
         Figure(card.Cost, 19, 22, 25, Colors.White);

@@ -53,7 +53,7 @@ public sealed partial class GameMatch
         missing = definition.Colors.Where(color => !HasHeroColor(seat, color)).ToArray();
         if (missing.Length != 0) return "color_locked";
         if (Players[seat].Crystals < card.Cost) return "not_enough_crystals";
-        if (definition.Kind != "spell" && SlotError(seat, slot, replaceMinion: definition.Kind == "minion") is string error)
+        if (definition.Kind != "spell" && SlotError(seat, slot, replace: definition.Kind == "minion") is string error)
             return error;
         return Effects.HasTargets(card.Id) ? null : "no_target";
     }
@@ -109,15 +109,13 @@ public sealed partial class GameMatch
         return null;
     }
 
-    // Prefer an empty lane for default intents. Only a hand play can displace a minion.
+    // Keep existing default placements ahead of the option to displace a hero.
     private IEnumerable<int> MinionSlots(int seat) => Enumerable.Range(0, Slots[seat].Length)
-        .Where(i => SlotError(seat, i, replaceMinion: true) == null)
-        .OrderBy(i => Slots[seat][i].HasValue);
+        .OrderBy(i => Slots[seat][i] is not int id ? 0 : Entities[id].IsHero ? 2 : 1);
 
-    private string? SlotError(int seat, int index, bool replaceMinion = false)
+    private string? SlotError(int seat, int index, bool replace = false)
     {
         if (index < 0 || index >= Slots[seat].Length) return "invalid_slot";
-        if (Slots[seat][index] is not int id) return null;
-        return replaceMinion && Entities[id].Definition?.Kind == "minion" ? null : "slot_occupied";
+        return !replace && Slots[seat][index] != null ? "slot_occupied" : null;
     }
 }

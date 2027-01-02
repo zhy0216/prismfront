@@ -63,6 +63,9 @@ public partial class Front
                     skill.IsActive == (skill == hero.Active), $"distinct square icon for {hero.Hero.Id} {skill.Name}");
             }
         var envoy = cards.Heroes["PF1_HERO_MIRROR"];
+        Check(cards.Heroes["PF1_HERO_LIONESS"].Active?.Name == "暗影步" &&
+            CardKeywords.Find(cards.Heroes["PF1_HERO_DRUMMER"].Passive!.Text).First().Word == "以后手进入战斗",
+            "the renamed skill and the drummer's second-pass keyword reach the gallery");
         Check(envoy.Passive == null && envoy.Tokens.Length == 2 &&
             envoy.Tokens.All(c => c.IsCopy && c.Hero && c.Illustration != envoy.Hero.Illustration) &&
             envoy.Tokens[0].Illustration != envoy.Tokens[1].Illustration, "two distinct mirror portraits in the gallery");

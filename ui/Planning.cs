@@ -77,7 +77,7 @@ public partial class Front
             source.CopiesSelf ? "为分身选择己方空格" : "选择折跃的己方空格";
         if (SelectingDirection) return "选择雷暴传导方向";
         if (source.Id == "PF1_HERO_GREEN") return second ? "选择要收编的敌方小兵" : "选择要牺牲的友方小兵";
-        if (source.Id == "PF1_B15") return "选择要移除的己方分身";
+        if (source.Id == "PF1_B15") return "选择要移除的己方镜海使者或分身";
         if (source.Id == "PF1_B06") return "选择移至最左空格的友军";
         if (source.Id == "PF1_R39") return "选择已受伤的敌军";
         if ((string?)prompt["kind"] == "select_amount") return "选择要接过的伤势";
@@ -279,6 +279,19 @@ public partial class Front
                 yield return (id, box);
     }
 
+    private (string Label, Color Tint) ReplacementLabel(int id)
+    {
+        var previous = Face(id);
+        string name = previous.Name;
+        if (Recalling) return ($"顶替{name}", Gold);
+        if (Moving) return ($"与{name}换位", Gold);
+        if (Devouring) return ($"吞噬{name}", Coral);
+        if (previous.Hero) return ($"{name}回泉", Cyan);
+        bool ferried = _forecast?.BeforeCombat.Any(e =>
+            (string?)e["name"] == "unit_bounced" && (int?)e["target"] == id) == true;
+        return ferried ? ($"换防·{name}回手", Cyan) : ($"破坏{name}", Coral);
+    }
+
     private void ForecastLayer()
     {
         JsonNode PreviewUnit(int id) => _forecast?.PreviewUnits.GetValueOrDefault(id) ?? Entity(id);
@@ -311,13 +324,9 @@ public partial class Front
             Plate(slot, Alpha(Ally, .12f), Cyan, 2);
             if (occupant != null)
             {
-                string name = Face((int)occupant).Name;
-                bool ferried = !Recalling && !Moving && _forecast?.BeforeCombat.Any(e =>
-                    (string?)e["name"] == "unit_bounced" && (int?)e["target"] == (int)occupant) == true;
-                string label = Recalling ? $"顶替{name}" : Moving ? $"与{name}换位" :
-                    ferried ? $"换防·{name}回手" : $"{ReplacementVerb}{name}";
+                var (label, hue) = ReplacementLabel((int)occupant);
                 float offset = ShowPrediction && _forecast!.SurvivorHealth.ContainsKey(_selected) ? 33 : 22;
-                Hud(label, slot.GetCenter().X, slot.End.Y + offset, 17, ferried ? Cyan : Recalling || Moving ? Gold : Coral, slot.Size.X);
+                Hud(label, slot.GetCenter().X, slot.End.Y + offset, 17, hue, slot.Size.X);
             }
         }
         if (!ShowPrediction || _forecast == null) return;
@@ -475,6 +484,7 @@ public partial class Front
         "fountain" => "下轮归队",
         "hand" => "弹开·回手",
         "graveyard" => "消散",
+        "removed" => "移除",
         _ => CardKeywords.Bounce
     };
 
@@ -500,7 +510,7 @@ public partial class Front
             "buffed" => BuffLabel(grant!),
             "skill_refreshed" or "skill_cooled" => CooldownLabel(effect),
             "unit_recruited" => "收编",
-            "unit_removed" => "移除分身",
+            "unit_removed" => Face(id).IsCopy ? "移除分身" : "移除本体",
             "charges_changed" => $"雷能 {effect["amount"]}",
             "stunned" => CardKeywords.Stun,
             "silenced" => "沉默",

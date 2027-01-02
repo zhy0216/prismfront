@@ -81,7 +81,7 @@ public sealed partial class GameMatch
             // The opening round counts as the first tick, even for reserves.
             if (Round == 1 && unit.Definition?.Active is { } skill) unit.SkillCooldown = skill.Cooldown;
             if (unit.SkillCooldown > 0) unit.SkillCooldown--;
-            if (unit.Slot != null) unit.RefillArmor();
+            if (unit.OnBoardOrInReserve) unit.RefillArmor();
         }
     }
 

@@ -14,7 +14,7 @@ public partial class Front
     {
         "shift" => (Glyph.TowerShift, "调遣", "移动友军到任意己方格，有友军则互换。"),
         "purify" => (Glyph.Purify, "净化", "解除一名友军的负面效果，或驱散一名敌军的增益。"),
-        "bounce" => (Glyph.Bounce, CardKeywords.Bounce, "友方英雄返回泉水，小兵回手，衍生小兵消散。"),
+        "bounce" => (Glyph.Bounce, CardKeywords.Bounce, "保留属性。友方英雄回泉，小兵回手，衍生小兵消散。"),
         "recall" => (Glyph.Recall, "召回", "从泉水选一名英雄，放入空格或顶替己方英雄。"),
         "initiative" => (Glyph.Initiative, "抢先", "继续行动，本轮下次出牌或施放英雄技能获得快速施法。"),
         "draw" => (Glyph.TowerDraw, "抽卡", "从己方牌库抽 1 张牌。"),
