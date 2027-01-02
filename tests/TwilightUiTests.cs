@@ -487,6 +487,20 @@ public partial class Front
         Check(_battlePanel == BattlePanel.History && !Active && _history.Count == 2 && _history[1].Title.Contains("冰泉") && _history[0].Card?.Id == "PF1_B25" &&
             _history[0].Detail.Contains("棘冠亡后"),
             "history records one public play and one refund");
+        Hover(new(613, 441));
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(At(_pointer) is { Card.Id: "PF1_B25" } play && _popover is { } spellHelp &&
+            ScreenRect.Encloses(spellHelp.Box) && spellHelp.Box.Position.X > play.Box.End.X,
+            "hover the spell portrait without covering the history");
+        Hover(_keywords.Single(k => k.Word == "快速施法").Box.GetCenter());
+        yield return 0;
+        Check(_keyword?.Word == "快速施法" && At(_pointer)?.Card == _history[0].Card, "read a spell keyword from history");
+        Capture("history-keyword");
+        Hover(new(742, 493));
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(At(_pointer) is { Card.Id: "PF1_HERO_FROST", DetailUnit: 0 } && _popover != null &&
+            _keywords.Any(k => k.Word == "冷却"), "hover the next action's title to read the hero's printed skills");
+        Capture("history-hero");
         Press(Key.Space);
         Press(Key.Escape);
         yield return 0;
@@ -976,6 +990,9 @@ public partial class Front
         yield return 0;
         Check(_battlePanel == BattlePanel.History && _historyTop == LastHistoryPage && _historyTop > 0 &&
             _history.Any(h => h.Title == "战斗结算"), "open the completed match at its last action");
+        Check(_hits.Where(h => h.Card != null).Select(h => h.Card)
+            .SequenceEqual(_history.Skip(_historyTop).Select(h => h.Card).OfType<Card>()),
+            "only visible actions with cards offer previews");
         Capture("twilight-log");
         _GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Position = new(800, 450) });
         yield return 0;
@@ -983,6 +1000,22 @@ public partial class Front
         Click(655, 741);
         yield return 0;
         Check(_historyTop == Math.Max(0, LastHistoryPage - 1 - HistoryRows), "previous history page");
+        while (_historyTop > 0)
+        {
+            Click(655, 741);
+            yield return 0;
+        }
+        var first = _hits.First(h => h.Card != null);
+        _GuiInput(new InputEventMouseMotion { Position = first.Box.GetCenter() });
+        for (int i = 0; i < 9; i++) yield return 0;
+        Check(_popover != null && At(_pointer)?.Card == _history[0].Card, "review the first deployment after the match");
+        _GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = _pointer });
+        yield return 0;
+        _GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true, Position = _pointer });
+        Check(_detail == first.Card && _historyTop == 0, "card details keep the underlying history in place");
+        Back();
+        yield return 0;
+        Check(_battlePanel == BattlePanel.History && _detail == null, "return from card details to history");
         Back();
         yield return 0;
         Check(!BattleModal && View["winner"] != null && _page == Page.Match, "close history to return to result");

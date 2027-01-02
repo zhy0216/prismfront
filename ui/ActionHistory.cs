@@ -234,9 +234,10 @@ public partial class Front
 
     private void HistoryDialog()
     {
+        const float rowHeight = 64;
         int rows = Math.Clamp(_history.Count, 1, HistoryRows);
         bool pages = _history.Count > rows;
-        var box = Center(new(800, 450), new(496, 108 + 64 * rows + (pages ? 51 : 0)));
+        var box = Center(new(800, 450), new(496, 108 + rowHeight * rows + (pages ? 51 : 0)));
         int round = _history.Count == 0 ? (int)View["round"]! : _history[_historyTop].Round;
         int end = _history.Count == 0 ? round : _history[_historyTop + rows - 1].Round;
         string rounds = round == end ? round.ToString() : $"{round} – {end}";
@@ -245,15 +246,23 @@ public partial class Front
         for (int i = 0; i < rows && i < _history.Count; i++)
         {
             var item = _history[_historyTop + i];
-            float y = box.Position.Y + 109 + i * 64;
+            float y = box.Position.Y + 109 + i * rowHeight;
+            bool mine = item.Seat == Seat;
+            var accent = item.Seat == null ? Bright : mine ? Ally : Foe;
+            if (item.Card != null)
+            {
+                var row = Center(new(800, y), new(box.Size.X, rowHeight));
+                _hits.Add(new(row, null, item.Card));
+                if (_detail == null && row.HasPoint(_pointer))
+                    Plate(row.GrowIndividual(-25, -3, -25, -3), Alpha(accent, .14f), Alpha(accent, .65f));
+            }
             var image = Center(new(613, y), new(46, 46));
             if (item.Icon is { } icon) Icon(icon, image.GetCenter(), 30, Cyan);
             else if (item.Card is { } card) DrawCardArt(card.Thumbnail, image);
             else Icon(Glyph.Duel, image.GetCenter(), 28, Slate);
             Plate(image, default, new("b3d5fa47"));
-            bool mine = item.Seat == Seat;
             string label = item.Seat == null ? "双方" : mine ? "我方" : "敌方";
-            Hud(label, 665, y - 12, 16, item.Seat == null ? Bright : mine ? Ally : Foe);
+            Hud(label, 665, y - 12, 16, accent);
             Hud(item.Title, 693, y - 12, 17, Bright, 260, alignment: HorizontalAlignment.Left);
             Hud(item.Detail, 649, y + 13, 15, Muted, 365, alignment: HorizontalAlignment.Left);
             if (round != end) Hud($"第 {item.Round} 回合", 977, y - 12, 14, Slate);

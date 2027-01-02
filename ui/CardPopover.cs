@@ -99,7 +99,7 @@ public partial class Front
     private bool CanReadCard => !_drag && _pressed == null && _deckDialog == DeckDialog.None &&
         _heroGrab == null && _deckScrollGrab == null && _page switch
         {
-            Page.Match when _battlePanel == BattlePanel.Decks => true,
+            Page.Match when _battlePanel is BattlePanel.Decks or BattlePanel.History => true,
             Page.Match => !_handover && !_confirm && _battlePanel == BattlePanel.None && !Choosing && !MyPrompt && !Busy && !SuppressDeploymentHover &&
                 (Watching || View["winner"] == null),
             Page.Gallery => true,
@@ -141,10 +141,11 @@ public partial class Front
                 ? anchor.End.Y - height - 14 : anchor.Position.Y + 14);
             return new(anchor.Position.X + 14, top, width, height);
         }
-        if (_battlePanel == BattlePanel.Decks)
+        if (_battlePanel is BattlePanel.Decks or BattlePanel.History)
         {
             // Keep the entire source list and the live action clock in sight.
-            float left = anchor.GetCenter().X < 800 ? 800 : 800 - width;
+            float left = _battlePanel == BattlePanel.History ? anchor.End.X + gap :
+                anchor.GetCenter().X < 800 ? 800 : 800 - width;
             return new(left, Math.Clamp(anchor.GetCenter().Y - height / 2, 85, 886 - height), width, height);
         }
         float x = Math.Clamp(anchor.GetCenter().X - width / 2, 14, ScreenRect.End.X - 14 - width);
@@ -297,13 +298,25 @@ public partial class Front
 
     private void DrawKeyword(Keyword keyword)
     {
-        const float width = 350;
+        const float gap = 12;
         var lines = keyword.Rule.Split('\n');
         float height = 56 + 26 * lines.Length;
-        float x = _popover is { Box: var panel }
-            ? panel.GetCenter().X < 800 ? panel.End.X + 12 : panel.Position.X - width - 12
-            : _page == Page.Match ? 1084 : 869 - width;
-        float y = Math.Clamp(keyword.Box.GetCenter().Y - 25, 14, 886 - height);
+        float x, y, width = 350;
+        if (_battlePanel == BattlePanel.History && _detail == null && _popover is { Box: var card })
+        {
+            // Stack the rule with the card so both leave the action list visible.
+            x = card.Position.X;
+            width = card.Size.X;
+            y = card.End.Y + gap;
+            if (y + height > 886) y = card.Position.Y - height - gap;
+        }
+        else
+        {
+            x = _popover is { Box: var panel }
+                ? panel.GetCenter().X < 800 ? panel.End.X + gap : panel.Position.X - width - gap
+                : _page == Page.Match ? 1084 : 869 - width;
+            y = Math.Clamp(keyword.Box.GetCenter().Y - 25, 14, 886 - height);
+        }
         var box = new Rect2(x, y, width, height);
         DrawStyleBox(_cardShadow, box);
         Plate(box, new("112232"), Gold);

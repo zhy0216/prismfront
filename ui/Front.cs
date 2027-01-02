@@ -306,7 +306,8 @@ public partial class Front : Control
             else if (_battlePanel != BattlePanel.None) Back();
             return;
         }
-        if (_battlePanel == BattlePanel.History && b is { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown })
+        if (_battlePanel == BattlePanel.History && _detail == null &&
+            b is { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown })
         {
             ScrollHistory(b.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
             return;
