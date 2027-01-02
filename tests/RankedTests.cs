@@ -54,6 +54,9 @@ internal static partial class SessionTests
         a.Client.Queue([.. Enumerable.Repeat(deckA[0], 30)]);
         Wait(() => !a.Client.Pending);
         Check(!a.Client.Board!.Queued && a.Status.Contains("牌组"), "invalid deck rejected");
+        a.Client.Queue(deckA[1..]);
+        Wait(() => !a.Client.Pending);
+        Check(!a.Client.Board!.Queued && a.Status.Contains("牌组"), "a short deck cannot enter matchmaking");
         a.Client.Queue(deckA, "unknown");
         Wait(() => !a.Client.Pending);
         Check(!a.Client.Board!.Queued && a.Status.Contains("牌组"), "invalid tower skill rejected");
@@ -354,6 +357,14 @@ internal static partial class SessionTests
         var update = Sync(directory, saved.Cursor);
         Check(update.Cursor == restored.Cursor && update.Revisions.Single().Deck.TowerSkill == "recall",
             "incremental pull includes the edit made elsewhere");
+        var draft = new DeckDraft(deck);
+        draft.ChangeHero(1, null);
+        var unfinished = new DeckRevision(Guid.NewGuid().ToString("N"), now + 2, draft.Snapshot(deck.Name));
+        Sync(directory, update.Cursor, unfinished);
+        var downloaded = Sync(other, update.Cursor).Revisions.Single();
+        Check(downloaded.SameContents(unfinished) && !downloaded.Deck.Playable &&
+            new DeckDraft(downloaded.Deck).Heroes.SequenceEqual(draft.Heroes),
+            "sync an unfinished roster between devices without making it playable");
         lobby.Client.Refresh();
         PumpUntil(() => !lobby.Client.Pending, lobby);
         Check(logins == 1 && lobby.Client.Board?.Queued == true, "sync preserves the queue and login");

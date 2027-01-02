@@ -52,8 +52,59 @@ internal static class DeckStoreTests
 
             CloudHistory(root.FullName, store, v1, v2);
             LegacyFiles(Path.Combine(root.FullName, "legacy"), first);
+            UnfinishedDecks(Path.Combine(root.FullName, "drafts"));
         }
         finally { root.Delete(true); }
+    }
+
+    private static void UnfinishedDecks(string folder)
+    {
+        const string red = "PF1_HERO_RED", green = "PF1_HERO_GREEN", blue = "PF1_HERO_BLUE";
+        var store = new DeckStore(folder);
+        var draft = new DeckDraft { TowerSkill = "draw" };
+        store.Save(draft.Snapshot("未完成"));
+        var empty = store.Load(out int skipped).Single();
+        Check(!empty.Playable && empty.Heroes.Length == 0 && empty.Cards.Length == 0 && skipped == 0,
+            "empty drafts are distinct from broken saves");
+
+        draft.ChangeHero(0, red);
+        draft.ChangeHero(1, green);
+        draft.ChangeHero(2, blue);
+        foreach (var id in GameMatch.DefaultHeroCards(green)) draft.Adjust(green, id, -1);
+        draft.Adjust(red, "PF1_R01", -1);
+        var saved = store.Save(draft.Snapshot(empty.Name));
+        store = new DeckStore(folder);
+        var deck = store.Load(out skipped).Single();
+        Check(skipped == 0 && !deck.Playable && deck.Cards.Length == 19 && deck.Heroes.SequenceEqual([red, green, blue]) &&
+            store.History[0].SameContents(saved) && !saved.SameContents(saved with { Deck = deck with { DraftHeroes = [red, blue, green] } }),
+            "persist the position of a hero with zero cards and include it in revision identity");
+        Reject<InvalidDataException>(() => new GameMatch(deck: deck.Cards));
+        Reject<InvalidDataException>(() => new GameMatch(opponentDeck: deck.Cards));
+
+        var restored = new DeckDraft(deck);
+        Check(!restored.Ready && !restored.Changed && restored.Total(green) == 0 && restored.TowerSkill == "draw" &&
+            restored.Copies("PF1_R01") == 1, "reopen a draft with its exact allocation");
+        Reject<InvalidDataException>(() => restored.Build());
+        restored.ChangeHero(1, null);
+        restored.ChangeHero(2, green);
+        Check(restored.Total(green) == 0, "a previously empty hero stays empty on rejoining");
+        restored.Reset(green);
+        restored.Adjust(red, "PF1_R01", 1);
+        var completed = store.Save(restored.Snapshot(deck.Name));
+        Check(completed.Deck.Playable && completed.Deck.Cards.SequenceEqual(GameMatch.BuildDeck(red, blue, green)) &&
+            store.Load(out skipped).Single().Playable && skipped == 0 && store.History.Length == 3,
+            "completing a draft produces a playable revision and keeps the drafts");
+
+        foreach (var invalid in new[]
+        {
+            deck with { DraftHeroes = [red, red, blue] }, deck with { DraftHeroes = [red, "unknown", blue] },
+            deck with { DraftHeroes = [red, green, blue, "PF1_HERO_BREACH"] }, deck with { DraftHeroes = [blue] },
+            deck with { Cards = [null!] }, deck with { Cards = ["PF1_WOLF"] }, deck with { Cards = ["unknown"] },
+            deck with { Cards = ["PF1_R01", "PF1_R01", "PF1_R01", "PF1_R01"] },
+            deck with { Cards = [.. GameMatch.DefaultHeroCards(red), "PF1_R01"] },
+            deck with { Cards = completed.Deck.Cards }
+        })
+            Reject<InvalidDataException>(() => store.Save(invalid));
     }
 
     private static void CloudHistory(string root, DeckStore guest, DeckRevision v1, DeckRevision v2)
@@ -132,12 +183,14 @@ internal static class DeckStoreTests
             draft.CountError == (red, null, 1) && !draft.CanAdjust(red, "PF1_B01", 1),
             "a full group accepts an extra card but cannot take another hero's cards");
         Reject<InvalidDataException>(() => draft.Build());
+        Reject<InvalidDataException>(() => draft.Snapshot("超出上限"));
         draft.Adjust(red, "PF1_R03", -1);
         draft.Exchange(red, "PF1_R07", "PF1_R02");
         draft.Exchange(red, "PF1_R07", "PF1_R01");
         Check(!draft.Ready && draft.Total(red) == 10 && draft.CountError == (red, "PF1_R07", 1) &&
             !draft.CanAdjust(red, "PF1_R02", -1), "a fourth copy is draft-only and counts cannot go negative");
         Reject<InvalidDataException>(() => draft.Build());
+        Reject<InvalidDataException>(() => draft.Snapshot("同名超出上限"));
         draft.Exchange(red, "PF1_R01", "PF1_R07");
         Check(draft.Ready && draft.Copies("PF1_R07") == 3, "undo the fourth copy");
         draft.Adjust(red, "PF1_R17", -1);

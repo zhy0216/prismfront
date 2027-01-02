@@ -19,7 +19,8 @@ public partial class Front
     {
         int rows = 0;
         for (int i = 0; i < group && i < _roster.Count; i++)
-            rows += _library.Heroes[_roster[i]].Cards.Length;
+            foreach (var card in _library.Heroes[_roster[i]].Cards)
+                if (_composition.Copies(card.Id) > 0) rows++;
         return rows;
     }
 
@@ -39,9 +40,15 @@ public partial class Front
         return new(DeckRows.Position.X, y, DeckRows.Size.X, next - y - GroupGap);
     }
 
+    // Both drawing and drop detection use the original card index. Only cards
+    // with copies occupy space in the summary, even above the scroll window.
     private Rect2 CopyRowBox(int index, int row)
     {
-        int visible = GroupStart(index) + row - FirstDeckRow;
+        var cards = _library.Heroes[_roster[index]].Cards;
+        if (_composition.Copies(cards[row].Id) == 0) return default;
+        int visible = GroupStart(index) - FirstDeckRow;
+        for (int i = 0; i < row; i++)
+            if (_composition.Copies(cards[i].Id) > 0) visible++;
         if (visible is < 0 or >= VisibleRows) return default;
         float y = DeckRows.Position.Y + index * (GroupHeader + GroupGap) + GroupHeader + visible * RowHeight;
         return new(DeckRows.Position.X + 2, y, DeckRows.Size.X - 4, RowHeight);
@@ -108,9 +115,12 @@ public partial class Front
 
         string hint = ShowDeckErrors ? _deckError :
             _roster.Count < GameMatch.HeroesPerDeck ? $"还需选择 {GameMatch.HeroesPerDeck - _roster.Count} 位英雄" :
-            replacing ? $"选择一位英雄换成{_profile.Hero.Name}" : "拖动头像换位   ·   滚动查看卡牌";
+            _composition.CountError is { Difference: < 0 } shortage ?
+                $"{_library.Get(shortage.Hero).Name}还缺 {-shortage.Difference} 张专属卡" :
+            replacing ? $"选择一位英雄换成{_profile.Hero.Name}" :
+            LastDeckRow > 0 ? "拖动头像换位   ·   滚动查看卡牌" : "拖动头像换位";
         Text(hint, x, 795, 17, ShowDeckErrors ? Coral : Mist, false, 270);
-        Button(new(1258, 812, 264, 42), "保存并使用", OpenDeckName, true, size: 21);
+        Button(new(1258, 812, 264, 42), SaveDeckLabel, OpenDeckName, true, size: 21);
     }
 
     private void DeckGroup(int index, bool replacing)
@@ -162,12 +172,11 @@ public partial class Front
             bool target = ExchangeTarget(card);
             bool hover = line.HasPoint(_pointer) && !_drag && _detail == null && _deckDialog == DeckDialog.None;
             if (hover || target) Panel(line, Alpha(target ? Aqua : Ivory, .14f), target ? Aqua : default, 3);
-            bool unused = _composition.Copies(card.Id) == 0;
-            DrawCardArt(card.Thumbnail, new(x + 12, cy - 14, 28, 28), unused ? Alpha(Mist, .4f) : Colors.White);
-            Diamond(new(x + 65, cy), 12, hero.Tint.Darkened(.7f), Alpha(hero.Tint, unused ? .35f : .9f), 1.12f);
-            Text(card.Cost.ToString(), x + 65, cy - 1, 16, unused ? Mist : Ivory);
+            DrawCardArt(card.Thumbnail, new(x + 12, cy - 14, 28, 28));
+            Diamond(new(x + 65, cy), 12, hero.Tint.Darkened(.7f), Alpha(hero.Tint, .9f), 1.12f);
+            Text(card.Cost.ToString(), x + 65, cy - 1, 16, Ivory);
             if (card.Support is { } support)
-                Text(support.Label, x + 105, cy - 1, 15, HasSupport(support) && !unused ? support.Tint : Mist, false);
+                Text(support.Label, x + 105, cy - 1, 15, HasSupport(support) ? support.Tint : Mist, false);
             _hits.Add(new(line, () => SelectHero(member), card));
             CopyControls(card, new(x + 132, line.Position.Y, 128, line.Size.Y));
         }
@@ -216,6 +225,7 @@ public partial class Front
                 if (_profile.Hero.Id != hero) SelectHero(_library.Heroes[hero]);
                 _composition.Adjust(hero, card.Id, delta);
                 _deckError = "";
+                if (count == 0 || _composition.Copies(card.Id) == 0) RefreshDeckRows();
             }));
         }
     }
@@ -259,7 +269,7 @@ public partial class Front
         else if (!card.Hero && ExchangeCard(card) is { } outgoing)
         {
             _composition.Exchange(card.HeroId!, card.Id, outgoing.Id);
-            _deckError = "";
+            RefreshDeckRows();
         }
         else
         {

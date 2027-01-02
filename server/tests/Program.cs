@@ -606,6 +606,8 @@ static void CheckDeckSync()
             {
                 original with { Id = "invalid" }, original with { SavedAt = 0 }, original with { Deck = null! },
                 original with { Deck = new(" ", cards) }, original with { Deck = new("疾袭", cards[1..]) },
+                original with { Deck = new("疾袭", cards[1..], DraftHeroes: []) },
+                original with { Deck = new("疾袭", [], DraftHeroes: ["unknown"]) },
                 original with { Deck = new("疾袭", cards, "invalid") }
             })
                 Check(lobby.SyncDecks(Request("Sun", key, upload: invalid))["error"] != null, "Reject invalid save");

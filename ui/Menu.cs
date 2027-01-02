@@ -8,7 +8,7 @@ public partial class Front
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SavedDeck, Card[]> _deckPortraits = new();
 
     private Card[] DeckPortraits(SavedDeck deck) => _deckPortraits.GetValue(deck,
-        d => GameMatch.DeckHeroes(d.Cards).Select(_library.Get).ToArray());
+        d => d.Heroes.Select(_library.Get).ToArray());
 
     private Card[] SelectedHeroes() => DeckPortraits(CurrentDeck);
 
@@ -222,9 +222,17 @@ public partial class Front
         _hits.Add(new(box, click));
     }
 
+    private int NextPlayableDeck(int index, int delta, bool includeRandom = false)
+    {
+        int count = _decks.Count + (includeRandom ? 1 : 0);
+        do index = (index + count + delta) % count;
+        while (index < _decks.Count && !_decks[index].Playable);
+        return index;
+    }
+
     private void CycleDeck(int delta)
     {
-        _deckIndex = (_deckIndex + _decks.Count + delta) % _decks.Count;
+        _deckIndex = NextPlayableDeck(_deckIndex, delta);
         _notice = "";
     }
 

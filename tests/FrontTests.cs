@@ -295,14 +295,32 @@ public partial class Front
         yield return 0;
         Check(DeckHoverCard() == last, "hover follows the last visible row");
         Capture("deck-scrolled");
-        int copies = _composition.Copies(last.Id);
+        int end = LastDeckRow;
         AdjustRow(2, lastIndex, -1);
         yield return 0;
-        Check(_composition.Copies(last.Id) == copies - 1, "decrement the last card after scrolling");
-        AdjustRow(2, lastIndex, 1);
+        Check(_composition.Copies(last.Id) == 0 && CopyRowBox(2, lastIndex) == default &&
+            !VisibleCards().Contains(last.Id) && FirstDeckRow == end - 1 && FirstDeckRow == LastDeckRow,
+            "removing the last copy scrolls up and removes its row");
+        Click(EditorCardBox(lastIndex).GetCenter().X + 42, 816);
         yield return 0;
         for (int i = 0; i < LastDeckRow; i++) { Wheel(MouseButton.WheelUp); yield return 0; }
         Check(!DeckChanged && CopyRowBox(0, 0) != default, "restore the draft and scroll back to the first card");
+
+        var gap = CopyRowBox(0, 1);
+        float nextHeader = HeroGroupBox(1).Position.Y;
+        AdjustRow(0, 1, -1);
+        Check(At(gap.GetCenter()) == null, "do not reuse a stale row between clicks");
+        yield return 0;
+        Check(CopyRowBox(0, 1) == default && CopyRowBox(0, 2) == gap && HeroGroupBox(1).Position.Y == nextHeader - RowHeight &&
+            !VisibleCards().Contains(_profile.Cards[1].Id) && At(new(1278, gap.GetCenter().Y))?.Card == _profile.Cards[2],
+            "zero copies take up no space and the next row remains interactive");
+        Capture("deck-zero");
+        ClickBox(EditorCardBox(1), gap.GetCenter());
+        yield return 0;
+        Check(CopyRowBox(0, 1) == gap && CopyRowBox(0, 2) == default, "drop on a compacted row exchanges the displayed card");
+        Click(EditorCardBox(2).GetCenter().X + 42, 816);
+        yield return 0;
+        Check(!DeckChanged && HeroGroupBox(1).Position.Y == nextHeader, "add a hidden card back from the main editor");
     }
 
     private IEnumerable<int> OpenEditorDecks()
@@ -360,9 +378,11 @@ public partial class Front
             _composition.Total("PF1_HERO_RED") == 9, "remove one copy under the card");
         Click(1390, 833);
         yield return 0;
-        Check(_deckDialog == DeckDialog.None && _deckError.Contains("还缺 1 张"),
-            "saving a short group shows its deficit in the editor");
+        Check(_deckDialog == DeckDialog.Name && _deckName.Visible && SaveDeckLabel == "仅保存",
+            "a short group can be named and saved without selecting it for battle");
         Capture("deck-short");
+        Back();
+        yield return 0;
         AdjustRow(0, 6, 1);
         yield return 0;
         Check(_composition.Ready && _composition.Copies("PF1_R03") == 2 && DeckChanged && _deckError == "",
@@ -377,7 +397,7 @@ public partial class Front
         Check(!DeckChanged && _composition.Build().SequenceEqual(CurrentDeck.Cards), "undo a count change by dragging");
         Click(EditorCardBox(6).GetCenter().X + 42, 816);
         yield return 0;
-        Check(_composition.Total("PF1_HERO_RED") == 11 && _composition.Copies("PF1_R03") == 2 &&
+        Check(SaveDeckLabel == "检查张数" && _composition.Total("PF1_HERO_RED") == 11 && _composition.Copies("PF1_R03") == 2 &&
             _composition.Copies("PF1_R01") == 2 && DeckChanged && _deckDialog == DeckDialog.None && _deckError == "",
             "plus at capacity adds one immediately without forcing a swap");
         Capture("deck-over");
@@ -397,14 +417,14 @@ public partial class Front
         AdjustRow(0, 6, -1);
         yield return 0;
         Check(_deckError == "" && !_composition.Ready, "editing clears the warning even if still over quota");
-        AdjustRow(1, 0, -1);
+        AdjustRow(1, 2, -1);
         yield return 0;
         Click(1390, 833);
         yield return 0;
         Check(ShowDeckErrors && _deckError.Contains("超出 1 张") && _roster.Sum(_composition.Total) == 30,
             "a 30-card draft still needs ten cards per hero");
         Capture("deck-unbalanced-save");
-        AdjustRow(1, 0, 1);
+        AdjustRow(1, 2, 1);
         yield return 0;
         AdjustRow(0, 6, -1);
         yield return 0;
@@ -473,8 +493,10 @@ public partial class Front
         Click(1470, HeroGroupBox(2).Position.Y + 22);
         yield return 0;
         Click(1390, 833);
-        Check(_roster.Count == 2 && _deckDialog == DeckDialog.None && _deckError.Contains("英雄"),
-            "saving an incomplete roster asks for three heroes");
+        Check(_roster.Count == 2 && _deckDialog == DeckDialog.Name && SaveDeckLabel == "仅保存",
+            "an incomplete roster can be saved");
+        Back();
+        yield return 0;
         Click(1070, 160);
         yield return 0;
         ClickBox(EditorAction);
@@ -669,6 +691,7 @@ public partial class Front
         Back();
         yield return 0;
         foreach (int step in ExerciseLegacyDeckName(saved)) yield return step;
+        foreach (int step in ExerciseUnfinishedDeck()) yield return step;
         Click(352, 504);
         yield return 0;
         Click(1287, 74);
@@ -682,6 +705,116 @@ public partial class Front
         Click(940, 570);
         yield return 0;
         Check(_page == Page.Home && _deckIndex == 0, "discard returns to menu");
+    }
+
+    private IEnumerable<int> ExerciseUnfinishedDeck()
+    {
+        const string name = "烈焰计划";
+        var preset = CurrentDeck;
+        Click(352, 504);
+        yield return 0;
+        AdjustRow(0, 1, -1);
+        yield return 0;
+        Click(1470, HeroGroupBox(2).Position.Y + 22);
+        yield return 0;
+        Click(1390, 833);
+        yield return 0;
+        _deckName.Text = name;
+        Click(940, 570);
+        yield return 0;
+        Check(_page == Page.Home && CurrentDeck == preset && _decks[Presets.Length] is { Playable: false, Cards.Length: 19 },
+            "saving a draft keeps the selected preset");
+        CycleDeck(-1);
+        Check(_deckIndex == Presets.Length - 1, "the online arrows skip drafts");
+        CycleDeck(1);
+        foreach (int step in OpenAiLineup()) yield return step;
+        Check(_lineup!.RandomDecks.Length == 0 && _decks.Take(Presets.Length).Contains(OpponentDeck()),
+            "random opponents use presets when all saves are drafts");
+        Click(163, 563);
+        yield return 0;
+        Click(943, 563);
+        yield return 0;
+        Check(_lineup.Player == Presets.Length - 1 && _lineup.Opponent == Presets.Length - 1,
+            "both lineup arrows skip drafts");
+        foreach (bool opponent in new[] { false, true })
+        {
+            Click(opponent ? 1106 : 410, 647);
+            yield return 0;
+            Click(812, 406);
+            yield return 0;
+            Check(_deckDialog == (opponent ? DeckDialog.PickOpponent : DeckDialog.Pick) && At(new(812, 406)) == null,
+                "an unfinished deck has no selectable hit area on either side");
+            Back();
+            yield return 0;
+        }
+        Go(Page.Home);
+        yield return 0;
+        foreach (int step in OpenEditorDecks()) yield return step;
+        while (Age < .5f) yield return 0;
+        Capture("deck-load-unfinished");
+        Click(812, 406);
+        yield return 0;
+        Check(_sourceDeck?.Name == name && CurrentDeck == preset && !DeckChanged && _roster.Count == 2 &&
+            _composition.Total(_roster[0]) == 9 && CopyRowBox(0, 1) == default, "reload and edit without equipping the draft");
+        Click(EditorCardBox(1).GetCenter().X + 42, 816);
+        yield return 0;
+        Click(1070, 160);
+        yield return 0;
+        ClickBox(EditorAction);
+        yield return 0;
+        Click(1390, 833);
+        yield return 0;
+        Check(_deckName.Text == name && _composition.Ready && SaveDeckLabel == "保存并使用", "finish a draft under its name");
+        Click(940, 570);
+        yield return 0;
+        Check(!IsPreset && CurrentDeck.Playable && CurrentDeck.Name == name, "the completed deck can be used");
+
+        Click(352, 504);
+        yield return 0;
+        AdjustRow(0, 0, -1);
+        yield return 0;
+        OpenDeckName();
+        _deckName.Text = "第二套";
+        SaveDeck();
+        yield return 0;
+        Check(CurrentDeck.Name == name && _deckIndex == Presets.Length + 1, "a new draft keeps the existing custom selection");
+        foreach (int step in OpenAiLineup()) yield return step;
+        Check(OpponentDeck() == CurrentDeck, "only the completed save is eligible as a random opponent");
+        Click(410, 647);
+        while (Age < .5f) yield return 0;
+        Capture("deck-unavailable");
+        CancelDeckDialog();
+        Go(Page.Home);
+        yield return 0;
+        Click(352, 504);
+        yield return 0;
+        AdjustRow(0, 0, -1);
+        yield return 0;
+        OpenDeckName();
+        SaveDeck();
+        yield return 0;
+        Check(IsPreset && _notice.Contains(CurrentDeck.Name) && _decks[Presets.Length].Name == name && !_decks[Presets.Length].Playable,
+            "replacing an active deck with a draft falls back to a preset");
+        foreach (int step in OpenEditorDecks()) yield return step;
+        OpenVersions(name);
+        yield return 0;
+        Check(_versions.Length == 3 && !_versions[0].Revision.Deck.Playable && _versions[1].Revision.Deck.Playable &&
+            !_versions[2].Revision.Deck.Playable && _versions.All(v => v.Changes != null),
+            "history renders changes between complete and incomplete versions");
+        Back();
+        yield return 0;
+        for (int i = 0; i < 2; i++)
+        {
+            Click(1134, 392);
+            yield return 0;
+            Click(940, 570);
+            yield return 0;
+        }
+        Back();
+        yield return 0;
+        Back();
+        yield return 0;
+        Check(_page == Page.Home && IsPreset && _decks.Count == Presets.Length, "hide both drafts");
     }
 
     private IEnumerable<int> ExerciseHeroStrip()

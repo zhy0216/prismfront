@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Prismfront;
 
-// A save is a complete, immutable revision. Keep its path stable even during
+// Each save is an immutable revision. Keep its path stable even during
 // upload: the browser may still be copying that file into IndexedDB.
 internal sealed class DeckStore(string directory, bool cloud = false)
 {

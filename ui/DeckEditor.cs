@@ -17,7 +17,7 @@ public partial class Front
         _deckScroll = 0;
         _deckScrollGrab = null;
         _sourceDeck = source;
-        _composition = new(source?.Cards, source?.TowerSkill);
+        _composition = new(source);
         _heroScroll = 0;
         SelectHero(_roster.Count > 0 ? _library.Heroes[_roster[0]] : _library.Heroes.Values.First());
     }
@@ -32,10 +32,15 @@ public partial class Front
     private void ChangeHero(int index, string? heroId)
     {
         if (!_composition.ChangeHero(index, heroId)) return;
+        RefreshDeckRows();
+        if (heroId != null) SelectHero(_library.Heroes[heroId]);
+    }
+
+    private void RefreshDeckRows()
+    {
         _deckError = "";
         _deckScroll = Math.Min(_deckScroll, LastDeckRow);
         _hits.Clear(); // A second click before redraw must not reuse a stale row.
-        if (heroId != null) SelectHero(_library.Heroes[heroId]);
     }
 
     private void LeaveEditor(Action action)
@@ -156,7 +161,7 @@ public partial class Front
         var focus = At(_pointer)?.Card;
         string hint = !edit ? $"{hero.Name}有 {_profile.Cards.Length} 种专属卡   ·   红援、绿援、蓝援在己方对应颜色的英雄在场时生效" :
             !joined ? "将英雄拖入右侧牌组   ·   每位英雄带 10 张专属卡，数量可调整" :
-            $"可先加后减，也可拖动换牌   ·   保存时每位英雄须带 {GameMatch.CardsPerHero} 张，同名最多 {GameMatch.MaxCopies} 张";
+            $"可先加后减，也可拖动换牌   ·   出战时每位英雄须带 {GameMatch.CardsPerHero} 张，同名最多 {GameMatch.MaxCopies} 张";
         if (focus != null) hint = $"{focus.Name}   ·   {focus.Text}";
         if (focus?.Support is { } support)
             hint += edit && !HasSupport(support) ? $"    ·    队内缺少{support.ColorName}色英雄，仍可使用基础效果"
@@ -206,7 +211,7 @@ public partial class Front
             Button(EditorAction, "恢复默认", () =>
             {
                 _composition.Reset(hero.Id);
-                _deckError = "";
+                RefreshDeckRows();
             }, size: 20);
         }
         else

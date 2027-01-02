@@ -16,6 +16,9 @@ public partial class Front
     private string _deckError = "", _importStatus = "";
     private SavedDeck CurrentDeck => _decks[_deckIndex];
     private bool IsPreset => _deckIndex < Presets.Length;
+    private string? ActiveSaveName => IsPreset ? null : CurrentDeck.Name;
+    private string SaveDeckLabel => _composition.Ready ? "保存并使用" :
+        _composition.CountError is { Difference: > 0 } ? "检查张数" : "仅保存";
     // A saved deck can predate a preset with the same display name.
     private string? SavedSourceName => _sourceDeck is { } source && !_decks.Take(Presets.Length).Contains(source)
         ? source.Name : null;
@@ -56,17 +59,24 @@ public partial class Front
         ReadDecks();
     }
 
+    // A newer revision (including one synced from elsewhere) can turn the
+    // active deck into a draft. Only playable decks may be selected for battle.
+    private void RestoreActiveDeck(string? name)
+    {
+        if (name != null)
+            _deckIndex = Math.Max(0, _decks.FindIndex(Presets.Length, deck => deck.Name == name && deck.Playable));
+    }
+
     private void ReadDecks()
     {
         try
         {
             var saved = _deckStore.Load(out int skipped);
-            string? active = IsPreset ? null : CurrentDeck.Name;
+            string? active = ActiveSaveName;
             _decks.RemoveRange(Presets.Length, _decks.Count - Presets.Length);
             _decks.AddRange(saved);
             _deckPage = Math.Clamp(_deckPage, 0, Math.Max(0, saved.Count - 1) / DecksPerPage);
-            if (active != null)
-                _deckIndex = Math.Max(0, _decks.FindIndex(Presets.Length, deck => deck.Name == active));
+            RestoreActiveDeck(active);
             if (skipped > 0) _deckError = $"已跳过 {skipped} 份损坏或不兼容的牌组";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -110,13 +120,15 @@ public partial class Front
         ShowDeckDialog(DeckDialog.List);
         ReadDecks();
         RequestDeckSync();
-        _deckPage = IsPreset ? 0 : (_deckIndex - Presets.Length) / DecksPerPage;
+        _deckPage = Math.Max(0, (HighlightedDeck ?? 0) - Presets.Length) / DecksPerPage;
     }
 
     private int? HighlightedDeck => _deckDialog switch
     {
         DeckDialog.PickOpponent => _lineup!.Opponent,
         DeckDialog.Pick => _lineup?.Player ?? _deckIndex,
+        DeckDialog.List when _sourceDeck is { Playable: false } draft =>
+            _decks.FindIndex(Presets.Length, deck => deck.Name == draft.Name),
         _ => _deckIndex
     };
 
@@ -134,8 +146,10 @@ public partial class Front
 
     private void ChooseDeck(int index)
     {
+        var deck = _decks[index];
         if (_deckDialog is DeckDialog.Pick or DeckDialog.PickOpponent)
         {
+            if (!deck.Playable) return;
             if (_lineup == null) _deckIndex = index;
             else if (_deckDialog == DeckDialog.PickOpponent) _lineup.Opponent = index;
             else _lineup.Player = index;
@@ -145,14 +159,14 @@ public partial class Front
         LeaveEditor(() =>
         {
             ShowDeckDialog(DeckDialog.None);
-            _deckIndex = index;
-            EditDeck(CurrentDeck);
+            if (deck.Playable) _deckIndex = index;
+            EditDeck(deck);
         });
     }
 
     private void OpenDeckName()
     {
-        if (_composition.CountError is { } error)
+        if (_composition.CountError is { Difference: > 0 } error)
         {
             SelectHero(_library.Heroes[error.Hero]);
             // Bring the whole group into view without moving already visible groups.
@@ -160,14 +174,7 @@ public partial class Front
             ScrollDeck(Math.Clamp(FirstDeckRow, GroupStart(group + 1) - VisibleRows, GroupStart(group)));
             string name = _library.Get(error.Card ?? error.Hero).Name;
             int limit = error.Card == null ? GameMatch.CardsPerHero : GameMatch.MaxCopies;
-            _deckError = error.Difference > 0
-                ? $"{name}超出 {error.Difference} 张，限 {limit} 张"
-                : $"{name}还缺 {-error.Difference} 张专属卡";
-            return;
-        }
-        if (_roster.Count != GameMatch.HeroesPerDeck)
-        {
-            _deckError = $"请选满 {GameMatch.HeroesPerDeck} 位英雄";
+            _deckError = $"{name}超出 {error.Difference} 张，限 {limit} 张";
             return;
         }
         _deckName.Text = SavedSourceName ?? "";
@@ -184,7 +191,7 @@ public partial class Front
             _deckError = name.Length == 0 ? "请输入牌组名称" : "此名称已用于预构筑，请换一个名称";
             return;
         }
-        var deck = new SavedDeck(name, _composition.Build(), _composition.TowerSkill);
+        var deck = _composition.Snapshot(name);
         if (existing >= 0 && SavedSourceName != name) ConfirmDeckAction($"为「{name}」保存新版本？", "保存新版本", Save);
         else Save();
 
@@ -195,12 +202,15 @@ public partial class Front
                 _deckStore.Save(deck);
                 FlushDecks();
                 RequestDeckSync();
+                string? active = deck.Playable ? name : ActiveSaveName;
                 if (existing >= 0) _decks.RemoveAt(existing);
-                _deckIndex = Presets.Length;
-                _decks.Insert(_deckIndex, deck);
+                _decks.Insert(Presets.Length, deck);
+                RestoreActiveDeck(active);
                 ShowDeckDialog(DeckDialog.None);
                 FinishDeckEdit();
-                Notify($"已保存并选用「{name}」" + (_cloudProfile != null ? "，正在同步" : ""));
+                string message = deck.Playable ? $"已保存并选用「{name}」" :
+                    active == name ? $"已保存「{name}」，出战改用「{CurrentDeck.Name}」" : $"已保存「{name}」，补齐后可出战";
+                Notify(message + (_cloudProfile != null ? "，正在同步" : ""));
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
@@ -255,12 +265,14 @@ public partial class Front
         Rule(800, save ? 370 : 455, 360);
         if (save)
         {
-            string hint = $"最多 {DeckStore.MaxNameLength} 个字符   ·   同名保存为新版本，旧版可随时载入";
+            string hint = _composition.Ready ? $"最多 {DeckStore.MaxNameLength} 个字符   ·   同名保存为新版本，旧版可随时载入" :
+                _deckName.Text.Trim() == ActiveSaveName ? $"牌组尚未配齐，保存后将改用「{DeckNames[0]}」出战" :
+                "牌组尚未配齐，保存后可继续编辑，补齐后才能出战";
             Text(_deckError == "" ? hint : _deckError, 800, 495, 19, _deckError == "" ? Mist : Coral, false);
         }
         else Text(_deckConfirmation.Hint, 800, 495, 19, Mist, false);
         Button(new(538, 540, 247, 58), "取消", CancelDeckDialog);
-        Button(new(815, 540, 247, 58), save ? "保存并使用" : _deckConfirmation.Label, () =>
+        Button(new(815, 540, 247, 58), save ? SaveDeckLabel : _deckConfirmation.Label, () =>
         {
             if (save) SaveDeck();
             else
@@ -314,10 +326,21 @@ public partial class Front
             var deck = _decks[index];
             string lineup = string.Join(" · ", DeckPortraits(deck).Select(hero => hero.Name));
             var box = new Rect2(387, y, manage ? 624 : 826, 52);
-            Button(box, "", () => ChooseDeck(index), selected == index);
-            Text(deck.Name, manage ? 499 : 572, y + 25, 22, Ivory, width: manage ? 208 : 294);
+            bool enabled = manage || deck.Playable;
+            Button(box, "", () => ChooseDeck(index), selected == index, enabled);
+            Text(deck.Name, manage ? 499 : 572, y + 25, 22, enabled ? Ivory : Mist, width: manage ? 208 : 294);
             Text(TowerInfo(deck.TowerSkill).Name, manage ? 645 : 750, y + 25, 18, Aqua);
-            Text(lineup, manage ? 842 : 978, y + 25, 18, Mist, false, manage ? 304 : 390);
+            if (deck.Playable)
+                Text(lineup, manage ? 842 : 978, y + 25, 18, Mist, false, manage ? 304 : 390);
+            else
+            {
+                int x = manage ? 790 : 937;
+                Text(lineup, x, y + 15, 16, Mist, false, manage ? 204 : 290);
+                Text($"未完成   ·   {deck.Cards.Length} / {GameMatch.DeckSize} 张", x, y + (lineup == "" ? 25 : 36), 16, Gold, false);
+                var badge = Center(new(box.End.X - 62, y + 26), new(96, 32));
+                Panel(badge, Alpha(Coral, .12f), Alpha(Coral, .7f), 7);
+                Text("不可出战", badge.GetCenter().X, y + 25, 18, Coral);
+            }
             if (manage)
             {
                 Button(new(1021, y, 91, 52), "版本", () => OpenVersions(deck.Name), size: 19);

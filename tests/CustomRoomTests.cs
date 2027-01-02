@@ -102,6 +102,10 @@ internal static partial class SessionTests
         Wait(() => !guest.Client.Pending);
         Check(guest.Status.Contains("牌组") && !guest.Client.Room!.GuestReady && host.Count == 0,
             "an invalid ready cannot start the game");
+        guest.Client.SetReady(true, deckB[1..]);
+        Wait(() => !guest.Client.Pending);
+        Check(guest.Status.Contains("牌组") && !guest.Client.Room!.GuestReady && host.Count == 0,
+            "a saved draft cannot ready up in a constructed room");
         guest.Client.LeaveRoom();
         Wait(() => host.Client.Room is { Guest: null, HostReady: false } && guest.Client.Rooms != null &&
             !observer.Client.Rooms!.Single().Full);

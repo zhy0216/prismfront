@@ -41,7 +41,7 @@ public partial class Front
         var deck = row.Revision.Deck;
         var changes = new List<string>();
         if (before.TowerSkill != deck.TowerSkill) changes.Add($"塔技能改为{TowerInfo(deck.TowerSkill).Name}");
-        if (!GameMatch.DeckHeroes(before.Cards).SequenceEqual(GameMatch.DeckHeroes(deck.Cards)))
+        if (!before.Heroes.SequenceEqual(deck.Heroes))
             changes.Add("调整英雄或首发顺序");
         var old = before.Cards.CountBy(id => id).ToDictionary();
         var current = deck.Cards.CountBy(id => id).ToDictionary();
@@ -50,7 +50,12 @@ public partial class Front
             .Where(c => c.Delta != 0).ToArray();
         if (diffs.Length is > 0 and <= 3 && changes.Count < 2)
             changes.AddRange(diffs.Select(c => $"{_library.Get(c.Id).Name} {c.Delta:+0;-0}"));
-        else if (diffs.Length > 0) changes.Add($"更换 {diffs.Sum(c => Math.Max(0, c.Delta))} 张牌");
+        else if (diffs.Length > 0)
+        {
+            int added = diffs.Sum(c => Math.Max(0, c.Delta));
+            int removed = diffs.Sum(c => Math.Max(0, -c.Delta));
+            changes.Add(added == removed ? $"更换 {added} 张牌" : $"增加 {added} 张，移除 {removed} 张");
+        }
         return changes.Count == 0 ? "与上版构筑相同" : string.Join("  ·  ", changes);
     }
 
@@ -75,7 +80,7 @@ public partial class Front
             Text(TowerInfo(deck.TowerSkill).Name, 781, y + 22, 18, Aqua);
             Text(string.Join(" · ", DeckPortraits(deck).Select(hero => hero.Name)), 989, y + 22, 18, Ivory, false, 316);
             Text(row.Changes ??= VersionChanges(row), 887, y + 51, 16, Mist, false, 534);
-            Text("载入 ›", 1197, y + 36, 20, Gold);
+            Text(deck.Playable ? "载入 ›" : "继续编辑 ›", 1197, y + 36, 20, Gold);
         }
         int pages = (_versions.Length + VersionsPerPage - 1) / VersionsPerPage;
         string count = $"共 {_versions.Length} 个版本";

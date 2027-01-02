@@ -45,7 +45,7 @@ public sealed partial class GameMatch
             .OrderBy(id => Definitions[id].Cost)
             .ThenBy(id => id, StringComparer.Ordinal).ToArray());
 
-    // A saved deck's card IDs are the single source of truth for its roster.
+    // A playable deck's card IDs are the single source of truth for its roster.
     // First appearance (before the shuffle) fixes entity order for replays.
     internal static string[] DeckHeroes(IReadOnlyList<string> deck) =>
         CardValidator.ValidateDeck(deck, CardOwners.GetValueOrDefault, "牌组");

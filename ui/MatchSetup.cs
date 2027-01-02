@@ -5,10 +5,11 @@ namespace Prismfront;
 public partial class Front
 {
     // A null opponent means a fresh draw at the start of each game, including rematches.
-    private sealed class MatchSelection(int player)
+    private sealed class MatchSelection(int player, SavedDeck[] randomDecks)
     {
         public int Player = player;
         public int? Opponent;
+        public SavedDeck[] RandomDecks { get; } = randomDecks;
     }
 
     private MatchSelection? _lineup;
@@ -55,16 +56,16 @@ public partial class Front
         _deckError = "";
         ReadDecks();
         if (_deckError != "") Notify(_deckError);
-        _lineup = new(_deckIndex);
+        _lineup = new(_deckIndex, _decks.Skip(Presets.Length).Where(d => d.Playable).ToArray());
     }
 
     private SavedDeck? OpponentDeck()
     {
         // Direct launches and LAN rooms retain the original shared deck.
         if (_lineup == null) return null;
-        int first = _decks.Count > Presets.Length ? Presets.Length : 0;
-        int index = _lineup.Opponent ?? Random.Shared.Next(first, _decks.Count);
-        return _decks[index];
+        if (_lineup.Opponent is int index) return _decks[index];
+        var saved = _lineup.RandomDecks;
+        return saved.Length > 0 ? saved[Random.Shared.Next(saved.Length)] : _decks[Random.Shared.Next(Presets.Length)];
     }
 
     private static string LineupTitle(bool opponent) => opponent ? "AI 牌组" : "我的牌组";
@@ -199,15 +200,14 @@ public partial class Front
                 _hits.Add(new(card, () => PickDeck(true)));
             }
             Text("随机牌组", x, 552, 29, Ivory);
-            int count = _decks.Count - Presets.Length;
-            Text(count > 0 ? $"从「我的牌组」中随机选择   ·   共 {count} 套" : "还没有保存的牌组，将从预构筑中随机选择",
+            int count = picks.RandomDecks.Length;
+            Text(count > 0 ? $"从「我的牌组」中随机选择   ·   可用 {count} 套" : "没有可出战的自选牌组，将从预构筑中随机选择",
                 x, 592, 19, Mist, false);
         }
 
         void Cycle(int delta)
         {
-            int count = _decks.Count + (opponent ? 1 : 0);
-            int next = ((index ?? _decks.Count) + delta + count) % count;
+            int next = NextPlayableDeck(index ?? _decks.Count, delta, opponent);
             if (opponent) picks.Opponent = next == _decks.Count ? null : next;
             else picks.Player = next;
             _hits.Clear();

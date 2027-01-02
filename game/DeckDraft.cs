@@ -1,7 +1,6 @@
 namespace Prismfront;
 
-// Card counts can be adjusted in any order. Only legal drafts can be built
-// for saves, matches and recordings.
+// Card counts can be adjusted in any order. Saves may be short, matches cannot.
 internal sealed class DeckDraft
 {
     private readonly string[] _original, _originalHeroes;
@@ -18,14 +17,20 @@ internal sealed class DeckDraft
     private bool CardsChanged => !Heroes.SequenceEqual(_originalHeroes) ||
         Heroes.SelectMany(GameMatch.ExclusiveCards).Any(id => Copies(id) != _initial.GetValueOrDefault(id));
 
-    public DeckDraft(string[]? source = null, string? towerSkill = null)
+    public DeckDraft(SavedDeck? source = null) : this(source?.Cards ?? [], source?.Heroes ?? [], source?.TowerSkill) { }
+
+    public DeckDraft(string[] cards, string? towerSkill = null) : this(cards, GameMatch.DeckHeroes(cards), towerSkill) { }
+
+    private DeckDraft(string[] cards, string[] heroes, string? towerSkill)
     {
         TowerSkill = _originalTowerSkill = GameMatch.DeckTowerSkill(towerSkill);
-        _original = source ?? [];
-        _originalHeroes = source == null ? [] : GameMatch.DeckHeroes(source);
+        _original = cards;
+        _originalHeroes = heroes;
         Heroes.AddRange(_originalHeroes);
         _initial = _original.CountBy(id => id).ToDictionary();
         _copies = new(_initial);
+        // Rejoining a previously emptied hero must not restore default cards.
+        foreach (string id in heroes.SelectMany(GameMatch.ExclusiveCards)) _copies.TryAdd(id, 0);
     }
 
     public bool ChangeHero(int index, string? hero)
@@ -101,13 +106,25 @@ internal sealed class DeckDraft
         _copies[incoming] = Copies(incoming) + 1;
     }
 
+    private string[] Cards()
+    {
+        // An untouched save can have arbitrary interleaving. Preserve its seeded draws.
+        if (!CardsChanged) return [.. _original];
+        return Heroes.SelectMany(GameMatch.ExclusiveCards)
+            .SelectMany(id => Enumerable.Repeat(id, Copies(id))).ToArray();
+    }
+
+    public SavedDeck Snapshot(string name)
+    {
+        if (Ready) return new(name, Build(), TowerSkill);
+        if (CountError is { Difference: > 0 }) throw new InvalidDataException("牌组超出张数上限");
+        return new(name, Cards(), TowerSkill, [.. Heroes]);
+    }
+
     public string[] Build()
     {
         if (!Ready) throw new InvalidDataException("牌组的英雄人数或卡牌张数不符合构筑规则");
-        // An untouched save can have arbitrary interleaving. Preserve its seeded draws.
-        if (!CardsChanged) return [.. _original];
-        var cards = Heroes.SelectMany(GameMatch.ExclusiveCards)
-            .SelectMany(id => Enumerable.Repeat(id, Copies(id))).ToArray();
+        var cards = Cards();
         GameMatch.ValidateDeck(cards);
         return cards;
     }
